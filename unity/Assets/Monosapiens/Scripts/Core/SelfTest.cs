@@ -57,6 +57,118 @@ namespace Monosapiens
 
         static void CloseOverlays() { foreach (var v in Layers.Root.Query(className: "moment").ToList().Concat(Layers.Root.Query(className: "veil").ToList())) v.RemoveFromHierarchy(); }
 
+        static void Pointer<T>(VisualElement el, EventType type, Vector2 pos) where T : PointerEventBase<T>, new()
+        {
+            var ev = new Event { type = type, mousePosition = pos, button = 0, clickCount = 1 };
+            using var e = PointerEventBase<T>.GetPooled(ev);
+            e.target = el;
+            el.SendEvent(e);
+        }
+
+        IEnumerator BoardDrag()
+        {
+            Router.Go("projects/board"); yield return new WaitForSeconds(3.5f);
+            var cards = Router.Current.Root.Query(className: "pj-kbcard").ToList();
+            var cols = Router.Current.Root.Query(className: "pj-kbcol").ToList();
+            Log(cards.Count > 0 && cols.Count >= 3, $"Board: {cards.Count} cards in {cols.Count} columns");
+            if (cards.Count == 0 || cols.Count < 2) yield break;
+            var card = cards[0];
+            var name = card.Q<Label>()?.text;
+            var fromCol = cols.First(c => c.worldBound.Contains(card.worldBound.center));
+            var toCol = cols.First(c => c != fromCol);
+            var pj0 = Api.Get("/api/vault/projects"); yield return Await(pj0);
+            string Status(ApiResult r) => (string)(r["projects"] as JArray)?.OfType<JObject>().FirstOrDefault(p => (string)p["name"] == name)?["status"];
+            var before = Status(pj0.Result);
+            Vector2 a = card.worldBound.center, b = toCol.worldBound.center;
+            Pointer<PointerDownEvent>(card, EventType.MouseDown, a); yield return null;
+            for (int i = 1; i <= 8; i++) { Pointer<PointerMoveEvent>(card, EventType.MouseDrag, Vector2.Lerp(a, b, i / 8f)); yield return null; }
+            yield return Shot("board-dragging");
+            Pointer<PointerUpEvent>(card, EventType.MouseUp, b); yield return new WaitForSeconds(2.5f);
+            var pj1 = Api.Get("/api/vault/projects"); yield return Await(pj1);
+            var after = Status(pj1.Result);
+            Log(after != null && after != before, $"Board: dragging '{name}' saved a new status ({before} → {after})");
+            yield return Shot("board-dropped");
+            // drag it back
+            var moved = Router.Current.Root.Query(className: "pj-kbcard").ToList().FirstOrDefault(c => c.Q<Label>()?.text == name);
+            var back = Router.Current.Root.Query(className: "pj-kbcol").ToList().FirstOrDefault(c => c.Q<Label>()?.text == fromCol.Q<Label>()?.text);
+            if (moved != null && back != null)
+            {
+                Vector2 c0 = moved.worldBound.center, c1 = back.worldBound.center;
+                Pointer<PointerDownEvent>(moved, EventType.MouseDown, c0); yield return null;
+                for (int i = 1; i <= 8; i++) { Pointer<PointerMoveEvent>(moved, EventType.MouseDrag, Vector2.Lerp(c0, c1, i / 8f)); yield return null; }
+                Pointer<PointerUpEvent>(moved, EventType.MouseUp, c1); yield return new WaitForSeconds(2.5f);
+            }
+            var pj2 = Api.Get("/api/vault/projects"); yield return Await(pj2);
+            Log(Status(pj2.Result) == before, $"Board: dragging back restored '{before}'");
+        }
+
+        // Changes Hermes for real, then puts it back: a skill off/on, an automation pause/resume, one chat round trip.
+        IEnumerator HermesPhase()
+        {
+            // skill switch
+            Router.Go("plugins/skills"); yield return new WaitForSeconds(4);
+            var sw = Router.Current.Root.Query<Button>(className: "plugins-switch").ToList().FirstOrDefault(b => b.ClassListContains("on"));
+            Log(sw != null, "Plugins: a skill switch is present");
+            if (sw != null)
+            {
+                var item = sw.parent; var skill = item.Q<Label>()?.text;
+                bool? Enabled(ApiResult r) => (bool?)(r["skills"] as JArray)?.OfType<JObject>().FirstOrDefault(x => (string)x["name"] == skill)?["enabled"];
+                Press(sw); yield return new WaitForSeconds(8);
+                var r1 = Api.Get("/api/plugins?refresh=1"); yield return Await(r1);
+                Log(Enabled(r1.Result) == false, $"Plugins: switching '{skill}' off reached Hermes");
+                yield return Shot("skill-off");
+                var sw2 = Router.Current.Root.Query<Button>(className: "plugins-switch").ToList().FirstOrDefault(b => b.parent?.Q<Label>()?.text == skill);
+                if (sw2 != null) { Press(sw2); yield return new WaitForSeconds(8); }
+                var r2 = Api.Get("/api/plugins?refresh=1"); yield return Await(r2);
+                Log(Enabled(r2.Result) == true, $"Plugins: switching '{skill}' back on reached Hermes");
+            }
+
+            // automation pause / resume
+            Router.Go("automations"); yield return new WaitForSeconds(4);
+            var asw = Router.Current.Root.Query<Button>(className: "automations-switch").ToList().FirstOrDefault(b => b.ClassListContains("on"));
+            Log(asw != null, "Automations: an active automation switch is present");
+            if (asw != null)
+            {
+                var a0 = Api.Get("/api/automations"); yield return Await(a0);
+                int On(ApiResult r) => (r["automations"] as JArray)?.Count(x => (bool?)x["enabled"] == true) ?? -1;
+                int before = On(a0.Result);
+                var title = asw.parent?.Q<Label>()?.text;   // the card title, to find the same switch again
+                Press(asw);
+                Task<ApiResult> a1 = null; int now = before;
+                for (int i = 0; i < 15 && now == before; i++) { yield return new WaitForSeconds(2); a1 = Api.Get("/api/automations"); yield return Await(a1); now = On(a1.Result); }
+                Log(now == before - 1, $"Automations: pausing '{title}' reached Hermes ({before} → {now} active)");
+                yield return new WaitForSeconds(2); yield return Shot("automation-paused");
+                var asw2 = Router.Current.Root.Query<Button>(className: "automations-switch").ToList().FirstOrDefault(b => b.parent?.Q<Label>()?.text == title);
+                if (asw2 != null) Press(asw2);
+                for (int i = 0; i < 15 && now != before; i++) { yield return new WaitForSeconds(2); a1 = Api.Get("/api/automations"); yield return Await(a1); now = On(a1.Result); }
+                Log(now == before, $"Automations: resuming '{title}' restored it ({now} active)");
+            }
+
+            // chat round trip in a throwaway chat, deleted afterwards
+            var mk = Api.Post("/api/chats", new JObject { ["title"] = "Monosapiens self-test" }); yield return Await(mk);
+            var cid = (string)mk.Result["id"] ?? (string)mk.Result["sid"] ?? (string)mk.Result["chat"]?["id"];
+            Log(mk.Result.ok && cid != null, "Chat: created a throwaway chat");
+            if (cid != null)
+            {
+                Router.Go("chat/" + cid); yield return new WaitForSeconds(3);
+                App.Ask("Self-test: reply with only the word OK. Do not save, log or change anything.");
+                var send = Router.Current.Root.panel.visualTree.Query<Button>(className: "send").ToList().FirstOrDefault();
+                if (send != null) Press(send);
+                bool replied = false;
+                for (int i = 0; i < 60 && !replied; i++)
+                {
+                    yield return new WaitForSeconds(2);
+                    var m = Api.Get($"/api/chats/{Api.Q(cid)}/messages"); yield return Await(m);
+                    replied = (m.Result["messages"] as JArray)?.OfType<JObject>().Any(x => ((string)x["role"] ?? "") == "assistant" && !string.IsNullOrEmpty((string)x["content"])) == true;
+                }
+                Log(replied, "Chat: the message reached Hermes and a reply came back");
+                yield return Shot("chat-roundtrip");
+                Router.Go("home");
+                var del = Api.Delete($"/api/chats/{Api.Q(cid)}"); yield return Await(del);
+                Log(del.Result.ok, "Chat: deleted the throwaway chat");
+            }
+        }
+
         IEnumerator Run()
         {
             yield return Wait(() => LifeState.Data != null, 30);
@@ -166,6 +278,11 @@ namespace Monosapiens
             Router.Go("projects/board"); yield return new WaitForSeconds(3);
             Log(Router.Current.Root.Query(className: "clickable").ToList().Count > 0 || Router.Current.Root.Query<Button>().ToList().Count > 0, "Projects board renders with controls");
             yield return Shot("projects-board");
+
+            // 6) Projects board drag & drop: drag a card to another column, check the server, drag it back
+            yield return BoardDrag();
+
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-selftest-hermes") >= 0) yield return HermesPhase();
 
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report);
             Debug.Log($"[SELFTEST] done: {report.Count(r => r.StartsWith("PASS"))} pass, {report.Count(r => r.StartsWith("FAIL"))} fail");

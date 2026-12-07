@@ -40,6 +40,7 @@ namespace Monosapiens
         public override void Mount()
         {
             uiMode = PlayerPrefs.GetString("ms.view.chat", "classic");
+            if (!string.IsNullOrEmpty(Param(0))) { openId = Param(0); uiMode = "classic"; }   // chat/<id> opens that chat
 
             var modeRow = Ui.Row("ch-mode");
             foreach (var (key, label) in new (string, string)[] { ("hub", "Hub"), ("classic", "Classic") })
