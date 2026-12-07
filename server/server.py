@@ -49,6 +49,7 @@ from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
 import connections  # the HUD's Connections page (server/connections.py)
+from swr import Stale  # stale-while-refresh cache for slow Hermes CLI lookups (server/swr.py)
 
 try:
     import psutil
@@ -1087,10 +1088,17 @@ class MainChatTitle:
         CONFIG_PATH.write_text(connections.set_main_title(CONFIG_PATH.read_text(encoding="utf-8"), t), encoding="utf-8")
 
 
-app.include_router(pages_api.make_router(
+PAGES = pages_api.make_router(
     lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
     hidden_sessions=lambda: set(HERMES._load_state().values()),
-    read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(), pillar_pct=_pillar_pct, admin=HermesAdmin()))
+    read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(), pillar_pct=_pillar_pct, admin=HermesAdmin())
+app.include_router(PAGES)
+
+
+@app.on_event("startup")
+async def warm_slow_lookups() -> None:
+    """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1113,10 +1121,7 @@ def _tail(path: Path, n: int, pattern: str = "") -> list:
 @app.get("/api/system")
 async def system_status() -> JSONResponse:
     def gather() -> dict:
-        try:
-            out = subprocess.run([HERMES_BIN, "gateway", "status"], capture_output=True, text=True, timeout=30).stdout
-        except (OSError, subprocess.SubprocessError):
-            out = ""
+        out = hstat or ""
         m = re.search(r"PID (\d+)", out)
         env = connections._read(connections.PROFILE_ENV)
         return {
@@ -1127,6 +1132,10 @@ async def system_status() -> JSONResponse:
             "errors": _tail(PROFILE_LOGS / "errors.log", 15, r"ERROR|WARNING|Traceback|failed")
                       + _tail(VOICE_LOG, 8, r"(?i)error|traceback|failed"),
         }
+    try:
+        hstat = await _HSTATUS.get()
+    except (OSError, subprocess.SubprocessError):
+        hstat = ""
     return JSONResponse({"ok": True, **await asyncio.to_thread(gather)})
 
 
@@ -1134,6 +1143,7 @@ async def system_status() -> JSONResponse:
 async def system_restart(request: Request) -> JSONResponse:
     what = (await request.json()).get("what")
     if what == "hermes":
+        _HSTATUS.invalidate()
         subprocess.Popen([HERMES_BIN, "gateway", "restart"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
         return JSONResponse({"ok": True, "message": "Hermes is restarting; Telegram is back in about 20 seconds."})
@@ -1435,19 +1445,22 @@ async def connections_elevenlabs(request: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "voice_id": bool(vid or connections.voice_id(CONFIG_PATH.read_text(encoding="utf-8")))})
 
 
-_PLUG_CACHE: dict = {"ts": 0.0, "data": None}
+# Each Hermes CLI call takes seconds, so these answers are served from a stale-while-refresh cache.
+_PLUGINS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "list", "--json"], 120),
+                 ttl=60, good=lambda d: bool(d) and d.get("ok") is not False)
+_HSTATUS = Stale(lambda: subprocess.run([HERMES_BIN, "gateway", "status"], capture_output=True, text=True, timeout=30).stdout,
+                 ttl=20, good=lambda d: d is not None)
 
 
 @app.get("/api/plugins")
 async def plugins_list(refresh: int = 0) -> JSONResponse:
     """Skills, tools, plugins and schedules of the Monosapiens profile (from Hermes)."""
-    if refresh or _PLUG_CACHE["data"] is None or time.time() - _PLUG_CACHE["ts"] > 60:
-        data = await asyncio.to_thread(connections.run_json,
-                                       ["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "list", "--json"], 120)
-        if not data or data.get("ok") is False:
-            return JSONResponse({"ok": False, "message": data.get("message") if data else "Hermes didn't answer."}, status_code=502)
-        _PLUG_CACHE.update(ts=time.time(), data=data)
-    return JSONResponse(_PLUG_CACHE["data"])
+    if refresh:
+        _PLUGINS.invalidate()
+    data = await _PLUGINS.get()
+    if not data or data.get("ok") is False:
+        return JSONResponse({"ok": False, "message": data.get("message") if data else "Hermes didn't answer."}, status_code=502)
+    return JSONResponse(data)
 
 
 @app.post("/api/plugins/toggle")
@@ -1459,7 +1472,11 @@ async def plugins_toggle(request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "message": "Unknown item."}, status_code=400)
     r = await asyncio.to_thread(connections.run_json,
                                 ["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "set", kind, id_, "on" if on else "off"], 120)
-    _PLUG_CACHE["data"] = None
+    if r and r.get("ok") and _PLUGINS.data:   # show the change at once; a background refresh confirms it
+        for item in _PLUGINS.data.get(kind + "s", []):
+            if item.get("id") == id_:
+                item["enabled"] = on
+        _PLUGINS.ts = 0
     return JSONResponse(r if r else {"ok": False, "message": "Hermes didn't answer."}, status_code=200 if r.get("ok") else 500)
 
 

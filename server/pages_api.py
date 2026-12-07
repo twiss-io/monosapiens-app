@@ -731,11 +731,14 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             raise KeyError(a)
         return a
 
+    from swr import Stale
+    conn_cache = Stale(lambda: admin.connectors(), ttl=120)   # the Hermes CLI takes ~8 s; serve the last answer
+    r.warm = conn_cache.warm if admin is not None else (lambda: None)
+
     @r.get("/api/connectors")
     @guarded
     async def conn_list():
-        import asyncio
-        return ok(**await asyncio.to_thread(admin.connectors))
+        return ok(**await conn_cache.get())
 
     @r.post("/api/connectors/{app}/connect")
     @guarded
@@ -745,10 +748,11 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         alias = va.single_line(b.get("alias") or "")
         if alias and not NAME_ID.match(alias):
             raise ValueError("Account names: letters, numbers, - and _.")
-        if not (await asyncio.to_thread(admin.connectors)).get("nous"):
+        if not (await conn_cache.get()).get("nous"):
             return JSONResponse({"ok": False, "needs": "nous",
                                  "message": "Connectors run through Nous Portal. Sign in to Nous Portal first."}, status_code=409)
         await asyncio.to_thread(admin.connect, a, alias)
+        conn_cache.invalidate()
         return ok(started=True)
 
     @r.post("/api/connectors/{app}/rename")
@@ -759,6 +763,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         if not (NAME_ID.match(name) and NAME_ID.match(to)):
             raise ValueError("Account names: letters, numbers, - and _.")
         await run(admin.rename, app_id(app), name, to)
+        conn_cache.invalidate()
         return ok()
 
     @r.post("/api/connectors/{app}/disconnect")
@@ -766,6 +771,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def conn_disconnect(app: str, request: Request):
         alias = va.single_line((await request.json()).get("alias") or "")
         await run(admin.disconnect, app_id(app), alias)
+        conn_cache.invalidate()
         return ok()
 
     @r.get("/api/mcp")
