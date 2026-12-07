@@ -7,7 +7,7 @@ WebSocket protocol (client → server):
   <binary int16 16 kHz mono PCM chunks>
   {"type":"stop"}                            end of speech, process turn
   {"type":"stop_run"}                        halt the running agent turn
-  {"type":"approval_decision", "run_id":..., "approval_id":..., "decision":"allow"|"deny"}
+  {"type":"approval_decision", "run_id":..., "approval_id":<request_id>, "decision":"allow"|"deny"}
 
 Server → client JSON events:
   status, transcript, partial_transcript, agent_status{thinking|tool_use|speaking},
@@ -540,7 +540,8 @@ class VoicePipelineServer:
                                         "tool": info.get("name"), "preview": info.get("preview", "")})
                     continue
                 if kind == "approval":
-                    await ws.send_json({"type": "approval_request", "data": json.loads(value),
+                    conn.pending_approval = json.loads(value)   # its request_id/execution_generation answer it
+                    await ws.send_json({"type": "approval_request", "data": conn.pending_approval,
                                         "run_id": conn.current_run_id})
                     continue
                 if kind == "final":
@@ -1858,14 +1859,12 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     if not run_id:
                         await ws.send_json({"type": "error", "message": "No run for approval."})
                         continue
-                    decision = event.get("decision", "deny")
-                    body = {
-                        "decision": decision,
-                        "approved": decision == "allow",
-                        "approval_id": event.get("approval_id"),
-                    }
+                    body = pages_api.approval_body(event.get("decision", "deny"), event.get("approval_id"),
+                                                   getattr(conn, "pending_approval", None))
                     res = await asyncio.to_thread(pipeline.hermes.post_approval, run_id, body)
-                    await ws.send_json({"type": "status", "message": f"Approval sent ({res['status_code']})."})
+                    ok_ = 200 <= res["status_code"] < 300
+                    await ws.send_json({"type": "status", "message": f"Approval sent ({res['status_code']})."
+                                        + ("" if ok_ else f" Hermes: {res.get('body', '')[:200]}")})
                 else:
                     await ws.send_json({"type": "error", "message": f"Unknown event type: {etype}"})
             elif "bytes" in message and message["bytes"] is not None:

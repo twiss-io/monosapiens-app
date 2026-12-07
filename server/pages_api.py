@@ -82,6 +82,22 @@ def guarded(fn):
     return wrapper
 
 
+def approval_body(decision, request_id=None, request: Optional[dict] = None) -> dict:
+    """The body Hermes's POST /v1/runs/{id}/approval accepts: {"choice": "once"|"deny"} plus, for session-authority
+    runs, exactly the request_id and execution_generation from the approval request being answered.
+    The HUDs send allow/approve/once to approve this one action; anything else is a refusal."""
+    choice = "once" if str(decision or "").strip().lower() in ("allow", "approve", "approved", "once", "yes") else "deny"
+    body = {"choice": choice}
+    req = request if isinstance(request, dict) else {}
+    rid = request_id if isinstance(request_id, str) and request_id.strip() else req.get("request_id")
+    if isinstance(rid, str) and rid.strip():
+        body["request_id"] = rid.strip()
+    gen = req.get("execution_generation", req.get("generation"))
+    if isinstance(gen, int) and not isinstance(gen, bool):
+        body["execution_generation"] = gen
+    return body
+
+
 def hermes_error(body, text: str) -> str:
     """Hermes reports errors as {"error": {"message"}}, {"error": "..."} or {"detail": "..."}; read any of them."""
     if isinstance(body, dict):
