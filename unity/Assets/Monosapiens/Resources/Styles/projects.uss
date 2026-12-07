@@ -92,3 +92,7 @@
 .pj-kbcard:hover { border-color: var(--gold); scale: 1.02 1.02; }
 .pj-kbcard.dragging { border-color: var(--gold); }
 .pj-kbnote { font-size: 11.5px; color: #d9ccc2; margin: 4px 0; white-space: normal; }
+
+/* board columns line up at the top and keep their own scroll */
+.pj-kb { align-items: flex-start; }
+.pj-kbcol { align-self: flex-start; }

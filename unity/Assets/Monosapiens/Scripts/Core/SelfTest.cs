@@ -72,8 +72,12 @@ namespace Monosapiens
             var cols = Router.Current.Root.Query(className: "pj-kbcol").ToList();
             Log(cards.Count > 0 && cols.Count >= 3, $"Board: {cards.Count} cards in {cols.Count} columns");
             if (cards.Count == 0 || cols.Count < 2) yield break;
-            var card = cards[0];
-            var name = card.Q<Label>()?.text;
+            var name = cards[0].Q<Label>()?.text;
+            yield return new WaitForSeconds(2);   // let any background refresh re-render the board first
+            var card = Router.Current.Root.Query(className: "pj-kbcard").ToList().FirstOrDefault(c => c.Q<Label>()?.text == name);
+            cols = Router.Current.Root.Query(className: "pj-kbcol").ToList();
+            Log(card != null && card.panel != null, $"Board: card '{name}' is live on screen before dragging");
+            if (card == null) yield break;
             var fromCol = cols.First(c => c.worldBound.Contains(card.worldBound.center));
             var toCol = cols.First(c => c != fromCol);
             var pj0 = Api.Get("/api/vault/projects"); yield return Await(pj0);
@@ -83,7 +87,10 @@ namespace Monosapiens
             Pointer<PointerDownEvent>(card, EventType.MouseDown, a); yield return null;
             for (int i = 1; i <= 8; i++) { Pointer<PointerMoveEvent>(card, EventType.MouseDrag, Vector2.Lerp(a, b, i / 8f)); yield return null; }
             yield return Shot("board-dragging");
-            Pointer<PointerUpEvent>(card, EventType.MouseUp, b); yield return new WaitForSeconds(2.5f);
+            Pointer<PointerUpEvent>(card, EventType.MouseUp, b); yield return new WaitForSeconds(1.2f);
+            var toast = string.Join(" | ", Layers.Root.Query(className: "toast").ToList().Select(t => t.Q<Label>(className: "toast-text")?.text));
+            Debug.Log($"[SELFTEST] board drop toast: {toast}; from {fromCol.Q<Label>()?.text} to {toCol.Q<Label>()?.text}; a={a} b={b}");
+            yield return new WaitForSeconds(1.3f);
             var pj1 = Api.Get("/api/vault/projects"); yield return Await(pj1);
             var after = Status(pj1.Result);
             Log(after != null && after != before, $"Board: dragging '{name}' saved a new status ({before} → {after})");
