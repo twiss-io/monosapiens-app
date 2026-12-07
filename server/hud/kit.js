@@ -11,6 +11,15 @@
   const icon = n => (typeof ic === "function" ? ic(n) : "");
   MS.icon = icon;
 
+  /* ---------------------------------------------------------- rewards */
+  // A small "+10 XP" (or any text) that floats up from an element and fades: the game's feedback for an action.
+  MS.reward = (from, text = "+10 XP") => {
+    const b = from && from.getBoundingClientRect ? from.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
+    const d = document.createElement("div"); d.className = "gFloat"; d.textContent = text;
+    d.style.left = (b.left + b.width / 2) + "px"; d.style.top = b.top + "px";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1600);
+  };
+
   /* ---------------------------------------------------------- router */
   MS.route = (name, page) => { routes[name] = page; };
   MS.go = path => { const h = "#" + (path || "/"); if (location.hash !== h) location.hash = h; else render(); };
@@ -27,6 +36,8 @@
     pollers.forEach(clearInterval); pollers = [];
     current = null;
     const host = document.getElementById("page");
+    document.body.dataset.realm = name || "home";
+    if (window.setRealm) try { window.setRealm(name || "home"); } catch (e) {}
     document.querySelectorAll("#side .nav").forEach(b => b.classList.toggle("on", (b.dataset.go || "") === "/" + name || (!name && b.dataset.go === "/")));
     if (!name || !page) {
       document.body.classList.remove("paged"); host.innerHTML = "";

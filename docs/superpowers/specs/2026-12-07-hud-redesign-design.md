@@ -72,3 +72,16 @@ Projects, Calendar, Tasks, People, Knowledge, Automations, Agent Guild, Command 
 - **Agent Guild**: Monosapiens's skills shown as agents (usage from Hermes), detail panel, "Assign task" → chat.
 - **Command Centre**: operations board (automations running/paused/failed, approvals, recent activity feed, chats).
 - Achievement Vault / Campaigns list / Party / Inventory variants: same data as before, laid out per game-moments-2.
+
+## Addition 3 (2026-12-08): the game kit (decided with the user: "for those that are able to code out go ahead")
+Art must be universal: every person's projects, people, ventures and pillar data differ, so no art is made for one
+person's content. Two layers:
+- **Code kit** (`server/hud/game.css`, loaded last; `MS.reward` in kit.js): ornate gold-corner panels, banner titles,
+  gem tabs/buttons, glowing XP bars, rarity classes (.r-rare/.r-epic/.r-legendary), "uncharted" empty states, gold
+  sidebar icons, floating reward text. Shared classes are restyled, so every page upgrades at once.
+- **Realms** (three.js background in index.html, `setRealm(page)` called by the router): each page has its own nebula
+  palette and slowly turning crystals. Ambient motion only, no parallax.
+- **Generated art (next, via Codex image generation, user's choice)**: only universal assets: 12 realm backdrops,
+  12 pillar islands, ~30 game icons, 4 rarity badge frames + symbols, ~10 agent archetypes (skills map to one by
+  keyword), ~9 category covers (user content picks one by tag), 3 boss tiers. Plus one per-user avatar made at setup.
+- Rewards (+XP floats) appear only for XP that is really logged; HUD actions don't log XP yet (game-loop decision pending).
