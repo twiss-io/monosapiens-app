@@ -1,49 +1,84 @@
-/* Business page: your ventures (00-core/ecosystem.md), the same list Home's Ecosystem card shows. */
+/* Business page, laid out as docs/design-refs/business-ecosystem.png ("Ecosystem Command Centre").
+   Live: ventures (00-core/ecosystem.md) around the avatar, active projects with task progress, alerts (starred
+   tasks, failing automations), people by circle. Empty until a source is connected: revenue, pipeline. */
 MS.route("business", {
   mount(el) {
-    const esc = MS.esc;
+    const esc = MS.esc, ic = n => MS.icon(n);
     let data = { ventures: [], version: "0" };
-    const pg = MS.page(el, {
-      title: "Business", subtitle: "Your ventures and what's under each", icon: "briefcase", search: true, searchPlaceholder: "Search ventures…",
-      actions: [{ label: "New venture", primary: true, icon: "plus", onClick: () => edit(null) }],
-    });
-    async function load() { const r = await MS.api("GET", "/api/vault/business"); if (r.ok) { data = r.data; draw(); } }
+    el.className = "pgCanvas";
+    el.innerHTML = `<div class="pgTitleRow"><span class="shIc">${ic("briefcase")}</span><div><h1>Business</h1><p>Ecosystem Command Centre</p></div>
+      <div class="ppTop"><button class="mPill gold" data-add>${ic("plus")}Add venture</button></div></div><div class="bzBody"></div>`;
+    const body = el.querySelector(".bzBody");
+
+    async function load() {
+      const [b, pj, tk, au, pp] = await Promise.all([MS.api("GET", "/api/vault/business"), MS.api("GET", "/api/vault/projects"), MS.api("GET", "/api/vault/tasks"),
+                                                    MS.api("GET", "/api/automations"), MS.api("GET", "/api/vault/people")]);
+      if (b.ok) data = b.data;
+      const projects = pj.ok ? pj.data.projects : [], tasks = tk.ok ? tk.data.tasks : [], autos = au.ok ? au.data.automations : [], people = pp.ok ? pp.data.people : [];
+      const V = data.ventures, n = V.length;
+      // spread over the top three-quarters (from lower-left, over the top, to lower-right); the label owns the bottom
+      const pos = i => { const deg = n === 1 ? -90 : -210 + i * 240 / (n - 1), a = deg * Math.PI / 180; return [50 + 40 * Math.cos(a), 44 + 36 * Math.sin(a)]; };
+      const prog = p => p.tasks.length ? Math.round(p.tasks.filter(t => t.done).length / p.tasks.length * 100) : (p.status === "done" ? 100 : 0);
+      const alerts = [...tasks.filter(t => t.star && !t.done).map(t => ["!", t.text, "Starred", "/tasks"]),
+                      ...autos.filter(a => a.last_status && !["ok", "success"].includes(a.last_status)).map(a => ["⚠", `${a.name} failed`, "Review", "/automations"])];
+      const circles = {}; people.forEach(p => (circles[p.circle || "other"] = (circles[p.circle || "other"] || 0) + 1));
+      body.innerHTML = `<div class="loGrid3">
+        <div class="loCol">
+          <div class="mCard"><div class="mHead">${ic("bars")}<h3>Business Performance</h3><span class="mTag">YTD</span></div>
+            <p class="mEmpty">Connect your accounting (Xero, QuickBooks) in <a data-go="/plugins/connectors">Plugins</a> to see revenue, margins and trends here.</p></div>
+          <div class="mCard"><div class="mHead">${ic("target")}<h3>Pipeline &amp; Opportunities</h3></div>
+            <p class="mEmpty">Connect your CRM (HubSpot, Attio) to see leads, proposals and deals won.</p></div>
+          <div class="mCard"><div class="mHead">${ic("layers")}<h3>Active Projects <small>(${projects.filter(p => p.status !== "done").length})</small></h3><span class="va" data-go="/projects">View All →</span></div>
+            <div class="mList">${projects.filter(p => p.status !== "done").slice(0, 5).map(p => `<div class="mRow"><span class="dot on"></span><span class="grow">${esc(p.name)}</span>
+              <div class="mBar" style="width:70px"><i style="width:${prog(p)}%"></i></div><small>${prog(p)}%</small></div>`).join("") || `<p class="mEmpty">No active projects. <a data-go="/projects">Start one</a></p>`}</div></div>
+        </div>
+        <div class="loCenter"><div class="loRing bzRing">
+          ${V.map((v, i) => `<div class="mOrb bzOrb" style="left:${pos(i)[0]}%;top:${pos(i)[1]}%" data-id="${v.id}"><div class="bzMono">${esc(v.name.slice(0, 2).toUpperCase())}</div>
+            <b>${esc(v.name)}</b><small>${esc(v.subtitle || `${v.items.length} under it`)}</small></div>`).join("")}
+          <div class="mRing" style="position:absolute;inset:0"><div class="core"><img src="assets/avatar.jpg" alt=""></div></div>
+          <div class="loLabel" style="top:70%"><b>Business</b><small>Ecosystem Command Centre</small></div>
+          ${n ? "" : `<div class="ptEmpty" style="bottom:4%">No ventures yet. <a class="mLink" data-add2>Add your first</a>, or tell Monosapiens about your business.</div>`}</div>
+          <div class="mCard"><div class="mHead">${ic("layers")}<h3>Ecosystem Synergy</h3></div><div class="bzSyn">
+            ${[["stack", n, "Ventures"], ["users", V.reduce((a, v) => a + v.items.length, 0), "Units & brands"], ["clipboard", projects.length, "Projects"], ["user", people.length, "People"]]
+              .map(([i, v, l]) => `<div>${ic(i)}<b>${v}</b><small>${l}</small></div>`).join("")}</div></div>
+        </div>
+        <div class="loCol">
+          <div class="mCard"><div class="mHead">${ic("target")}<h3>Strategic Objectives</h3></div>
+            <div class="mList">${projects.slice(0, 4).map(p => `<div><div class="mRow" style="background:none;padding:2px 0"><span class="grow">${esc(p.name)}</span><small>${prog(p)}%</small></div><div class="mBar"><i style="width:${prog(p)}%"></i></div></div>`).join("")
+              || `<p class="mEmpty">Your projects show here as objectives with progress.</p>`}</div></div>
+          <div class="mCard"><div class="mHead">${ic("bell")}<h3>Alerts &amp; Attention <small>(${alerts.length})</small></h3></div>
+            <div class="mList">${alerts.slice(0, 4).map(([s, t, b, go]) => `<div class="mRow" data-go="${go}" style="cursor:pointer"><span>${s}</span><span class="grow">${esc(t)}</span><span class="mTag">${b}</span></div>`).join("")
+              || `<p class="mEmpty">Nothing needs you right now.</p>`}</div></div>
+          <div class="mCard"><div class="mHead">${ic("users")}<h3>Team &amp; People</h3><span class="va" data-go="/people">View All →</span></div>
+            <div class="bzTeam"><div><b>${people.length}</b><small>People</small></div><div class="mList" style="flex:1">${Object.entries(circles).map(([c, k]) => `<div class="mRow"><span class="grow">${esc(c)}</span><b>${k}</b></div>`).join("") || `<p class="mEmpty">Add people to see your team.</p>`}</div></div></div>
+        </div></div>`;
+      body.querySelectorAll("[data-go]").forEach(x => (x.onclick = () => MS.go(x.dataset.go)));
+      body.querySelectorAll(".bzOrb").forEach(o => (o.onclick = () => edit(V[+o.dataset.id])));
+      const a2 = body.querySelector("[data-add2]"); if (a2) a2.onclick = () => edit(null);
+    }
     async function save(ventures, msg, ver) {
       const r = await MS.api("PUT", "/api/vault/business", { ventures, version: ver });
       if (r.ok) MS.toast(msg); else if (!r.conflict) MS.toast(r.message, true);
       await load(); return r.ok || r.conflict;
     }
-    function draw() {
-      const list = data.ventures.filter(v => !pg.q || (v.name + " " + v.subtitle + " " + v.items.join(" ")).toLowerCase().includes(pg.q));
-      pg.body.innerHTML = list.length ? `<div class="pgGrid bizGrid">${list.map(v => `<div class="bizCard" data-id="${v.id}">
-          <div class="auTop"><b>${esc(v.name)}</b><button class="btn" data-act="edit">Edit</button></div>
-          ${v.subtitle ? `<p>${esc(v.subtitle)}</p>` : ""}
-          <div class="auMeta">${v.items.map(i => `<span class="pgChip">${esc(i)}</span>`).join("") || `<small class="ckNote">No items yet</small>`}</div></div>`).join("")}</div>`
-        : MS.empty(data.ventures.length ? { title: "Nothing matches" } : { icon: "briefcase", title: "No ventures yet",
-            text: "Add a business or side project, or tell Monosapiens about it.", addLabel: "New venture", askText: "I run a business called " });
-      MS.bindEmpty(pg.body, { onAdd: () => edit(null), askText: "I run a business called " });
-      pg.body.querySelectorAll(".bizCard [data-act=edit]").forEach(b => (b.onclick = () => edit(data.ventures[+b.closest(".bizCard").dataset.id])));
-    }
     function edit(v) {
-      const ver = data.version, base = data.ventures.map(x => ({ ...x }));   // as they were when the drawer opened
+      const ver = data.version, base = data.ventures.map(x => ({ ...x }));
       return MS.drawer({
         title: v ? `Edit ${v.name}` : "New venture",
-        fields: [
-          { id: "name", label: "Name", value: v ? v.name : "", placeholder: "Twiss" },
-          { id: "subtitle", label: "One line about it", value: v ? v.subtitle : "", placeholder: "Product studio" },
-          { id: "items", label: "What's under it", type: "textarea", rows: 6, value: v ? v.items.join("\n") : "", help: "One per line: brands, products, clients, arms." },
-        ],
+        fields: [{ id: "name", label: "Name", value: v ? v.name : "", placeholder: "Twiss" },
+                 { id: "subtitle", label: "One line about it", value: v ? v.subtitle : "", placeholder: "Product studio" },
+                 { id: "items", label: "What's under it", type: "textarea", rows: 6, value: v ? v.items.join("\n") : "", help: "One per line: brands, products, clients, arms." }],
         onSave: async f => {
           if (!f.name.trim()) { MS.toast("Add a name first.", true); return false; }
           const next = { name: f.name, subtitle: f.subtitle, items: f.items.split("\n").map(x => x.trim()).filter(Boolean) };
-          const all = base.map(x => ({ ...x }));
-          if (v) all[v.id] = next; else all.push(next);
+          const all = base.map(x => ({ ...x })); if (v) all[v.id] = next; else all.push(next);
           return save(all, v ? "Saved" : "Venture added", ver);
         },
         onDelete: v ? () => save(base.filter(x => x.id !== v.id), "Removed", ver) : null,
         deleteConfirm: v ? `Remove ${v.name} from your ventures?` : "",
       });
     }
-    pg.onSearch(draw); load(); MS.poll(load, 8000);
+    el.querySelector("[data-add]").onclick = () => edit(null);
+    load(); MS.poll(load, 15000);
   },
 });
