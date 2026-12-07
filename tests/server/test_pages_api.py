@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 import pages_api  # noqa: E402
+from swr import Stale  # noqa: E402
 
 
 @pytest.fixture
@@ -524,3 +525,36 @@ def test_pillar_get_carries_level_and_known(lifevault):
     p = c.get("/api/vault/pillars/03-health").json()
     assert (p["pct"], p["level"], p["xp"], p["into"], p["need"]) == (40, 2, 170, 20, 150)
     assert [x["pct"] for x in c.get("/api/vault/pillars").json()["pillars"] if x["id"] == "03-health"] == [40]
+
+
+def test_pillar_pct_accepts_async_cache_and_reuses_it(lifevault):
+    """Opening Life OS (pillars list) then a single pillar must not recompute the life snapshot
+    twice: production wires pillar_pct to a swr.Stale cache (server.py's _PILLAR_PCT), whose
+    `.get()` is async and only calls the slow fetch once per TTL window. This is the fix for the
+    ~3s single-pillar load: before it, pillar_get and pillars_list each called a synchronous
+    pillar_pct() straight on the event loop, recomputing the full snapshot from scratch every time."""
+    calls = []
+
+    def slow_fetch():
+        calls.append(1)
+        return {"03": {"pct": 40, "level": 2, "xp": 170, "into": 20, "need": 150}}
+
+    cache = Stale(slow_fetch, ttl=60)
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: lifevault, pillar_pct=cache.get))
+    c = TestClient(app)
+
+    listed = c.get("/api/vault/pillars").json()
+    detail = c.get("/api/vault/pillars/03-health").json()
+
+    assert [x["pct"] for x in listed["pillars"] if x["id"] == "03-health"] == [40]
+    assert (detail["pct"], detail["level"]) == (40, 2)
+    assert len(calls) == 1  # one real fetch served both requests
+
+
+def test_hermes_error_message_reads_every_shape():
+    assert pages_api.hermes_error({"error": {"message": "job not found"}}, "raw") == "job not found"
+    assert pages_api.hermes_error({"error": "cannot pause a running job"}, "raw") == "cannot pause a running job"
+    assert pages_api.hermes_error({"detail": "Not allowed"}, "raw") == "Not allowed"
+    assert pages_api.hermes_error("plain text", "plain text") == "plain text"
+    assert pages_api.hermes_error(None, "fallback") == "fallback"

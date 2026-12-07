@@ -208,6 +208,8 @@ body.booting #links{opacity:0}
 #right .ch{margin-bottom:7px}
 #right .ch h2{font-size:18px}
 #noticedCard{flex:1 1 0 !important; overflow:hidden}
+#noticedCard.bellFlash{animation:bellFlash 1.2s ease}
+@keyframes bellFlash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 2px rgba(255,195,107,.7), 0 0 30px rgba(255,170,70,.5)}}
 .cream{background:var(--cream); color:#2b1d14; border-radius:10px; padding:4px 10px}
 .cal{display:flex; align-items:center; gap:12px; padding:2.5px 4px; font-size:13.5px; position:relative}
 .cal .tl{width:10px; height:10px; border-radius:50%; border:2px solid #b5a6a0; flex-shrink:0; background:#fff}
@@ -581,7 +583,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
       <div style="flex:1"><div class="row"><b id="ovLv">Lv. –</b><span id="ovXp">– XP</span></div><div class="xpbar"><i id="ovBar" style="width:0%"></i></div></div></div>
     <div class="streak glass" id="streakPill" role="button" tabindex="0" title="Days in a row with an evening check-in"><span class="flame" id="flame">🔥</span>
       <div><b id="stkN">– Day Streak</b><div class="sdots" id="sdots"></div></div></div>
-    <button class="bell" title="Notifications"><i data-ic="bell"></i><em>1</em></button>
+    <button class="bell" id="bellBtn" title="Notifications: what Monosapiens noticed"><i data-ic="bell"></i><em id="bellCount" style="display:none">0</em></button>
     <button class="me" id="meBtn" title="Replay boot (B)" onclick="bootSequence(true)">MS</button>
   </header>
 
@@ -685,7 +687,6 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
       <button id="sendBtn" title="Send"><i data-ic="send"></i></button>
     </div>
     <div id="mode" class="glass" title="Choose the AI model"><span id="modeLabel">Model…</span><i data-ic="chevd"></i></div>
-    <div id="modeMenu" role="menu"></div>
   </div>
   <div id="dock" class="glass">
     <div class="dk src"><span class="dot" id="srcDot"></span><div><b>Connected Sources</b><small id="srcState">Checking…</small></div></div>
@@ -695,6 +696,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
 </div>
 
 <!-- overlays live OUTSIDE #grid: a transformed ancestor would re-anchor position:fixed -->
+<div id="modeMenu" role="menu"></div>
 <div id="holoStage"></div>
 <div id="sheetLayer" aria-live="polite"></div>
 <div id="plugPage" aria-label="Plugins"><div class="pp">
@@ -949,6 +951,7 @@ function renderLists(L){
   const items=L.noticed.items||[];
   const kinds=items.reduce((m,n)=>(m[n.kind]=(m[n.kind]||0)+1,m),{});
   $("noticedSum").textContent=Object.entries(kinds).map(([k,v])=>`${v} ${k}`).join(" · ");
+  const bc=$("bellCount"); bc.textContent=items.length>9?"9+":items.length; bc.style.display=items.length?"grid":"none";
   const NIC={Missing:"bulb",Opportunity:"bars","Info needed":"users"};
   $("noticed").innerHTML=items.length?items.map(n=>`<div class="noticed" role="button" data-p="${esc(n.pillar||"")}">${ic(NIC[n.kind]||"bulb")}<div><b>${esc(n.kind)}:</b> ${esc(n.text)}</div>${ic("chev")}</div>`).join("")
     :`<div class="empty">Nothing flagged. The nightly review fills this in.</div>`;
@@ -1248,6 +1251,12 @@ function closeSheet(instant){
 $("sheetLayer").addEventListener("click",e=>{ if(e.target.id==="sheetLayer")closeSheet(); });
 $("xpPill").onclick=()=>openSheet({view:"pillar",id:[...(LIFE?.pillars||[])].sort((a,b)=>b.into/b.need-a.into/a.need)[0]?.id||"01"});
 $("streakPill").onclick=()=>openSheet({view:"streak"});
+$("bellBtn").onclick=()=>{
+  // "What Monosapiens noticed" is the HUD's notification feed: jump to it (and back to Home first if needed).
+  const go=()=>{ const el=$("noticedCard"); if(!el)return; el.scrollIntoView({behavior:"smooth",block:"nearest"});
+    el.classList.remove("bellFlash"); void el.offsetWidth; el.classList.add("bellFlash"); };
+  if(location.hash&&location.hash!=="#/"&&location.hash!=="#"){ MS.go("/"); setTimeout(go,350); } else go();
+};
 window.openSheet=openSheet; window.closeSheet=closeSheet;
 
 /* ============================== fit-to-window + clock ================ */

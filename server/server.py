@@ -895,7 +895,7 @@ class HermesChats:
             raise KeyError(path)
         if r.status_code in (400, 409, 422):
             try:
-                msg = (r.json().get("error") or {}).get("message") or r.text
+                msg = pages_api.hermes_error(r.json(), r.text)
             except ValueError:
                 msg = r.text
             raise ValueError(f"Hermes said: {str(msg)[:200]}")
@@ -1031,6 +1031,15 @@ def _pillar_pct() -> dict:
         return {}
 
 
+# life.snapshot() recomputes every pillar's % known/level/XP from the whole vault (XP ledger,
+# every pillar's README/onboarding/notes, the whole journal folder) each time it runs. Life OS's
+# overview and opening a single pillar each ask for this, back to back, so without a cache the
+# single-pillar page paid for two full recomputations (measured ~3s on a real vault; see the HUD
+# quality-pass notes). Stale.get() keeps the event loop free (it runs the fetch in a thread) and
+# serves the same cached answer to both requests, refreshing in the background after the TTL.
+_PILLAR_PCT = Stale(_pillar_pct, ttl=5.0)
+
+
 class HermesAdmin:
     """Plugins page extras (connectors, MCP servers, skill hub) through install/hermes-admin.sh."""
 
@@ -1091,14 +1100,15 @@ class MainChatTitle:
 PAGES = pages_api.make_router(
     lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
     hidden_sessions=lambda: set(HERMES._load_state().values()),
-    read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(), pillar_pct=_pillar_pct, admin=HermesAdmin())
+    read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(),
+    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin())
 app.include_router(PAGES)
 
 
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys

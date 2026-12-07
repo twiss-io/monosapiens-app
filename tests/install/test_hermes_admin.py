@@ -12,9 +12,9 @@ TOOLSETS = [{"name": "web", "label": "Web Search & Scraping", "description": "we
              "available": True, "configured": True, "tools": ["web_search"]},
             {"name": "video", "label": "Video Analysis", "description": "", "enabled": False,
              "available": True, "configured": False, "tools": []}]
-CRON = [{"id": "ms0calsync01", "name": "ms-calendar-sync", "enabled": True, "state": "scheduled",
+CRON = [{"id": "ca1e5c000001", "name": "ms-calendar-sync", "enabled": True, "state": "scheduled",
          "schedule_display": "*/15 * * * *", "next_run_at": "2026-12-07T16:15:00+08:00"},
-        {"id": "ms0brief0001", "name": "ms-morning-brief", "enabled": False, "state": "paused",
+        {"id": "b71ef0000001", "name": "ms-morning-brief", "enabled": False, "state": "paused",
          "schedule_display": "30 7 * * *", "next_run_at": None}]
 PLUGINS = [{"name": "chronos", "status": "not enabled", "version": "1.0.0", "description": "Chronos", "source": "bundled"},
            {"name": "monosapiens", "status": "enabled", "version": "0.1", "description": "HUD plugin", "source": "user"}]
@@ -37,7 +37,7 @@ def test_schedule_words():
 
 
 def test_valid_toggle():
-    assert ha.valid_toggle("skill", "ms-calendar") and ha.valid_toggle("schedule", "ms0brief0001")
+    assert ha.valid_toggle("skill", "ms-calendar") and ha.valid_toggle("schedule", "b71ef0000001")
     assert not ha.valid_toggle("shell", "x") and not ha.valid_toggle("skill", "a;rm -rf")
 
 

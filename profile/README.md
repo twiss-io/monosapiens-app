@@ -19,7 +19,7 @@ the server copy run: `cp server/life.py profile/plugins/monosapiens/life.py`.
 ```
 hermes profile install ./profile --name monosapiens -y
 hermes -p monosapiens plugins enable monosapiens               # user plugins install disabled
-hermes -p monosapiens cron resume ms0calsync01 && hermes -p monosapiens cron resume ms0noticed01   # cron installs paused
+hermes -p monosapiens cron resume ca1e5c000001 && hermes -p monosapiens cron resume 0b5e7ed00001   # cron installs paused
 python3 ~/.hermes/profiles/monosapiens/scripts/ms_init_vault.py   # creates ~/monosapiens if missing
 ```
 Then set `monosapiens.vault` in `server/config/server.yaml` and restart the voice server.
