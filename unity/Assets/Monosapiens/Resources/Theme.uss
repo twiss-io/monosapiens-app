@@ -98,7 +98,7 @@ Label { white-space: normal; padding: 0; margin: 0; }
 .head-sub { font-size: 12px; color: var(--dim); margin-left: 6px; }
 
 /* buttons */
-Button { margin: 0; }
+Button { margin: 0; background-color: rgba(0, 0, 0, 0); border-color: rgba(255, 214, 150, 0.32); color: var(--txt); }
 .btn, .pill, .model-pill, .round, .nav, .link, .menu-item, .onb-node, .onb-area, .onb-goal { background-color: rgba(0, 0, 0, 0); }
 .btn, .pill, .model-pill, .round { flex-direction: row; align-items: center; justify-content: center; border-width: 1px; border-color: rgba(255, 214, 150, 0.32); border-radius: 18px; padding: 6px 14px; color: var(--txt); transition-property: scale, border-color; transition-duration: 0.15s; }
 .btn:hover, .pill:hover, .model-pill:hover, .round:hover { border-color: var(--gold); scale: 1.03 1.03; }
