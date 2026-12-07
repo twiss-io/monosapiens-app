@@ -4,7 +4,7 @@ MS.route("projects", {
   mount(el, params) {
     const esc = MS.esc, ic = n => MS.icon(n);
     const STAGE = { todo: "Planning", doing: "In progress", done: "Done" }, COLS = [["todo", "To do"], ["doing", "Doing"], ["done", "Done"]];
-    let data = { projects: [], version: "0" }, sel = null, view = params[0] === "board" ? "board" : "overview", filter = "all", q = "";
+    let data = { projects: [], version: "0" }, sel = /^\d+$/.test(params[0] || "") ? +params[0] : null, view = params[0] === "board" ? "board" : "overview", filter = "all", q = "";
     el.className = "pgCanvas";
     el.innerHTML = `<div class="pgTitleRow"><span class="shIc">${ic("folder")}</span><div><h1>Projects</h1><p>Plan · Execute · Deliver · Scale</p></div>
       <div class="ppTop"><div class="tkTabs">${[["overview", "Overview"], ["board", "Board"]].map(([k, l]) => `<button class="mPill" data-v="${k}">${l}</button>`).join("")}</div>

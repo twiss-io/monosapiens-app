@@ -362,3 +362,17 @@
 .ivTiles{display:grid; grid-template-columns:repeat(3,1fr); gap:12px} .ivTile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer}
 .ivTile:hover{border-color:var(--gold1)} .ivTile svg{font-size:34px; color:var(--gold1)} .ivTile b{font:600 15px 'Inter'} .ivTile small{color:#d8cabf; font-size:13px}
 .ivTiles{align-content:center} .ivTile{height:180px} .ivHero, .ivRecent{align-self:center; height:390px}
+
+/* ---------- Business: one venture and what's connected to it ---------- */
+.bzDet{flex:1; display:grid; grid-template-columns:340px 1fr 1fr; gap:14px; min-height:0}
+.bzDHero{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; overflow:auto; scrollbar-width:thin;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,170,70,.22),transparent 60%), var(--cardBg)}
+.bzDHero [data-back]{align-self:flex-start}
+.bzDMono{width:96px; height:96px; border-radius:50%; display:grid; place-items:center; font:700 38px 'Outfit'; color:#2a1a10;
+  background:linear-gradient(135deg,#ffd99a,#e9a24e); box-shadow:0 0 40px rgba(255,170,70,.5)}
+.bzDHero h2{font:600 26px 'Outfit'} .bzDHero p{font-size:13px; color:#d8cabf}
+.bzDStats{width:100%; padding:8px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
+.bzDUnits{width:100%; text-align:left} .bzDUnits small{color:#d8cabf; font-size:12px} .bzDUnits > div{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.bzDActs{display:flex; flex-direction:column; gap:8px; width:100%; margin-top:auto} .bzDActs .onbBtn{justify-content:center}
+.bzDCard{flex:1; min-height:0; display:flex; flex-direction:column} .bzDList{flex:1; overflow:auto; scrollbar-width:thin}
+.bzDList .mRow{cursor:pointer} .bzDList .mRow:hover{border-color:var(--gold1)} .bzDList .mRow > svg{color:var(--gold1); flex:none}

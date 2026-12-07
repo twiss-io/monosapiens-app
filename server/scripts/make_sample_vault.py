@@ -61,7 +61,8 @@ for folder, (ans, card, notes, ago) in SHAPE.items():
     rd = rd.replace("updated: \n", f"updated: {(today - dt.timedelta(days=ago)).isoformat()}\n", 1)
     (f / "README.md").write_text(rd)
     for i in range(notes):
-        title = NOTE_TITLES.get(folder, ["Note"])[i % len(NOTE_TITLES.get(folder, ["Note"]))] + ("" if i < len(NOTE_TITLES.get(folder, [])) else f" ({i + 1})")
+        names = NOTE_TITLES.get(folder, [])
+        title = names[i] if i < len(names) else f"Weekly log {today - dt.timedelta(weeks=i - len(names) + 1)}"
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
         (f / f"{slug}.md").write_text(f"---\ntitle: {title}\nupdated: {today - dt.timedelta(days=rnd.randint(0, 6))}\n---\n# {title}\n\nSample note for the demo vault.\n")
 

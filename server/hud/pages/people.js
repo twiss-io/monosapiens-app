@@ -1,7 +1,7 @@
 /* People page: "Your Party" (docs/design-refs/game-moments.png) with Relationship Insights, and the contact
    list (all-pages-grid.png People tile). Cards live in 05-people/people/, the same ones Monosapiens keeps. */
 MS.route("people", {
-  mount(el) {
+  mount(el, params) {
     const esc = MS.esc, ic = n => MS.icon(n);
     let people = [], view = "party", circle = "all", q = "";
     el.className = "pgCanvas";
@@ -79,5 +79,6 @@ MS.route("people", {
     $q("[data-add]").onclick = () => edit(null);
     $q(".ckSearch").oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
     load(); MS.poll(load, 8000);
+    if (params && params[0]) open(params[0]);
   },
 });
