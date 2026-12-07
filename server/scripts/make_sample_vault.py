@@ -31,6 +31,20 @@ SHAPE = {
     "07-career": (5, 3, 9, 3), "08-brand": (2, 1, 3, 21), "09-work": (5, 3, 10, 0),
     "10-finance": (5, 3, 7, 0), "11-lifestyle": (3, 2, 4, 12), "12-legacy": (1, 1, 1, 48),
 }
+NOTE_TITLES = {
+    "01-faith": ["Values I won't trade", "Sunday reflection", "Gratitude list"],
+    "02-identity": ["Who I want to be at 40", "Strengths and blind spots", "Personal manifesto", "Feedback from mentors"],
+    "03-health": ["Sleep experiment", "Training plan Q1", "Blood work Nov 2026", "Nutrition baseline", "Recovery protocol"],
+    "04-time": ["Ideal week", "Deep work rules", "Meeting audit", "Energy map"],
+    "05-people": ["Relationship map", "Who to reconnect with", "Mentor list"],
+    "06-learning": ["Reading list 2027", "AI & fintech notes", "Course: negotiation", "Lessons from Stayr"],
+    "07-career": ["CTO playbook", "Board deck lessons", "Career milestones"],
+    "08-brand": ["Content pillars", "LinkedIn post ideas"],
+    "09-work": ["SuperCane retainer terms", "ESPE roadmap notes", "AP townhall outline", "Biohackk rebrand options"],
+    "10-finance": ["Monthly budget", "Investment thesis", "Expense log Dec"],
+    "11-lifestyle": ["Japan trip ideas", "Home setup"],
+    "12-legacy": ["What I want to leave behind"],
+}
 for folder, (ans, card, notes, ago) in SHAPE.items():
     f = dest / folder
     ob = (f / "onboarding.md").read_text()
@@ -47,22 +61,74 @@ for folder, (ans, card, notes, ago) in SHAPE.items():
     rd = rd.replace("updated: \n", f"updated: {(today - dt.timedelta(days=ago)).isoformat()}\n", 1)
     (f / "README.md").write_text(rd)
     for i in range(notes):
-        (f / f"note-{i + 1}.md").write_text(f"---\ntype: note\nupdated: {today}\n---\nSample note {i + 1}.\n")
+        title = NOTE_TITLES.get(folder, ["Note"])[i % len(NOTE_TITLES.get(folder, ["Note"]))] + ("" if i < len(NOTE_TITLES.get(folder, [])) else f" ({i + 1})")
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+        (f / f"{slug}.md").write_text(f"---\ntitle: {title}\nupdated: {today - dt.timedelta(days=rnd.randint(0, 6))}\n---\n# {title}\n\nSample note for the demo vault.\n")
 
 (dest / "00-core/profile.md").write_text(
     "---\ntype: profile\nalias: Jeremy\ninitials: JT\ntimezone: Asia/Singapore\nsetup: done\nonboarding: in-progress\n"
-    f"updated: {today}\n---\n# Profile\n")
+    f"updated: {today}\nonboarded: {today - dt.timedelta(days=60)}\nfocus: Health, Learning, Productivity, Relationships\n"
+    "achievements: first-steps, consistent\n---\n# Profile\n\nGroup CEO, Axcel Partners. Builds platforms, scales teams.\n")
+(dest / "00-core/north-star.md").write_text("---\ntype: north-star\n" f"updated: {today}\n" "---\n# North star\n\n"
+    "Unify health, technology, brand and financial innovation across the ecosystem, and build things that outlast me.\n")
+(dest / "00-core/current-season.md").write_text("---\ntype: season\n" f"updated: {today}\n" "---\n# Current season\n\n"
+    "Focus pillars: Work, Health, People\n\n## Goals (next 30 / 90 days)\n- [ ] Close the SuperCane retainer\n- [x] Ship ESPE AI feature list v2\n"
+    "- [ ] Train 4x a week\n- [ ] Reconnect with 5 key people\n")
+(dest / "00-core/projects.md").write_text("""# Projects
+
+## SuperCane Vending Platform | doing
+- P2 progress +6%. Membership module in UAT.
+- Phases: P1 BAU, P2 Growth, P3 Operations
+
+## Esperanza STO Platform | doing
+- Gold-backed STO, MAS sandbox in progress
+
+## Biohackk Chief Wellness | doing
+- 2027 rebrand options under review
+
+## Torchie CRM v2 | todo
+- Omnichannel CRM for SG/MY
+
+## Jem OS | done
+- AI operating system v1 shipped
+""")
+PEOPLE = [("Xavier Wong", "work", 1, "Co-founder, TWISS. Prefers short decks."), ("Rachel Teo", "work", 6, "CEO, Biohackk. Nutrition expert."),
+          ("Clarissa Lim", "work", 12, "Brand strategist for TWISS."), ("Tony Chen", "investors", 20, "Investor, Esperanza."),
+          ("Mei Mei", "family", 2, "Sister. Christmas plans."), ("Sheeba Rao", "friends", 40, "Master nutritionist; gym buddy."),
+          ("Jeremy Teo", "work", 3, "Group CEO, Axcel Partners."), ("Vy Nguyen", "work", 9, "Finance lead, SuperCane.")]
+pdir = dest / "05-people" / "people"
+for name, circle, ago, note in PEOPLE:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    (pdir / f"{slug}.md").write_text(f"---\ntype: person\nname: {name}\ncircle: {circle}\nlast_met: {today - dt.timedelta(days=ago)}\n"
+                                      f"updated: {today}\n---\n# {name}\n\n## Notes from meetings\n- {note}\n")
+for i, (t, b) in enumerate([("Idea: AP podcast", "Monthly conversations with founders in the ecosystem."),
+                            ("Book: The Infinite Game", "Recommended by Xavier."), ("Gift idea for Mei Mei", "Pottery class voucher.")]):
+    slug = re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
+    (dest / "inbox" / f"{slug}.md").write_text(f"---\ntitle: {t}\nupdated: {today - dt.timedelta(days=i)}\n---\n{b}\n")
+for back, line in enumerate(["Good day. Closed the ESPE scope with Tony.", "Lunch with Xavier went well. Aligned on the AP tech framework.",
+                             "Tired but productive. Gym in the morning.", "Family dinner, phone off.", "Deep work block on the SuperCane proposal.",
+                             "Rough sleep. Kept it light.", "Weekly review: 5/7 habits, 3 goals moving.", "Board prep for Esperanza.",
+                             "Walk with Sheeba, talked nutrition.", "Shipped ESPE feature list v2.", "Reading: The Infinite Game, ch. 3.",
+                             "Calls all day. Need more focus time.", "Biohackk rebrand workshop.", "Quiet Sunday. Planned the week."]):
+    d = today - dt.timedelta(days=back)
+    (dest / "journal" / f"{d}.md").write_text(f"---\ntype: journal\ndate: {d}\nupdated: {d}\n---\nCheck-in: feeling good.\n\n{line}\n")
 (dest / "00-core/tasks.md").write_text("""---
 type: tasks
 updated: {d}
 ---
 # Tasks
 
-- [x] Send meeting notes to Xavier #SuperCane
-- [x] Update ESPE AI feature list (v2) #Esperanza
-- [ ] Draft SuperCane proposal (final) #SuperCane
-- [ ] Review Biohackk 2027 strategy #Biohackk ⭐
-- [ ] Prepare AP townhall talking points #AP
+- [x] Send meeting notes to Xavier #SuperCane +SuperCane-Vending-Platform
+- [x] Update ESPE AI feature list (v2) #Esperanza +Esperanza-STO-Platform
+- [ ] Draft SuperCane proposal (final) #Today +SuperCane-Vending-Platform ⭐
+- [ ] Review Biohackk 2027 strategy #Biohackk +Biohackk-Chief-Wellness ⭐
+- [ ] Prepare AP townhall talking points #AP #Today
+- [ ] Membership & ad network rollout +SuperCane-Vending-Platform
+- [ ] Xero integration scope +SuperCane-Vending-Platform
+- [ ] MAS sandbox submission +Esperanza-STO-Platform
+- [ ] Book flights for Japan trip #Personal
+- [ ] Renew passport #Admin
+- [x] Gym: legs day #Health
 """.format(d=today))
 (dest / "00-core/ecosystem.md").write_text("""---
 type: ecosystem
