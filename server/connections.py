@@ -116,6 +116,18 @@ def key_rows(env_text: str, names: list) -> list:
     return [{"name": n, "set": bool(env_get(env_text, n))} for n in names]
 
 
+def write_allowed(origin, host: str) -> bool:
+    """A browser write must come from the HUD's own page: same host and port. Requests without an
+    Origin (command line, the push-to-talk client) still need the HUD access code."""
+    if origin is None:
+        return True
+    from urllib.parse import urlparse
+    try:
+        return bool(host) and urlparse(origin).netloc.lower() == host.lower()
+    except ValueError:
+        return False
+
+
 def speech_ready(vid: str, has_key: bool) -> bool:
     """Spoken replies need an ElevenLabs key and a chosen voice (not the YOUR_… placeholder)."""
     return bool(has_key) and bool(vid) and not vid.startswith("YOUR_")

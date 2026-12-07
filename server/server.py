@@ -742,6 +742,11 @@ def _request_authed(request: Request) -> bool:
 async def api_auth_middleware(request: Request, call_next):
     if request.url.path.startswith("/api/") and not _request_authed(request):
         return Response(status_code=401, content="jarvis auth required")
+    # The login cookie also rides along on requests from other apps on this machine (other
+    # localhost ports count as the same site), so writes must come from the HUD's own page.
+    if (request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS")
+            and not connections.write_allowed(request.headers.get("origin"), request.headers.get("host", ""))):
+        return Response(status_code=403, content="writes must come from the HUD")
     resp = await call_next(request)
     # The HUD page itself is never kept stale: an open tab picks up updates on a normal reload.
     path = request.url.path

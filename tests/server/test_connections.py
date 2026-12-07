@@ -95,3 +95,12 @@ def test_main_title_with_backslash_and_quotes_stays_valid_yaml():
     out = cn.set_main_title("chat:\n  mirror_to_telegram: false\n", 'My "life" \\')
     assert yaml.safe_load(out)["chat"]["main_title"] == 'My "life" \\'
     assert cn.main_title(out) == 'My "life" \\'
+
+
+def test_write_allowed_only_from_the_hud_itself():
+    assert cn.write_allowed(None, "localhost:8765") is True                 # curl / PTT: token still required
+    assert cn.write_allowed("https://localhost:8765", "localhost:8765") is True
+    assert cn.write_allowed("http://192.168.1.5:8765", "192.168.1.5:8765") is True
+    assert cn.write_allowed("http://localhost:3000", "localhost:8765") is False  # another local app
+    assert cn.write_allowed("https://evil.example", "localhost:8765") is False
+    assert cn.write_allowed("null", "localhost:8765") is False               # sandboxed / file pages
