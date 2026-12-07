@@ -219,7 +219,7 @@ namespace Monosapiens
                 orb.style.left = Length.Percent(RING_POS[i].x);
                 orb.style.top = Length.Percent(RING_POS[i].y);
                 orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
-                orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder, false); });
+                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder, false); });
                 float ph = i * .6f;
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
                 ring.Add(orb);
@@ -370,7 +370,7 @@ namespace Monosapiens
                 {
                     string nid = (string)n["id"];
                     var row = Ui.Row("mrow click", Ui.Ic("book", 16), Ui.L((string)n["title"], "grow"));
-                    row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + nid); });
+                    row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + nid); });
                     notesCol.Add(row);
                 }
                 Ui.Put(leftCard, notesCol);

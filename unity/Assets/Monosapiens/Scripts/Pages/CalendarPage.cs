@@ -202,7 +202,7 @@ namespace Monosapiens
                 {
                     var evv = ev;
                     var chip = Ui.L((string)ev["title"], "tag gold ca-ev-all click");
-                    chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
+                    chip.AddToClassList("clickable"); chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
                     cell.Add(chip);
                 }
                 allRow.Add(cell);
@@ -218,7 +218,7 @@ namespace Monosapiens
                 var col = Ui.E("ca-col click" + (d.Date == DateTime.Today ? " today" : ""));
                 col.style.height = (H1 - H0 + 1) * ROW;
                 var dd = d;
-                col.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null, Ymd(dd)); });
+                col.AddToClassList("clickable"); col.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null, Ymd(dd)); });
                 foreach (var ev in events.Where(ev => (bool?)ev["all_day"] != true && Ymd(EvStart(ev)) == Ymd(dd)
                          && (!focusOnly || (EvEnd(ev) - EvStart(ev)).TotalMinutes >= 60)))
                 {
@@ -228,7 +228,7 @@ namespace Monosapiens
                     var evv = ev;
                     var evEl = Ui.Col("ca-ev click", Ui.L((string)ev["title"], "b"), Ui.L($"{a:HH:mm} – {b:HH:mm}", "s"));
                     evEl.style.top = top; evEl.style.height = h2;
-                    evEl.RegisterCallback<ClickEvent>(e2 => { e2.StopPropagation(); Sfx.Play("tick"); Edit(evv, null); });
+                    evEl.AddToClassList("clickable"); evEl.RegisterCallback<ClickEvent>(e2 => { e2.StopPropagation(); Sfx.Play("tick"); Edit(evv, null); });
                     col.Add(evEl);
                 }
                 if (d.Date == DateTime.Today)
@@ -265,11 +265,11 @@ namespace Monosapiens
                     {
                         var evv = ev;
                         var chip = Ui.L((string)ev["title"], "tag ca-month-ev click");
-                        chip.RegisterCallback<ClickEvent>(e2 => { e2.StopPropagation(); Sfx.Play("tick"); Edit(evv, null); });
+                        chip.AddToClassList("clickable"); chip.RegisterCallback<ClickEvent>(e2 => { e2.StopPropagation(); Sfx.Play("tick"); Edit(evv, null); });
                         cell.Add(chip);
                     }
                     var dd = d;
-                    cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null, Ymd(dd)); });
+                    cell.AddToClassList("clickable"); cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null, Ymd(dd)); });
                     rowEl.Add(cell);
                 }
                 month.Add(rowEl);
@@ -293,7 +293,7 @@ namespace Monosapiens
                 var cls = "ca-mini-cell click" + (d.Month != m.Month ? " dim" : "") + (d.Date == DateTime.Today ? " today" : "") + (busy.Contains(Ymd(d)) ? " busy" : "");
                 var cell = Ui.L(d.Day.ToString(), cls);
                 var dd = d;
-                cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); anchor = dd; view = "day"; SwitchModeSilently("classic"); _ = Load(); });
+                cell.AddToClassList("clickable"); cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); anchor = dd; view = "day"; SwitchModeSilently("classic"); _ = Load(); });
                 mini.Add(cell);
             }
             Ui.Put(miniCard, mini);
@@ -334,7 +334,7 @@ namespace Monosapiens
                 {
                     var evv = ev;
                     var r = Ui.Row("mrow click", Ui.L((bool?)ev["all_day"] == true ? "All day" : EvStart(ev).ToString("HH:mm"), "time"), Ui.L((string)ev["title"], "grow"));
-                    r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
+                    r.AddToClassList("clickable"); r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
                     Ui.Put(agendaCard, r);
                 }
             else Ui.Put(agendaCard, Ui.Note(connected ? "Nothing scheduled today." : "Connect Google to see today's agenda."));
@@ -364,7 +364,7 @@ namespace Monosapiens
             {
                 var dayName = busiest.Value.Key;
                 var row = Ui.Row("mrow click", Ui.Ic("calendar", 16, "gold"), Ui.L($"Busiest day: {dayName} ({busiest.Value.Value})", "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); anchor = NextDateForDayName(dayName); view = "day"; SwitchModeSilently("classic"); _ = Load(); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); anchor = NextDateForDayName(dayName); view = "day"; SwitchModeSilently("classic"); _ = Load(); });
                 Ui.Put(insCard, row);
             }
             else Ui.Put(insCard, Ui.Note("Insights appear once events are synced."));
@@ -410,7 +410,7 @@ namespace Monosapiens
                 float x = 50 + 42 * Mathf.Cos(ang), y = 50 + 42 * Mathf.Sin(ang);
                 var mod = Ui.Col("ca-ringmod click", Ui.Ic(icon, 20, "gold"), Ui.L(label, "s center"));
                 mod.style.left = Length.Percent(x); mod.style.top = Length.Percent(y);
-                mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); act(); });
+                mod.AddToClassList("clickable"); mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); act(); });
                 stage.Add(mod);
             }
             return stage;
@@ -437,7 +437,7 @@ namespace Monosapiens
                 var row = Ui.Row("mrow click",
                     Ui.Col("meta", Ui.L(EvStart(ev).ToString("ddd d MMM"), "s"), Ui.L((bool?)ev["all_day"] == true ? "All day" : EvStart(ev).ToString("HH:mm"), "s")),
                     Ui.L((string)ev["title"], "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(evv, null); });
                 Ui.Put(upCard, row);
             }
             col.Add(upCard);
@@ -449,7 +449,7 @@ namespace Monosapiens
             {
                 var aa = a;
                 var row = Ui.Row("mrow click", Ui.Ic("bell", 16, "bad"), Ui.Col("grow", Ui.L($"Clash: {(string)a["title"]} ↔ {(string)b["title"]}", "b"), Ui.L($"{EvStart(a):ddd d MMM · HH:mm}", "s")));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(aa, null); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(aa, null); });
                 Ui.Put(confCard, row);
             }
             col.Add(confCard);

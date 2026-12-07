@@ -135,7 +135,7 @@ namespace Monosapiens
             {
                 var card = Ui.Card("iv-card", Ui.Row("", Ui.Ic(it.icon, 20, "gold"), Ui.L(it.title, "h3")),
                     !string.IsNullOrEmpty(it.sub) ? Ui.L(it.sub, "s iv-sub") : null, Ui.Tag(it.tag, "gold"));
-                card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); it.open(); });
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); it.open(); });
                 inner.Add(card);
             }
             grid.Add(inner);
@@ -156,7 +156,7 @@ namespace Monosapiens
             {
                 var id = (string)n["id"];
                 var row = Ui.Row("mrow click", Ui.Ic("book", 14, "gold"), Ui.L((string)n["title"], "grow"), Ui.L(Ui.When((string)n["updated"]), "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + id); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + id); });
                 Ui.Put(findings, row);
             }
             if (recentNotes.Count == 0) Ui.Put(findings, Ui.Note("No notes yet."));

@@ -129,7 +129,7 @@ namespace Monosapiens
                         Ui.Row("", Ui.L(title, "h3"), tag != null ? Ui.Tag(tag, tagCls) : null),
                         Ui.Bar(pct)),
                     Ui.Col("qb-reward", !string.IsNullOrEmpty(rewardTop) ? Ui.L(rewardTop, "xp-gain") : null, Ui.L(rewardBottom, "s"))));
-            card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
+            card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
             return card;
         }
 
@@ -139,7 +139,7 @@ namespace Monosapiens
             var row = Ui.Row("mrow qb-task", Ui.E("check" + (done ? " on" : "")),
                 Ui.Col("grow", Ui.L((string)t["text"], "b"), (string)t["project"] is string pr && pr != "" ? Ui.Tag(pr) : null),
                 Ui.L($"+{TASK_XP} XP", "xp-gain"), (bool?)t["star"] == true ? Ui.Ic("star", 14, "gold") : null);
-            row.RegisterCallback<ClickEvent>(ev => CompleteTask(t));
+            row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => CompleteTask(t));
             return row;
         }
 
@@ -189,7 +189,7 @@ namespace Monosapiens
                 string name = demoMain ? (string)c["title"] : (string)c["name"];
                 int cpct = demoMain ? (int?)c["pct"] ?? 0 : PctOf(c);
                 var row = Ui.Row("mrow click", Ui.L(name, "grow"), Ui.L($"{cpct}%", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
                 Ui.Put(camps, row);
             }
             if ((campList?.Count ?? 0) == 0) Ui.Put(camps, Ui.Note("No campaigns yet."));

@@ -162,10 +162,10 @@ namespace Monosapiens
                     Ui.Col("grow", Ui.L(name, "b"), Ui.L(!string.IsNullOrEmpty((string)p["last_met"]) ? "Met " + Ui.When((string)p["last_met"]) : "Not met yet", "s")));
                 if (!string.IsNullOrEmpty((string)p["circle"])) row.Add(Ui.Tag((string)p["circle"]));
                 var askBtn = Ui.Btn("", null, "btn icon", "chat");
-                askBtn.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+                askBtn.AddToClassList("clickable"); askBtn.RegisterCallback<ClickEvent>(e => e.StopPropagation());
                 askBtn.clicked += () => { Sfx.Play("tick"); App.Ask($"What do I know about {name}?"); };
                 row.Add(askBtn);
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
                 scroll.Add(row);
             }
             Ui.Put(listCard, scroll);
@@ -195,7 +195,7 @@ namespace Monosapiens
             void Tile(string icon, int n, string label, string key)
             {
                 var tile = Ui.Card("pp-utile click" + (universeFilter == key ? " on" : ""), Ui.Row("", Ui.Ic(icon, 18, "gold"), Ui.Col("", Ui.L(n.ToString(), "b"), Ui.L(label, "s"))));
-                tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); universeFilter = key; universeTab = "network"; Draw(); });
+                tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); universeFilter = key; universeTab = "network"; Draw(); });
                 statsRow.Add(tile);
             }
             Tile("briefcase", collab, "Collaborators", "collaborators");
@@ -204,7 +204,7 @@ namespace Monosapiens
             Tile("heart", family, "Family & Close", "family");
             int health = people.Count > 0 ? Mathf.RoundToInt((float)people.Average(p => RelPct(p))) : 0;
             var healthCard = Ui.Card("pp-uhealth click", Ui.L("Relationship Health", "s"), Ui.L($"{health}%", "h2"));
-            healthCard.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); universeTab = "insights"; Draw(); });
+            healthCard.AddToClassList("clickable"); healthCard.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); universeTab = "insights"; Draw(); });
             statsRow.Add(healthCard);
             body.Add(statsRow);
 
@@ -261,7 +261,7 @@ namespace Monosapiens
                 Ui.Row("", Ui.Avatar(40, Ui.Initials(name)), Ui.Col("grow", Ui.L(name, "b"), Ui.L((string)p["circle"] ?? "", "s")), ring),
                 Ui.L(!string.IsNullOrEmpty((string)p["last_met"]) ? "Met " + Ui.When((string)p["last_met"]) : "Not met yet", "s"),
                 Ui.L(fu > 0 ? $"{fu} follow-up{(fu > 1 ? "s" : "")}" : "No follow-up", "s" + (fu > 0 ? " gold" : "")));
-            card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(id); });
+            card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(id); });
             return card;
         }
 
@@ -278,13 +278,13 @@ namespace Monosapiens
                 var p = ring[i]; var pos = positions[i]; var pid = (string)p["id"];
                 var mate = Ui.Col("pp-mate click", Ui.Avatar(54, Ui.Initials((string)p["name"])), Ui.L((string)p["name"], "b"), Ui.L((string)p["circle"] ?? "", "s"));
                 mate.style.left = Length.Percent(pos.x); mate.style.top = Length.Percent(pos.y);
-                mate.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
+                mate.AddToClassList("clickable"); mate.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
                 ringArea.Add(mate);
             }
             if (more > 0)
             {
                 var moreEl = Ui.Col("pp-more click", Ui.L("+" + more, "h3"), Ui.L("More", "s"));
-                moreEl.RegisterCallback<ClickEvent>(ev =>
+                moreEl.AddToClassList("clickable"); moreEl.RegisterCallback<ClickEvent>(ev =>
                 {
                     Sfx.Play("tick");
                     if (uiMode == "universe") { universeTab = "network"; universeFilter = "all"; } else { classicView = "list"; circle = "all"; }
@@ -307,14 +307,14 @@ namespace Monosapiens
             {
                 var r0 = recent[0]; var pid = (string)r0["id"];
                 var row = Ui.Row("mrow click", Ui.Ic("heart", 16, "gold"), Ui.Col("grow", Ui.L("Most recent", "b"), Ui.L($"with {(string)r0["name"]} · {Ui.When((string)r0["last_met"])}", "s")));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
                 insList.Add(row);
             }
             if (stale.Count > 0)
             {
                 var s0 = stale[0]; var pid = (string)s0["id"];
                 var row = Ui.Row("mrow click", Ui.Ic("calendar", 16, "gold"), Ui.Col("grow", Ui.L("Time to catch up", "b"), Ui.L($"with {(string)s0["name"]}: {DaysSince((string)s0["last_met"])} days since you met", "s")));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
                 insList.Add(row);
             }
             if (people.Count > 0)

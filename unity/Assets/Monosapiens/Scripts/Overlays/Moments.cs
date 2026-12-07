@@ -275,7 +275,7 @@ namespace Monosapiens
             if (bubble != null && bubble.panel != null) return;
             bubbleText = Ui.L("", "bubble-text"); liveText = Ui.L("", "bubble-live"); stateLbl = Ui.L("", "bubble-state");
             bubble = Ui.Card("bubble", Ui.Row("", Ui.Avatar(38), Ui.Col("grow", Ui.Row("", Ui.L("Monosapiens", "b"), Ui.Grow(), stateLbl), liveText, bubbleText)));
-            bubble.RegisterCallback<ClickEvent>(_ => { Router.Go("chat"); Hide(); });
+            bubble.AddToClassList("clickable"); bubble.RegisterCallback<ClickEvent>(_ => { Router.Go("chat"); Hide(); });
             Layers.Add(bubble);
             bubble.style.display = DisplayStyle.None;
         }

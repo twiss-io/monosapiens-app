@@ -106,7 +106,7 @@ namespace Monosapiens
                     Ui.Bar(PctOf(p)),
                     Ui.Row("", Ui.Ic("checksq", 14, "gold"), Ui.L($"{(p["tasks"] as JArray)?.Count(t => (bool?)t["done"] == true) ?? 0} / {(p["tasks"] as JArray)?.Count ?? 0} quests", "s"), Ui.Grow(), Ui.L($"{PctOf(p)}%", "b")));
                 cover.Add(Ui.Ic(icon, 44, "cp-cover-ic"));
-                card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = pid; Render(); });
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = pid; Render(); });
                 grid.Add(card);
             }
             var leftScroll = Ui.Scroll("cp-left");

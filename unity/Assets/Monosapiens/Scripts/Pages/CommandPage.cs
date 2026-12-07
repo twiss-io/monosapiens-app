@@ -204,7 +204,7 @@ namespace Monosapiens
         VisualElement GoRow(VisualElement icon, string title, string sub, string go)
         {
             var row = Ui.Row("mrow click", icon, Ui.Col("grow", Ui.L(title, "b"), Ui.L(sub, "s")));
-            row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(go); });
+            row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(go); });
             return row;
         }
 
@@ -216,7 +216,7 @@ namespace Monosapiens
             else foreach (var s in active.Take(8))
             {
                 var chip = Ui.Row("command-agent-chip", Ui.Ic("zap", 14, "gold"), Ui.L(NiceSkill(s), "s"));
-                chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
+                chip.AddToClassList("clickable"); chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
                 Ui.Put(strip, chip);
             }
             Ui.Put(strip, Ui.Btn("+ Add Agent", () => { Sfx.Play("tick"); Router.Go("plugins/hub"); }, "btn gold"));
@@ -239,7 +239,7 @@ namespace Monosapiens
                 int uses = UsesOf(s);
                 var card = Ui.Card("command-agent-card" + (enabled ? "" : " off"), Ui.Ic("zap", 22, "gold"), Ui.L(NiceSkill(s), "b"),
                     Ui.Tag(enabled ? "Active" : "Paused", enabled ? "ok" : "bad"), Ui.L(uses > 0 ? $"used {uses}×" : "new", "s"));
-                card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
                 grid.Add(card);
             }
             return grid;
@@ -323,7 +323,7 @@ namespace Monosapiens
                 var kind = (string)it["kind"] ?? "Note";
                 var text = (string)it["text"];
                 var row = Ui.Row("mrow click", Ui.Tag(kind, kind == "Missing" ? "bad" : kind == "Opportunity" ? "ok" : "gold"), Ui.L(text, "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask("Look into: " + text); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask("Look into: " + text); });
                 noticedList.Add(row);
             }
 
@@ -335,7 +335,7 @@ namespace Monosapiens
             {
                 int uses = UsesOf(s);
                 var row = Ui.Row("mrow click", Ui.Col("grow", Ui.L(NiceSkill(s), "b"), Ui.Bar(Mathf.Min(100, uses), 160)), Ui.L($"{uses}×", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
                 skillsList.Add(row);
             }
 

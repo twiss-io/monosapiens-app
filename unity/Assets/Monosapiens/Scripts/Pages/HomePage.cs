@@ -104,7 +104,7 @@ namespace Monosapiens
             }
             var glow = Ui.E("core-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
             var core = Ui.Avatar(230); core.AddToClassList("core");
-            core.RegisterCallback<ClickEvent>(ev => Voice.Toggle());
+            core.AddToClassList("clickable"); core.RegisterCallback<ClickEvent>(ev => Voice.Toggle());
             core.schedule.Execute(() =>
             {
                 float lv = Mathf.Max(Voice.Level, Voice.OutLevel);
@@ -128,7 +128,7 @@ namespace Monosapiens
                     Ui.Bar(pct), Ui.L($"{pct}% known", "orb-pct"));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
                 var folder = (string)p["folder"];
-                orb.RegisterCallback<ClickEvent>(ev => Router.Go("lifeos/" + folder));
+                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => Router.Go("lifeos/" + folder));
                 float ph = i * .7f;
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
                 stage.Add(orb);

@@ -86,7 +86,7 @@ namespace Monosapiens
             stage.Add(lines);
 
             var root = Ui.Card("sk-node sk-root" + (selected == -1 ? " sel" : ""), Ui.Ic("award", 26, "gold"), Ui.L(title, "b"), Ui.L($"Lv.{level}", "s"));
-            root.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); selected = -1; Render(); });
+            root.AddToClassList("clickable"); root.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); selected = -1; Render(); });
             stage.Add(Ui.Row("sk-root-row", root));
 
             var branches = Ui.Row("sk-branches");
@@ -97,7 +97,7 @@ namespace Monosapiens
                 int idx = i;
                 var node = Ui.Card("sk-node" + (unlocked ? " unlocked" : " locked") + (selected == idx ? " sel" : ""),
                     Ui.Ic(unlocked ? "star" : "cloud", 20, "gold"), Ui.L(Trim((string)q["q"], 46), "sk-node-t"), Ui.Tag(unlocked ? "Unlocked" : "Locked", unlocked ? "ok" : null));
-                node.RegisterCallback<ClickEvent>(ev =>
+                node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev =>
                 {
                     Sfx.Play("tick"); selected = idx;
                     if (!unlocked) App.Ask($"For my {title} pillar: {(string)q["q"]}");

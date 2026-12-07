@@ -124,7 +124,7 @@ namespace Monosapiens
                     : Ui.Card("kn-fog" + (sel ? " sel" : ""), Ui.Ic("stack", 16, "gold"), Ui.L(Name(p), "b"), Ui.L($"{pct}%", "s"));
                 node.style.left = Length.Percent(x); node.style.top = Length.Percent(y);
                 var pp = p;
-                node.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
+                node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
                 stage.Add(node);
             }
             return stage;
@@ -140,7 +140,7 @@ namespace Monosapiens
                 bool sel = gap != null && (string)gap["id"] == (string)p["id"];
                 var row = Ui.Row("mrow click" + (sel ? " on" : ""), Ui.Ic(Icon(p), 16, "gold"), Ui.Col("grow", Ui.L(Name(p), "b"), Ui.Bar(pct)), Ui.L($"{pct}%", "s"));
                 var pp = p;
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
                 list.Add(row);
             }
             Ui.Put(card, list);
@@ -211,7 +211,7 @@ namespace Monosapiens
                     var row = Ui.Row("mrow kn-noterow");
                     row.Add(Ui.Ic("book", 16));
                     var title = Ui.L((string)nn["title"], "grow click");
-                    title.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); OpenNote((string)nn["id"]); });
+                    title.AddToClassList("clickable"); title.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); OpenNote((string)nn["id"]); });
                     row.Add(title);
                     row.Add(Ui.L(string.IsNullOrEmpty((string)nn["updated"]) ? "" : Ui.When((string)nn["updated"]), "s"));
                     if (inbox)
@@ -313,7 +313,7 @@ namespace Monosapiens
             {
                 var mm = (string)m;
                 var row = Ui.Row("mrow click", Ui.L(mm, "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); EditMem(target, mm); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); EditMem(target, mm); });
                 list.Add(row);
             }
             if (arr.Count == 0) list.Add(Ui.Note("Nothing yet."));
@@ -432,7 +432,7 @@ namespace Monosapiens
             foreach (var (icon, label, n, go) in tiles)
             {
                 var t = Ui.Card("kn-ivtile", Ui.Ic(icon, 26, "gold"), Ui.L(label, "b"), Ui.L(n.ToString(), "s"));
-                t.RegisterCallback<ClickEvent>(ev => go());
+                t.AddToClassList("clickable"); t.RegisterCallback<ClickEvent>(ev => go());
                 grid.Add(t);
             }
             var recentNote = notes.OrderByDescending(n => (string)n["updated"] ?? "").FirstOrDefault();

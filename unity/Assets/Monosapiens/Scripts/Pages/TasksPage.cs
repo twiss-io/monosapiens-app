@@ -88,7 +88,7 @@ namespace Monosapiens
             var ring = new Ring(140, pct);
             Ui.Cls(ring, "tk-ring click");
             ring.Add(Ui.Col("tk-ring-label", Ui.L($"{pct}%", "tk-ring-pct"), Ui.L($"{todayDone} of {today.Count} today", "s")));
-            ring.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); tab = "today"; Draw(); });
+            ring.AddToClassList("clickable"); ring.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); tab = "today"; Draw(); });
             todayInner.Add(ring);
 
             int star = open.Count(t => (bool?)t["star"] == true);
@@ -98,7 +98,7 @@ namespace Monosapiens
                 var dot = Ui.E("tk-dot"); dot.style.backgroundColor = Gfx.Hex(color);
                 var countRow = Ui.Row("mrow click", dot, Ui.L(label, "grow"), Ui.L(n.ToString(), "b"));
                 var ft = filterTab;
-                countRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); tab = ft; Draw(); });
+                countRow.AddToClassList("clickable"); countRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); tab = ft; Draw(); });
                 todayInner.Add(countRow);
             }
 
@@ -152,10 +152,10 @@ namespace Monosapiens
 
             var box = Ui.E("check tk-box" + (done ? " on" : ""));
             if (done) box.Add(Ui.Ic("check", 14));
-            box.RegisterCallback<ClickEvent>(ev => ToggleDone(t, box));
+            box.AddToClassList("clickable"); box.RegisterCallback<ClickEvent>(ev => ToggleDone(t, box));
 
             var textLbl = Ui.L((string)t["text"] ?? "", "grow" + (done ? " done" : ""));
-            textLbl.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(t); });
+            textLbl.AddToClassList("clickable"); textLbl.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(t); });
 
             var row = Ui.Row("mrow tk-row click", box, textLbl);
             if (!string.IsNullOrEmpty((string)t["project"])) row.Add(Ui.Tag((string)t["project"]));

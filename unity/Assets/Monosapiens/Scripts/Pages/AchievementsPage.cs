@@ -69,7 +69,7 @@ namespace Monosapiens
                     Ui.L(a.rarity.ToUpperInvariant(), "rarity r-" + a.rarity),
                     Ui.L(a.name, "h3"), Ui.L(a.sub, "s"),
                     Ui.Tag(a.got ? "Earned" : "Locked", a.got ? "ok" : "bad"));
-                card.RegisterCallback<ClickEvent>(ev =>
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev =>
                 {
                     Sfx.Play("tick");
                     if (a.got) Moments.ShowAchievement(a, all);

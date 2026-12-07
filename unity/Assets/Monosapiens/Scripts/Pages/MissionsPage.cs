@@ -86,7 +86,7 @@ namespace Monosapiens
                 int idx = i;
                 var on = done.Contains(idx);
                 var row = Ui.Row("mrow", Ui.E("check" + (on ? " on" : "")), Ui.Col("grow", Ui.L(RITUAL[idx].text, "b" + (on ? " done" : "")), Ui.L(RITUAL[idx].mins, "s")));
-                row.RegisterCallback<ClickEvent>(ev =>
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev =>
                 {
                     var d = RitualDone();
                     if (!d.Remove(idx)) d.Add(idx);
@@ -110,7 +110,7 @@ namespace Monosapiens
             foreach (var t in openTasks)
             {
                 var row = Ui.Row("mrow", Ui.E("check"), Ui.Col("grow", Ui.L((string)t["text"], "b"), (string)t["project"] is string pr && pr != "" ? Ui.Tag(pr) : Ui.Tag("Today")), Ui.L($"+{TASK_XP} XP", "xp-gain"));
-                row.RegisterCallback<ClickEvent>(ev => CompleteTask(t));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => CompleteTask(t));
                 list.Add(row);
             }
             var now = DateTime.Now;
@@ -118,7 +118,7 @@ namespace Monosapiens
             {
                 bool past = DateTime.TryParse((string)e["end"] ?? (string)e["start"], out var end) && end < now;
                 var row = Ui.Row("mrow" + (past ? " done" : ""), Ui.Ic("calendar", 16, "gold"), Ui.Col("grow", Ui.L((string)e["title"], "b"), Ui.L(Ui.When((string)e["start"]), "s")), Ui.L($"+{MEETING_XP} XP", "xp-gain"), past ? Ui.Ic("check", 14, "ok") : null);
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
                 list.Add(row);
             }
             if (openTasks.Count == 0 && events.Count == 0)
@@ -155,7 +155,7 @@ namespace Monosapiens
             foreach (var e in events.Take(5))
             {
                 var row = Ui.Row("mrow click", Ui.L(Ui.When((string)e["start"]), "time"), Ui.L((string)e["title"], "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
                 Ui.Put(sched, row);
             }
             if (events.Count == 0) Ui.Put(sched, Ui.Note("Nothing scheduled today."));
@@ -169,7 +169,7 @@ namespace Monosapiens
                 bool gdone = m.Groups[1].Value != " ";
                 string text = m.Groups[2].Value;
                 var row = Ui.Row("mrow", Ui.E("check" + (gdone ? " on" : "")), Ui.L(text, "grow" + (gdone ? " done" : "")));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask($"Update my progress on the goal: {text}"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask($"Update my progress on the goal: {text}"); });
                 Ui.Put(goals, row);
             }
             if (lines.Count == 0) Ui.Put(goals, Ui.Empty("No season goals yet", "Set your 30/90-day goals and today's missions link back to them.", "award", "Set goals", () => App.Ask("Here are my goals for the next 30/90 days: ")));

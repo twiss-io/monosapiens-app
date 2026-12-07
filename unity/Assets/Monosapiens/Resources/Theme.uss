@@ -323,3 +323,12 @@ Button { margin: 0; background-color: rgba(0, 0, 0, 0); border-color: rgba(255, 
 .dash-inner { flex-grow: 1; margin-top: 34px; }
 .home { margin-top: 34px; }
 .demo-tag { margin-left: 10px; font-size: 10px; letter-spacing: 1.5px; }
+
+/* ---------- universal feedback: every button and clickable reacts ---------- */
+Button { transition-property: scale, translate, border-color, opacity; transition-duration: 0.14s; }
+Button:hover { border-color: #ffd18a; scale: 1.03 1.03; }
+Button:active { scale: 0.96 0.96; }
+.nav:hover { scale: 1 1; }
+.clickable { transition-property: scale, translate, border-color, background-color; transition-duration: 0.14s; }
+.clickable:hover { border-color: rgba(255, 209, 138, 0.75); translate: 0 -2px; }
+.clickable:active { scale: 0.97 0.97; translate: 0 0; }

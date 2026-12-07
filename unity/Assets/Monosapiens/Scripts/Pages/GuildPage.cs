@@ -135,7 +135,7 @@ namespace Monosapiens
                 Ui.Row("guild-tags", Ui.Tag((string)a["group"]), Uses(a) > 0 ? Ui.Tag($"used {Uses(a)}×") : Ui.Tag("new")),
                 Ui.L($"{into} / {need} XP", "s"),
                 Ui.Bar(into * 100f / need));
-            card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
+            card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
             return card;
         }
 
@@ -191,7 +191,7 @@ namespace Monosapiens
             {
                 bool on = (bool?)j["enabled"] == true;
                 var row = Ui.Row("mrow click", Ui.E("dot" + (on ? " on" : "")), Ui.L((string)j["name"], "grow"), Ui.L((string)j["note"] ?? "", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("automations"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("automations"); });
                 list.Add(row);
             }
             Ui.Put(card, list);
@@ -206,7 +206,7 @@ namespace Monosapiens
                 var id = (string)a["id"];
                 var (icon, hex) = Look(id);
                 var mini = Ui.Row("guild-mini", Orb(icon, hex, "sm"), Ui.Col("", Ui.L(TitleOf(a), "b"), Ui.L("● Ready", "s")));
-                mini.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
+                mini.AddToClassList("clickable"); mini.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
                 Ui.Put(strip, mini);
             }
             if (on.Count > 4) Ui.Put(strip, Ui.Tag($"+{on.Count - 4} more"));

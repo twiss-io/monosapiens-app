@@ -160,7 +160,7 @@ namespace Monosapiens
             holder.Add(iconWrap);
             holder.Add(Ui.L(title, "b dc-node-t"));
             holder.Add(Ui.L(sub, "s dc-node-s"));
-            if (onClick != null) holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
+            if (onClick != null) holder.AddToClassList("clickable"); if (onClick != null) holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
             return holder;
         }
 
@@ -199,7 +199,7 @@ namespace Monosapiens
             void Row(string text, string prompt)
             {
                 var r = Ui.Row("mrow click", Ui.L(text, "grow"), Ui.Ic("arrow", 14, "gold"));
-                r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(prompt); });
+                r.AddToClassList("clickable"); r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(prompt); });
                 Ui.Put(card, r);
             }
             var matchNames = string.Join(", ", matches.Select(m => m.name));
@@ -217,7 +217,7 @@ namespace Monosapiens
             {
                 var id = (string)p["id"];
                 var chip = Ui.Row("mrow click dc-recent-chip", Ui.Ic("compass", 14, "gold"), Ui.L($"{(string)p["name"]} ↔ {m.name}", "grow"));
-                chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("people/" + id); });
+                chip.AddToClassList("clickable"); chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("people/" + id); });
                 row.Add(chip);
             }
             if (recent.Count == 0) row.Add(Ui.Note("No other ecosystem links yet."));

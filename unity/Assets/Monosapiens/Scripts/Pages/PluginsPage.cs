@@ -127,7 +127,7 @@ namespace Monosapiens
                 if (show != null && !show.Contains(key)) continue;
                 var k = key;
                 var tile = Ui.Card("plugins-tile", Ui.Ic(icon, 22, "gold"), Ui.L(label, "b"), Ui.L(counts.TryGetValue(k, out var c) ? c : "…", "s"), Ui.L(sub, "note"));
-                tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("plugins/" + k); });
+                tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("plugins/" + k); });
                 tiles.Add(tile);
             }
 

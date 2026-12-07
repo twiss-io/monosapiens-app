@@ -98,7 +98,7 @@ namespace Monosapiens
                 int pct = (int?)p["pct"] ?? 0;
                 var cell = Ui.Col("pf-cell", new Ring(60, pct), Ui.L((string)p["title"], "pf-cell-t"), Ui.L($"Lv.{(int?)p["level"] ?? 1}", "s"));
                 string folder = (string)p["folder"];
-                cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
+                cell.AddToClassList("clickable"); cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
                 grid.Add(cell);
             }
 
@@ -116,7 +116,7 @@ namespace Monosapiens
             foreach (var p in projects.Where(x => (string)x["status"] != "done").OrderByDescending(PctOf).Take(3))
             {
                 var row = Ui.Row("mrow click", Ui.E("check" + ((string)p["status"] == "doing" ? " on" : "")), Ui.L((string)p["name"], "grow"), Ui.L($"{PctOf(p)}%", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
                 Ui.Put(focus, row);
             }
             if (projects.Count(x => (string)x["status"] != "done") == 0) Ui.Put(focus, Ui.Note("Start a project to see it here."));
@@ -140,7 +140,7 @@ namespace Monosapiens
             {
                 var p = pillars[i]; string folder = (string)p["folder"];
                 var row = Ui.Row("mrow click", Ui.Ic(PICON[i % PICON.Length], 16, "gold"), Ui.L((string)p["title"], "grow"), Ui.L($"Lv.{(int?)p["level"] ?? 1}", "s"), Ui.Bar((int?)p["pct"] ?? 0, 160), Ui.L($"{(int?)p["pct"] ?? 0}%", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
                 Ui.Put(card, row);
             }
             right.Add(card);

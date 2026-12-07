@@ -124,7 +124,7 @@ namespace Monosapiens
                 var row = Ui.Col("pj-item" + (((int)pp["id"]) == sel ? " on" : ""));
                 row.Add(Ui.Row("", Ui.Col("grow", Ui.L((string)pp["name"], "b"), Ui.L(STAGE.GetValueOrDefault((string)pp["status"], "Planning"), "s")), Ui.L($"{Prog(pp)}%", "pj-pct")));
                 row.Add(Ui.Bar(Prog(pp)));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pp["id"]; Draw(); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pp["id"]; Draw(); });
                 items.Add(row);
             }
             if (list.Count == 0) items.Add(Ui.Note("Nothing here."));
@@ -138,7 +138,7 @@ namespace Monosapiens
             int atRisk = projects.Count(p => (string)p["status"] == "doing" && Prog(p) < 30);
             int planning = projects.Count(p => (string)p["status"] == "todo");
             int done = projects.Count(p => (string)p["status"] == "done");
-            VisualElement Tile(string icon, int n, string label, string go) { var t = Ui.Card("pj-ins", Ui.Stat(icon, n.ToString(), label)); t.RegisterCallback<ClickEvent>(ev => GoFilter(go)); return t; }
+            VisualElement Tile(string icon, int n, string label, string go) { var t = Ui.Card("pj-ins clickable", Ui.Stat(icon, n.ToString(), label)); t.RegisterCallback<ClickEvent>(ev => GoFilter(go)); return t; }
             return Ui.Card("", Ui.Head("trend", "Project Insights"), Ui.Row("pj-insrow", Tile("checksq", onTrack, "On Track", "doing"), Tile("bell", atRisk, "At Risk", "doing"), Tile("layers", planning, "Planning", "todo"), Tile("check", done, "Completed", "done")));
         }
 
@@ -252,7 +252,7 @@ namespace Monosapiens
                 float x = 50 + 40 * Mathf.Cos(a), y = 44 + 36 * Mathf.Sin(a);
                 var orb = Ui.Card("pj-orb" + ((int)pr["id"] == sel ? " on" : ""), Ui.L((string)pr["name"], "b"), Ui.Bar(Prog(pr)), Ui.L($"{Prog(pr)}%", "s"));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
-                orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pr["id"]; Draw(); });
+                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pr["id"]; Draw(); });
                 float ph = i * .6f;
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
                 stage.Add(orb);

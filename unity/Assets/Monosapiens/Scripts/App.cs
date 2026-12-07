@@ -37,6 +37,7 @@ namespace Monosapiens
             new GameObject("World").AddComponent<World>();
             new GameObject("Voice").AddComponent<Voice>();
             Sfx.Init(gameObject);
+            SelfTest.MaybeStart(gameObject);   // only with -selftest <dir>
         }
 
         void Start()
@@ -95,20 +96,20 @@ namespace Monosapiens
             dateLbl = Ui.L("", "date");
             greet = Ui.L("Welcome.", "greet");
             var demoTag = Ui.Tag("DEMO DATA", "gold demo-tag");
-            demoTag.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
+            demoTag.AddToClassList("clickable"); demoTag.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
             demoTag.schedule.Execute(() => demoTag.style.display = Demo.On ? DisplayStyle.Flex : DisplayStyle.None).Every(1000);
             var g = Ui.Col("greeting", Ui.Row("", dateLbl, demoTag), greet);
             lvLbl = Ui.L("Lv. 1", "xp-lv"); xpLbl = Ui.L("", "xp-num"); xpBar = Ui.Bar(0, -1, "xp-bar");
             var xp = Ui.Card("xp-pill", Ui.Row("", Ui.Ic("star", 26, "gold"), Ui.Col("grow", Ui.Row("", lvLbl, Ui.Grow(), xpLbl), xpBar)));
-            xp.RegisterCallback<ClickEvent>(_ => Router.Go("lifeos"));
+            xp.AddToClassList("clickable"); xp.RegisterCallback<ClickEvent>(_ => Router.Go("lifeos"));
             streakLbl = Ui.L("0 Day Streak", "streak-lbl"); streakDots = Ui.Row("streak-dots");
             var streak = Ui.Card("streak-pill", Ui.Row("", Ui.Ic("zap", 24, "flame"), Ui.Col("", streakLbl, streakDots)));
-            streak.RegisterCallback<ClickEvent>(_ => Router.Go("checkin"));
+            streak.AddToClassList("clickable"); streak.RegisterCallback<ClickEvent>(_ => Router.Go("checkin"));
             badge = Ui.L("", "bell-badge");
             var bell = Ui.E("bell", Ui.Ic("bell", 22), badge);
-            bell.RegisterCallback<ClickEvent>(_ => Router.Go("command"));
+            bell.AddToClassList("clickable"); bell.RegisterCallback<ClickEvent>(_ => Router.Go("command"));
             var me = Ui.Avatar(46, "MS"); me.AddToClassList("me");
-            me.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
+            me.AddToClassList("clickable"); me.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
             header.Add(brand); header.Add(g); header.Add(Ui.Grow()); header.Add(xp); header.Add(streak); header.Add(bell); header.Add(me);
             Frame.Add(header);
 
@@ -202,7 +203,7 @@ namespace Monosapiens
                 var chip = Ui.E("dock-ic", Ui.Ic(it.icon, 16)); chip.style.backgroundColor = Gfx.Hex(it.color);
                 var d = Ui.Row("dock-item" + (it.on ? "" : " off"), chip, Ui.Col("", Ui.L(it.name, "dock-name"), Ui.L(it.sub, "dock-sub")));
                 var go = it.go;
-                d.RegisterCallback<ClickEvent>(_ => { if (go != null) Router.Go(go); else Voice.Toggle(); });
+                d.AddToClassList("clickable"); d.RegisterCallback<ClickEvent>(_ => { if (go != null) Router.Go(go); else Voice.Toggle(); });
                 dock.Add(d);
             }
         }

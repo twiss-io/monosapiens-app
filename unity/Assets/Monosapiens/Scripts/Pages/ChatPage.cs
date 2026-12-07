@@ -135,7 +135,7 @@ namespace Monosapiens
             {
                 var pp = p;
                 var row = Ui.Row("mrow click", Ui.Ic("checksq", 16, "gold"), Ui.L(t, "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(pp); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(pp); });
                 actsList.Add(row);
             }
             Ui.Put(actsCard, actsList); sideCol.Add(actsCard);
@@ -145,7 +145,7 @@ namespace Monosapiens
             {
                 var prompt = $"Act as my {t.ToLowerInvariant()} advisor for this: ";
                 var card = Ui.Col("ch-agent click", Ui.Ic(icon, 22, "gold"), Ui.L(t, "b"), Ui.L("Agent", "s"));
-                card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(prompt); });
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(prompt); });
                 agentsGrid.Add(card);
             }
             Ui.Put(agentsCard, agentsGrid); sideCol.Add(agentsCard);
@@ -162,7 +162,7 @@ namespace Monosapiens
             {
                 var p = prompt;
                 var step = Ui.Col("ch-wfstep click", Ui.Ic(icon, 20, "gold"), Ui.L(label, "b"), Ui.L(sub, "s"));
-                step.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(p); });
+                step.AddToClassList("clickable"); step.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(p); });
                 row.Add(step);
             }
             Ui.Put(workflowCard, row);
@@ -222,7 +222,7 @@ namespace Monosapiens
                 var mod = Ui.Col("ch-ringmod click", Ui.Ic(icon, 20, "gold"), Ui.L(label, "s center"));
                 mod.style.left = Length.Percent(x); mod.style.top = Length.Percent(y);
                 var p = prompt;
-                mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(p); });
+                mod.AddToClassList("clickable"); mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(p); });
                 stage.Add(mod);
             }
             return stage;
@@ -253,7 +253,7 @@ namespace Monosapiens
             void Stat(int n, string label, Action go)
             {
                 var t = Ui.Col("ch-intel-tile click", Ui.L(n.ToString(), "h3"), Ui.L(label, "s"));
-                t.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); go(); });
+                t.AddToClassList("clickable"); t.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); go(); });
                 intelStatsRow.Add(t);
             }
             Stat(SUGG_ACTIONS_COUNT, "Actions Extracted", () => App.Ask("Create tasks from the action items in this conversation."));
@@ -383,7 +383,7 @@ namespace Monosapiens
                 Ui.Ic(pinned ? "star" : IconFor((string)c["title"]), 16, "gold"),
                 Ui.Col("grow", Ui.L((string)c["title"], "b"), Ui.L(pinned ? "HUD · voice · Telegram" : $"{(int?)c["messages"] ?? 0} messages", "s")),
                 Ui.L(pinned ? "📌" : WhenTs(c["updated"]), "s"));
-            row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(id); });
+            row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(id); });
             return row;
         }
 
@@ -424,7 +424,7 @@ namespace Monosapiens
         {
             var row = Ui.Row("mrow click", Ui.Ic(icon, 16, "gold"), Ui.L(title, "grow"));
             if (tag != null) row.Add(Ui.Tag(tag));
-            row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(go); });
+            row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(go); });
             return row;
         }
 

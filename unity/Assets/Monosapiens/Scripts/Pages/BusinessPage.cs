@@ -162,11 +162,11 @@ namespace Monosapiens
                 var (pct, count) = VentureStats(v);
                 var tile = Ui.Card("bz-tile", Ui.Avatar(40, Ui.Initials((string)v["name"])), Ui.L((string)v["name"], "b"),
                     Ui.L(count > 0 ? $"{count} project{(count == 1 ? "" : "s")}" : (string)v["subtitle"] ?? "No projects yet", "s"));
-                tile.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
+                tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
                 wrap.Add(tile);
             }
             var add = Ui.Card("bz-tile bz-tile-add", Ui.Ic("plus", 22, "gold"), Ui.L("Add venture", "b"));
-            add.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null); });
+            add.AddToClassList("clickable"); add.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(null); });
             wrap.Add(add);
             return wrap;
         }
@@ -192,7 +192,7 @@ namespace Monosapiens
                 var orb = Ui.Card("bz-orb", Ui.Avatar(42, Ui.Initials((string)v["name"])), Ui.L((string)v["name"], "b"),
                     Ui.L(items.Count > 0 ? string.Join(" · ", items.Take(3)) : (string)v["subtitle"] ?? "", "s"));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
-                orb.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
+                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
                 float ph = i * .7f;
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
                 stage.Add(orb);
@@ -248,7 +248,7 @@ namespace Monosapiens
                 BuildList(active.Take(5), p =>
                 {
                     var row = Ui.Row("mrow click", Ui.E("dot on"), Ui.L((string)p["name"], "grow"), Ui.Bar(Prog(p), 70), Ui.L($"{Prog(p)}%", "s"));
-                    row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("projects/" + (int)p["id"]); });
+                    row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("projects/" + (int)p["id"]); });
                     return row;
                 }, "No active projects.", "Start one →", () => Router.Go("projects")));
         }
@@ -283,7 +283,7 @@ namespace Monosapiens
                 float x = 50 + 40 * Mathf.Cos(a), y = 44 + 36 * Mathf.Sin(a);
                 var badge = Ui.Card("bz-skill", Ui.L((string)v["name"], "b"), Ui.L(count > 0 ? $"{pct}% · {count} proj" : "No projects yet", "s"));
                 badge.style.left = Length.Percent(x); badge.style.top = Length.Percent(y);
-                badge.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
+                badge.AddToClassList("clickable"); badge.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
                 float ph = i * .6f;
                 badge.schedule.Execute(() => badge.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
                 stage.Add(badge);
@@ -340,7 +340,7 @@ namespace Monosapiens
             Ui.Put(card, BuildList(list, e =>
             {
                 var row = Ui.Row("mrow click", Ui.L((string)e["start"], "time"), Ui.L((string)e["title"], "grow"), (bool?)e["done"] == true ? Ui.Ic("check", 14, "ok") : null);
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
                 return row;
             }, LifeState.Data?["calendar"]?["synced"] == null ? "Connect Google to see your day here." : "Nothing scheduled today."));
             return card;
@@ -353,7 +353,7 @@ namespace Monosapiens
             Ui.Put(card, BuildList(starred, t =>
             {
                 var row = Ui.Row("mrow click", Ui.Ic("star", 14, "gold"), Ui.L((string)t["text"], "grow"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("tasks"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("tasks"); });
                 return row;
             }, "Star a task to pin it here as a business priority."));
             return card;
@@ -368,14 +368,14 @@ namespace Monosapiens
             foreach (var al in alerts.Take(3))
             {
                 var r = Ui.Row("mrow click", Ui.L(al.sign), Ui.L(al.text, "grow"), Ui.Tag(al.badge));
-                r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(al.go); });
+                r.AddToClassList("clickable"); r.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(al.go); });
                 rows.Add(r);
             }
             foreach (var v in idle.Take(2))
             {
                 var vv = v;
                 var r = Ui.Row("mrow click", Ui.Ic("compass", 14, "gold"), Ui.L($"{(string)vv["name"]} has no linked projects yet", "grow"));
-                r.RegisterCallback<ClickEvent>(ev => OpenVenture(vv));
+                r.AddToClassList("clickable"); r.RegisterCallback<ClickEvent>(ev => OpenVenture(vv));
                 rows.Add(r);
             }
             if (rows.Count == 0) Ui.Put(card, Ui.Note("Nothing needs your attention right now."));
@@ -439,7 +439,7 @@ namespace Monosapiens
             var projCard = DetCard("clipboard", "Projects", P.Count, P.Select(p =>
             {
                 var row = Ui.Row("mrow click", Ui.E("dot" + ((string)p["status"] != "done" ? " on" : "")), Ui.L((string)p["name"], "grow"), Ui.Bar(Prog(p), 70), Ui.L($"{Prog(p)}%", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("projects/" + (int)p["id"]); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("projects/" + (int)p["id"]); });
                 return row;
             }), $"No projects mention {askText} yet.");
 
@@ -447,21 +447,21 @@ namespace Monosapiens
             {
                 bool done = (bool?)t["done"] == true;
                 var row = Ui.Row("mrow click", Ui.E("check" + (done ? " on" : "")), Ui.L((string)t["text"], "grow" + (done ? " done" : "")), (bool?)t["star"] == true ? Ui.Ic("star", 14, "gold") : null);
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("tasks"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("tasks"); });
                 return row;
             }), "No tasks linked yet.");
 
             var peopleCard = DetCard("users", "People", H.Count, H.Select(p =>
             {
                 var row = Ui.Row("mrow click", Ui.Avatar(30, Ui.Initials((string)p["name"])), Ui.L((string)p["name"], "grow"), Ui.L((string)p["circle"] ?? "", "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("people/" + (string)p["id"]); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("people/" + (string)p["id"]); });
                 return row;
             }), "Nobody's notes mention it yet.");
 
             var notesCard = DetCard("book", "Notes & knowledge", N.Count, N.Select(nt =>
             {
                 var row = Ui.Row("mrow click", Ui.Ic("book", 16), Ui.L((string)nt["title"], "grow"), Ui.L(string.IsNullOrEmpty((string)nt["updated"]) ? "" : Ui.When((string)nt["updated"]), "s"));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + (string)nt["folder"] + "/" + ((string)nt["id"]).Split('/').Last()); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + (string)nt["folder"] + "/" + ((string)nt["id"]).Split('/').Last()); });
                 return row;
             }), "No notes about it yet.");
 

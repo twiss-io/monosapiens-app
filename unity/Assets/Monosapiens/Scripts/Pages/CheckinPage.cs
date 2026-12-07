@@ -89,7 +89,7 @@ namespace Monosapiens
                 bool done = GetDone(ritualKey, idx);
                 var checkEl = Ui.E("check" + (done ? " on" : ""));
                 var row = Ui.Row("mrow ci-ritual-row", checkEl, Ui.L(items[idx], "grow"));
-                row.RegisterCallback<ClickEvent>(ev =>
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev =>
                 {
                     Sfx.Play("tick");
                     bool now = !GetDone(ritualKey, idx);

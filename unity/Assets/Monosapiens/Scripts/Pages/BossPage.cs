@@ -185,7 +185,7 @@ namespace Monosapiens
             {
                 int oc = OpenCount(p);
                 var row = Ui.Card("by-upcoming", Ui.Row("", Ui.Ic("zap", 18, "gold"), Ui.Col("grow", Ui.L((string)p["name"], "h3"), Ui.L($"{oc} open task{(oc == 1 ? "" : "s")} · {oc * TASK_XP} XP on offer", "s")), Ui.Ic("arrow", 16, "gold")));
-                row.RegisterCallback<ClickEvent>(ev => App.Ask($"Help me get ready to tackle \"{(string)p["name"]}\" as my next weekly boss."));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => App.Ask($"Help me get ready to tackle \"{(string)p["name"]}\" as my next weekly boss."));
                 col.Add(row);
             }
             return col;

@@ -54,7 +54,7 @@ namespace Monosapiens
 
             var glow = Ui.E("wm-core-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f)); stage.Add(glow);
             var avatar = Ui.Avatar(190); avatar.AddToClassList("wm-avatar");
-            avatar.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("profile"); });
+            avatar.AddToClassList("clickable"); avatar.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("profile"); });
             stage.Add(avatar);
             stage.Add(Ui.Col("wm-core-label", Ui.L("Your World", "b"), Ui.L($"Lv.{LifeState.Level}", "s")));
 
@@ -81,7 +81,7 @@ namespace Monosapiens
                 holder.Add(label);
                 if (fogged) holder.Add(Ui.Ic("cloud", 18, "wm-fog-ic"));
                 var fdr = folder;
-                holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + fdr); });
+                holder.AddToClassList("clickable"); holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + fdr); });
                 float ph = i * .6f;
                 holder.schedule.Execute(() => holder.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
                 stage.Add(holder);
@@ -99,7 +99,7 @@ namespace Monosapiens
             {
                 var p = pillars[i]; string folder = (string)p["folder"];
                 var row = Ui.Row("mrow click", Ui.Ic(PICON[i % PICON.Length], 16, "gold"), Ui.L((string)p["title"], "grow"), Ui.L($"Lv.{(int?)p["level"] ?? 1}", "s"), Ui.Bar((int?)p["pct"] ?? 0, 70));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
                 scroll.Add(row);
             }
             right.Add(prog);
@@ -111,7 +111,7 @@ namespace Monosapiens
                 int total = tks.Count, done = tks.Count(t => (bool?)t["done"] == true);
                 int pct2 = total > 0 ? done * 100 / total : 0;
                 var row = Ui.Row("mrow click", Ui.L((string)p["name"], "grow"), Ui.Bar(pct2, 70));
-                row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
                 Ui.Put(quests, row);
             }
             if (projects.Count(x => (string)x["status"] != "done") == 0) Ui.Put(quests, Ui.Note("No active quests yet."));

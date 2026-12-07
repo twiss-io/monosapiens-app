@@ -1,0 +1,40 @@
+PASS  server reachable and /api/life loaded
+PASS  onboarding opens
+PASS  onboarding Next → Step 1 of 6
+PASS  onboarding Next → Step 2 of 6
+PASS  onboarding Next → Step 3 of 6
+PASS  onboarding Next → Step 4 of 6
+PASS  level-up moment opens
+PASS  achievement moment opens
+PASS  new-connection moment opens
+PASS  approval prompt opens
+PASS  Tasks: an open task's tick box is present
+PASS  Tasks: ticking saved to the vault (4 → 5 done)
+PASS  Tasks: unticking restored it
+PASS  tasks: pressing 'Today (1)' changed the view
+PASS  people: pressing 'Classic' changed the view
+PASS  plugins: pressing 'Skills' changed the view
+PASS  guild: pressing 'Discover' changed the view
+PASS  quests: pressing 'Main Quests (4)' changed the view
+PASS  achievements: pressing 'Earned (6)' changed the view
+PASS  Tasks: pressing a task opens its editor
+PASS  home: 22 pressable controls
+PASS  home: 'View All →' goes somewhere (home → chronicle)
+PASS  lifeos: 34 pressable controls
+PASS  lifeos: 'View All →' goes somewhere (lifeos → lifeos)
+PASS  business: 28 pressable controls
+PASS  business: 'Open Plugins →' goes somewhere (business → plugins/connectors)
+PASS  projects: 33 pressable controls
+PASS  projects: 'Edit' goes somewhere (projects → projects)
+PASS  calendar: 85 pressable controls
+PASS  people: 19 pressable controls
+PASS  knowledge: 24 pressable controls
+PASS  command: 22 pressable controls
+PASS  chronicle: 7 pressable controls
+PASS  missions: 26 pressable controls
+PASS  missions: 'View Full →' goes somewhere (home/missions → calendar)
+PASS  world: 34 pressable controls
+PASS  world: 'View All →' goes somewhere (home/world → lifeos)
+PASS  profile: 32 pressable controls
+PASS  profile: 'View Plan →' goes somewhere (home/profile → campaigns)
+PASS  Projects board renders with controls

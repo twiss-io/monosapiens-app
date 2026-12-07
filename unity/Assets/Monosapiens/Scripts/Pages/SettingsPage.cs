@@ -102,7 +102,7 @@ namespace Monosapiens
             {
                 var g = go;
                 var tile = Ui.Card("settings-tile" + (on ? " on" : ""), Ui.E("settings-led" + (on ? " on" : "")), Ui.Ic(icon, 20, "gold"), Ui.L(title, "b"), Ui.L(value, "settings-tile-val"), Ui.L(sub, "s"));
-                tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/" + g); });
+                tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/" + g); });
                 tilesGrid.Add(tile);
             }
             controlCard.Add(tilesGrid);
@@ -127,7 +127,7 @@ namespace Monosapiens
             Ui.Put(healthCard, Ui.Row("settings-health-btns", RestartBtn("Restart Hermes", "hermes", "Restart Hermes? Telegram pauses for about 20 seconds."),
                 RestartBtn("Restart voice", "voice", "Restart the voice server? The HUD reconnects by itself.")));
             var warnRow = Ui.Row("mrow click", Ui.Ic("bell", 14, "gold"), Ui.L("Recent warnings", "grow"), Ui.L(((S?["errors"] as JArray)?.Count ?? 0).ToString(), "b"));
-            warnRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/system"); });
+            warnRow.AddToClassList("clickable"); warnRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/system"); });
             Ui.Put(healthCard, warnRow);
 
             body.Add(Ui.Row("settings-grid", profileCard, controlCard, healthCard));
