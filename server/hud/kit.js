@@ -35,6 +35,7 @@
     if (current && current.unmount) try { current.unmount(); } catch (e) { console.error(e); }
     pollers.forEach(clearInterval); pollers = [];
     current = null;
+    MS.closeDrawer(); MS.closeConfirm();   // a stray modal must not float over the new page (e.g. after browser back/forward)
     const host = document.getElementById("page");
     document.body.dataset.realm = name || "home";
     if (window.setRealm) try { window.setRealm(name || "home"); } catch (e) {}
@@ -147,12 +148,16 @@
   MS.closeDrawer = () => { const d = document.getElementById("pgDrawer"); if (d) d.remove(); };
 
   MS.confirm = text => new Promise(resolve => {
+    MS.closeConfirm();
     const d = document.createElement("div"); d.id = "pgConfirm";
     d.innerHTML = `<div class="pgConfirmBox"><p>${MS.esc(text)}</p><div><button class="btn" data-n>Cancel</button><button class="btn danger" data-y>Yes, do it</button></div></div>`;
     document.body.appendChild(d);
-    d.querySelector("[data-n]").onclick = () => { d.remove(); resolve(false); };
-    d.querySelector("[data-y]").onclick = () => { d.remove(); resolve(true); };
+    const close = r => { d.remove(); MS._confirmResolve = null; resolve(r); };
+    MS._confirmResolve = close;
+    d.querySelector("[data-n]").onclick = () => close(false);
+    d.querySelector("[data-y]").onclick = () => close(true);
   });
+  MS.closeConfirm = () => { if (MS._confirmResolve) MS._confirmResolve(false); };
 
   MS.toast = (text, bad) => {
     let t = document.getElementById("pgToast");
