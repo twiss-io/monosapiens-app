@@ -238,7 +238,8 @@ namespace Monosapiens
         // ------------------------------------------------------------------------------------------- hub
         void Hub(List<JObject> P)
         {
-            var left = Ui.Col("pj-col pj-left stack", CommandCard(), ProjectListCard(P, false), InsightsRow());
+            var left = Ui.Scroll("pj-col pj-left");
+            left.Add(CommandCard()); left.Add(ProjectListCard(P, false)); left.Add(InsightsRow());
 
             var stage = Ui.E("pj-ring");
             var glow = Ui.E("pj-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);

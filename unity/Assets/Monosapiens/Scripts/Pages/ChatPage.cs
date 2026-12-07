@@ -121,7 +121,7 @@ namespace Monosapiens
 
         void BuildSideCard()
         {
-            sideCol = Ui.Col("stack ch-side");
+            sideCol = Ui.Scroll("ch-side");
             var ctxCard = Ui.Card("", Ui.Head("layers", "Context for This Chat"));
             ctxList = Ui.Col(); Ui.Put(ctxCard, ctxList); sideCol.Add(ctxCard);
             var memCard = Ui.Card("", Ui.Head("sun", "Memory & Knowledge"));

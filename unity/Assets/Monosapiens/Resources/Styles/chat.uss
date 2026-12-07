@@ -29,6 +29,7 @@
 .ch-bub-text { white-space: normal; font-size: 13.5px; }
 
 .ch-side { width: 300px; flex-shrink: 0; }
+.ch-side > .card { margin-bottom: 12px; flex-shrink: 0; }
 .ch-agentgrid { flex-direction: row; flex-wrap: wrap; }
 .ch-agent { width: 128px; align-items: center; padding: 10px; margin: 0 6px 6px 0; border-width: 1px; border-color: var(--line); border-radius: 12px;
     transition-property: scale, border-color; transition-duration: 0.12s; }
