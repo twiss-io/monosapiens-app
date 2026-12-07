@@ -106,13 +106,56 @@
     }));
   };
 
+  /* Overview, laid out like the Inventory mockup (docs/design-refs/game-moments-2.png): a toolkit card,
+     one tile per kind of plugin with live counts, and a spotlight on one of Monosapiens's own skills. */
+  const TILES = [["skills", "Skills", "zap", "What it knows how to do"], ["hub", "Skill catalogue", "bookopen", "Find and install more"],
+                 ["tools", "Tools", "tool", "What it can reach"], ["connectors", "Connectors", "compass", "Your apps, via Nous Portal"],
+                 ["mcp", "MCP servers", "layers", "Your own tool servers"], ["plugins", "Add-ons", "cube", "Back-ends inside Hermes"]];
+  const GROUPS = { all: null, skills: ["skills", "hub"], tools: ["tools", "mcp"], connections: ["connectors"], addons: ["plugins"] };
+  async function overview(el) {
+    let filter = "all";
+    el.className = "pgCanvas";
+    el.innerHTML = `<div class="pgTitleRow"><span class="shIc">${MS.icon("cube")}</span><div><h1>Plugins</h1><p>Your skills, tools and connections.</p></div>
+      <div class="ppTop">${[["all", "All"], ["skills", "Skills"], ["tools", "Tools"], ["connections", "Connections"], ["addons", "Add-ons"]]
+        .map(([k, l]) => `<button class="mPill${k === "all" ? " on" : ""}" data-f="${k}">${l}</button>`).join("")}</div></div><div class="ivGrid plInv"></div>`;
+    const grid = el.querySelector(".plInv");
+    const counts = {};
+    const draw = () => {
+      const D = PP.data || {}, on = k => (D[k] || []).filter(r => r.enabled).length;
+      counts.skills = D.skills ? `${on("skills")} on` : "…"; counts.tools = D.tools ? `${on("tools")} on` : "…"; counts.plugins = D.plugins ? `${on("plugins")} on` : "…";
+      counts.hub = counts.hub || "Browse";
+      const total = on("skills") + on("tools") + on("plugins") + (counts._conn || 0) + (counts._mcp || 0);
+      const mine = (D.skills || []).filter(s => s.group === "monosapiens");
+      const spot = mine.length ? mine[new Date().getDate() % mine.length] : null;
+      const show = GROUPS[filter];
+      grid.innerHTML = `<div class="mCard ivHero"><div class="ivBook">🧰</div><b>Monosapiens Toolkit</b><small>${PP.data ? `${total} switched on` : "Loading…"}</small>
+          <button class="onbBtn" data-open="skills">Open →</button></div>
+        <div class="ivTiles">${TILES.filter(t => !show || show.includes(t[0])).map(([k, l, i, sub]) => `<div class="mCard ivTile" data-open="${k}">${MS.icon(i)}<b>${l}</b><small>${esc(counts[k] || "…")}</small><em>${sub}</em></div>`).join("")}</div>
+        <div class="mCard ivRecent"><div class="mHead"><h3>Spotlight</h3></div>${spot ? `<div class="ivBook" style="font-size:54px">⚡</div><b>${esc(spot.name.replace(/^ms-/, "").replace(/-/g, " ").replace(/^./, c => c.toUpperCase()))}</b>
+            <small style="padding:0 8px">${esc(spot.description)}</small><small>${spot.enabled ? "Switched on" : "Switched off"}</small><button class="mPill" data-open="skills">View all skills →</button>`
+          : `<p class="mEmpty">One of Monosapiens's own skills shows here.</p>`}</div>`;
+      grid.querySelectorAll("[data-open]").forEach(x => (x.onclick = () => MS.go("/plugins/" + x.dataset.open)));
+    };
+    el.querySelectorAll("[data-f]").forEach(b => (b.onclick = () => { filter = b.dataset.f; el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); draw(); }));
+    draw();
+    ppLoad(false).then(draw);
+    MS.api("GET", "/api/mcp").then(r => { counts._mcp = r.ok ? r.data.servers.length : 0; counts.mcp = r.ok ? `${counts._mcp} added` : "—"; draw(); });
+    const cr = connCache && Date.now() - connAt < 30000 ? connCache : await MS.api("GET", "/api/connectors");
+    if (cr.ok) { connCache = cr; connAt = Date.now(); counts._conn = cr.data.connectors.filter(c => c.connected).length; counts.connectors = `${counts._conn} of ${cr.data.connectors.length}`; }
+    else counts.connectors = "—";
+    if (el.isConnected) draw();
+  }
+
   MS.route("plugins", {
     mount(el, params) {
+      if (!PP_TABS.some(t => t[0] === params[0])) return overview(el);
       const pp = document.querySelector("#plugPage .pp");
-      el.className = "pgBare";
+      el.className = "pgBare plDetail";
+      el.innerHTML = `<button class="mPill plBack">← All plugins</button>`;
+      el.querySelector(".plBack").onclick = () => MS.go("/plugins");
       el.appendChild(pp);
       const x = pp.querySelector(".shX"); if (x) x.style.display = "none";
-      PP.tab = PP_TABS.some(t => t[0] === params[0]) ? params[0] : "connectors";
+      PP.tab = params[0];
       if (typeof hydrateIcons === "function") hydrateIcons(pp);
       ppRender(); ppLoad(false);
     },

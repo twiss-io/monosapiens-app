@@ -376,3 +376,7 @@
 .bzDActs{display:flex; flex-direction:column; gap:8px; width:100%; margin-top:auto} .bzDActs .onbBtn{justify-content:center}
 .bzDCard{flex:1; min-height:0; display:flex; flex-direction:column} .bzDList{flex:1; overflow:auto; scrollbar-width:thin}
 .bzDList .mRow{cursor:pointer} .bzDList .mRow:hover{border-color:var(--gold1)} .bzDList .mRow > svg{color:var(--gold1); flex:none}
+
+/* ---------- Plugins overview (Inventory layout) ---------- */
+.ivTile em{font-style:normal; font-size:11.5px; color:var(--dim)}
+.plDetail{position:relative} .plBack{position:absolute; bottom:14px; right:18px; z-index:3}
