@@ -514,3 +514,13 @@ def test_runtime_error_from_hermes_is_503(vault):
     app = FastAPI()
     app.include_router(pages_api.make_router(lambda: vault, hermes=fh, chat_cfg=ChatCfg(), hidden_sessions=set, read_thread=list))
     assert TestClient(app).get("/api/chats").status_code == 503
+
+
+def test_pillar_get_carries_level_and_known(lifevault):
+    stats = {"03": {"pct": 40, "level": 2, "xp": 170, "into": 20, "need": 150}}
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: lifevault, pillar_pct=lambda: stats))
+    c = TestClient(app)
+    p = c.get("/api/vault/pillars/03-health").json()
+    assert (p["pct"], p["level"], p["xp"], p["into"], p["need"]) == (40, 2, 170, 20, 150)
+    assert [x["pct"] for x in c.get("/api/vault/pillars").json()["pillars"] if x["id"] == "03-health"] == [40]

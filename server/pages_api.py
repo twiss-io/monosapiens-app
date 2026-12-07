@@ -493,7 +493,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @r.get("/api/vault/pillars")
     @guarded
     async def pillars_list():
-        pct = pillar_pct() or {}
+        pct = {k: (v.get("pct", 0) if isinstance(v, dict) else v) for k, v in (pillar_pct() or {}).items()}
         out = []
         for d in sorted(vault_dir().glob("[0-9][0-9]-*")):
             if d.name.startswith("00-") or not (d / "README.md").is_file():
@@ -502,6 +502,12 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             out.append({"id": d.name, "title": meta.get("title") or d.name, "gives": meta.get("gives", ""),
                         "why": meta.get("why", ""), "updated": meta.get("updated", ""), "pct": pct.get(d.name[:2], 0)})
         return ok(pillars=out)
+
+    def _stats(pid: str) -> dict:
+        """% known, level and XP for one pillar (the same numbers the Life OS ring shows)."""
+        st = (pillar_pct() or {}).get(pid[:2], 0)
+        st = st if isinstance(st, dict) else {"pct": st}
+        return {k: st.get(k, 0) for k in ("pct", "level", "xp", "into", "need")}
 
     @r.get("/api/vault/pillars/{pid}")
     @guarded
@@ -514,7 +520,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
                  if f.stem.lower() not in va.RESERVED]
         return ok(id=pid, title=meta.get("title") or pid, gives=meta.get("gives", ""), why=meta.get("why", ""),
                   goals=meta.get("goals", ""), current_state=meta.get("current_state", ""), updated=meta.get("updated", ""),
-                  body=body, version=v, onboarding=va.parse_onboarding(otext), onboarding_version=ov, notes=notes)
+                  body=body, version=v, onboarding=va.parse_onboarding(otext), onboarding_version=ov, notes=notes,
+                  **_stats(pid))
 
     @r.put("/api/vault/pillars/{pid}")
     @guarded

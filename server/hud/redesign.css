@@ -460,3 +460,4 @@
 .stRing{width:130px; height:130px; align-self:center} .stRing b{font-size:26px} .stRing small{display:block; font-size:11px; color:#d8cabf}
 .stBtns{display:flex; gap:8px; justify-content:center} .crChk:not(.on){color:#ffb0a8; border-color:#ef4d55}
 .stBack{position:absolute; bottom:14px; right:18px; z-index:3}
+.loPStat{margin-left:auto; display:flex; align-items:center; gap:10px} .loPStat b{font:600 18px "Outfit"; color:#ffd18a}

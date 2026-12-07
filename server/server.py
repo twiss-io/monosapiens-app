@@ -1025,7 +1025,7 @@ class HermesMemory:
 def _pillar_pct() -> dict:
     try:
         s = life.snapshot(_vault())
-        return {str(p.get("id", ""))[:2]: p.get("pct", 0) for p in s.get("pillars", [])}
+        return {str(p.get("id", ""))[:2]: {k: p.get(k, 0) for k in ("pct", "level", "xp", "into", "need")} for p in s.get("pillars", [])}
     except Exception:  # the page still works without percentages
         return {}
 

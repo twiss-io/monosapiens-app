@@ -14,5 +14,5 @@ how you met, what they care about, last touch, open loops.
 
 - New person mentioned: create the card, fill what you know, mark guesses.
 - Before a meeting: brief from the card in three lines.
-- After a touchpoint: update `last_touch` and open loops, then `log_event` (People, 05).
+- After a touchpoint: update `last_met` and open loops, then `log_event` (People, 05).
 - Weekly: name one person who has gone cold for over 60 days.

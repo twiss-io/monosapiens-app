@@ -93,7 +93,8 @@
         if (!r.ok) { openPillar = null; return overview(); }
         const p = r.data;
         body.innerHTML = `<div class="loPillar"><button class="mPill" data-back>← All pillars</button>
-          <div class="loHead"><h3>${esc(p.title)}</h3>${p.gives ? `<span class="mTag">gives ${esc(p.gives)}</span>` : ""}${p.updated ? `<small>Updated ${esc(MS.when(p.updated))}</small>` : ""}</div>
+          <div class="loHead"><h3>${esc(p.title)}</h3>${p.gives ? `<span class="mTag">gives ${esc(p.gives)}</span>` : ""}${p.updated ? `<small>Updated ${esc(MS.when(p.updated))}</small>` : ""}
+            <span class="loPStat"><b>Lv.${+p.level || 1}</b><span class="mBar" style="width:120px"><i style="width:${p.need ? Math.round(p.into / p.need * 100) : 0}%"></i></span><small>${+p.into || 0} / ${+p.need || 0} XP</small><span class="mTag gold">${+p.pct || 0}% known</span></span></div>
           <div class="loCols"><div class="mCard">
             <label class="pgField"><span>Why it matters to you</span><input id="lo_why" value="${esc(p.why)}" placeholder="In your own words"></label>
             <label class="pgField"><span>Goals</span><input id="lo_goals" value="${esc(p.goals)}" placeholder="Separate with ; e.g. Sleep 7h; Run a 10k"></label>

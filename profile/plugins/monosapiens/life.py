@@ -184,11 +184,21 @@ def _tasks(v: Path) -> list[dict]:
         m = re.match(r"^\s*-\s*\[( |x|X)\]\s*(.+)$", line)
         if not m:
             continue
-        text = m.group(2)
-        tag = (re.search(r"#([\w-]+)", text) or [None, ""])[1]
-        star = "*" in text or "⭐" in text
-        text = re.sub(r"\s*#[\w-]+|\s*⭐|\s*\*$", "", text).strip()
-        out.append({"text": text, "tag": tag, "done": m.group(1) != " ", "star": star})
+        # trailing #tags, +Project and ⭐ are metadata (same rules as the HUD's vault_api.parse_tasks)
+        words, tags, project, star = m.group(2).rstrip().split(" "), [], "", False
+        while words:
+            w = words[-1]
+            if w in ("⭐", "*"):
+                star = True
+            elif re.fullmatch(r"#([\w-]+)", w):
+                tags.insert(0, w[1:])
+            elif re.fullmatch(r"\+([\w-]+)", w) and not project:
+                project = w[1:]
+            elif w != "":
+                break
+            words.pop()
+        out.append({"text": " ".join(words).rstrip(), "tag": tags[0] if tags else "", "tags": tags,
+                    "project": project, "done": m.group(1) != " ", "star": star})
     return out
 
 
