@@ -29,7 +29,7 @@
 /* ---------- page banner ---------- */
 .pgTitleRow{padding:4px 0 10px; border-bottom:1px solid transparent;
   border-image:linear-gradient(90deg,rgba(255,209,138,.55),rgba(255,209,138,.08) 60%,transparent) 1}
-.pgTitleRow h1, .knTop h1{background:linear-gradient(180deg,#fff6e2 10%,#ffd18a 60%,#e39a48); -webkit-background-clip:text; background-clip:text; color:transparent;
+.pgTitleRow h1, .knTop h1, .ppHead h2, .pgDrawerHead h3{background:linear-gradient(180deg,#fff6e2 10%,#ffd18a 60%,#e39a48); -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 0 14px rgba(255,180,80,.35)); letter-spacing:.2px}
 .shIc{border-radius:50% !important; border:1.5px solid rgba(255,214,150,.75) !important;
   background:radial-gradient(circle at 50% 32%,#6a4580,#2a1834 72%) !important;
@@ -51,19 +51,22 @@
 /* ---------- chips and tabs: cut-gem pills ---------- */
 .mPill{border:1px solid rgba(255,214,150,.32); background:linear-gradient(180deg,rgba(255,230,190,.10),rgba(255,230,190,.02)); box-shadow:inset 0 1px 0 rgba(255,240,210,.12);
   transition:border-color .2s, box-shadow .2s, transform .15s}
-.mPill:hover{border-color:var(--g-gold); box-shadow:0 0 14px rgba(255,180,80,.3), inset 0 1px 0 rgba(255,240,210,.2)}
-.mPill.on, .mPill.gold{background:linear-gradient(180deg,#ffe6ad,#f2b35e 55%,#d98a35); color:#2a170a; font-weight:600; border-color:#ffe2a8;
+.mPill:hover, .ppTabs button:hover, .pgTabs button:hover{border-color:var(--g-gold); box-shadow:0 0 14px rgba(255,180,80,.3), inset 0 1px 0 rgba(255,240,210,.2)}
+.mPill.on, .mPill.gold, .ppTabs button.on, .pgTabs button.on{background:linear-gradient(180deg,#ffe6ad,#f2b35e 55%,#d98a35); color:#2a170a; font-weight:600; border-color:#ffe2a8;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 0 rgba(120,60,10,.3), 0 0 16px rgba(255,170,70,.45)}
 .mPill:active{transform:translateY(1px)}
 
 /* ---------- primary action: bevelled gold with a shimmer on hover ---------- */
-.onbBtn{position:relative; overflow:hidden; background:linear-gradient(180deg,#ffe6ad,#f2b35e 55%,#d98a35); border:1px solid #ffe2a8;
+.onbBtn, .btn.gold{position:relative; overflow:hidden; background:linear-gradient(180deg,#ffe6ad,#f2b35e 55%,#d98a35); border:1px solid #ffe2a8;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(120,60,10,.3), 0 0 24px rgba(255,170,70,.45), 0 6px 16px rgba(0,0,0,.35); transition:transform .15s, box-shadow .2s}
-.onbBtn::after{content:""; position:absolute; top:0; bottom:0; width:40%; left:-60%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent); transform:skewX(-20deg)}
-.onbBtn:hover::after{animation:gSweep .9s ease-out}
-.onbBtn:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(120,60,10,.3), 0 0 34px rgba(255,170,70,.7), 0 6px 16px rgba(0,0,0,.35)}
-.onbBtn:active{transform:translateY(1px)}
+.onbBtn::after, .btn.gold::after{content:""; position:absolute; top:0; bottom:0; width:40%; left:-60%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent); transform:skewX(-20deg)}
+.onbBtn:hover::after, .btn.gold:hover::after{animation:gSweep .9s ease-out}
+.onbBtn:hover, .btn.gold:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(120,60,10,.3), 0 0 34px rgba(255,170,70,.7), 0 6px 16px rgba(0,0,0,.35)}
+.onbBtn:active, .btn.gold:active{transform:translateY(1px)}
 @keyframes gSweep{to{left:130%}}
+
+/* ---------- plain buttons: pick up a gold edge glow to match ---------- */
+.btn:hover{box-shadow:0 0 14px rgba(255,180,80,.25)}
 
 /* ---------- tags: small runes ---------- */
 .mTag{border:1px solid rgba(201,179,255,.35); background:linear-gradient(180deg,rgba(201,179,255,.22),rgba(201,179,255,.08))}
@@ -95,6 +98,30 @@
 @keyframes gFloatUp{0%{opacity:0; transform:translate(-50%,6px) scale(.8)}15%{opacity:1; transform:translate(-50%,-6px) scale(1.1)}100%{opacity:0; transform:translate(-50%,-70px) scale(1)}}
 
 /* ---------- toasts as game notices ---------- */
-.toast, #toast{border:1px solid rgba(255,214,150,.45) !important; box-shadow:0 0 24px rgba(255,170,70,.3) !important}
+#pgToast{border:1px solid rgba(255,214,150,.45) !important; box-shadow:0 0 24px rgba(255,170,70,.3) !important}
 
-@media (prefers-reduced-motion: reduce){ .mBar i::after, .onbBtn:hover::after{animation:none} }
+/* ---------- other panels: drawer, confirm, connections cards, automations, the plugins/chat shell ----------
+   same gold-corner family as .mCard, kept as separate selectors so each keeps its own radius/padding. */
+:where(.cxCard, .auCard, .pgDrawerBox, .pgConfirmBox){position:relative}
+.cxCard, .auCard, .pgDrawerBox, .pgConfirmBox{background:var(--g-panel); border:1px solid var(--g-rim); box-shadow:var(--g-glow)}
+.cxCard::before, .auCard::before, .pgDrawerBox::before, .pgConfirmBox::before{content:""; position:absolute; inset:-3px; pointer-events:none; z-index:2;
+  background:var(--g-tl) top left/22px 22px no-repeat, var(--g-tr) top right/22px 22px no-repeat,
+             var(--g-bl) bottom left/22px 22px no-repeat, var(--g-br) bottom right/22px 22px no-repeat}
+.cxCard::after, .auCard::after, .pgDrawerBox::after, .pgConfirmBox::after{content:""; position:absolute; left:14%; right:14%; top:-1px; height:1px; pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,226,168,.75),transparent)}
+.pp{border-color:var(--g-rim); box-shadow:var(--g-glow)}
+
+/* ---------- list rows and item cards: warmer rim, gold glow on hover ---------- */
+.ppItem, .pgRow, .pgCard, .kbCard{border-color:var(--g-rim)}
+.ppItem:hover, .pgRow:hover, .pgCard:hover, .kbCard:hover{box-shadow:0 0 16px rgba(255,170,70,.22)}
+
+/* ---------- form fields: inset gem track, gold focus ring (drawers, connections, settings) ---------- */
+.pgField input, .pgField textarea, .pgField select, .cx input, .cx select{
+  background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.3)); border:1px solid var(--g-rim); box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.pgField input:focus, .pgField textarea:focus, .pgField select:focus, .cx input:focus, .cx select:focus{
+  border-color:var(--g-gold); box-shadow:inset 0 1px 3px rgba(0,0,0,.5), 0 0 0 2px rgba(255,180,90,.25); outline:none}
+
+/* ---------- the automations/plugins on-off switch: gem glow when on ---------- */
+.sw.on{box-shadow:0 0 12px rgba(255,170,70,.5), inset 0 1px 0 rgba(255,255,255,.3)}
+
+@media (prefers-reduced-motion: reduce){ .mBar i::after, .onbBtn:hover::after, .btn.gold:hover::after{animation:none} }
