@@ -323,3 +323,42 @@
 .caMini span:hover{background:rgba(255,255,255,.08)} .caMini span.dim{opacity:.35} .caMini span.today{background:var(--gold); color:#2a190a; font-weight:600}
 .caMini span.busy::after{content:""; position:absolute; left:50%; bottom:1px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#c9b3ff}
 .caCap{display:flex; gap:12px; align-items:center} .caAgenda{display:flex; flex-direction:column; gap:6px}
+
+/* ---------- Knowledge Fog + tabs ---------- */
+.knTop{display:flex; align-items:center; gap:14px; padding:12px 18px; margin-bottom:12px}
+.knTop .shIc{width:46px; height:46px; font-size:24px} .knTop h1{font:600 28px 'Outfit'} .knTop p{font-size:13px; color:#d7cbc2}
+.knBody{flex:1; min-height:0; display:flex; flex-direction:column}
+.kfGrid{flex:1; display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:14px; min-height:0}
+.kfLeft{display:flex; flex-direction:column; gap:12px; min-height:0}
+.kfMap{position:relative; flex:1; min-height:0; border-radius:20px; overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,rgba(255,180,90,.22),transparent 40%), radial-gradient(ellipse at 20% 30%,rgba(150,110,200,.18),transparent 50%), radial-gradient(ellipse at 80% 70%,rgba(150,110,200,.16),transparent 50%)}
+.kfMap svg.lines{position:absolute; inset:0; width:100%; height:100%}
+.kfCore{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); text-align:center}
+.kfCore img{width:150px; height:150px; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px rgba(255,206,140,.45), 0 0 50px rgba(255,170,70,.55)}
+.kfCore b{display:block; font:600 20px 'Outfit'; margin-top:4px} .kfCore small{font-size:12px; color:#d8cabf}
+.kfIsle{position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:18px; cursor:pointer;
+  background:var(--cardBg); border:1px solid rgba(255,214,160,.4); box-shadow:0 0 22px rgba(255,170,80,.25); animation:float 8s ease-in-out infinite}
+.kfIsle svg{font-size:20px; color:var(--gold1)} .kfIsle b{display:block; font:600 14px 'Inter'} .kfIsle small{font-size:11px; color:var(--gold1)}
+.kfPct{font:600 11.5px 'Inter'; padding:2px 7px; border-radius:9px; background:rgba(63,174,106,.25); color:#9fe8bd; border:1px solid rgba(63,174,106,.5)}
+.kfFog{position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:2px; padding:16px 26px; cursor:pointer; color:#d8cabf; font-size:16px;
+  background:radial-gradient(ellipse,rgba(130,100,170,.42),rgba(90,60,120,.12) 60%,transparent 72%); border-radius:50%; animation:float 10s ease-in-out infinite}
+.kfFog b{font:500 14px 'Inter'} .kfFog span{font:600 11px 'Inter'; padding:1px 7px; border-radius:9px; background:rgba(239,77,85,.18); color:#ffb0a8}
+.kfIsle.sel, .kfFog.sel{outline:2px solid var(--gold1); outline-offset:3px; border-radius:18px}
+.kfCover{display:flex; align-items:center; gap:18px; padding:12px 18px} .kfH{display:block; font:600 17px 'Outfit'} .kfCover small{font-size:12.5px; color:#d8cabf}
+.kfSt{display:flex; flex-direction:column; align-items:center; border-left:1px solid var(--line); padding-left:16px} .kfSt svg{font-size:20px; color:var(--gold1)} .kfSt b{font:600 20px 'Outfit'}
+.kfGap{display:flex; flex-direction:column; gap:10px; overflow:auto; scrollbar-width:thin; background:radial-gradient(ellipse at 80% 0%,rgba(150,110,200,.28),transparent 55%), var(--cardBg)}
+.kfBadge{align-self:flex-start; background:rgba(80,180,255,.15); color:#9fd4ff} .kfGap h2{font:600 26px 'Outfit'} .kfGap h2 svg{color:#9fe8bd}
+.kfKnow{font-size:20px} .kfKnow b{font:700 34px 'Outfit'; color:#6fe3d0} .kfBar i{background:linear-gradient(90deg,#3fd0c0,#7fe8d8)} .kfBar{height:9px}
+.kfWhy{padding:10px 12px; background:rgba(0,0,0,.18)} .kfTeach{justify-content:center; width:100%}
+.kfWays small{display:flex; gap:6px; align-items:center; color:#d8cabf; margin-bottom:8px} .kfWays > div{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.kfWays button{display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 6px; border-radius:12px; border:1px solid var(--cardLine); background:rgba(255,255,255,.04); color:var(--txt); font:12.5px 'Inter'; cursor:pointer}
+.kfWays button svg{font-size:20px} .kfWays button:hover{border-color:var(--gold1)}
+.knList{flex:1; display:flex; flex-direction:column; min-height:0} .knScroll{flex:1; overflow:auto; scrollbar-width:thin; display:flex; flex-direction:column; gap:6px; margin-top:8px}
+.knNote svg, .knList .mRow svg{color:var(--gold1); flex:none} .knTwo{flex:1; display:grid; grid-template-columns:1fr 1fr; gap:14px; min-height:0}
+.ivGrid{flex:1; display:grid; grid-template-columns:300px 1fr 300px; gap:14px; min-height:0}
+.ivHero, .ivRecent{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center}
+.ivHero b, .ivRecent > b{font:600 18px 'Outfit'} .ivHero small, .ivRecent small{color:#d8cabf}
+.ivBook{font-size:90px; filter:drop-shadow(0 0 30px rgba(255,170,70,.6))}
+.ivTiles{display:grid; grid-template-columns:repeat(3,1fr); gap:12px} .ivTile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer}
+.ivTile:hover{border-color:var(--gold1)} .ivTile svg{font-size:34px; color:var(--gold1)} .ivTile b{font:600 15px 'Inter'} .ivTile small{color:#d8cabf; font-size:13px}
+.ivTiles{align-content:center} .ivTile{height:180px} .ivHero, .ivRecent{align-self:center; height:390px}
