@@ -41,6 +41,17 @@ def run(fn, *a):
     return asyncio.to_thread(fn, *a)
 
 
+async def call_pct(fn) -> dict:
+    """pillar_pct may be a plain sync callable (the `dict` default, or a test's lambda) or an
+    async one (production: server.py wires it to a swr.Stale cache's `.get`, so repeated opens
+    reuse one cached life snapshot instead of recomputing it - the full snapshot is what made a
+    single pillar take seconds to open)."""
+    r = fn()
+    if asyncio.iscoroutine(r):
+        r = await r
+    return r or {}
+
+
 SAFE_ID = re.compile(r"^[A-Za-z0-9._:/@+-]{1,120}$")
 
 
@@ -73,7 +84,8 @@ def guarded(fn):
 
 def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: Callable[[], date] = date.today,
                 chat_cfg=None, hidden_sessions: Callable[[], set] = set, read_thread: Callable[[], list] = list,
-                jobs=None, calendar=None, memory=None, pillar_pct: Callable[[], dict] = dict) -> APIRouter:
+                jobs=None, calendar=None, memory=None, pillar_pct: Callable[[], dict] = dict,
+                pillar_pct_invalidate: Callable[[], None] = lambda: None) -> APIRouter:
     r = APIRouter()
 
     def tasks_file() -> Path:
@@ -493,7 +505,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @r.get("/api/vault/pillars")
     @guarded
     async def pillars_list():
-        pct = {k: (v.get("pct", 0) if isinstance(v, dict) else v) for k, v in (pillar_pct() or {}).items()}
+        pct = {k: (v.get("pct", 0) if isinstance(v, dict) else v) for k, v in (await call_pct(pillar_pct)).items()}
         out = []
         for d in sorted(vault_dir().glob("[0-9][0-9]-*")):
             if d.name.startswith("00-") or not (d / "README.md").is_file():
@@ -503,9 +515,9 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
                         "why": meta.get("why", ""), "updated": meta.get("updated", ""), "pct": pct.get(d.name[:2], 0)})
         return ok(pillars=out)
 
-    def _stats(pid: str) -> dict:
+    async def _stats(pid: str) -> dict:
         """% known, level and XP for one pillar (the same numbers the Life OS ring shows)."""
-        st = (pillar_pct() or {}).get(pid[:2], 0)
+        st = (await call_pct(pillar_pct)).get(pid[:2], 0)
         st = st if isinstance(st, dict) else {"pct": st}
         return {k: st.get(k, 0) for k in ("pct", "level", "xp", "into", "need")}
 
@@ -521,7 +533,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         return ok(id=pid, title=meta.get("title") or pid, gives=meta.get("gives", ""), why=meta.get("why", ""),
                   goals=meta.get("goals", ""), current_state=meta.get("current_state", ""), updated=meta.get("updated", ""),
                   body=body, version=v, onboarding=va.parse_onboarding(otext), onboarding_version=ov, notes=notes,
-                  **_stats(pid))
+                  **(await _stats(pid)))
 
     @r.put("/api/vault/pillars/{pid}")
     @guarded
@@ -536,6 +548,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         v = va.write_cas(d / "README.md", va.set_front(text, fields, today()), str(b.get("version", "")))
         if "answers" in b:
             va.write_cas(d / "onboarding.md", va.set_answers(otext, list(b["answers"]), today()), ov)
+        pillar_pct_invalidate()  # the save changes % known/fresh at once; don't serve the stale cache
         return ok(version=v)
 
     CORE_DOCS = {"north-star", "current-season", "profile"}
