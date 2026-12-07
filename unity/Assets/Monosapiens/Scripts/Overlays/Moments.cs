@@ -304,15 +304,29 @@ namespace Monosapiens
             stateLbl.text = state switch { "listening" => "● Listening", "thinking" => "Thinking…", "tool_use" => "Using " + (tool ?? "a tool"), "speaking" => "Speaking", _ => state };
         }
 
+        /// <summary>The server forwards Hermes's approval.request inside "data"; flatten it to {title, preview, approval_id, run_id}.</summary>
+        public static JObject NormalizeApproval(JObject e)
+        {
+            var d = e["data"] as JObject ?? new JObject();
+            var o = (JObject)e.DeepClone();
+            foreach (var kv in d) if (o[kv.Key] == null) o[kv.Key] = kv.Value;
+            o["title"] ??= d["description"] ?? d["title"] ?? (d["command"] != null ? "Run a command" : null) ?? d["tool"] ?? "An action";
+            o["preview"] ??= d["command"] ?? d["preview"] ?? d["description"];
+            o["approval_id"] ??= d["request_id"] ?? d["approval_id"] ?? d["id"];
+            o["run_id"] ??= d["run_id"];
+            return o;
+        }
+
         public static void Approval(JObject e)
         {
+            e = NormalizeApproval(e);
             Sfx.Play("alert");
             var stage = Stage("approval", out var close);
             void Send(string d) { _ = global::Monosapiens.Live.Send(new JObject { ["type"] = "approval_decision", ["run_id"] = e["run_id"], ["approval_id"] = e["approval_id"] ?? e["id"], ["decision"] = d }); close(); }
             stage.Add(Ui.Card("approve-card", Ui.Head("bell", "Monosapiens needs your OK"),
                 Ui.L((string)e["title"] ?? (string)e["tool"] ?? "An action", "h2"),
                 Ui.L((string)e["preview"] ?? (string)e["description"] ?? "", "sub"),
-                Ui.Row("", Ui.Grow(), Ui.Btn("Reject", () => Send("deny"), "btn danger"), Ui.Primary("Approve", () => Send("approve")))));
+                Ui.Row("", Ui.Grow(), Ui.Btn("Reject", () => Send("deny"), "btn danger"), Ui.Primary("Approve", () => Send("allow")))));
         }
     }
 }

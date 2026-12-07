@@ -12,7 +12,7 @@ PASS  Tasks: an open task's tick box is present
 PASS  Tasks: ticking saved to the vault (3 → 4 done)
 PASS  Tasks: unticking restored it
 PASS  tasks: pressing 'Today (2)' changed the view
-PASS  people: pressing 'Universe' changed the view
+PASS  people: pressing 'Classic' changed the view
 PASS  plugins: pressing 'Skills' changed the view
 PASS  guild: pressing 'Discover' changed the view
 PASS  quests: pressing 'Main Quests (4)' changed the view
@@ -27,7 +27,7 @@ PASS  business: 'Open Plugins →' goes somewhere (business → plugins/connecto
 PASS  projects: 33 pressable controls
 PASS  projects: 'Edit' goes somewhere (projects → projects)
 PASS  calendar: 85 pressable controls
-PASS  people: 23 pressable controls
+PASS  people: 19 pressable controls
 PASS  knowledge: 24 pressable controls
 PASS  command: 22 pressable controls
 PASS  chronicle: 7 pressable controls

@@ -102,6 +102,42 @@ namespace Monosapiens
             Log(Status(pj2.Result) == before, $"Board: dragging back restored '{before}'");
         }
 
+        // A real Hermes approval: speak a guarded request over the voice socket, wait for approval_request, press Reject.
+        IEnumerator LiveApproval(string pcmPath)
+        {
+            Router.Go("home"); yield return new WaitForSeconds(2);
+            JObject got = null; string sentStatus = null; bool done = false;
+            Action<JObject> h = e =>
+            {
+                var t = (string)e["type"];
+                if (t == "approval_request") got = e;
+                if (t == "status" && ((string)e["message"] ?? "").StartsWith("Approval sent")) sentStatus = (string)e["message"];
+                if (t == "done" || t == "error") done = true;
+            };
+            Live.Message += h;
+            var pcm = File.ReadAllBytes(pcmPath);
+            var start = Live.Send(new JObject { ["type"] = "start", ["sample_rate"] = 16000, ["format"] = "pcm_s16le", ["channels"] = 1, ["conversation"] = "monosapiens-main" });
+            yield return Await(start);
+            for (int i = 0; i < pcm.Length; i += 2560) { var n = Math.Min(2560, pcm.Length - i); var chunk = new byte[n]; Buffer.BlockCopy(pcm, i, chunk, 0, n); yield return Await(Live.SendAudio(chunk)); yield return new WaitForSeconds(0.08f); }
+            yield return Await(Live.Send(new JObject { ["type"] = "stop" }));
+            for (int i = 0; i < 90 && got == null && !done; i++) yield return new WaitForSeconds(1);
+            Log(got != null, got != null ? "Live approval: Hermes asked for approval and the app received it" : "Live approval: no approval was requested (Hermes finished or auto-decided)");
+            if (got != null)
+            {
+                yield return new WaitForSeconds(1.5f);
+                var card = Layers.Root.Q(className: "approval");
+                Log(card != null, "Live approval: the approval prompt opened with Hermes's request");
+                yield return Shot("live-approval");
+                var reject = card?.Query<Button>().ToList().FirstOrDefault(b => (b.Q<Label>()?.text ?? "") == "Reject");
+                if (reject != null) Press(reject);
+                for (int i = 0; i < 20 && sentStatus == null; i++) yield return new WaitForSeconds(1);
+                Log(sentStatus != null && sentStatus.Contains("200"), $"Live approval: Reject reached Hermes ({sentStatus ?? "no reply"})");
+                for (int i = 0; i < 60 && !done; i++) yield return new WaitForSeconds(1);
+                Log(done, "Live approval: Hermes finished the turn after the decision");
+            }
+            Live.Message -= h;
+        }
+
         // Changes Hermes for real, then puts it back: a skill off/on, an automation pause/resume, one chat round trip.
         IEnumerator HermesPhase()
         {
@@ -283,6 +319,7 @@ namespace Monosapiens
             yield return BoardDrag();
 
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-selftest-hermes") >= 0) yield return HermesPhase();
+            { var args = Environment.GetCommandLineArgs(); int k = Array.IndexOf(args, "-selftest-approval"); if (k >= 0 && k + 1 < args.Length) yield return LiveApproval(args[k + 1]); }
 
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report);
             Debug.Log($"[SELFTEST] done: {report.Count(r => r.StartsWith("PASS"))} pass, {report.Count(r => r.StartsWith("FAIL"))} fail");

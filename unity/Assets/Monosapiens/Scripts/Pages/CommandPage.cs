@@ -53,7 +53,7 @@ namespace Monosapiens
             Root.Add(content);
             content.Add(Pages.Loading());
 
-            onLive = e => { if ((string)e["type"] == "approval_request") { approvals.Insert(0, e); Draw(); } };
+            onLive = e => { if ((string)e["type"] == "approval_request") { approvals.Insert(0, Moments.NormalizeApproval(e)); Draw(); } };
             Live.Message += onLive;
 
             _ = Load();
@@ -94,7 +94,7 @@ namespace Monosapiens
             {
                 _ = Live.Send(new JObject { ["type"] = "approval_decision", ["run_id"] = item["run_id"], ["approval_id"] = item["approval_id"] ?? item["id"], ["decision"] = decision });
                 approvals.RemoveAll(x => x == item || (apId != null && (string)x["approval_id"] == apId));
-                Toasts.Show(decision == "approve" ? "Approved" : "Rejected");
+                Toasts.Show(decision == "allow" ? "Approved" : "Rejected");
             }
             Draw();
         }
@@ -152,7 +152,7 @@ namespace Monosapiens
                 card.Add(Ui.L((string)it["title"] ?? (string)it["tool"] ?? "An action", "b"));
                 var preview = (string)it["preview"] ?? (string)it["description"];
                 if (!string.IsNullOrEmpty(preview)) card.Add(Ui.L(preview, "s"));
-                card.Add(Ui.Row("", Ui.Btn("Reject", () => Decide(it, "deny"), "btn danger"), Ui.Primary("Approve", () => Decide(it, "approve"))));
+                card.Add(Ui.Row("", Ui.Btn("Reject", () => Decide(it, "deny"), "btn danger"), Ui.Primary("Approve", () => Decide(it, "allow"))));
                 apList.Add(card);
             }
 
