@@ -6,7 +6,8 @@
 .ms-ritual { width: 340px; flex-shrink: 0; }
 .ms-missions { width: 640px; flex-shrink: 0; }
 .ms-side { width: 400px; flex-shrink: 0; }
+.ms-side > .card { margin-bottom: 12px; flex-shrink: 0; }
 .ms-progress-side { margin-left: 14px; }
 .ms-pct { font-size: 26px; -unity-font-style: bold; color: var(--gold-hi); }
 .ms-sched { flex-shrink: 0; }
-.ms-goals { flex-grow: 1; }
+.ms-goals { flex-shrink: 0; }

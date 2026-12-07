@@ -140,7 +140,7 @@ namespace Monosapiens
 
         VisualElement SideStack(List<JObject> todayTasks, List<JObject> events)
         {
-            var col = Ui.Col("ms-side stack");
+            var col = Ui.Scroll("ms-side");
 
             int doneTasks = todayTasks.Count(t => (bool?)t["done"] == true);
             var now = DateTime.Now;
@@ -161,7 +161,7 @@ namespace Monosapiens
             if (events.Count == 0) Ui.Put(sched, Ui.Note("Nothing scheduled today."));
             col.Add(sched);
 
-            var goals = Ui.Card("ms-goals fill", Ui.Head("award", "Goal Alignment", null, "This contributes to"));
+            var goals = Ui.Card("ms-goals", Ui.Head("award", "Goal Alignment", null, "This contributes to"));
             var lines = seasonBody.Where(l => Regex.IsMatch(l.Trim(), @"^- \[[ xX]\] .+")).ToList();
             foreach (var l in lines.Take(6))
             {
