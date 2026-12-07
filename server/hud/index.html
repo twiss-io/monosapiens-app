@@ -1251,8 +1251,13 @@ $("streakPill").onclick=()=>openSheet({view:"streak"});
 window.openSheet=openSheet; window.closeSheet=closeSheet;
 
 /* ============================== fit-to-window + clock ================ */
-function fit(){ $("grid").style.setProperty("--s",Math.min(innerWidth/1672,innerHeight/941)); }
-fit(); addEventListener("resize",fit);
+// Scale the fixed 1672×941 layout to whatever is visible. Re-measure on every size change: window resize,
+// browser zoom, full screen, dock/tab bars appearing (ResizeObserver catches the ones "resize" misses).
+function fit(){ const d=document.documentElement, w=d.clientWidth||innerWidth, h=d.clientHeight||innerHeight;
+  $("grid").style.setProperty("--s",Math.min(w/1672,h/941)); }
+fit(); addEventListener("resize",fit); new ResizeObserver(fit).observe(document.documentElement);
+if(window.visualViewport) visualViewport.addEventListener("resize",fit);
+document.addEventListener("fullscreenchange",fit); addEventListener("pageshow",fit);
 function greet(){
   const d=new Date(), h=d.getHours();
   $("greeting").textContent=`Good ${h<12?"morning":h<18?"afternoon":"evening"}${CFG.user?", "+CFG.user:""}. 👋`;
