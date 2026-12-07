@@ -60,3 +60,15 @@ User: "get this in as well, also do up all the page please". Placement (my call;
   5 notes in a week; Strategic Thinker = 10 journal entries). Seen achievements stored in profile `achievements:`.
 - Weekly Boss + Campaigns → Life OS "Quests" tab; empty states until set (stores come later, option A).
 - Your Party → People page hero (real people). Inventory → Knowledge "Inventory" tab (real counts).
+
+## Addition 2 (2026-12-07): more pages (design-refs: missing-pieces, knowledge-fog, checkin, chronicle, agent-guild, command-centre, game-moments-2)
+The mockups' sidebars add four pages; added to the sidebar in this order: Home, Chat, Check-in, Life OS, Chronicle, Business,
+Projects, Calendar, Tasks, People, Knowledge, Automations, Agent Guild, Command Centre, Plugins, Settings.
+- Knowledge opens on **Knowledge Fog / Missing Pieces**: pillar "% known" as the map, gaps = lowest pillars and their unanswered
+  onboarding questions; "Teach Monosapiens more" asks the next question. Notes/Inbox/Memory/Files/Inventory become tabs.
+- **Check-in** page: morning + evening ritual, mood, energy, "What happened today?" (writes the journal), habits (empty), pillar
+  reflection (today's XP by pillar), streak, today's progress.
+- **Chronicle**: timeline built from the journal, projects, people and activity; "Next chapter" = north star.
+- **Agent Guild**: Monosapiens's skills shown as agents (usage from Hermes), detail panel, "Assign task" → chat.
+- **Command Centre**: operations board (automations running/paused/failed, approvals, recent activity feed, chats).
+- Achievement Vault / Campaigns list / Party / Inventory variants: same data as before, laid out per game-moments-2.
