@@ -22,7 +22,7 @@ namespace Monosapiens
         static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
         static readonly (float x, float y)[] RING_POS =
         {
-            (50, 8), (72, 14), (87, 30), (92, 52), (86, 73), (70, 88), (50, 94), (30, 88), (14, 73), (8, 52), (13, 30), (28, 14),
+            (50, 6), (72, 13), (88, 29), (93, 52), (86, 75), (72, 92), (50, 98), (28, 92), (14, 75), (7, 52), (12, 29), (28, 13),
         };
         static readonly (string key, string label)[] TABS =
         {

@@ -1,7 +1,7 @@
 /* Daily Check-in page styles. Prefixed ci- so nothing here leaks into other pages; reuses Theme's shared
    game-kit classes (card, mrow, bar, pill, sdot, field) for everything else. */
 
-.ci-shell { flex-direction: row; flex-grow: 1; }
+.ci-shell { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .ci-main { flex-grow: 1; margin-right: 12px; }
 .ci-side { width: 320px; flex-shrink: 0; }
 .ci-side > .card { margin-bottom: 12px; flex-shrink: 0; }

@@ -1,9 +1,9 @@
 /* Life OS page styles. Prefixed lo- so nothing here leaks into other pages; reuses Theme's shared game-kit
    classes (card, mrow, bar, tag, ach-row/ach-mini, field) for everything else. */
 
-.lo-shell { flex-direction: row; flex-grow: 1; }
-.lo-main { flex-grow: 1; }
-.lo-body { flex-grow: 1; }
+.lo-shell { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
+.lo-main { flex-grow: 1; min-width: 0; }
+.lo-body { flex-grow: 1; min-height: 0; }
 
 /* ---- left sub-nav (weekly-boss.jpg's Life OS menu) ---- */
 .lo-subnav { width: 174px; flex-shrink: 0; margin-right: 12px; padding-top: 2px; }
@@ -15,7 +15,7 @@
 .lo-subnav-item.on .ic { color: #2a170a; }
 
 /* ---- overview grid ---- */
-.lo-grid3 { flex-direction: row; flex-grow: 1; }
+.lo-grid3 { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .lo-grid3 > * { margin-left: 6px; margin-right: 6px; }
 .lo-col-left { width: 300px; flex-shrink: 0; }
 .lo-col-right { width: 330px; flex-shrink: 0; }
@@ -31,21 +31,21 @@
 .lo-goal-row .bar { margin-top: 4px; }
 
 /* ---- centre: pillar ring ---- */
-.lo-center { flex-grow: 1; }
-.lo-ring { position: relative; flex-grow: 1; min-height: 380px; margin-bottom: 10px; }
-.lo-orb { position: absolute; width: 142px; padding: 7px 9px; }
+.lo-center { flex-grow: 1; min-width: 0; }
+.lo-ring { position: relative; flex-grow: 1; min-height: 460px; margin-bottom: 10px; }
+.lo-orb { position: absolute; width: 130px; padding: 6px 8px; transition-property: scale, border-color; transition-duration: 0.15s; }
 .lo-orb:hover { border-color: var(--gold); scale: 1.04 1.04; }
 .lo-orb:active { scale: 0.98 0.98; }
 .lo-orb .bar { margin: 5px 0 3px 0; }
-.lo-orb-name { font-size: 12.5px; -unity-font-style: bold; margin-left: 5px; }
+.lo-orb-name { font-size: 12px; -unity-font-style: bold; margin-left: 5px; }
 .lo-orb-lv { font-size: 10.5px; color: var(--gold); }
 .lo-orb-pct { font-size: 10.5px; color: var(--dim); }
-.lo-ring-core { position: absolute; left: 50%; top: 42%; translate: -50% -50%; }
+.lo-ring-core { position: absolute; left: 50%; top: 38%; translate: -50% -50%; }
 .lo-ring-core .avatar { border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
-.lo-ring-label { position: absolute; left: 50%; top: 84%; translate: -50% 0; align-items: center; padding: 8px 16px; }
+.lo-ring-label { position: absolute; left: 50%; top: 58%; translate: -50% -50%; align-items: center; padding: 8px 16px; }
 .lo-ring-label .bar { margin: 0 8px; }
 
-.lo-bottom { flex-direction: row; flex-shrink: 0; }
+.lo-bottom { flex-direction: row; flex-shrink: 0; align-items: stretch; }
 .lo-bottom > .card { flex-grow: 1; margin: 0 6px; }
 .lo-energy { max-width: 48%; }
 .lo-week { max-width: 48%; }
@@ -76,7 +76,7 @@
 .lo-save { margin-top: 4px; }
 .lo-save > Button { margin-left: 8px; }
 
-.lo-journal-grid { flex-direction: row; flex-grow: 1; }
+.lo-journal-grid { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .lo-journal-days { width: 170px; flex-shrink: 0; margin-right: 10px; }
 .lo-journal-main { flex-grow: 1; }
 .lo-day { justify-content: flex-start; width: 100%; margin: 2px 0; }
@@ -85,7 +85,7 @@
 /* ---- pillar detail ---- */
 .lo-pillar-head { margin: 10px 0 14px 0; }
 .lo-pillar-head > .h2 { margin-right: 10px; }
-.lo-pillar-cols { flex-direction: row; flex-grow: 1; }
+.lo-pillar-cols { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .lo-pillar-left, .lo-pillar-right { flex-grow: 1; margin: 0 6px; }
 .lo-pillar-notes { margin-top: 10px; }
 .lo-pillar-foot { margin-top: 14px; }

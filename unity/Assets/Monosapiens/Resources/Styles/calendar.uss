@@ -28,7 +28,7 @@
 .ca-allday > .grow { flex-direction: row; flex-wrap: wrap; }
 .ca-ev-all { margin: 1px 4px 1px 0; }
 
-.ca-body { flex-direction: row; flex-grow: 1; }
+.ca-body { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .ca-hours { width: 50px; flex-shrink: 0; }
 .ca-hours > Label { height: 36px; color: var(--dim); font-size: 11px; }
 .ca-col { flex-grow: 1; overflow: visible; border-left-width: 1px; border-color: var(--line); transition-property: background-color; transition-duration: 0.12s; }
