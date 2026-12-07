@@ -82,6 +82,21 @@ def guarded(fn):
     return wrapper
 
 
+def hermes_error(body, text: str) -> str:
+    """Hermes reports errors as {"error": {"message"}}, {"error": "..."} or {"detail": "..."}; read any of them."""
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict) and err.get("message"):
+            return str(err["message"])
+        if isinstance(err, str) and err:
+            return err
+        if body.get("detail"):
+            return str(body["detail"])
+        if body.get("message"):
+            return str(body["message"])
+    return text or "Hermes refused that."
+
+
 def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: Callable[[], date] = date.today,
                 chat_cfg=None, hidden_sessions: Callable[[], set] = set, read_thread: Callable[[], list] = list,
                 jobs=None, calendar=None, memory=None, pillar_pct: Callable[[], dict] = dict,

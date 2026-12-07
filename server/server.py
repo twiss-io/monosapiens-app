@@ -895,7 +895,7 @@ class HermesChats:
             raise KeyError(path)
         if r.status_code in (400, 409, 422):
             try:
-                msg = (r.json().get("error") or {}).get("message") or r.text
+                msg = pages_api.hermes_error(r.json(), r.text)
             except ValueError:
                 msg = r.text
             raise ValueError(f"Hermes said: {str(msg)[:200]}")

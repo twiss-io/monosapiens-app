@@ -550,3 +550,11 @@ def test_pillar_pct_accepts_async_cache_and_reuses_it(lifevault):
     assert [x["pct"] for x in listed["pillars"] if x["id"] == "03-health"] == [40]
     assert (detail["pct"], detail["level"]) == (40, 2)
     assert len(calls) == 1  # one real fetch served both requests
+
+
+def test_hermes_error_message_reads_every_shape():
+    assert pages_api.hermes_error({"error": {"message": "job not found"}}, "raw") == "job not found"
+    assert pages_api.hermes_error({"error": "cannot pause a running job"}, "raw") == "cannot pause a running job"
+    assert pages_api.hermes_error({"detail": "Not allowed"}, "raw") == "Not allowed"
+    assert pages_api.hermes_error("plain text", "plain text") == "plain text"
+    assert pages_api.hermes_error(None, "fallback") == "fallback"
