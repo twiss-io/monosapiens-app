@@ -1,7 +1,7 @@
 /* Chronicle page styles. Prefixed cr- so nothing here leaks into other pages; reuses Theme's shared game-kit
    classes (card, mrow, tag, empty, note) for everything else. */
 
-.cr-grid { flex-direction: row; flex-grow: 1; }
+.cr-grid { flex-direction: row; flex-grow: 1; align-items: stretch; min-height: 0; }
 .cr-grid > * { margin-left: 6px; margin-right: 6px; }
 
 /* ---- hero ---- */
@@ -13,7 +13,7 @@
 .cr-stat-row { margin-bottom: 8px; }
 
 /* ---- timeline ---- */
-.cr-timeline { flex-grow: 1; }
+.cr-timeline { flex-grow: 1; min-height: 0; }
 .cr-item { flex-direction: row; align-items: flex-start; flex-shrink: 0; margin-bottom: 4px; }
 .cr-item.click:hover .cr-card { border-color: var(--gold); translate: 2px 0; }
 .cr-era { width: 118px; flex-shrink: 0; padding-top: 12px; }
