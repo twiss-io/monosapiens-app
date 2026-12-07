@@ -1,140 +1,145 @@
-/* Chat page: a conversation list on the left (Main pinned, then your other chats), the open
-   conversation on the right. Main is the one shared by the HUD, voice and Telegram; other chats are
-   separate conversations in the same profile, so they share Monosapiens's memory. */
+/* Chat page, laid out as docs/design-refs/chat-espe.png: conversation list · thread · "Context for This Chat".
+   Main (HUD + voice + Telegram) is pinned; other chats are separate conversations in the same profile.
+   The shared chat bar at the bottom sends into whichever chat is open. */
 (function () {
-  const esc = MS.esc;
+  const esc = MS.esc, ic = n => MS.icon(n);
   const VIA = { telegram: "📱 Telegram", hud: "🖥 HUD", voice: "🎙 Voice" };
-
-  // small, safe markdown: escape first, then bold / code / line breaks
   const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br>");
+  const AV = "assets/avatar.jpg";
+  const when = ts => { if (!ts) return ""; const d = new Date(ts * 1000), days = Math.round((Date.now() - d) / 864e5);
+    return days < 1 ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : days < 2 ? "Yesterday" : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
+  const ICONS = ["bars", "heart", "cube", "users", "book", "target", "compass", "zap"];
+  const iconFor = s => ICONS[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % ICONS.length];
 
   MS.route("chat", {
     mount(el, params) {
-      let list = { main: { id: "main", title: "Main" }, chats: [] }, openId = params[0] || "main", msgs = [], q = "", sending = false;
-      document.body.classList.add("chatting");
-      el.innerHTML = `<div class="ckWrap">
-        <aside class="ckSide">
-          <button class="btn gold ckNew">${MS.icon("plus")}New chat</button>
-          <input class="ckSearch" placeholder="Search chats…" autocomplete="off">
-          <div class="ckList"></div>
-        </aside>
-        <section class="ckMain">
-          <div class="ckHead"><h2 class="ckTitle">Main</h2><small class="ckSub"></small></div>
-          <div class="ckThread"></div>
-          <div class="ckComposer"><textarea rows="1" placeholder="Message Monosapiens…"></textarea>
-            <button class="btn gold ckSend" title="Send">${MS.icon("send")}</button></div>
-        </section></div>`;
+      let list = { main: { id: "main", title: "Main" }, chats: [] }, openId = params[0] || "main", msgs = [], q = "", filter = "all", sending = false;
+      let people = [], projects = [], notes = [];
+      el.className = "pgCanvas";
+      el.innerHTML = `<div class="chGrid">
+        <section class="mCard chList"><div class="mHead">${ic("star")}<h3>Chat</h3><span class="va" data-new title="New chat">${ic("plus")}</span></div>
+          <input class="ckSearch" placeholder="Search conversations…" autocomplete="off">
+          <div class="chFilters">${[["all", "All"], ["pinned", "Pinned"], ["chats", "Chats"]].map(([k, l]) => `<button class="mPill${k === "all" ? " on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
+          <div class="chItems"></div></section>
+        <section class="mCard chThread"><div class="chTop"><span class="chTopIc">${ic("bars")}</span><h2 class="chTitle">Main</h2>
+            <span class="va" data-more title="Rename or delete">•••</span></div>
+          <div class="chCrumbs"></div><div class="chMsgs"></div><div class="chSugg"></div></section>
+        <aside class="chSide">
+          <div class="mCard"><div class="mHead">${ic("layers")}<h3>Context for This Chat</h3></div><div class="chCtx"></div></div>
+          <div class="mCard"><div class="mHead">${ic("sun")}<h3>Memory &amp; Knowledge</h3></div><div class="chMem"></div></div>
+          <div class="mCard"><div class="mHead">${ic("zap")}<h3>Suggested Actions</h3></div><div class="mList chActs"></div></div>
+          <div class="mCard"><div class="mHead">${ic("users")}<h3>Collaborate with Agents</h3></div><div class="chAgents"></div></div>
+        </aside></div>`;
       const $q = s => el.querySelector(s);
 
-      async function loadList() {
-        const r = await MS.api("GET", "/api/chats");
-        if (r.ok) list = r.data;
-        else if (r.status === 503) $q(".ckList").innerHTML = `<div class="ckNote">${esc(r.message)}</div>`;
+      async function loadAll() {
+        const [l, p, pr, n] = await Promise.all([MS.api("GET", "/api/chats"), MS.api("GET", "/api/vault/people"), MS.api("GET", "/api/vault/projects"), MS.api("GET", "/api/vault/notes")]);
+        if (l.ok) list = l.data;
+        people = p.ok ? p.data.people : []; projects = pr.ok ? pr.data.projects : []; notes = n.ok ? n.data.notes : [];
         drawList();
       }
-
       function item(c, pinned) {
-        return `<div class="ckItem${c.id === openId ? " on" : ""}" data-id="${esc(c.id)}">
-          <span class="ckName">${pinned ? "★ " : ""}${esc(c.title)}</span>
-          <button class="ckMore" data-more="${esc(c.id)}" title="Rename or delete">•••</button></div>`;
+        return `<div class="chItem${c.id === openId ? " on" : ""}" data-id="${esc(c.id)}"><span class="chIc">${ic(pinned ? "star" : iconFor(c.title))}</span>
+          <div class="grow"><b>${esc(c.title)}</b><small>${pinned ? "HUD · voice · Telegram" : `${c.messages || 0} messages`}</small></div>
+          <small>${pinned ? "📌" : esc(when(c.updated))}</small></div>`;
       }
-
       function drawList() {
         const chats = list.chats.filter(c => !q || c.title.toLowerCase().includes(q));
-        $q(".ckList").innerHTML = `<div class="ckGroup">Pinned</div>${item(list.main, true)}
-          <div class="ckGroup">Chats</div>${chats.length ? chats.map(c => item(c, false)).join("") : `<div class="ckNote">${q ? "No chats match." : "No other chats yet. Start one for a topic: a trip, a plan, a decision."}</div>`}`;
-        $q(".ckList").querySelectorAll(".ckItem").forEach(it => (it.onclick = e => { if (!e.target.closest(".ckMore")) open(it.dataset.id); }));
-        $q(".ckList").querySelectorAll(".ckMore").forEach(b => (b.onclick = e => { e.stopPropagation(); manage(b.dataset.more); }));
+        $q(".chItems").innerHTML = (filter !== "chats" ? `<div class="chGroup">Pinned (1)</div>${item(list.main, true)}` : "")
+          + (filter !== "pinned" ? `<div class="chGroup">Recent (${chats.length})</div>${chats.map(c => item(c, false)).join("") || `<p class="mEmpty">${q ? "No chats match." : "Start a chat for a topic: a trip, a plan, a decision."}</p>`}` : "");
+        $q(".chItems").querySelectorAll(".chItem").forEach(it => (it.onclick = () => open(it.dataset.id)));
         const cur = openId === "main" ? list.main : list.chats.find(c => c.id === openId);
-        $q(".ckTitle").textContent = cur ? cur.title : "Chat";
-        $q(".ckSub").textContent = openId === "main" ? "Your conversation across the HUD, voice and Telegram" : "A separate chat. Monosapiens still remembers everything else.";
+        $q(".chTitle").textContent = cur ? cur.title : "Chat";
+        $q(".chTopIc").innerHTML = ic(openId === "main" ? "star" : iconFor(cur ? cur.title : ""));
+        $q(".chCrumbs").innerHTML = openId === "main" ? ["HUD", "Voice", "Telegram"].map(t => `<span class="mTag">${t}</span>`).join("") : `<span class="mTag">Separate chat</span><span class="mTag">Shares memory</span>`;
       }
-
-      async function loadMsgs(keepScroll) {
+      async function loadMsgs(quiet) {
         const r = await MS.api("GET", `/api/chats/${encodeURIComponent(openId)}/messages`);
-        if (!r.ok) {
-          if (r.status === 404) { MS.toast("That chat no longer exists.", true); return open("main"); }
-          $q(".ckThread").innerHTML = `<div class="ckNote">${esc(r.message)}</div>`; return;
-        }
-        const sig = JSON.stringify(r.data.messages.map(m => [m.role, m.content.length]));
-        if (keepScroll && sig === msgs.sig) return;
-        msgs = r.data.messages; msgs.sig = sig;
-        drawMsgs();
+        if (!r.ok) { if (r.status === 404) return open("main"); return; }
+        const sig = r.data.messages.length + ":" + (r.data.messages.at(-1)?.content || "").length;
+        if (quiet && sig === msgs.sig) return;
+        msgs = r.data.messages; msgs.sig = sig; drawMsgs(); drawSide();
       }
-
-      function drawMsgs(pendingText) {
-        const t = $q(".ckThread");
-        const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+      function drawMsgs(pending) {
+        const box = $q(".chMsgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         const rows = msgs.filter(m => m.content);
-        t.innerHTML = (rows.length ? rows.map(m => {
-          const time = m.ts ? new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-          const label = m.role === "user" ? (m.via ? `${VIA[m.via] || m.via} · ${time}` : `You · ${time}`) : "Monosapiens";
-          return `<div class="ckMsg ${m.role === "user" ? "ckMe" : "ckAi"}"><span class="via">${esc(label)}</span>${md(m.content)}</div>`;
-        }).join("") : `<div class="pgEmpty"><b>${openId === "main" ? "Say hello" : "New chat"}</b><p>${openId === "main" ? "This is the same conversation as voice and your Telegram bot." : "Ask anything. Monosapiens knows what you've told it elsewhere."}</p></div>`)
-          + (pendingText ? `<div class="ckMsg ckMe"><span class="via">You · now</span>${md(pendingText)}</div><div class="ckMsg ckAi"><span class="via">Monosapiens</span><i class="ckDots">thinking…</i></div>` : "");
-        if (atBottom || pendingText || !t.dataset.seen) t.scrollTop = t.scrollHeight;
-        t.dataset.seen = "1";
+        box.innerHTML = (rows.length ? rows.map(m => {
+          const t = m.ts ? new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+          return m.role === "user"
+            ? `<div class="chMe"><div class="bub">${md(m.content)}<small>${m.via ? esc(VIA[m.via] || m.via) + " · " : ""}${t} ✓✓</small></div></div>`
+            : `<div class="chAi"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">AI Chief of Staff</span></div><div class="bub">${md(m.content)}</div></div></div>`;
+        }).join("") : `<div class="mEmpty" style="text-align:center;padding:60px">${openId === "main" ? "Say hello. This is the same conversation as voice and Telegram." : "Ask anything. Monosapiens knows what you've told it elsewhere."}</div>`)
+          + (pending ? `<div class="chMe"><div class="bub">${md(pending)}<small>now</small></div></div><div class="chAi"><img src="${AV}" alt=""><div><div class="bub"><i>thinking…</i></div></div></div>` : "");
+        if (atBottom || pending || !box.dataset.seen) box.scrollTop = box.scrollHeight;
+        box.dataset.seen = "1";
       }
+      function drawSide() {
+        const text = msgs.map(m => m.content).join(" ").toLowerCase();
+        const hitsP = people.filter(p => p.name && text.includes(p.name.toLowerCase().split(" ")[0])).slice(0, 3);
+        const hitsJ = projects.filter(p => text.includes(p.name.toLowerCase())).slice(0, 3);
+        $q(".chCtx").innerHTML = hitsP.length + hitsJ.length
+          ? [...hitsJ.map(p => `<div class="mRow" data-go="/projects">${ic("clipboard")}<span class="grow">${esc(p.name)}</span><span class="mTag">Project</span></div>`),
+             ...hitsP.map(p => `<div class="mRow" data-go="/people">${ic("user")}<span class="grow">${esc(p.name)}</span><span class="mTag">Person</span></div>`)].join("")
+          : `<p class="mEmpty">People and projects you mention here show up as context.</p>`;
+        const hitsN = notes.filter(n => n.title && text.includes(n.title.toLowerCase().slice(0, 12))).slice(0, 3);
+        $q(".chMem").innerHTML = hitsN.length ? hitsN.map(n => `<div class="mRow" data-go="/knowledge">${ic("book")}<span class="grow">${esc(n.title)}</span></div>`).join("")
+          : `<p class="mEmpty">Related notes from your vault appear here.</p>`;
+        el.querySelectorAll("[data-go]").forEach(x => (x.onclick = () => MS.go(x.dataset.go)));
+      }
+      const ACTS = [["Turn this chat into tasks", "Create tasks from the action items in this conversation."], ["Add to a project", "Link this conversation's outcomes to the right project."],
+                    ["Draft a follow-up", "Draft a short follow-up message based on this conversation."]];
+      const SUGG = ["Summarise to 5 bullets", "List next actions", "What did we decide?", "Plan the next step"];
+      const AGENTS = [["target", "Strategy"], ["cube", "Product"], ["tool", "Tech"], ["send", "Comms"]];
+      $q(".chActs").innerHTML = ACTS.map(([t, p]) => `<div class="mRow" data-p="${esc(p)}">${ic("checksq")}<span class="grow">${t}</span><span class="chPlay">▶</span></div>`).join("");
+      $q(".chAgents").innerHTML = `<div class="chAgentGrid">${AGENTS.map(([i, t]) => `<div class="chAgent" data-p="Act as my ${t.toLowerCase()} advisor for this: ">${ic(i)}<b>${t}</b><small>Agent</small></div>`).join("")}</div>`;
+      $q(".chSugg").innerHTML = SUGG.map(s => `<button class="mPill" data-p="${esc(s)}">${ic("star")}${esc(s)}</button>`).join("");
+      el.querySelectorAll("[data-p]").forEach(b => (b.onclick = () => MS.ask(b.dataset.p)));
 
       function open(id) {
-        openId = id; msgs = []; $q(".ckThread").dataset.seen = "";
+        openId = id; msgs = []; $q(".chMsgs").dataset.seen = "";
         history.replaceState(null, "", `#/chat/${encodeURIComponent(id)}`);
         drawList(); loadMsgs(false);
-        $q(".ckComposer textarea").focus();
       }
-
-      async function send() {
-        const ta = $q(".ckComposer textarea"), text = ta.value.trim();
+      async function send(text) {
         if (!text || sending) return;
-        sending = true; ta.value = ""; ta.style.height = "";
-        drawMsgs(text);
-        const r = openId === "main"
-          ? await MS.api("POST", "/api/chat", { input: text })
-          : await MS.api("POST", `/api/chats/${encodeURIComponent(openId)}/send`, { input: text });
+        sending = true; drawMsgs(text);
+        const r = openId === "main" ? await MS.api("POST", "/api/chat", { input: text })
+                                    : await MS.api("POST", `/api/chats/${encodeURIComponent(openId)}/send`, { input: text });
         sending = false;
-        if (!r.ok) MS.toast(r.message || r.data.error || "Monosapiens didn't answer.", true);
-        await loadMsgs(false); loadList();
+        if (!r.ok) MS.toast(r.message || "Monosapiens didn't answer.", true);
+        await loadMsgs(false); loadAll();
       }
+      // the shared chat bar sends into the open chat while this page is showing
+      const inp = document.getElementById("chatInput"), btn = document.getElementById("sendBtn");
+      const prevClick = btn.onclick;
+      const take = () => { const t = inp.value.trim(); inp.value = ""; send(t); };
+      btn.onclick = take;
+      const onKey = e => { if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); take(); } };
+      inp.addEventListener("keydown", onKey, true);
+      inp.placeholder = "Message Monosapiens… (e.g. \"Summarise this\", \"Plan next week\")";
+      this._restore = () => { btn.onclick = prevClick; inp.removeEventListener("keydown", onKey, true); inp.placeholder = 'Tell Monosapiens anything... (e.g. "Lunch with Xavier went well, I paid S$324")'; };
 
-      async function manage(id) {
-        const c = id === "main" ? list.main : list.chats.find(x => x.id === id);
+      async function manage() {
+        const id = openId, c = id === "main" ? list.main : list.chats.find(x => x.id === id);
         if (!c) return;
         await MS.drawer({
-          title: "Chat settings",
-          fields: [{ id: "title", label: "Name", value: c.title }],
-          saveLabel: "Rename",
-          onSave: async v => {
-            const r = await MS.api("PATCH", `/api/chats/${encodeURIComponent(id)}`, { title: v.title });
-            if (!r.ok) { MS.toast(r.message, true); return false; }
-            MS.toast("Renamed"); loadList();
-          },
-          onDelete: id === "main" ? null : async () => {
-            const r = await MS.api("DELETE", `/api/chats/${encodeURIComponent(id)}`);
-            if (!r.ok) { MS.toast(r.message, true); return false; }
-            MS.toast("Chat deleted"); if (openId === id) open("main"); loadList();
-          },
-          deleteConfirm: `Delete "${c.title}"? Its messages are removed; what Monosapiens learned stays in its memory.`,
-          extra: id === "main" ? `<p class="ckNote">Main can be renamed but not deleted: it's the conversation your voice and Telegram share.</p>` : "",
+          title: "Chat settings", fields: [{ id: "title", label: "Name", value: c.title }], saveLabel: "Rename",
+          onSave: async v => { const r = await MS.api("PATCH", `/api/chats/${encodeURIComponent(id)}`, { title: v.title }); if (!r.ok) { MS.toast(r.message, true); return false; } MS.toast("Renamed"); loadAll(); },
+          onDelete: id === "main" ? null : async () => { const r = await MS.api("DELETE", `/api/chats/${encodeURIComponent(id)}`); if (!r.ok) { MS.toast(r.message, true); return false; } MS.toast("Chat deleted"); open("main"); loadAll(); },
+          deleteConfirm: `Delete "${c.title}"? What Monosapiens learned stays in its memory.`,
+          extra: id === "main" ? `<p class="mEmpty">Main can be renamed but not deleted: your voice and Telegram share it.</p>` : "",
         });
       }
-
-      $q(".ckNew").onclick = async () => {
-        const r = await MS.api("POST", "/api/chats", { title: "New chat" });
-        if (!r.ok) return MS.toast(r.message, true);
-        await loadList(); open(r.data.id); MS.toast("New chat started. Rename it from •••");
-      };
+      $q("[data-more]").onclick = manage;
+      $q("[data-new]").onclick = async () => { const r = await MS.api("POST", "/api/chats", { title: "New chat" }); if (!r.ok) return MS.toast(r.message, true); await loadAll(); open(r.data.id); };
       $q(".ckSearch").oninput = e => { q = e.target.value.trim().toLowerCase(); drawList(); };
-      const ta = $q(".ckComposer textarea");
-      ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-      ta.addEventListener("input", () => { ta.style.height = ""; ta.style.height = Math.min(ta.scrollHeight, 180) + "px"; });
-      $q(".ckSend").onclick = send;
+      el.querySelectorAll("[data-f]").forEach(b => (b.onclick = () => { filter = b.dataset.f; el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); drawList(); }));
 
-      loadList().then(() => open(openId));
+      loadAll().then(() => open(openId));
       MS.poll(() => { if (!sending) loadMsgs(true); }, 4000);
-      MS.poll(loadList, 15000);
+      MS.poll(loadAll, 20000);
     },
-    unmount() { document.body.classList.remove("chatting"); },
+    unmount() { if (this._restore) this._restore(); },
   });
-
-  window.openChatPage = () => MS.go("/chat");   // older buttons and voice commands land here
+  window.openChatPage = () => MS.go("/chat");
 })();

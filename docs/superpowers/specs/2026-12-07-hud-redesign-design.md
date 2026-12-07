@@ -51,3 +51,12 @@ each mockup's layout, sections and visual style faithfully; ambient motion only,
 4. Life OS · Business · Projects · Calendar
 5. Knowledge · Automations · Plugins · Settings
 Each step: build, deploy, screenshot side-by-side with its mockup, fix until it matches.
+
+## Addition (2026-12-07): game moments (docs/design-refs/game-moments.png)
+User: "get this in as well, also do up all the page please". Placement (my call; mockup sidebars have no new items):
+- New Connection Discovered → overlay moment when a new person card appears.
+- Achievement Unlocked → overlay + "Your Achievements" strip on Life OS; achievements are computed from real data
+  (First Steps = onboarded; Consistent Learner = 7-day streak; Project Catalyst = 3 projects; Knowledge Explorer =
+  5 notes in a week; Strategic Thinker = 10 journal entries). Seen achievements stored in profile `achievements:`.
+- Weekly Boss + Campaigns → Life OS "Quests" tab; empty states until set (stores come later, option A).
+- Your Party → People page hero (real people). Inventory → Knowledge "Inventory" tab (real counts).
