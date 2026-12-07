@@ -24,12 +24,18 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+# Browsers send every localhost cookie with the voice socket handshake; other local dev apps
+# (Supabase, Clerk, ...) can push that past websockets' 8 KB header-line limit and the socket
+# dies with 1006 before our code runs. Allow 64 KB. Must be set before websockets is imported.
+os.environ.setdefault("WEBSOCKETS_MAX_LINE_LENGTH", "65536")
 import re
+import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import AsyncIterator, Iterator
+from typing import AsyncIterator, Iterator, Optional
 
 import requests
 import uvicorn
@@ -40,6 +46,9 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from RealtimeSTT import AudioToTextRecorder
+
+import life  # Monosapiens vault reader (server/life.py)
+import connections  # the HUD's Connections page (server/connections.py)
 
 try:
     import psutil
@@ -201,13 +210,21 @@ class HermesAPI:
         STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
         STATE_PATH.write_text(json.dumps(state), encoding="utf-8")
 
-    def get_session_id(self, name: str, force_new: bool = False) -> str:
+    def get_session_id(self, name: str, force_new: bool = False, pin: Optional[dict] = None) -> str:
+        """Saved Hermes session for `name`. With `pin` ({provider, model}) the session is
+        created locked to that model: Hermes keeps a conversation on the model it was
+        created with, and the key/title carry the model so changing it starts afresh."""
+        if pin:
+            name = f"{name} ({pin.get('model') or pin.get('provider')})"
         state = self._load_state()
         sid = state.get(name)
         if sid and not force_new:
             return sid
+        body = {"title": name, **({**pin, "require_model_lock": True} if pin else {})}
+        if force_new and pin:
+            body["title"] = f"{name} {int(time.time())}"  # titles are unique; old one still exists
         r = requests.post(f"{self.base}/api/sessions", headers=self.headers(),
-                          json={"title": name}, timeout=15)
+                          json=body, timeout=15)
         r.raise_for_status()
         data = r.json()
         sid = (data.get("session") or data).get("id")
@@ -225,12 +242,14 @@ class HermesAPI:
                           json=body, timeout=15)
         return {"status_code": r.status_code, "body": r.text[:300]}
 
-    def chat_stream_events(self, session_id: str, input_text: str, timeout: float) -> Iterator[tuple[str, str]]:
-        """Yield ("run"|"text"|"tool"|"approval"|"final", value) from a session turn."""
+    def chat_stream_events(self, session_id: str, input_text: str, timeout: float,
+                           extra: Optional[dict] = None) -> Iterator[tuple[str, str]]:
+        """Yield ("run"|"text"|"tool"|"approval"|"final", value) from a session turn.
+        `extra` adds per-turn fields Hermes accepts, e.g. provider/model overrides."""
         resp = requests.post(
             f"{self.base}/api/sessions/{session_id}/chat/stream",
             headers={**self.headers(), "Accept": "text/event-stream"},
-            json={"input": input_text}, stream=True, timeout=(10, timeout),
+            json={"input": input_text, **(extra or {})}, stream=True, timeout=(10, timeout),
         )
         if resp.status_code >= 400:
             resp.close()
@@ -371,7 +390,11 @@ class VoicePipelineServer:
         if provider == "hermes":
             try:
                 h = self.cfg.get("hermes") or {}
-                session_id = self.hermes.get_session_id(conversation)
+                # Voice gets its own Hermes conversation: Hermes locks a conversation to the
+                # model of its first turn, and voice runs on a faster model than typed chat.
+                conversation = h.get("voice_conversation") or conversation
+                session_id = self.hermes.get_session_id(conversation, pin=_voice_pin(h))
+                timing.hermes_session = session_id
                 gen = self._hermes_turn(session_id, transcript, timing, h, conversation)
                 first = next(gen)
             except StopIteration:
@@ -413,10 +436,14 @@ class VoicePipelineServer:
         self, session_id: str, transcript: str, timing: TurnTiming, h: dict, conversation: str,
     ) -> Iterator[tuple[str, str]]:
         timing.llm_provider = "hermes"
-        timing.llm_model = "hermes-agent"
+        timing.llm_model = h.get("voice_model") or "hermes-agent"
         timeout = float(h.get("timeout", 240))
+        pin = _voice_pin(h)
+        extra = {**pin, "require_model_lock": True} if pin else None
+        if h.get("voice_brief", True):
+            transcript = _voice_brief(h.get("instructions")) + "\n\n" + transcript
         try:
-            it = self.hermes.chat_stream_events(session_id, transcript, timeout)
+            it = self.hermes.chat_stream_events(session_id, transcript, timeout, extra)
             for kind, value in it:
                 if kind == "text" and timing.llm_first_token_monotonic is None:
                     timing.llm_first_token_monotonic = time.perf_counter()
@@ -424,8 +451,8 @@ class VoicePipelineServer:
         except RuntimeError as exc:
             # stale session id (e.g. Hermes DB reset) -> recreate once
             if "404" in str(exc):
-                session_id = self.hermes.get_session_id(conversation, force_new=True)
-                for kind, value in self.hermes.chat_stream_events(session_id, transcript, timeout):
+                session_id = self.hermes.get_session_id(conversation, force_new=True, pin=pin)
+                for kind, value in self.hermes.chat_stream_events(session_id, transcript, timeout, extra):
                     if kind == "text" and timing.llm_first_token_monotonic is None:
                         timing.llm_first_token_monotonic = time.perf_counter()
                     yield (kind, value)
@@ -570,6 +597,27 @@ class VoicePipelineServer:
     async def _send_tts_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
         if not sentence:
             return
+        voice = self.cfg.get("voice") or {}
+        has_key = bool(os.environ.get(voice.get("api_key_env", "ELEVENLABS_API_KEY")))
+        if not connections.speech_ready(str(voice.get("voice_id") or ""), has_key):
+            return   # no voice chosen yet: the reply is shown as text, no error
+        if getattr(timing, "tts_failed", False):
+            return   # speech already failed this turn: finish in text
+        try:
+            await self._speak_sentence(ws, sentence, timing)
+        except (WebSocketDisconnect, asyncio.CancelledError):
+            raise
+        except Exception as exc:   # a speech hiccup must not cut the reply off
+            timing.tts_failed = True
+            timing.errors.append(f"tts: {exc}")
+            print(f"TTS failed, finishing in text: {exc}", flush=True)
+            try:
+                await ws.send_json({"type": "agent_status", "state": "thinking",
+                                    "note": "Spoken reply unavailable; showing text."})
+            except Exception:
+                pass
+
+    async def _speak_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
         q: asyncio.Queue = asyncio.Queue()
         loop = asyncio.get_running_loop()
 
@@ -694,7 +742,12 @@ def _request_authed(request: Request) -> bool:
 async def api_auth_middleware(request: Request, call_next):
     if request.url.path.startswith("/api/") and not _request_authed(request):
         return Response(status_code=401, content="jarvis auth required")
-    return await call_next(request)
+    resp = await call_next(request)
+    # The HUD page itself is never kept stale: an open tab picks up updates on a normal reload.
+    path = request.url.path
+    if path in ("/hud", "/hud/") or (path.startswith("/hud/") and path.endswith((".html", ".js"))):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 def _ws_allowed(ws: WebSocket) -> bool:
@@ -751,6 +804,364 @@ async def hermes_proxy(path: str, request: Request) -> Response:
                     media_type=resp.headers.get("Content-Type", "application/json"))
 
 
+# ------------------------------------------------ one conversation everywhere
+# HUD, voice and Telegram are separate Hermes sessions (Hermes lets only Telegram write into its
+# chat). Each finished exchange goes into one shared thread file; the Monosapiens plugin hands the
+# other places' exchanges to Monosapiens before it answers, and desk exchanges are copied to
+# Telegram, so both screens show one thread. See profile/plugins/monosapiens/thread.py.
+
+def _thread_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ms_thread", ROOT.parent / "profile" / "plugins" / "monosapiens" / "thread.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+THREAD = _thread_mod()
+
+
+def _telegram_target() -> tuple[str, str]:
+    """(bot token, chat id) of the connected bot, or ("", "")."""
+    env = connections._read(connections.PROFILE_ENV)
+    token = connections.env_get(env, "TELEGRAM_BOT_TOKEN")
+    chat = (connections.env_get(env, "TELEGRAM_HOME_CHANNEL")
+            or connections.env_get(env, "TELEGRAM_ALLOWED_USERS").split(",")[0].strip())
+    return (token, chat) if connections.telegram_connected(env) and chat else ("", "")
+
+
+def _mirror_to_telegram(text: str) -> None:
+    token, chat = _telegram_target()
+    if not token:
+        return
+    try:
+        requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                      data={"chat_id": chat, "text": text[:4000]}, timeout=15)
+    except requests.RequestException as exc:   # the HUD reply already happened; just note it
+        print(f"telegram mirror failed: {type(exc).__name__}", flush=True)
+
+
+def share_exchange(via: str, session: str, user: str, assistant: str) -> None:
+    """Record a HUD/voice exchange in the shared thread (that's the shared memory). Copying it into
+    Telegram as well is optional and off by default: chat.mirror_to_telegram."""
+    try:
+        THREAD.append(THREAD.THREAD, via, session, user, assistant)
+    except OSError as exc:
+        print(f"shared thread write failed: {exc}", flush=True)
+    if not (CFG.get("chat") or {}).get("mirror_to_telegram", False):
+        return
+    threading.Thread(target=_mirror_to_telegram, args=(THREAD.mirror_text(via, user, assistant),),
+                     daemon=True).start()
+
+
+@app.get("/api/thread")
+async def thread_list(after: float = 0.0) -> JSONResponse:
+    """The shared conversation (newest 60), for the HUD's Monosapiens card."""
+    rows = THREAD.read(THREAD.THREAD, after=after)[-60:]
+    return JSONResponse({"rows": rows, "telegram": bool(_telegram_target()[0])})
+
+
+PROFILE_CONFIG = connections.PROFILE_ENV.parent / "config.yaml"
+
+
+def _typing_pin() -> Optional[dict]:
+    """The typing model chosen in Connections (Hermes's model.provider / model.default)."""
+    try:
+        m = (yaml.safe_load(PROFILE_CONFIG.read_text(encoding="utf-8")) or {}).get("model") or {}
+    except (OSError, yaml.YAMLError):
+        return None
+    return {"provider": m["provider"], "model": m["default"]} if m.get("provider") and m.get("default") else None
+
+
+# ------------------------------------------------ the HUD's pages (see pages_api.py)
+import pages_api  # noqa: E402
+
+
+class HermesChats:
+    """Separate chats for the Chat page: Hermes sessions in this profile, through its API server."""
+
+    def _req(self, method: str, path: str, **kw):
+        try:
+            r = requests.request(method, f"{HERMES.base}{path}", headers=HERMES.headers(), timeout=kw.pop("timeout", 20), **kw)
+        except (requests.RequestException, RuntimeError) as exc:     # unreachable, or no API key yet
+            raise pages_api.HermesDown() from exc
+        if r.status_code == 404:
+            raise KeyError(path)
+        if r.status_code in (400, 409, 422):
+            try:
+                msg = (r.json().get("error") or {}).get("message") or r.text
+            except ValueError:
+                msg = r.text
+            raise ValueError(f"Hermes said: {str(msg)[:200]}")
+        if r.status_code >= 500 or r.status_code in (401, 403):
+            raise pages_api.HermesDown()
+        r.raise_for_status()
+        return r.json() if r.content else {}
+
+    def list(self) -> list:
+        return self._req("GET", "/api/sessions", params={"limit": 200}).get("data") or []
+
+    def create(self, title: str) -> str:
+        pin = _typing_pin()
+        body = {"title": title, **({**pin, "require_model_lock": True} if pin else {})}
+        data = self._req("POST", "/api/sessions", json=body)
+        return (data.get("session") or data)["id"]
+
+    def rename(self, sid: str, title: str) -> None:
+        self._req("PATCH", f"/api/sessions/{sid}", json={"title": title})
+
+    def delete(self, sid: str) -> None:
+        self._req("DELETE", f"/api/sessions/{sid}")
+
+    def messages(self, sid: str) -> list:
+        return self._req("GET", f"/api/sessions/{sid}/messages").get("data") or []
+
+    def send(self, sid: str, text: str) -> str:
+        parts: list = []
+        try:
+            for kind, value in HERMES.chat_stream_events(sid, text, float((CFG.get("hermes") or {}).get("timeout", 240))):
+                if kind == "text":
+                    parts.append(value)
+                elif kind == "final":
+                    info = json.loads(value)
+                    if info.get("content"):
+                        parts = [info["content"]]
+        except requests.RequestException as exc:
+            raise pages_api.HermesDown() from exc
+        return "".join(parts).strip()
+
+
+class HermesJobs:
+    """Automations page: Hermes's scheduled jobs through its API server."""
+    _req = HermesChats._req
+
+    def list(self) -> list:
+        d = self._req("GET", "/api/jobs", params={"include_disabled": "true"})   # paused ones too
+        return d.get("jobs") or d.get("data") or (d if isinstance(d, list) else [])
+
+    def create(self, body: dict) -> dict:
+        d = self._req("POST", "/api/jobs", json=body)
+        job = d.get("job") or d
+        return {"id": job.get("id")}
+
+    def update(self, jid: str, body: dict) -> None:
+        self._req("PATCH", f"/api/jobs/{jid}", json=body)
+
+    def action(self, jid: str, what: str) -> None:
+        self._req("POST", f"/api/jobs/{jid}/{what}", timeout=60)
+
+    def delete(self, jid: str) -> None:
+        self._req("DELETE", f"/api/jobs/{jid}")
+
+
+class GoogleCalendar:
+    """Calendar page: Google Calendar through install/gcal.sh (the google-workspace add-on)."""
+
+    def _run(self, args: list, stdin: str = "") -> dict:
+        try:
+            out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "gcal.sh"), *args], input=stdin,
+                                 capture_output=True, text=True, timeout=90).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError(f"Google Calendar didn't answer ({type(exc).__name__}).")
+        lines = [l for l in out.splitlines() if l.startswith("{")]
+        d = json.loads(lines[-1]) if lines else {"ok": False, "message": "Google Calendar didn't answer."}
+        if d.get("connected") is False:
+            raise pages_api.NotConnected()
+        if not d.get("ok"):
+            raise ValueError(d.get("message") or "Google Calendar said no.")
+        return d
+
+    def list(self, start: str, end: str) -> list:
+        return self._run(["list", start, end])["events"]
+
+    def create(self, ev: dict) -> str:
+        return self._run(["create"], json.dumps(ev))["id"]
+
+    def delete(self, eid: str) -> None:
+        self._run(["delete", eid])
+
+    def update(self, eid: str, ev: dict) -> None:
+        self._run(["update", eid], json.dumps(ev))
+
+
+class HermesMemory:
+    """Knowledge → Memory, through install/hermes-admin.sh (Hermes's MemoryStore)."""
+
+    def _op(self, req: dict) -> dict:
+        try:
+            out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "memory"], input=json.dumps(req),
+                                 capture_output=True, text=True, timeout=90).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise pages_api.HermesDown()
+        lines = [l for l in out.splitlines() if l.startswith("{")]
+        d = json.loads(lines[-1]) if lines else {}
+        if not d:
+            raise pages_api.HermesDown()
+        if d.get("stale"):
+            raise pages_api.va.Conflict("memory entry changed")   # Monosapiens updated it meanwhile: 409
+        if not d.get("ok"):
+            raise ValueError(d.get("message") or "Hermes didn't change its memory.")
+        return d
+
+    def list(self) -> dict:
+        d = self._op({"op": "list"})
+        return {"memory": d.get("memory", []), "user": d.get("user", [])}
+
+    def add(self, target: str, content: str) -> None:
+        self._op({"op": "add", "target": target, "content": content})
+
+    def replace(self, target: str, old: str, content: str) -> None:
+        self._op({"op": "replace", "target": target, "old": old, "content": content})
+
+    def remove(self, target: str, old: str) -> None:
+        self._op({"op": "remove", "target": target, "old": old})
+
+
+def _pillar_pct() -> dict:
+    try:
+        s = life.snapshot(_vault())
+        return {str(p.get("id", ""))[:2]: p.get("pct", 0) for p in s.get("pillars", [])}
+    except Exception:  # the page still works without percentages
+        return {}
+
+
+class HermesAdmin:
+    """Plugins page extras (connectors, MCP servers, skill hub) through install/hermes-admin.sh."""
+
+    def _run(self, *args: str, timeout: int = 150) -> dict:
+        try:
+            out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), *args],
+                                 capture_output=True, text=True, timeout=timeout).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise pages_api.HermesDown()
+        lines = [l for l in out.splitlines() if l.startswith("{")]
+        d = json.loads(lines[-1]) if lines else {}
+        if not d:
+            raise pages_api.HermesDown()
+        if not d.get("ok"):
+            raise ValueError(d.get("message") or "Hermes refused.")
+        return d
+
+    def connectors(self) -> dict:
+        d = self._run("connectors")
+        return {"nous": d.get("nous", False), "connectors": d.get("connectors", [])}
+
+    def connect(self, app: str, alias: str = "") -> None:
+        self._run("connect", app, alias)
+
+    def rename(self, app: str, name: str, to: str) -> None:
+        self._run("rename", app, name, to)
+
+    def disconnect(self, app: str, alias: str = "") -> None:
+        self._run("disconnect", app, alias)
+
+    def mcp(self) -> list:
+        return self._run("mcp").get("servers", [])
+
+    def mcp_add(self, name: str, url: str) -> None:
+        self._run("mcp-add", name, url)
+
+    def mcp_remove(self, name: str) -> None:
+        self._run("mcp-remove", name)
+
+    def hub_search(self, q: str) -> list:
+        return self._run("hub-search", q, timeout=150).get("results", [])
+
+    def hub_install(self, ident: str) -> None:
+        self._run("hub-install", ident, timeout=330)
+
+    def hub_uninstall(self, name: str) -> None:
+        self._run("hub-uninstall", name)
+
+
+class MainChatTitle:
+    def title(self) -> str:
+        return connections.main_title(CONFIG_PATH.read_text(encoding="utf-8"))
+
+    def set_title(self, t: str) -> None:
+        CONFIG_PATH.write_text(connections.set_main_title(CONFIG_PATH.read_text(encoding="utf-8"), t), encoding="utf-8")
+
+
+app.include_router(pages_api.make_router(
+    lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
+    hidden_sessions=lambda: set(HERMES._load_state().values()),
+    read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(), pillar_pct=_pillar_pct, admin=HermesAdmin()))
+
+
+# ------------------------------------------------ Settings page: system health, restarts, keys
+HERMES_BIN = os.path.expanduser("~/.local/bin/hermes")
+PROFILE_LOGS = connections.PROFILE_ENV.parent / "logs"
+VOICE_LOG = Path.home() / "Library" / "Logs" / "monosapiens-voice.log"
+_STARTED = time.time()
+
+
+def _tail(path: Path, n: int, pattern: str = "") -> list:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]
+    except OSError:
+        return []
+    if pattern:
+        lines = [l for l in lines if re.search(pattern, l)]
+    return [connections.redact(l)[:300] for l in lines[-n:]]
+
+
+@app.get("/api/system")
+async def system_status() -> JSONResponse:
+    def gather() -> dict:
+        try:
+            out = subprocess.run([HERMES_BIN, "gateway", "status"], capture_output=True, text=True, timeout=30).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        m = re.search(r"PID (\d+)", out)
+        env = connections._read(connections.PROFILE_ENV)
+        return {
+            "hermes": {"running": bool(m), "pid": int(m.group(1)) if m else None},
+            "telegram": {"connected": connections.telegram_connected(env)},
+            "voice": {"running": True, "uptime_s": int(time.time() - _STARTED)},
+            "vault": {"path": _vault(), "ok": (Path(_vault()) / "vault.yaml").exists()},
+            "errors": _tail(PROFILE_LOGS / "errors.log", 15, r"ERROR|WARNING|Traceback|failed")
+                      + _tail(VOICE_LOG, 8, r"(?i)error|traceback|failed"),
+        }
+    return JSONResponse({"ok": True, **await asyncio.to_thread(gather)})
+
+
+@app.post("/api/system/restart")
+async def system_restart(request: Request) -> JSONResponse:
+    what = (await request.json()).get("what")
+    if what == "hermes":
+        subprocess.Popen([HERMES_BIN, "gateway", "restart"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return JSONResponse({"ok": True, "message": "Hermes is restarting; Telegram is back in about 20 seconds."})
+    if what == "voice":   # answer first, then restart ourselves
+        threading.Timer(1.0, lambda: subprocess.run(["/bin/launchctl", "kickstart", "-k",
+                                                     f"gui/{os.getuid()}/com.monosapiens.voice"])).start()
+        return JSONResponse({"ok": True, "message": "The voice server is restarting; this page reloads in a moment."})
+    return JSONResponse({"ok": False, "message": "Restart Hermes or the voice server."}, status_code=400)
+
+
+@app.get("/api/settings/keys")
+async def keys_list() -> JSONResponse:
+    text = connections._read(connections.PROFILE_ENV) + "\n" + connections._read(ENV_PATH)
+    return JSONResponse({"ok": True, "keys": connections.key_rows(text, connections.KNOWN_KEYS)})
+
+
+@app.put("/api/settings/keys")
+async def keys_set(request: Request) -> JSONResponse:
+    b = await request.json()
+    name, value = str(b.get("name") or ""), str(b.get("value") or "").strip()
+    if name not in connections.KNOWN_KEYS:
+        return JSONResponse({"ok": False, "message": "Unknown key."}, status_code=400)
+    if value and not connections.safe_value(value):
+        return JSONResponse({"ok": False, "message": "That key has characters it shouldn't."}, status_code=400)
+    target = ENV_PATH if name == "ELEVENLABS_API_KEY" else connections.PROFILE_ENV
+    target.write_text(connections.env_set(connections._read(target), name, value), encoding="utf-8")
+    os.chmod(target, 0o600)
+    if name == "ELEVENLABS_API_KEY":
+        os.environ[name] = value
+        return JSONResponse({"ok": True, "message": "Saved. Used from the next spoken reply."})
+    return JSONResponse({"ok": True, "restart": "hermes", "message": "Saved. Restart Hermes for Monosapiens to use it."})
+
+
 @app.post("/api/chat")
 async def hud_chat(request: Request) -> JSONResponse:
     """Typed chat from the HUD — same Hermes session as voice."""
@@ -760,6 +1171,7 @@ async def hud_chat(request: Request) -> JSONResponse:
     if not text:
         return JSONResponse({"error": "empty input"}, status_code=400)
     out: dict = {"text": "", "tools": [], "run_id": None}
+    used: dict = {"sid": ""}
 
     def run_sync() -> None:
         timeout = float((CFG.get("hermes") or {}).get("timeout", 240))
@@ -779,18 +1191,23 @@ async def hud_chat(request: Request) -> JSONResponse:
                         parts = [info["content"]]
             return parts
 
+        pin = _typing_pin()   # tied to the typing model: switching models starts a fresh chat on it
         try:
-            parts = consume(HERMES.get_session_id(conversation))
+            used["sid"] = HERMES.get_session_id(conversation, pin=pin)
+            parts = consume(used["sid"])
         except RuntimeError as exc:
             if "404" not in str(exc):
                 raise
             # stale session id (e.g. profile switch / DB reset) -> recreate once
             out["tools"].clear()
-            parts = consume(HERMES.get_session_id(conversation, force_new=True))
+            used["sid"] = HERMES.get_session_id(conversation, force_new=True, pin=pin)
+            parts = consume(used["sid"])
         out["text"] = "".join(parts).strip()
 
     try:
         await asyncio.to_thread(run_sync)
+        if out["text"] and not text.startswith("/"):
+            share_exchange("hud", used["sid"], text, out["text"])
         return JSONResponse(out)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
@@ -871,6 +1288,13 @@ async def summon(request: Request) -> JSONResponse:
     body = await request.json()
     if body.get("action") == "dismiss":
         payload = {"type": "dismiss_panels"}
+    elif body.get("action") == "open_view":
+        # Monosapiens views: pillar sheet, calendar, tasks, streak
+        if body.get("view") not in {"pillar", "calendar", "tasks", "streak"}:
+            return JSONResponse({"error": "view must be pillar|calendar|tasks|streak"}, status_code=400)
+        payload = {"type": "open_view", "view": body["view"], "id": str(body.get("id") or "")[:2]}
+    elif body.get("action") == "close_view":
+        payload = {"type": "close_view"}
     else:
         payload = {"type": "summon_panel",
                    "media": body.get("media") or body.get("type") or "iframe",
@@ -885,6 +1309,219 @@ async def summon(request: Request) -> JSONResponse:
         except Exception:
             WS_CLIENTS.discard(client)
     return JSONResponse({"sent_to": sent})
+
+
+# ------------------------------------------------------------ Monosapiens life
+
+def _voice_pin(h: dict) -> dict:
+    """{provider, model} voice turns are locked to, from hermes.voice_provider/voice_model."""
+    return {k: h[f"voice_{k}"] for k in ("provider", "model") if h.get(f"voice_{k}")}
+
+
+def _voice_brief(instructions: Optional[str] = None) -> str:
+    """One compact line of the user's current state, prepended to each voice turn.
+    With the facts already in the prompt the agent answers straight away instead of
+    spending several tool calls reading the vault (measured: ~15 s down to ~2 s)."""
+    rules = " ".join((instructions or "Speak in one to three short plain sentences.").split())
+    try:
+        s = life.snapshot(_vault())
+        ov, st = s["overall"], s["streak"]
+        pillars = "; ".join(f'{p["id"]} {p["title"]} {p["pct"]}% known' for p in s["pillars"])
+        state = (f"Level {ov['level']}, {ov['xp']} XP. Streak {st['days']} days, "
+                 f"checked in today: {'yes' if st['checked_in_today'] else 'no'}. "
+                 f"Open tasks: {len(s['tasks'])}. Calendar events today: {len(s['calendar'] or [])}. "
+                 f"Pillars: {pillars}.")
+    except Exception as exc:  # never block a voice turn on the vault
+        state = f"(state unavailable: {type(exc).__name__})"
+    return (f"[Voice turn. {rules} Current state, already loaded so you need no tool to read it: "
+            f"{state} Use tools only to change something or for detail not shown here.]")
+
+
+def _vault() -> str:
+    return str(life.vault_path((CFG.get("monosapiens") or {}).get("vault")))
+
+
+
+
+# ------------------------------------------------------------ Connections page
+INSTALL_DIR = ROOT.parent / "install"
+ENV_PATH = ROOT / ".env"
+_CONN_CACHE: dict = {"ts": 0.0, "models": None}
+
+
+def _models_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ms_models", INSTALL_DIR / "models.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+def _connections_status(refresh: bool) -> dict:
+    now = time.time()
+    if refresh or _CONN_CACHE["models"] is None or now - _CONN_CACHE["ts"] > 120:
+        _CONN_CACHE.update(ts=now, models=connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]))
+    google = connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40)
+    yaml_text = CONFIG_PATH.read_text(encoding="utf-8")
+    h = CFG.get("hermes") or {}
+    models = dict(_CONN_CACHE["models"] or {})
+    models["voice"] = {"provider": h.get("voice_provider") or "", "model": h.get("voice_model") or ""}
+    return {
+        "models": models,
+        "google": {"state": google.get("state", "unknown")},
+        "telegram": {"connected": connections.telegram_connected(connections._read(connections.PROFILE_ENV)),
+                     "copy_desk": bool((CFG.get("chat") or {}).get("mirror_to_telegram", False))},
+        "elevenlabs": {"key": bool(os.environ.get("ELEVENLABS_API_KEY")), "voice_id": connections.voice_id(yaml_text),
+                       "voice_name": ((CFG.get("voice") or {}).get("voice_name") or "") if connections.voice_id(yaml_text) else ""},
+        "setup_app": bool(connections.setup_app()),
+    }
+
+
+@app.get("/api/connections")
+async def connections_status(refresh: int = 0) -> JSONResponse:
+    return JSONResponse(await asyncio.to_thread(_connections_status, bool(refresh)))
+
+
+@app.post("/api/connections/models")
+async def connections_models(request: Request) -> JSONResponse:
+    """{typing:{provider,model}, voice:{provider,model}}: voice applies at once (no restart)."""
+    body = await request.json()
+    t, v = body.get("typing") or {}, body.get("voice") or {}
+    given = [x for x in (t.get("provider"), t.get("model"), v.get("provider"), v.get("model")) if x]
+    if not all(isinstance(x, str) and connections.safe_value(x) for x in given):
+        return JSONResponse({"ok": False, "message": "That model name isn't valid."}, status_code=400)
+    if t.get("provider") and t.get("model"):
+        r = await asyncio.to_thread(connections.run_json,
+                                    ["/bin/bash", str(INSTALL_DIR / "models.sh"), "set", "typing", t["provider"], t["model"]])
+        if not r.get("ok"):
+            return JSONResponse({"ok": False, "message": r.get("message") or "Hermes didn't save the typing model."}, status_code=500)
+    if "provider" in v:
+        vp, vm = (v.get("provider") or ""), (v.get("model") or "") if v.get("provider") else ""
+        CONFIG_PATH.write_text(_models_mod().set_voice(CONFIG_PATH.read_text(encoding="utf-8"), vp, vm), encoding="utf-8")
+        CFG.setdefault("hermes", {}).update(voice_provider=vp, voice_model=vm)
+    _CONN_CACHE["models"] = None
+    return JSONResponse({"ok": True})
+
+
+@app.post("/api/connections/elevenlabs")
+async def connections_elevenlabs(request: Request) -> JSONResponse:
+    """{key?, voice_id?}: saved to server/.env and server.yaml, used from the next reply on."""
+    body = await request.json()
+    key, vid = str(body.get("key") or "").strip(), str(body.get("voice_id") or "").strip()
+    if (key and not connections.safe_value(key)) or (vid and not connections.safe_value(vid)):
+        return JSONResponse({"ok": False, "message": "That key or voice ID has characters it shouldn't."}, status_code=400)
+    if key:
+        ENV_PATH.write_text(connections.env_set(connections._read(ENV_PATH), "ELEVENLABS_API_KEY", key), encoding="utf-8")
+        os.chmod(ENV_PATH, 0o600)
+        os.environ["ELEVENLABS_API_KEY"] = key
+    name = ""
+    if not vid and os.environ.get("ELEVENLABS_API_KEY") and not connections.voice_id(CONFIG_PATH.read_text(encoding="utf-8")):
+        out = await asyncio.to_thread(lambda: subprocess.run(       # no voice yet: take a ready-made one
+            [sys.executable, str(INSTALL_DIR / "pick_voice.py"), str(ENV_PATH)], capture_output=True, text=True, timeout=30).stdout.strip())
+        if "\t" in out:
+            vid, name = out.split("\t", 1)
+            if not connections.safe_value(vid):
+                vid, name = "", ""
+            name = " ".join(name.split())[:80]
+    if vid:
+        CONFIG_PATH.write_text(connections.set_voice_id(CONFIG_PATH.read_text(encoding="utf-8"), vid, name), encoding="utf-8")
+        CFG.setdefault("voice", {})["voice_id"] = vid
+        if name:
+            CFG["voice"]["voice_name"] = name
+    return JSONResponse({"ok": True, "voice_id": bool(vid or connections.voice_id(CONFIG_PATH.read_text(encoding="utf-8")))})
+
+
+_PLUG_CACHE: dict = {"ts": 0.0, "data": None}
+
+
+@app.get("/api/plugins")
+async def plugins_list(refresh: int = 0) -> JSONResponse:
+    """Skills, tools, plugins and schedules of the Monosapiens profile (from Hermes)."""
+    if refresh or _PLUG_CACHE["data"] is None or time.time() - _PLUG_CACHE["ts"] > 60:
+        data = await asyncio.to_thread(connections.run_json,
+                                       ["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "list", "--json"], 120)
+        if not data or data.get("ok") is False:
+            return JSONResponse({"ok": False, "message": data.get("message") if data else "Hermes didn't answer."}, status_code=502)
+        _PLUG_CACHE.update(ts=time.time(), data=data)
+    return JSONResponse(_PLUG_CACHE["data"])
+
+
+@app.post("/api/plugins/toggle")
+async def plugins_toggle(request: Request) -> JSONResponse:
+    """{kind: skill|tool|plugin|schedule, id, enabled}."""
+    body = await request.json()
+    kind, id_, on = str(body.get("kind") or ""), str(body.get("id") or ""), bool(body.get("enabled"))
+    if kind not in ("skill", "tool", "plugin", "schedule") or not connections.safe_value(id_):
+        return JSONResponse({"ok": False, "message": "Unknown item."}, status_code=400)
+    r = await asyncio.to_thread(connections.run_json,
+                                ["/bin/bash", str(INSTALL_DIR / "hermes-admin.sh"), "set", kind, id_, "on" if on else "off"], 120)
+    _PLUG_CACHE["data"] = None
+    return JSONResponse(r if r else {"ok": False, "message": "Hermes didn't answer."}, status_code=200 if r.get("ok") else 500)
+
+
+@app.post("/api/connections/telegram-copy")
+async def telegram_copy(request: Request) -> JSONResponse:
+    """{on: bool}: copy HUD and voice chats into Telegram too (shared memory works either way)."""
+    on = bool((await request.json()).get("on"))
+    CONFIG_PATH.write_text(connections.set_mirror(CONFIG_PATH.read_text(encoding="utf-8"), on), encoding="utf-8")
+    CFG.setdefault("chat", {})["mirror_to_telegram"] = on
+    _CONN_CACHE["data"] = None
+    return JSONResponse({"ok": True, "on": on})
+
+
+@app.post("/api/connections/open-setup")
+async def connections_open_setup(request: Request) -> JSONResponse:
+    screen = (await request.json()).get("screen", "")
+    ok = await asyncio.to_thread(connections.open_setup, screen)
+    return JSONResponse({"ok": ok, "message": "" if ok else "Open Monosapiens Setup once from Finder, then try again."})
+
+
+@app.get("/api/life")
+async def life_snapshot() -> JSONResponse:
+    """Everything the HUD draws: pillars (% known + level/XP), streak, calendar cache, tasks."""
+    return JSONResponse(await asyncio.to_thread(life.snapshot, _vault()))
+
+
+@app.get("/api/sources")
+async def life_sources() -> JSONResponse:
+    s = await asyncio.to_thread(life.snapshot, _vault())
+    base = (CFG.get("hermes") or {}).get("base_url", "http://127.0.0.1:8642").rstrip("/")
+
+    def ping() -> bool:
+        try:
+            return requests.get(f"{base}/health", timeout=2).ok
+        except requests.RequestException:
+            return False
+    return JSONResponse({"vault": s.get("ok", False), "calendar": bool((s.get("calendar") or {}).get("synced")),
+                         "hermes": await asyncio.to_thread(ping), "voice": bool(WS_CLIENTS)})
+
+
+_LEDGER_WATCH = {"started": False}
+
+
+@app.on_event("startup")
+async def watch_ledger() -> None:
+    """Push life_changed to every HUD when the XP ledger or calendar cache changes,
+    so XP and level-up animations play within a second of the agent logging an event."""
+    if _LEDGER_WATCH["started"]:
+        return
+    _LEDGER_WATCH["started"] = True
+
+    async def loop() -> None:
+        last = None
+        while True:
+            v = Path(_vault())
+            sig = tuple((f.stat().st_mtime if f.exists() else 0) for f in
+                        (v / ".system" / "xp-ledger.jsonl", v / ".cache" / "calendar-today.json", v / "00-core" / "tasks.md"))
+            if last is not None and sig != last:
+                for client in list(WS_CLIENTS):
+                    try:
+                        await client.send_json({"type": "life_changed"})
+                    except Exception:
+                        WS_CLIENTS.discard(client)
+            last = sig
+            await asyncio.sleep(1.0)
+
+    asyncio.get_running_loop().create_task(loop())
 
 
 _WORKER_CACHE: dict = {"ts": 0.0, "data": [], "refreshing": False}
@@ -1075,6 +1712,8 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             conn.spoken_sentences = []
             await pipeline.stream_response_audio(ws, transcript_sent, timing, conn)
             timing.total_done_monotonic = time.perf_counter()
+            if timing.response_text and not timing.interrupted:
+                share_exchange("voice", getattr(timing, "hermes_session", ""), transcript, timing.response_text)
             await ws.send_json({"type": "done", "turn_id": timing.turn_id, "timing": timing.summary()})
     except asyncio.CancelledError:
         timing.errors.append("turn cancelled (barge-in or stop)")
@@ -1142,8 +1781,12 @@ def _maybe_schedule_partial(ws: WebSocket, pipeline: VoicePipelineServer, conn: 
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket) -> None:
     if not _ws_allowed(ws):
+        print(f"voice socket refused: origin={ws.headers.get('origin')} "
+              f"cookie={'present' if ws.cookies.get('jarvis_token') else 'missing'} "
+              f"query_token={'present' if ws.query_params.get('token') else 'missing'}", flush=True)
         await ws.close(code=4401)
         return
+    print(f"voice socket connected (origin={ws.headers.get('origin')})", flush=True)
     await ws.accept()
     WS_CLIENTS.add(ws)
     pipeline = get_pipeline()
@@ -1152,6 +1795,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
     try:
         while True:
             message = await ws.receive()
+            if message.get("type") == "websocket.disconnect":
+                break
             if "text" in message and message["text"] is not None:
                 event = json.loads(message["text"])
                 etype = event.get("type")

@@ -1,0 +1,268 @@
+"""Monosapiens life model: reads the vault and returns everything the HUD shows.
+
+Pure standard library, no model calls, so the HUD can poll it every few seconds.
+The Monosapiens profile only WRITES the vault (notes, journal, tasks, the XP
+ledger); this module only READS it. Two numbers per pillar:
+
+  completeness %  how well the vault knows this pillar (stops at 100)
+  level / XP      how much the person shows up (never tops out)
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+from pathlib import Path
+
+PILLARS = [
+    ("01", "01-faith", "Faith & Inner Compass", "direction"),
+    ("02", "02-identity", "Identity & Life Vision", "clarity"),
+    ("03", "03-health", "Health & Longevity", "capacity"),
+    ("04", "04-time", "Time & Energy", "allocation"),
+    ("05", "05-people", "People & Relationships", "access"),
+    ("06", "06-learning", "Learning & Development", "skill"),
+    ("07", "07-career", "Career & Profession", "credibility"),
+    ("08", "08-brand", "Branding & Authority", "visibility"),
+    ("09", "09-work", "Work & Opportunity", "opportunity"),
+    ("10", "10-finance", "Finance & Wealth", "resources"),
+    ("11", "11-lifestyle", "Lifestyle & Fulfilment", "fulfilment"),
+    ("12", "12-legacy", "Legacy & Stewardship", "meaning"),
+]
+
+# XP rules. The agent never invents XP: it logs an event kind, the server prices it.
+XP_RULES = {
+    "checkin": 20,          # evening check-in, keeps the streak
+    "weekly_review": 50,
+    "meeting": 15,
+    "pillar_review": 15,
+    "task_done": 10,
+    "capture": 5,
+    "milestone": 100,
+    "onboarding_complete": 100,
+    "streak_bonus": 50,     # every 7th streak day, split across all pillars
+}
+UNCAPPED = {"milestone", "onboarding_complete", "streak_bonus"}
+DAILY_CAP = 60              # XP per pillar per day from capped kinds
+
+# completeness weights (sum 100)
+W_ONBOARD, W_CARD, W_NOTES, W_FRESH = 40, 25, 20, 15
+CARD_FIELDS = ("why", "goals", "current_state")
+FRESH_DAYS, NOTES_FULL = 30, 10
+
+
+def vault_path(cfg_path: str | None = None) -> Path:
+    return Path(os.path.expanduser(cfg_path or os.environ.get("MONOSAPIENS_VAULT") or "~/monosapiens"))
+
+
+# ---------------------------------------------------------------- parsing helpers
+def _front(text: str) -> tuple[dict, str]:
+    """Tiny YAML-frontmatter reader: flat `key: value` and `key: [a, b]` only."""
+    if not text.startswith("---"):
+        return {}, text
+    end = text.find("\n---", 3)
+    if end < 0:
+        return {}, text
+    meta: dict = {}
+    for line in text[3:end].splitlines():
+        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if not m:
+            continue
+        k, v = m.group(1), m.group(2).strip()
+        if v.startswith("[") and v.endswith("]"):
+            meta[k] = [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
+        else:
+            meta[k] = v.strip("'\"")
+    return meta, text[end + 4:]
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _date(s: str) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(s)[:10])
+    except ValueError:
+        return None
+
+
+def level_for(xp: int, base: int = 100, step: int = 50) -> dict:
+    """Level 1 at 0 XP; going from level n to n+1 costs base + step*(n-1)."""
+    lv, need, rest = 1, base, xp
+    while rest >= need:
+        rest -= need
+        lv += 1
+        need = base + step * (lv - 1)
+    return {"level": lv, "into": rest, "need": need}
+
+
+# ---------------------------------------------------------------- pieces
+def _ledger(v: Path) -> list[dict]:
+    out = []
+    for line in _read(v / ".system" / "xp-ledger.jsonl").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("kind") in XP_RULES:
+            out.append(e)
+    return out
+
+
+def _price(events: list[dict]) -> tuple[dict, list[dict]]:
+    """Apply XP rules and the per-pillar daily cap. Returns xp per pillar + priced events."""
+    xp = {pid: 0 for pid, *_ in PILLARS}
+    capped_today: dict[tuple[str, str], int] = {}
+    priced = []
+    for e in sorted(events, key=lambda e: str(e.get("ts", ""))):
+        kind, day = e["kind"], str(e.get("ts", ""))[:10]
+        pills = [p for p in (e.get("pillars") or []) if p in xp] or ["04"]
+        if kind == "streak_bonus":
+            pills = list(xp)
+        amount = XP_RULES[kind]
+        share = max(1, round(amount / len(pills)))
+        gained = 0
+        for p in pills:
+            add = share
+            if kind not in UNCAPPED:
+                used = capped_today.get((p, day), 0)
+                add = max(0, min(share, DAILY_CAP - used))
+                capped_today[(p, day)] = used + add
+            xp[p] += add
+            gained += add
+        priced.append({**e, "pillars": pills, "xp": gained})
+    return xp, priced
+
+
+def _streak(v: Path, events: list[dict], today: dt.date) -> dict:
+    days = {str(e.get("ts", ""))[:10] for e in events if e["kind"] == "checkin"}
+    jdir = v / "journal"
+    if jdir.exists():
+        for f in jdir.rglob("*.md"):
+            d = _date(f.stem)
+            if d:
+                days.add(d.isoformat())
+    run, cur = 0, today
+    if cur.isoformat() not in days:          # today not checked in yet: count up to yesterday
+        cur -= dt.timedelta(days=1)
+    while cur.isoformat() in days:
+        run += 1
+        cur -= dt.timedelta(days=1)
+    last9 = [(today - dt.timedelta(days=i)).isoformat() in days for i in range(8, -1, -1)]
+    return {"days": run, "last9": last9, "checked_in_today": today.isoformat() in days}
+
+
+def _completeness(folder: Path, today: dt.date) -> dict:
+    meta, body = _front(_read(folder / "README.md"))
+    ob = _read(folder / "onboarding.md")
+    qs = re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", ob, flags=re.M)
+    total = len(qs)
+    answered = sum(1 for a in qs if a and a.strip())
+    card = sum(1 for f in CARD_FIELDS if str(meta.get(f, "")).strip()) / len(CARD_FIELDS)
+    notes = [f for f in folder.rglob("*.md")
+             if f.name not in ("README.md", "onboarding.md") and not f.name.startswith("_")] if folder.exists() else []
+    updated = _date(meta.get("updated", ""))
+    fresh = bool(updated and (today - updated).days <= FRESH_DAYS)
+    parts = {
+        "onboarding": round(W_ONBOARD * (answered / total if total else 0)),
+        "card": round(W_CARD * card),
+        "notes": round(W_NOTES * min(len(notes), NOTES_FULL) / NOTES_FULL),
+        "fresh": W_FRESH if fresh else 0,
+    }
+    return {"pct": min(100, sum(parts.values())), "parts": parts, "answered": answered, "total": total,
+            "notes": len(notes), "updated": updated.isoformat() if updated else None,
+            "onboarded": bool(total and answered == total), "meta": meta}
+
+
+def _tasks(v: Path) -> list[dict]:
+    out = []
+    for line in _read(v / "00-core" / "tasks.md").splitlines():
+        m = re.match(r"^\s*-\s*\[( |x|X)\]\s*(.+)$", line)
+        if not m:
+            continue
+        text = m.group(2)
+        tag = (re.search(r"#([\w-]+)", text) or [None, ""])[1]
+        star = "*" in text or "⭐" in text
+        text = re.sub(r"\s*#[\w-]+|\s*⭐|\s*\*$", "", text).strip()
+        out.append({"text": text, "tag": tag, "done": m.group(1) != " ", "star": star})
+    return out
+
+
+def _ecosystem(v: Path) -> list[dict]:
+    groups, cur = [], None
+    for line in _read(v / "00-core" / "ecosystem.md").splitlines():
+        if line.startswith("## "):
+            title, _, sub = line[3:].partition("|")
+            cur = {"name": title.strip(), "sub": sub.strip(), "items": []}
+            groups.append(cur)
+        elif cur and re.match(r"^\s*-\s+", line):
+            cur["items"].append(re.sub(r"^\s*-\s+", "", line).strip())
+    return groups
+
+
+def _json(p: Path, default):
+    try:
+        return json.loads(_read(p) or "null") or default
+    except ValueError:
+        return default
+
+
+# ---------------------------------------------------------------- public
+def snapshot(vault: str | Path | None = None, today: dt.date | None = None) -> dict:
+    v = Path(vault) if vault else vault_path()
+    today = today or dt.date.today()
+    if not (v / "vault.yaml").exists():
+        return {"ok": False, "error": f"No Monosapiens vault at {v}", "vault": str(v)}
+    events = _ledger(v)
+    xp, priced = _price(events)
+    pillars = []
+    for pid, folder, title, gives in PILLARS:
+        c = _completeness(v / folder, today)
+        lv = level_for(xp[pid])
+        pillars.append({"id": pid, "folder": folder, "title": title, "gives": gives,
+                        "pct": c["pct"], "parts": c["parts"], "answered": c["answered"], "total": c["total"],
+                        "notes": c["notes"], "updated": c["updated"], "onboarded": c["onboarded"],
+                        "xp": xp[pid], **lv})
+    total_xp = sum(xp.values())
+    profile, _ = _front(_read(v / "00-core" / "profile.md"))
+    return {
+        "ok": True, "vault": str(v), "today": today.isoformat(),
+        "person": {"alias": profile.get("alias", ""), "initials": profile.get("initials", ""),
+                   "timezone": profile.get("timezone", "")},
+        "overall": {"xp": total_xp, **level_for(total_xp, base=300, step=150)},
+        "streak": _streak(v, events, today),
+        "pillars": pillars,
+        "activity": [{"ts": e.get("ts"), "kind": e["kind"], "note": e.get("note", ""),
+                      "pillars": e["pillars"], "xp": e["xp"]} for e in reversed(priced[-30:])],
+        "calendar": _json(v / ".cache" / "calendar-today.json", {"events": [], "synced": None}),
+        "noticed": _json(v / ".cache" / "noticed.json", {"items": []}),
+        "tasks": _tasks(v),
+        "ecosystem": _ecosystem(v),
+        "ledger_mtime": (v / ".system" / "xp-ledger.jsonl").stat().st_mtime
+        if (v / ".system" / "xp-ledger.jsonl").exists() else 0,
+    }
+
+
+def log_event(kind: str, pillars: list[str], note: str = "", vault: str | Path | None = None,
+              ts: str | None = None) -> dict:
+    """Append one event to the XP ledger (used by the plugin and by scripts)."""
+    if kind not in XP_RULES:
+        raise ValueError(f"unknown event kind {kind!r}; allowed: {sorted(XP_RULES)}")
+    valid = {pid for pid, *_ in PILLARS}
+    pillars = [p for p in pillars if p in valid]
+    v = Path(vault) if vault else vault_path()
+    (v / ".system").mkdir(parents=True, exist_ok=True)
+    e = {"ts": ts or dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+         "kind": kind, "pillars": pillars, "note": note[:200]}
+    with open(v / ".system" / "xp-ledger.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(e, ensure_ascii=False) + "\n")
+    return e
+
+
+if __name__ == "__main__":
+    import sys
+    print(json.dumps(snapshot(sys.argv[1] if len(sys.argv) > 1 else None), indent=1, ensure_ascii=False))

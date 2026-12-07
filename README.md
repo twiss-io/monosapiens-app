@@ -80,7 +80,20 @@ restart.
   credits/char on Flash)
 - Any modern browser on the LAN
 
-## Install
+## Install (Monosapiens, one command)
+
+```bash
+git clone <this repo> && cd <repo>
+install/install.sh
+```
+
+It installs a private Python 3.12 (via uv), the voice packages, Hermes (if missing),
+the Monosapiens profile on its own gateway (port 8652), a vault at `~/monosapiens`,
+the speech model, a HUD certificate and a login service, then checks it all answers.
+Rerun it any time: finished steps are skipped. One step: `install/install.sh --stage voice`.
+Log: `~/Library/Logs/monosapiens-install.log`.
+
+## Install (original manual steps)
 
 Full walkthrough in [docs/SETUP.md](docs/SETUP.md). Short version:
 

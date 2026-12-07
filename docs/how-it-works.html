@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Monosapiens Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#17111b;--panel:#221a28;--line:rgba(255,214,160,.16);--txt:#f3ebe4;--dim:#c4b6ad;--gold:#ffc36b;--mint:#9ff0bf;--lav:#c9b3ff;--org:#ff9a5a}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse at 50% -10%,#3a2536 0,var(--bg) 55%);color:var(--txt);font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:56px 28px 90px}
+h1,h2,h3{font-family:Outfit,sans-serif;line-height:1.15}
+h1{font-size:44px} h1 em{font-style:normal;background:linear-gradient(180deg,#fff1d6,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:28px;margin:64px 0 8px} h2 small{display:block;font:600 12px Inter;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+h3{font-size:18px;margin-bottom:4px}
+p{color:var(--dim)} b{color:var(--txt)} .lede{font-size:18px;max-width:780px;margin-top:12px}
+code{font:13px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.06);padding:1px 6px;border-radius:5px;color:#ffe2b8}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:28px}
+.shot{text-align:center}
+.shot img{width:100%;max-width:340px;border-radius:14px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.shot h3{margin-top:14px} .shot p{font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px Inter;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold)} td{color:var(--dim)} td b{color:var(--txt)}
+.ok{color:var(--mint);white-space:nowrap} .wait{color:var(--gold);white-space:nowrap} .skip{color:var(--lav);white-space:nowrap}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:18px}
+.diagram svg{width:100%;height:auto;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.callout{border-left:3px solid var(--gold);padding:10px 16px;background:rgba(255,195,107,.06);border-radius:0 10px 10px 0;margin-top:18px;color:var(--dim)}
+ol.steps{margin:14px 0 0 20px;color:var(--dim)} ol.steps li{margin:6px 0}
+@media (max-width:860px){.shots,.grid2{grid-template-columns:1fr}}
+
+.pill{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.pill div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pill span{font:600 12px Inter;color:var(--gold);letter-spacing:1px}
+.pill b{display:block;font-family:Outfit;font-size:15px;margin:2px 0}
+.pill i{font-style:normal;font-size:13px;color:var(--dim)}
+.bar{display:flex;height:34px;border-radius:10px;overflow:hidden;margin-top:16px;font:600 13px Inter;color:#17111b}
+.bar div{display:flex;align-items:center;justify-content:center}
+.flow{counter-reset:f;margin-top:16px;display:grid;gap:10px}
+.flow div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px 12px 52px;position:relative;color:var(--dim)}
+.flow div:before{counter-increment:f;content:counter(f);position:absolute;left:16px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#17111b;font:700 13px Inter;display:flex;align-items:center;justify-content:center}
+.quote{font-family:Outfit;font-size:20px;color:var(--txt);margin-top:16px}
+@media (max-width:860px){.pill{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>How Monosapiens <em>works</em></h1>
+<p class="lede">Three things in plain words: what pressing <b>Start</b> does, how the <b>12 pillars</b> score you, and how the <b>skills</b> turn what you say into notes, XP and HUD animations.</p>
+
+<h2><small>Part 1 · The Setup app</small>Is it really one button?</h2>
+<p class="lede"><b>Almost.</b> Press Start and the app installs everything by itself: private Python, the voice engine, Hermes, the Monosapiens profile, your vault, and a login item so it starts with your Mac. When it says <b>Ready</b>, copy your HUD code and click <b>Open Monosapiens</b>.</p>
+<div class="flow">
+ <div><b>Optional, before Start:</b> paste your ElevenLabs key and voice ID. You can skip both and add them later; without them Monosapiens replies in text only.</div>
+ <div><b>Press Start.</b> The app copies its files to <code>~/.monosapiens/app</code>, then runs 15 steps in order, ticking each one off.</div>
+ <div><b>Ready.</b> Your HUD code appears. <b>Open Monosapiens</b> copies it for you, opens <code>http://localhost:8765/hud/</code> in your browser, and the Setup window closes. You won't need it again: Monosapiens runs in the background and starts by itself when you log in.</div>
+</div>
+<h3 style="margin-top:28px">The few times you'll click something</h3>
+<table>
+<tr><th>When</th><th>What you do</th><th>Why</th></tr>
+<tr><td><b>First launch</b></td><td>Right-click the app → Open</td><td>It isn't signed by Apple yet</td></tr>
+<tr><td><b>First time the HUD opens</b></td><td>Paste your HUD code (it's already copied)</td><td>Only you can open your HUD. No certificate warning: browsers already trust <code>localhost</code> for the microphone</td></tr>
+<tr><td><b>First time you talk</b></td><td>Allow the microphone</td><td>macOS asks once</td></tr>
+<tr><td><b class="ok">Only if not signed in</b></td><td>Pick ChatGPT, Claude, an API key or Nous on the "Connect an AI model" screen</td><td>On a clean Mac the agent needs a "brain". Already signed in? The screen is skipped</td></tr>
+</table>
+<div class="callout"><b>After Ready, optional:</b> <b>Connect Google</b> (five guided steps, then one browser approval) and <b>Connect Telegram</b> (scan one QR). Both go through Hermes.</div>
+<div class="callout"><b>Now built:</b> the install pauses at "Connecting an AI model" only if this Mac has never signed Hermes in, shows four choices, waits for your browser approval, then carries on to Ready by itself.</div>
+
+<h2><small>Part 1b · Talking to it</small>Voice and typing take different routes</h2>
+<table>
+<tr><th>You…</th><th>Who answers</th><th>How you get the reply</th><th>Measured</th></tr>
+<tr><td><b>Press Space, speak, press Space</b></td><td><b>Claude Sonnet 5.5</b>, in its own voice conversation, told to keep it short and given your level, streak, tasks and pillar % up front so it rarely needs to look things up</td><td>Spoken (ElevenLabs, Roger) and shown as text</td><td class="ok">first sound in about 4 s on an idle Mac; 7–13 s while other apps load the CPU</td></tr>
+<tr><td><b>Type in the box</b></td><td>The profile's main model (ChatGPT on this Mac), with full tools</td><td>Text only</td><td class="wait">about 13 s</td></tr>
+</table>
+<div class="callout"><b>Why split them:</b> a voice reply has to start fast, so it goes to a quick model with the facts already attached. Typed questions can take longer and do deeper work. The installer picks Claude for voice only if you signed in with Claude; otherwise voice uses the main model too.<br><b>Not yet:</b> sending by itself when you stop talking (today you press Space again), and a fully live "talk over each other" mode.</div>
+
+<h2><small>Part 2 · The 12 pillars</small>Each pillar is a folder in your vault</h2>
+<div class="pill">
+ <div><span>01</span><b>Faith &amp; Inner Compass</b><i>direction</i></div>
+ <div><span>02</span><b>Identity &amp; Life Vision</b><i>clarity</i></div>
+ <div><span>03</span><b>Health &amp; Longevity</b><i>capacity</i></div>
+ <div><span>04</span><b>Time &amp; Energy</b><i>allocation</i></div>
+ <div><span>05</span><b>People &amp; Relationships</b><i>access</i></div>
+ <div><span>06</span><b>Learning &amp; Development</b><i>skill</i></div>
+ <div><span>07</span><b>Career &amp; Profession</b><i>credibility</i></div>
+ <div><span>08</span><b>Branding &amp; Authority</b><i>visibility</i></div>
+ <div><span>09</span><b>Work &amp; Opportunity</b><i>opportunity</i></div>
+ <div><span>10</span><b>Finance &amp; Wealth</b><i>resources</i></div>
+ <div><span>11</span><b>Lifestyle &amp; Fulfilment</b><i>fulfilment</i></div>
+ <div><span>12</span><b>Legacy &amp; Stewardship</b><i>meaning</i></div>
+</div>
+<div class="grid2">
+ <div class="card"><h3><code>README.md</code> · the pillar card</h3><p>Why it matters, your goals, where you are now, and the date it was last updated.</p></div>
+ <div class="card"><h3><code>onboarding.md</code> · questions</h3><p>A list of questions, each with your answer underneath. Monosapiens asks them in conversation.</p></div>
+ <div class="card"><h3>Notes</h3><p>Everything else filed in the folder: captures, reflections, meeting notes.</p></div>
+ <div class="card"><h3>Ring colour on the HUD</h3><p>Each pillar card around the avatar shows its <b>% known</b> as a ring and its <b>level</b> underneath.</p></div>
+</div>
+
+<h2><small>Two numbers per pillar</small>% known vs XP — they measure different things</h2>
+<div class="grid2">
+ <div class="card"><h3 style="color:var(--mint)">% known</h3><p>How well Monosapiens <b>knows</b> this part of your life. Grows when you share information.</p></div>
+ <div class="card"><h3 style="color:var(--gold)">XP &amp; level</h3><p>How much you've actually <b>done</b>. Grows when you check in, finish tasks, hit milestones.</p></div>
+</div>
+
+<h3 style="margin-top:30px">How % known adds up to 100</h3>
+<div class="bar"><div style="flex:40;background:var(--gold)">Onboarding 40</div><div style="flex:25;background:var(--mint)">Card 25</div><div style="flex:20;background:var(--lav)">Notes 20</div><div style="flex:15;background:var(--org)">Fresh 15</div></div>
+<table>
+<tr><th>Part</th><th>Points</th><th>How you get them</th></tr>
+<tr><td><b>Onboarding</b></td><td>40</td><td>Share of the onboarding questions answered</td></tr>
+<tr><td><b>Card</b></td><td>25</td><td><code>why</code>, <code>goals</code> and <code>current_state</code> filled in</td></tr>
+<tr><td><b>Notes</b></td><td>20</td><td>2 points per note, full at 10 notes</td></tr>
+<tr><td><b>Fresh</b></td><td>15</td><td>Card updated in the last 30 days</td></tr>
+</table>
+<div class="callout"><b>Fresh</b> means the % drops if you leave a pillar alone for a month. That's on purpose: it shows what Monosapiens knows about your life <i>now</i>, not what it once knew.</div>
+
+<h3 style="margin-top:30px">How XP is earned</h3>
+<p>The agent never decides XP itself. It reports <i>what happened</i> ("check-in", "task done"), and fixed rules in code set the price.</p>
+<table>
+<tr><th>Event</th><th>XP</th><th>Event</th><th>XP</th></tr>
+<tr><td><b>Evening check-in</b></td><td>20</td><td><b>Capture</b></td><td>5</td></tr>
+<tr><td><b>Weekly review</b></td><td>50</td><td><b>Milestone</b></td><td>100</td></tr>
+<tr><td><b>Meeting</b></td><td>15</td><td><b>Onboarding complete</b></td><td>100</td></tr>
+<tr><td><b>Pillar review</b></td><td>15</td><td><b>7-day streak bonus</b></td><td>50, split across all 12</td></tr>
+<tr><td><b>Task done</b></td><td>10</td><td></td><td></td></tr>
+</table>
+<div class="grid2">
+ <div class="card"><h3>Shared events</h3><p>If an event touches two pillars, its XP is split between them.</p></div>
+ <div class="card"><h3>Daily cap</h3><p>Each pillar earns at most <b>60 XP a day</b> from everyday events, so spamming captures doesn't work. Milestones, onboarding and streak bonuses aren't capped.</p></div>
+ <div class="card"><h3>Levels</h3><p>Level 2 takes 100 XP; each level after costs 50 more than the last (150, 200, 250…).</p></div>
+ <div class="card"><h3>Streak</h3><p>A day counts if you did the evening check-in or wrote a journal entry. Every 7th day gives the bonus.</p></div>
+</div>
+<div class="callout"><b>Why two numbers?</b> Doing a lot can't make a pillar look well understood, and filling in a form can't level you up. The pillar sheet in the HUD shows both side by side, so you can see "I'm active here, but it doesn't really know me yet."</div>
+
+<h2><small>Part 3 · The skills</small>Instructions vs tools</h2>
+<p class="lede"><b>Skills</b> are instruction sheets: Hermes reads the matching one when what you say fits its description. They say <i>how</i> to do something. The <b>tools</b> in the Monosapiens plugin do the actual work: <code>log_event</code>, <code>life_status</code>, <code>hud_open</code>, <code>hud_close</code>, <code>hud_display</code>, <code>hud_dismiss</code>.</p>
+<table>
+<tr><th>Skill</th><th>When it kicks in</th></tr>
+<tr><td><b>ms-vault</b></td><td>Before any read or write of the vault: folder layout, file formats, rules</td></tr>
+<tr><td><b>ms-capture</b></td><td>You share something worth remembering: files it to the right pillar(s) and logs XP</td></tr>
+<tr><td><b>ms-pillars</b></td><td>"How's my health pillar?" or "What needs attention?": coaching, finds the weakest pillar</td></tr>
+<tr><td><b>ms-onboarding</b></td><td>Asks a pillar's questions in conversation, raising its % known</td></tr>
+<tr><td><b>ms-xp</b></td><td>Explains XP, levels and streaks; always used when logging an event</td></tr>
+<tr><td><b>ms-rhythms</b></td><td>Morning brief, evening check-in, weekly review — when you ask, or from the scheduled jobs</td></tr>
+<tr><td><b>ms-calendar</b></td><td>Today's agenda, meeting prep, calendar sync to the HUD. Uses Hermes's Google add-on, connected from the Setup app's <b>Connect Google</b> card</td></tr>
+<tr><td><b>ms-people</b></td><td>You mention someone, or a meeting with them is coming up</td></tr>
+</table>
+
+<h2><small>Putting it together</small>One sentence, start to finish</h2>
+<p class="quote">"Went for a 5k run this morning, felt great."</p>
+<div class="flow">
+ <div>Hermes matches <b>ms-capture</b>, and reads <b>ms-vault</b> to know where things go.</div>
+ <div>It writes a note into the <b>03 Health &amp; Longevity</b> folder.</div>
+ <div>It calls <code>log_event("capture", ["03"])</code>. The rules give <b>5 XP</b>.</div>
+ <div>That adds a line to <code>xp-ledger.jsonl</code>. The voice server is watching that file and tells the HUD "life changed".</div>
+ <div>The HUD sees the difference: <b>+5 XP</b> floats up, an orb flies to your XP counter, the Health card updates. If it pushed you over a level, the <b>level-up banner</b> flips down with a chime.</div>
+</div>
+<div class="callout">Everything lives in plain files in your vault: Markdown notes plus one log file. You can open, edit or back them up, and Monosapiens recalculates every number from them each time.</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monosapiens Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#17111b;--panel:#221a28;--line:rgba(255,214,160,.16);--txt:#f3ebe4;--dim:#c4b6ad;--gold:#ffc36b;--mint:#9ff0bf;--lav:#c9b3ff;--org:#ff9a5a}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse at 50% -10%,#3a2536 0,var(--bg) 55%);color:var(--txt);font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:56px 28px 90px}
+h1,h2,h3{font-family:Outfit,sans-serif;line-height:1.15}
+h1{font-size:44px} h1 em{font-style:normal;background:linear-gradient(180deg,#fff1d6,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:28px;margin:64px 0 8px} h2 small{display:block;font:600 12px Inter;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+h3{font-size:18px;margin-bottom:4px}
+p{color:var(--dim)} b{color:var(--txt)} .lede{font-size:18px;max-width:780px;margin-top:12px}
+code{font:13px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.06);padding:1px 6px;border-radius:5px;color:#ffe2b8}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:28px}
+.shot{text-align:center}
+.shot img{width:100%;max-width:340px;border-radius:14px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.shot h3{margin-top:14px} .shot p{font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px Inter;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold)} td{color:var(--dim)} td b{color:var(--txt)}
+.ok{color:var(--mint);white-space:nowrap} .wait{color:var(--gold);white-space:nowrap} .skip{color:var(--lav);white-space:nowrap}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:18px}
+.diagram svg{width:100%;height:auto;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.callout{border-left:3px solid var(--gold);padding:10px 16px;background:rgba(255,195,107,.06);border-radius:0 10px 10px 0;margin-top:18px;color:var(--dim)}
+ol.steps{margin:14px 0 0 20px;color:var(--dim)} ol.steps li{margin:6px 0}
+@media (max-width:860px){.shots,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Monosapiens <em>Setup</em></h1>
+<p class="lede">A one-window Mac app, like Hermes Setup. Press <b>Start</b> and it installs Python, the voice engine, Hermes, the Monosapiens agent and your vault, then hands you the HUD. These are real screenshots of the built app, in a test mode that walks through the steps without changing anything.</p>
+
+<div class="shots">
+  <div class="shot"><img src="shots/app-1-welcome.jpg" alt="Welcome screen"><h3>1 · Welcome</h3><p>Optional ElevenLabs key and voice, two permission boxes, Start. The key field hides what you type.</p></div>
+  <div class="shot"><img src="shots/app-2-installing.jpg" alt="Installing screen"><h3>2 · Installing</h3><p>15 steps tick off live with a gold progress bar; the line at the bottom shows what's happening right now.</p></div>
+  <div class="shot"><img src="shots/app-3-done.jpg" alt="Done screen"><h3>3 · Ready</h3><p>Your HUD code with a Copy button, and Open Monosapiens. If a step fails you get Try again (finished steps are skipped) and Show log.</p></div>
+</div>
+
+
+<h2><small>New · Sign-in screen</small>Giving Monosapiens a brain</h2>
+<p class="lede">If this Mac has never signed Hermes in to an AI, the install pauses at step 7 and shows this screen. Sign in once; every Hermes profile shares it. If you're already signed in (like this Mac), the screen is skipped.</p>
+<div class="shots">
+  <div class="shot"><img src="shots/app-signin-1-choose.jpg" alt="Choose a sign-in"><h3>Choose</h3><p>ChatGPT plan, Claude plan, an API key (Anthropic, OpenAI, OpenRouter), or Nous's free tier.</p></div>
+  <div class="shot"><img src="shots/app-signin-2-chatgpt.jpg" alt="ChatGPT code"><h3>ChatGPT / Nous</h3><p>The sign-in page opens in your browser; type the big code there. The app waits, then carries on by itself.</p></div>
+  <div class="shot"><img src="shots/app-signin-3-claude.jpg" alt="Claude paste"><h3>Claude</h3><p>Approve in the browser, Claude shows a code, paste it here, Finish.</p></div>
+</div>
+<table>
+<tr><th>Option</th><th>What the app runs behind the screen</th><th>Model it picks</th></tr>
+<tr><td><b>ChatGPT</b></td><td><code>hermes auth add openai-codex</code> (device code)</td><td>gpt-6.2-sol</td></tr>
+<tr><td><b>Claude</b></td><td><code>hermes auth add anthropic --type oauth</code> (paste code)</td><td>claude-sonnet-5-5 (fast enough for voice)</td></tr>
+<tr><td><b>API key</b></td><td><code>hermes auth add &lt;provider&gt; --type api-key</code>; the key is typed into Hermes's hidden prompt, never put on a command line</td><td>Sonnet 5.5 / gpt-6.2-sol</td></tr>
+<tr><td><b>Nous (free)</b></td><td><code>hermes auth add nous --type oauth</code> (device code)</td><td>z-ai/glm-5.3 (Hermes's free default)</td></tr>
+</table>
+<div class="callout"><b>Tested:</b> all screens in dry run; the real ChatGPT, Claude and Nous sign-ins were started and their output read correctly (then stopped before approval, so nothing was added); the model step was run on a throwaway profile and Claude answered through it. <b>Still to try:</b> a full sign-in from the app on a Mac that has never signed in (the clean MacBook).</div>
+
+<h2><small>How it works</small>The app is a thin shell; the script does the work</h2>
+<div class="diagram">
+<svg viewBox="0 0 1060 330" role="img" aria-label="Setup app flow">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ffc36b"/></marker></defs>
+<g font-family="Inter" font-size="13" fill="#f3ebe4">
+ <rect x="10" y="30" width="230" height="120" rx="14" fill="#2b2131" stroke="#ffc36b"/>
+ <text x="125" y="62" text-anchor="middle" font-weight="600" font-size="15">Monosapiens Setup.app</text>
+ <text x="125" y="86" text-anchor="middle" fill="#c4b6ad">3.3 MB · SwiftUI</text>
+ <text x="125" y="106" text-anchor="middle" fill="#c4b6ad">carries install/, server/,</text>
+ <text x="125" y="124" text-anchor="middle" fill="#c4b6ad">profile/ (no keys)</text>
+ <rect x="300" y="30" width="230" height="120" rx="14" fill="#2b2131" stroke="#ffc36b"/>
+ <text x="415" y="62" text-anchor="middle" font-weight="600" font-size="15">~/.monosapiens/app</text>
+ <text x="415" y="86" text-anchor="middle" fill="#c4b6ad">files copied here on Start</text>
+ <text x="415" y="106" text-anchor="middle" fill="#c4b6ad">keys, settings, Python</text>
+ <text x="415" y="124" text-anchor="middle" fill="#c4b6ad">kept on every update</text>
+ <rect x="590" y="30" width="460" height="120" rx="14" fill="#2b2131" stroke="#c9b3ff"/>
+ <text x="820" y="62" text-anchor="middle" font-weight="600" font-size="15">install/install.sh, one step at a time</text>
+ <text x="820" y="88" text-anchor="middle" fill="#c4b6ad">--manifest lists the 15 steps · --stage NAME --json runs one</text>
+ <text x="820" y="110" text-anchor="middle" fill="#c4b6ad">answers come in from the app (key, voice, permissions)</text>
+ <text x="820" y="130" text-anchor="middle" fill="#c4b6ad">same protocol Hermes Setup uses</text>
+ <rect x="10" y="210" width="240" height="100" rx="14" fill="#2b2131" stroke="#9ff0bf"/>
+ <text x="130" y="242" text-anchor="middle" font-weight="600" font-size="15">Python + voice engine</text>
+ <text x="130" y="266" text-anchor="middle" fill="#c4b6ad">private Python 3.12 via uv</text><text x="130" y="284" text-anchor="middle" fill="#c4b6ad">Whisper speech model</text>
+ <rect x="275" y="210" width="240" height="100" rx="14" fill="#2b2131" stroke="#9ff0bf"/>
+ <text x="395" y="242" text-anchor="middle" font-weight="600" font-size="15">Hermes</text>
+ <text x="395" y="266" text-anchor="middle" fill="#c4b6ad">monosapiens profile</text><text x="395" y="284" text-anchor="middle" fill="#c4b6ad">shared gateway :8642/p/monosapiens</text>
+ <rect x="540" y="210" width="240" height="100" rx="14" fill="#2b2131" stroke="#9ff0bf"/>
+ <text x="660" y="242" text-anchor="middle" font-weight="600" font-size="15">Your vault</text>
+ <text x="660" y="266" text-anchor="middle" fill="#c4b6ad">~/monosapiens</text><text x="660" y="284" text-anchor="middle" fill="#c4b6ad">12 pillar folders</text>
+ <rect x="805" y="210" width="245" height="100" rx="14" fill="#2b2131" stroke="#9ff0bf"/>
+ <text x="927" y="242" text-anchor="middle" font-weight="600" font-size="15">Starts at login</text>
+ <text x="927" y="266" text-anchor="middle" fill="#c4b6ad">voice server + HUD</text><text x="927" y="284" text-anchor="middle" fill="#c4b6ad">http://localhost:8765/hud</text>
+</g>
+<g stroke="#ffc36b" stroke-width="2" fill="none" marker-end="url(#a)">
+ <path d="M240 90h56"/><path d="M530 90h56"/>
+ <path d="M700 150 C700 180 130 175 130 206"/><path d="M760 150 C760 185 395 180 395 206"/><path d="M820 150v56"/><path d="M880 150 C880 180 927 180 927 206"/>
+</g>
+</svg>
+</div>
+<div class="callout"><b>Why the app is so small:</b> it doesn't contain Python or the voice engine. It downloads them on Start, like Hermes does, so the 3.3 MB app always installs fresh, pinned versions.</div>
+
+<h2><small>The 15 steps</small>What Start does, and what's been tested</h2>
+<table>
+<tr><th>#</th><th>Step</th><th>What happens</th><th>Tested for real</th></tr>
+<tr><td>1</td><td><b>Checking this Mac</b></td><td>macOS 12+, about 3 GB free, internet</td><td class="ok">✓ passed</td></tr>
+<tr><td>2</td><td><b>Python installer</b></td><td>Downloads uv 0.13.5 (the same one Hermes uses) into ~/.monosapiens</td><td class="ok">✓ passed</td></tr>
+<tr><td>3</td><td><b>Python 3.12</b></td><td>A private copy; the Mac's own Python is never touched</td><td class="ok">✓ passed</td></tr>
+<tr><td>4</td><td><b>Voice packages</b></td><td>Speech recognition, server, torch. No Homebrew, no compiler</td><td class="ok">✓ passed</td></tr>
+<tr><td>5</td><td><b>Hermes</b></td><td>Runs Hermes's own installer if Hermes is missing</td><td class="skip">already installed here</td></tr>
+<tr><td>6</td><td><b>Monosapiens profile</b></td><td>9 skills (with Hermes's Google add-on), 6 tools; turns on calendar sync and the nightly "noticed" job</td><td class="ok">✓ passed</td></tr>
+<tr><td>7</td><td><b>Connecting an AI model</b></td><td>Reuses your existing Hermes sign-in if there is one; otherwise shows the sign-in screen (below). Picks a model for the profile</td><td class="ok">✓ passed (test profile, real Claude reply)</td></tr>
+<tr><td>8</td><td><b>Monosapiens agent</b></td><td>Joins Hermes's one shared gateway (port 8642) under <code>/p/monosapiens</code>, with its own key</td><td class="ok">✓ passed</td></tr>
+<tr><td>9</td><td><b>Settings</b></td><td>Writes server.yaml, keeping its comments. Signed in with Claude? Voice replies use Claude Sonnet 5.5</td><td class="ok">✓ passed</td></tr>
+<tr><td>10</td><td><b>Voice (ElevenLabs)</b></td><td>Saves the key and voice from the welcome screen, or skips (text replies only)</td><td class="ok">✓ passed</td></tr>
+<tr><td>11</td><td><b>HUD certificate</b></td><td>For the optional https address. The HUD you open, <code>http://localhost:8765/hud/</code>, needs no certificate</td><td class="ok">✓ passed</td></tr>
+<tr><td>12</td><td><b>Speech model</b></td><td>Whisper small.en, about 0.5 GB</td><td class="ok">✓ passed</td></tr>
+<tr><td>13</td><td><b>Your vault</b></td><td>Creates ~/monosapiens; moves an old folder aside only if the box is ticked</td><td class="ok">✓ passed</td></tr>
+<tr><td>14</td><td><b>Start at login</b></td><td>Registers the voice server at interactive priority; replaces another one on its port only if the box is ticked</td><td class="ok">✓ passed</td></tr>
+<tr><td>15</td><td><b>Check</b></td><td>Waits until the HUD answers with your pillars</td><td class="ok">✓ passed</td></tr>
+</table>
+<p style="margin-top:12px"><b>Real install, 7 Dec 2026:</b> wiped and installed on this Mac from the app; all 15 steps passed. Afterwards a full spoken turn worked end to end: it heard the question, Claude answered from the vault, and the reply was spoken. When you press Open Monosapiens, the app copies your HUD code, opens the HUD and closes itself.</p>
+
+<h2><small>New · After Ready</small>Connect your tools (optional)</h2>
+<p class="lede">Two cards on the Ready screen. Both go through Hermes's own add-ons; Monosapiens only shows the guide.</p>
+<div class="shots">
+  <div class="shot"><img src="shots/app-telegram.jpg" alt="Connect Telegram"><h3>Telegram · scan one QR</h3><p>Hermes's QR pairing makes a bot that belongs to you and only answers your Telegram account. About a minute.</p></div>
+  <div class="shot"><img src="shots/app-google-guide.jpg" alt="Connect Google guide"><h3>Google · five guided steps</h3><p>You make your own private Google sign-in: each step has an Open button. Publishing it stops the weekly logout.</p></div>
+  <div class="shot"><img src="shots/app-google-done.jpg" alt="Google connected"><h3>Google · connected</h3><p>Drop the downloaded file in (or use the one found in Downloads), approve in the browser; the Mac catches Google's answer, no copying. The calendar card fills straight away.</p></div>
+</div>
+<div class="callout"><b>Tested:</b> every screen in dry run; Telegram's real pairing link and Google's real sign-in link both come back from Hermes; the Google answer-catcher only accepts this Mac and the matching session. <b>Still to try:</b> a real Telegram pairing and a real Google sign-in, which need your phone and your Google account.</div>
+
+<h2><small>Testing on the clean MacBook</small>Two ways</h2>
+<div class="grid2">
+ <div class="card"><h3>The app</h3>
+ <ol class="steps"><li>Copy <code>dist/Monosapiens Setup.app</code> over (AirDrop or USB).</li>
+ <li>First launch: <b>right-click → Open</b>, then Open again. It isn't signed by Apple yet, so a double-click alone gets blocked.</li>
+ <li>Press Start.</li></ol></div>
+ <div class="card"><h3>The script</h3>
+ <ol class="steps"><li><code>git clone</code> your private repo.</li>
+ <li><code>install/install.sh</code></li>
+ <li>It asks the same questions in the terminal.</li></ol></div>
+</div>
+
+<h2><small>Still to do</small>Before you share it with anyone else</h2>
+<table>
+<tr><th>Item</th><th>Why it matters</th></tr>
+<tr><td><b>Apple signing + notarisation</b></td><td>Without it, every other Mac shows "can't be opened". Needs an Apple Developer account ($99/year).</td></tr>
+<tr><td><b>Model sign-in</b></td><td class="ok">Done: the "Connect an AI model" screen above.</td></tr>
+<tr><td><b>Google sign-in</b></td><td class="ok">Built: the Connect Google screen above. Waiting on your first real sign-in.</td></tr>
+<tr><td><b>Updates</b></td><td>Today a new version means a new app. Later it can pull from your GitHub repo, like Hermes.</td></tr>
+</table>
+</main>
+</body>
+</html>

@@ -1,0 +1,516 @@
+"""server/pages_api.py routes, mounted on a bare app with a temporary vault."""
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
+import pages_api  # noqa: E402
+
+
+@pytest.fixture
+def vault(tmp_path):
+    (tmp_path / "vault.yaml").write_text("name: test\n")
+    (tmp_path / "00-core").mkdir()
+    (tmp_path / "00-core" / "tasks.md").write_text("# Tasks\n\n- [ ] Call bank #Finance\n")
+    (tmp_path / "05-people" / "people").mkdir(parents=True)
+    (tmp_path / "05-people" / "README.md").write_text("---\nwhy: x\nupdated: 2026-01-01\n---\n")
+    return tmp_path
+
+
+@pytest.fixture
+def client(vault):
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault))
+    return TestClient(app)
+
+
+def test_task_crud_via_api(client, vault):
+    r = client.get("/api/vault/tasks").json()
+    v, tid = r["version"], r["tasks"][0]["id"]
+    r = client.patch(f"/api/vault/tasks/{tid}", json={"done": True, "version": v})
+    assert r.status_code == 200 and "- [x] Call bank #Finance" in (vault / "00-core/tasks.md").read_text()
+    r = client.post("/api/vault/tasks", json={"title": "Pay rent", "tags": ["Finance"], "version": r.json()["version"]})
+    assert r.status_code == 200
+    tasks = client.get("/api/vault/tasks").json()
+    new = [t for t in tasks["tasks"] if t["text"] == "Pay rent"][0]
+    r = client.delete(f"/api/vault/tasks/{new['id']}", params={"version": tasks["version"]})
+    assert r.status_code == 200 and "Pay rent" not in (vault / "00-core/tasks.md").read_text()
+
+
+def test_stale_version_gets_409_and_file_untouched(client, vault):
+    v = client.get("/api/vault/tasks").json()["version"]
+    (vault / "00-core/tasks.md").write_text("# Tasks\n\n- [ ] Agent wrote this one\n")
+    r = client.post("/api/vault/tasks", json={"title": "Page edit", "version": v})
+    assert r.status_code == 409 and r.json()["message"] == "Updated elsewhere; reloaded."
+    assert "Page edit" not in (vault / "00-core/tasks.md").read_text()
+
+
+def test_bad_input_is_400(client):
+    v = client.get("/api/vault/tasks").json()["version"]
+    assert client.post("/api/vault/tasks", json={"title": "a\nb", "version": v}).status_code == 400
+    assert client.patch("/api/vault/tasks/99", json={"done": True, "version": v}).status_code == 404
+
+
+def test_person_create_edit_delete_moves_to_trash(client, vault):
+    r = client.post("/api/vault/people", json={"name": "Sarah Lee", "circle": "work"})
+    assert r.status_code == 200 and r.json()["id"] == "sarah-lee"
+    p = client.get("/api/vault/people/sarah-lee").json()
+    assert p["circle"] == "work"
+    r = client.put("/api/vault/people/sarah-lee", json={**p, "last_met": "2026-12-01"})
+    assert r.status_code == 200 and "last_met: 2026-12-01" in (vault / "05-people/people/sarah-lee.md").read_text()
+    assert "updated: 2026-01-01" not in (vault / "05-people/README.md").read_text()
+    v = client.get("/api/vault/people/sarah-lee").json()["version"]
+    assert client.delete("/api/vault/people/sarah-lee", params={"version": v}).status_code == 200
+    assert not (vault / "05-people/people/sarah-lee.md").exists()
+    assert (vault / "05-people/people/.trash/sarah-lee.md").exists()
+    assert [x["id"] for x in client.get("/api/vault/people").json()["people"]] == []
+
+
+def test_person_id_with_dots_is_404_not_traversal(client):
+    assert client.get("/api/vault/people/..%2F..%2Fx").status_code == 404
+    assert client.get("/api/vault/people/nobody").status_code == 404
+
+
+class FakeHermes:
+    def __init__(self, down=False):
+        self.down = down
+        self.sessions = [
+            {"id": "s-voice", "source": "api_server", "title": "monosapiens-voice (claude)", "message_count": 4, "started_at": 1},
+            {"id": "s-tg", "source": "telegram", "title": "Test chat", "message_count": 9, "started_at": 2},
+            {"id": "s-topic", "source": "api_server", "title": "Trip to Japan", "message_count": 6, "started_at": 3},
+        ]
+        self.sent = []
+
+    def _check(self):
+        if self.down:
+            raise pages_api.HermesDown()
+
+    def list(self):
+        self._check(); return list(self.sessions)
+
+    def create(self, title):
+        self._check(); self.sessions.append({"id": "s-new", "source": "api_server", "title": title, "message_count": 0, "started_at": 4}); return "s-new"
+
+    def rename(self, sid, title):
+        self._check(); next(s for s in self.sessions if s["id"] == sid)["title"] = title
+
+    def delete(self, sid):
+        self._check(); self.sessions = [s for s in self.sessions if s["id"] != sid]
+
+    def messages(self, sid):
+        self._check()
+        return [{"role": "user", "content": "hi", "timestamp": "5"}, {"role": "tool", "content": "{}", "timestamp": "6"},
+                {"role": "assistant", "content": "", "timestamp": "7"}, {"role": "assistant", "content": "Hello!", "timestamp": "8"}]
+
+    def send(self, sid, text):
+        self._check(); self.sent.append((sid, text)); return "Sure."
+
+
+class ChatCfg:
+    def __init__(self):
+        self.t = "Main"
+
+    def title(self):
+        return self.t
+
+    def set_title(self, t):
+        self.t = t
+
+
+@pytest.fixture
+def chat(vault):
+    fh, cfg = FakeHermes(), ChatCfg()
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, hermes=fh, chat_cfg=cfg, hidden_sessions=lambda: {"s-voice"},
+                                             read_thread=lambda: [{"ts": 1.0, "via": "telegram", "user": "yo", "assistant": "hey"}]))
+    return TestClient(app), fh, cfg
+
+
+def test_chats_list_main_plus_topics_only(chat):
+    c, _, _ = chat
+    d = c.get("/api/chats").json()
+    assert d["main"]["title"] == "Main" and [x["id"] for x in d["chats"]] == ["s-topic"]
+
+
+def test_main_cannot_be_deleted_and_rename_saves_title(chat):
+    c, _, cfg = chat
+    assert c.delete("/api/chats/main").status_code == 400
+    assert c.patch("/api/chats/main", json={"title": "Daily"}).status_code == 200 and cfg.t == "Daily"
+
+
+def test_new_rename_delete_and_send(chat):
+    c, fh, _ = chat
+    sid = c.post("/api/chats", json={"title": "Budget"}).json()["id"]
+    assert c.patch(f"/api/chats/{sid}", json={"title": "Budget 2027"}).status_code == 200
+    assert c.post(f"/api/chats/{sid}/send", json={"input": "plan it"}).json()["text"] == "Sure."
+    assert fh.sent == [("s-new", "plan it")]
+    assert c.delete(f"/api/chats/{sid}").status_code == 200
+
+
+def test_messages_are_user_and_assistant_text_only(chat):
+    c, _, _ = chat
+    assert [(m["role"], m["content"]) for m in c.get("/api/chats/s-topic/messages").json()["messages"]] == [("user", "hi"), ("assistant", "Hello!")]
+    main = c.get("/api/chats/main/messages").json()["messages"]
+    assert [(m["role"], m["content"], m["via"]) for m in main] == [("user", "yo", "telegram"), ("assistant", "hey", "telegram")]
+
+
+def test_cannot_touch_hidden_or_other_sessions(chat):
+    c, _, _ = chat
+    assert c.delete("/api/chats/s-voice").status_code == 404
+    assert c.delete("/api/chats/s-tg").status_code == 404
+
+
+def test_hermes_down_is_503(vault):
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, hermes=FakeHermes(down=True), chat_cfg=ChatCfg(),
+                                             hidden_sessions=set, read_thread=list))
+    r = TestClient(app).get("/api/chats")
+    assert r.status_code == 503 and "restarting" in r.json()["message"]
+
+
+def test_unique_title():
+    assert pages_api.unique_title("New chat", []) == "New chat"
+    assert pages_api.unique_title("New chat", ["New chat", "New chat 2"]) == "New chat 3"
+
+
+def test_second_new_chat_gets_a_unique_name(chat):
+    c, fh, _ = chat
+    c.post("/api/chats", json={"title": "Trip to Japan"})
+    assert fh.sessions[-1]["title"] == "Trip to Japan 2"
+
+
+class FakeJobs:
+    def __init__(self, down=False):
+        self.down, self.calls = down, []
+        self.rows = [{"id": "j1", "name": "ms-morning-brief", "prompt": "Brief me", "schedule": {"expr": "30 7 * * *"},
+                      "schedule_display": "30 7 * * *", "deliver": "telegram", "enabled": False, "state": "paused",
+                      "next_run_at": None, "last_run_at": None, "last_status": None, "last_error": None}]
+
+    def _c(self):
+        if self.down:
+            raise pages_api.HermesDown()
+
+    def list(self):
+        self._c(); return self.rows
+
+    def create(self, body):
+        self._c(); self.calls.append(("create", body)); return {"id": "j2"}
+
+    def update(self, jid, body):
+        self._c(); self.calls.append(("update", jid, body))
+
+    def action(self, jid, what):
+        self._c(); self.calls.append((what, jid))
+
+    def delete(self, jid):
+        self._c(); self.calls.append(("delete", jid))
+
+
+@pytest.fixture
+def auto(vault):
+    fj = FakeJobs()
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, jobs=fj))
+    return TestClient(app), fj
+
+
+def test_automations_list_in_words(auto):
+    c, _ = auto
+    j = c.get("/api/automations").json()["automations"][0]
+    assert j["schedule_words"] == "Every day at 07:30" and j["enabled"] is False and j["deliver"] == "telegram"
+
+
+def test_create_from_preset_and_actions(auto):
+    c, fj = auto
+    r = c.post("/api/automations", json={"name": "Weekly review", "prompt": "Review my week",
+                                         "preset": {"kind": "weekly", "day": "sun", "time": "18:00"}, "deliver": "telegram"})
+    assert r.status_code == 200
+    assert fj.calls[-1] == ("create", {"name": "Weekly review", "prompt": "Review my week", "schedule": "0 18 * * 0", "deliver": "telegram"})
+    for what in ("pause", "resume", "run"):
+        assert c.post(f"/api/automations/j1/{what}").status_code == 200
+    assert c.delete("/api/automations/j1").status_code == 200 and fj.calls[-1] == ("delete", "j1")
+
+
+def test_bad_preset_or_deliver_is_400(auto):
+    c, _ = auto
+    base = {"name": "x", "prompt": "y", "deliver": "local"}
+    assert c.post("/api/automations", json={**base, "preset": {"kind": "daily", "time": "99:99"}}).status_code == 400
+    assert c.post("/api/automations", json={**base, "preset": {"kind": "every", "minutes": 5}, "deliver": "email"}).status_code == 400
+    assert c.post("/api/automations/j1/explode").status_code == 404
+
+
+def test_jobs_down_is_503(vault):
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, jobs=FakeJobs(down=True)))
+    assert TestClient(app).get("/api/automations").status_code == 503
+
+
+class FakeCal:
+    def __init__(self, connected=True, fail_create=False):
+        self.connected, self.fail_create = connected, fail_create
+        self.events = {"e1": {"id": "e1", "title": "Gym", "start": "2026-12-08T07:00:00+08:00", "end": "2026-12-08T08:00:00+08:00",
+                              "all_day": False, "location": "", "description": ""}}
+        self.n = 1
+
+    def list(self, start, end):
+        if not self.connected:
+            raise pages_api.NotConnected()
+        return list(self.events.values())
+
+    def create(self, ev):
+        if self.fail_create and ev.get("title") != "Gym":
+            raise RuntimeError("Google said no")
+        self.n += 1
+        eid = f"e{self.n}"
+        self.events[eid] = {**ev, "id": eid}
+        return eid
+
+    def delete(self, eid):
+        self.events.pop(eid)
+
+
+def cal_client(vault, cal):
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, calendar=cal))
+    return TestClient(app)
+
+
+def test_calendar_list_and_not_connected(vault):
+    assert [e["title"] for e in cal_client(vault, FakeCal()).get("/api/calendar?start=2026-12-08&end=2026-12-09").json()["events"]] == ["Gym"]
+    r = cal_client(vault, FakeCal(connected=False)).get("/api/calendar?start=2026-12-08&end=2026-12-09")
+    assert r.status_code == 200 and r.json()["connected"] is False
+
+
+def test_calendar_edit_is_delete_then_create(vault):
+    cal = FakeCal()
+    c = cal_client(vault, cal)
+    r = c.put("/api/calendar/e1", json={"title": "Gym (legs)", "start": "2026-12-08T07:30:00+08:00", "end": "2026-12-08T08:30:00+08:00"})
+    assert r.status_code == 200 and "e1" not in cal.events and [e["title"] for e in cal.events.values()] == ["Gym (legs)"]
+
+
+def test_calendar_failed_edit_restores_original(vault):
+    cal = FakeCal(fail_create=True)
+    r = cal_client(vault, cal).put("/api/calendar/e1", json={"title": "Gym (legs)", "start": "2026-12-08T07:30:00+08:00", "end": "2026-12-08T08:30:00+08:00"})
+    assert r.status_code == 502 and [e["title"] for e in cal.events.values()] == ["Gym"]
+
+
+def test_calendar_edit_far_future_uses_original_from_page(vault):
+    cal = FakeCal(fail_create=True)
+    cal.list = lambda s, e: []          # the event isn't in the default window
+    cal.events["e9"] = {"id": "e9", "title": "Trip", "start": "2027-03-01T09:00:00+08:00", "end": "2027-03-01T10:00:00+08:00"}
+    r = cal_client(vault, cal).put("/api/calendar/e9", json={
+        "title": "Trip!", "start": "2027-03-01T09:00:00+08:00", "end": "2027-03-01T11:00:00+08:00",
+        "original": {"title": "Gym", "start": "2027-03-01T09:00:00+08:00", "end": "2027-03-01T10:00:00+08:00"}})
+    assert r.status_code == 502 and any(e["title"] == "Gym" for e in cal.events.values())
+
+
+def test_business_get_put(client, vault):
+    d = client.get("/api/vault/business").json()
+    assert d["ventures"] == []
+    r = client.put("/api/vault/business", json={"ventures": [{"name": "Twiss", "subtitle": "Studio", "items": ["Torchweb"]}], "version": d["version"]})
+    assert r.status_code == 200 and "## Twiss | Studio\n- Torchweb" in (vault / "00-core/ecosystem.md").read_text()
+
+
+def test_projects_crud_and_retag(client, vault):
+    v = client.get("/api/vault/projects").json()["version"]
+    r = client.post("/api/vault/projects", json={"name": "Website relaunch", "status": "doing", "version": v})
+    assert r.status_code == 200
+    tv = client.get("/api/vault/tasks").json()["version"]
+    client.post("/api/vault/tasks", json={"title": "Write copy", "project": "Website-relaunch", "version": tv})
+    d = client.get("/api/vault/projects").json()
+    p = d["projects"][0]
+    assert p["tag"] == "Website-relaunch" and [t["text"] for t in p["tasks"]] == ["Write copy"]
+    r = client.patch(f"/api/vault/projects/{p['id']}", json={"name": "Site v2", "status": "done", "version": d["version"]})
+    assert r.status_code == 200 and "+Site-v2" in (vault / "00-core/tasks.md").read_text()
+    d = client.get("/api/vault/projects").json()
+    assert d["projects"][0]["status"] == "done"
+    assert client.delete(f"/api/vault/projects/0", params={"version": d["version"]}).status_code == 200
+    assert "+Site-v2" not in (vault / "00-core/tasks.md").read_text() and client.get("/api/vault/projects").json()["projects"] == []
+
+
+@pytest.fixture
+def lifevault(vault):
+    for d in ("03-health", "inbox", "journal"):
+        (vault / d).mkdir(exist_ok=True)
+    (vault / "03-health" / "README.md").write_text("---\ntype: pillar\nid: 03\ntitle: Health & Longevity\nwhy: \ngoals: \ncurrent_state: \nupdated: \n---\n# Health\n")
+    (vault / "03-health" / "onboarding.md").write_text("---\ntype: onboarding\nupdated: \n---\n- Q: Sleep?\n  A: \n")
+    (vault / "00-core" / "north-star.md").write_text("---\ntype: north-star\nupdated: \n---\n# North star\n")
+    return vault
+
+
+def test_pillar_get_put(client, lifevault):
+    p = client.get("/api/vault/pillars/03-health").json()
+    assert p["title"] == "Health & Longevity" and p["onboarding"] == [{"q": "Sleep?", "a": ""}]
+    r = client.put("/api/vault/pillars/03-health", json={"why": "Energy", "answers": ["7 hours"], "version": p["version"], "onboarding_version": p["onboarding_version"]})
+    assert r.status_code == 200 and "why: Energy" in (lifevault / "03-health/README.md").read_text()
+    assert "A: 7 hours" in (lifevault / "03-health/onboarding.md").read_text()
+    assert client.get("/api/vault/pillars/99-nope").status_code == 404
+
+
+def test_core_doc_and_journal(client, lifevault):
+    d = client.get("/api/vault/doc/north-star").json()
+    assert client.put("/api/vault/doc/north-star", json={"body": "# North star\n\nBuild things that last.\n", "version": d["version"]}).status_code == 200
+    assert "Build things that last." in (lifevault / "00-core/north-star.md").read_text()
+    assert client.get("/api/vault/doc/../../etc").status_code == 404
+    j = client.get("/api/vault/journal/2026-12-07").json()
+    assert j["body"] == "" and client.put("/api/vault/journal/2026-12-07", json={"body": "Good day.", "version": j["version"]}).status_code == 200
+    assert client.get("/api/vault/journal").json()["days"] == ["2026-12-07"]
+    assert client.get("/api/vault/journal/2026-13-99").status_code == 404
+
+
+def test_notes_crud_and_move(client, lifevault):
+    r = client.post("/api/vault/notes", json={"folder": "inbox", "title": "Idea", "body": "Try cold showers"})
+    nid = r.json()["id"]
+    assert nid == "inbox/idea"
+    notes = client.get("/api/vault/notes").json()["notes"]
+    assert [(n["id"], n["title"]) for n in notes] == [("inbox/idea", "Idea")]
+    n = client.get("/api/vault/notes/inbox/idea").json()
+    assert client.post("/api/vault/notes/inbox/idea/move", json={"to": "03-health", "version": n["version"]}).json()["id"] == "03-health/idea"
+    assert (lifevault / "03-health/idea.md").exists() and not (lifevault / "inbox/idea.md").exists()
+    n = client.get("/api/vault/notes/03-health/idea").json()
+    assert client.delete("/api/vault/notes/03-health/idea", params={"version": n["version"]}).status_code == 200
+    assert client.get("/api/vault/notes/03-health/README").status_code == 404
+
+
+def test_upload_goes_to_inbox_files(client, lifevault):
+    r = client.post("/api/vault/upload", params={"name": "Scan (1).PDF"}, content=b"%PDF-1.4 hi")
+    assert r.status_code == 200 and (lifevault / "inbox/files/scan-1.pdf").read_bytes() == b"%PDF-1.4 hi"
+    files = client.get("/api/vault/files?dir=inbox/files").json()["files"]
+    assert [f["name"] for f in files] == ["scan-1.pdf"]
+    assert client.get("/api/vault/files?dir=../..").status_code == 404
+
+
+class FakeMemory:
+    def __init__(self):
+        self.m = {"memory": ["Likes short answers"], "user": ["Lives in Singapore"]}
+
+    def list(self):
+        return self.m
+
+    def add(self, target, content):
+        self.m[target].append(content)
+
+    def replace(self, target, old, content):
+        self.m[target][self.m[target].index(old)] = content
+
+    def remove(self, target, old):
+        self.m[target].remove(old)
+
+
+def test_memory_routes(vault):
+    fm = FakeMemory()
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, memory=fm))
+    c = TestClient(app)
+    assert c.get("/api/memory").json()["user"] == ["Lives in Singapore"]
+    assert c.post("/api/memory", json={"target": "user", "content": "Has a dog"}).status_code == 200
+    assert c.put("/api/memory", json={"target": "user", "old": "Has a dog", "content": "Has a dog named Mochi"}).status_code == 200
+    assert c.request("DELETE", "/api/memory", json={"target": "memory", "old": "Likes short answers"}).status_code == 200
+    assert fm.m == {"memory": [], "user": ["Lives in Singapore", "Has a dog named Mochi"]}
+    assert c.post("/api/memory", json={"target": "secrets", "content": "x"}).status_code == 400
+
+
+class FakeAdmin:
+    def __init__(self, nous=False):
+        self.nous, self.calls = nous, []
+
+    def connectors(self):
+        return {"nous": self.nous, "connectors": [{"id": "notion", "connected": False}], "accounts": []}
+
+    def connect(self, app, alias=""):
+        self.calls.append(("connect", app, alias))
+
+    def rename(self, app, name, to):
+        self.calls.append(("rename", app, name, to))
+
+    def disconnect(self, app, alias=""):
+        self.calls.append(("disconnect", app, alias))
+
+    def mcp(self):
+        return [{"name": "gh", "kind": "url", "target": "https://x", "enabled": True}]
+
+    def mcp_add(self, name, url):
+        self.calls.append(("mcp_add", name, url))
+
+    def mcp_remove(self, name):
+        self.calls.append(("mcp_remove", name))
+
+    def hub_search(self, q):
+        return [{"id": "acme/notes", "name": "notes", "description": "d"}]
+
+    def hub_install(self, ident):
+        self.calls.append(("install", ident))
+
+    def hub_uninstall(self, name):
+        self.calls.append(("uninstall", name))
+
+
+def admin_client(vault, nous=False):
+    fa = FakeAdmin(nous)
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, admin=fa))
+    return TestClient(app), fa
+
+
+def test_connect_needs_nous(vault):
+    c, fa = admin_client(vault, nous=False)
+    r = c.post("/api/connectors/notion/connect", json={})
+    assert r.status_code == 409 and r.json()["needs"] == "nous" and fa.calls == []
+    c, fa = admin_client(vault, nous=True)
+    assert c.post("/api/connectors/notion/connect", json={"alias": "work"}).status_code == 200 and fa.calls == [("connect", "notion", "work")]
+
+
+def test_connector_ids_validated(vault):
+    c, _ = admin_client(vault, nous=True)
+    assert c.post("/api/connectors/no%20pe/connect", json={}).status_code == 404
+
+
+def test_mcp_only_urls(vault):
+    c, fa = admin_client(vault)
+    assert c.post("/api/mcp", json={"name": "gh2", "url": "https://example.com/mcp"}).status_code == 200
+    assert c.post("/api/mcp", json={"name": "bad", "url": "file:///etc/passwd"}).status_code == 400
+    assert c.post("/api/mcp", json={"name": "x y", "url": "https://e.com"}).status_code == 400
+    assert c.delete("/api/mcp/gh2").status_code == 200 and fa.calls[-1] == ("mcp_remove", "gh2")
+
+
+def test_hub_search_install(vault):
+    c, fa = admin_client(vault)
+    assert c.get("/api/skills/hub?q=notes").json()["results"][0]["id"] == "acme/notes"
+    assert c.post("/api/skills/hub/install", json={"id": "acme/notes"}).status_code == 200
+    assert c.delete("/api/skills/hub/notes").status_code == 200
+
+
+def test_task_patch_with_wrong_expect_is_409(client, vault):
+    d = client.get("/api/vault/tasks").json()
+    tid = d["tasks"][0]["id"]
+    r = client.patch(f"/api/vault/tasks/{tid}", json={"done": True, "expect": "Something else", "version": d["version"]})
+    assert r.status_code == 409 and "- [ ] Call bank" in (vault / "00-core/tasks.md").read_text()
+
+
+def test_project_rename_with_stale_version_keeps_task_tags(client, vault):
+    v = client.get("/api/vault/projects").json()["version"]
+    client.post("/api/vault/projects", json={"name": "Site", "version": v})
+    tv = client.get("/api/vault/tasks").json()["version"]
+    client.post("/api/vault/tasks", json={"title": "Copy", "project": "Site", "version": tv})
+    r = client.patch("/api/vault/projects/0", json={"name": "Site v2", "version": "stale"})
+    assert r.status_code == 409 and "+Site" in (vault / "00-core/tasks.md").read_text() and "+Site-v2" not in (vault / "00-core/tasks.md").read_text()
+
+
+def test_calendar_edit_uses_update_not_delete(vault):
+    cal = FakeCal()
+    cal.update = lambda eid, ev: cal.events[eid].update(ev)
+    c = cal_client(vault, cal)
+    r = c.put("/api/calendar/e1", json={"title": "Gym (legs)", "start": "2026-12-08T07:30:00+08:00", "end": "2026-12-08T08:30:00+08:00"})
+    assert r.status_code == 200 and cal.events["e1"]["title"] == "Gym (legs)"
+
+
+def test_runtime_error_from_hermes_is_503(vault):
+    fh = FakeHermes()
+    def boom(*a): raise RuntimeError("Hermes HTTP 500")
+    fh.list = boom
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, hermes=fh, chat_cfg=ChatCfg(), hidden_sessions=set, read_thread=list))
+    assert TestClient(app).get("/api/chats").status_code == 503

@@ -1,0 +1,25 @@
+# Monosapiens profile
+
+A Hermes profile: an AI chief of staff built on 12 life pillars, a private vault,
+XP and streaks, and the 3D HUD in `server/hud/`.
+
+| Part | Where |
+|---|---|
+| Personality | `SOUL.md` |
+| Skills (8) | `skills/monosapiens/` |
+| Tools: `hud_open`, `hud_close`, `hud_display`, `hud_dismiss`, `log_event`, `life_status` | `plugins/monosapiens/` |
+| Vault template (12 pillars) | `vault-template/` |
+| Scripts: init vault, calendar sync, nightly "noticed" | `scripts/` |
+| Cron: calendar every 15 min, noticed nightly; brief + check-in ship paused | `cron/jobs.json` |
+
+`plugins/monosapiens/life.py` is a copy of `server/life.py` (the source). After changing
+the server copy run: `cp server/life.py profile/plugins/monosapiens/life.py`.
+
+## Install
+```
+hermes profile install ./profile --name monosapiens -y
+hermes -p monosapiens plugins enable monosapiens               # user plugins install disabled
+hermes -p monosapiens cron resume ms0calsync01 && hermes -p monosapiens cron resume ms0noticed01   # cron installs paused
+python3 ~/.hermes/profiles/monosapiens/scripts/ms_init_vault.py   # creates ~/monosapiens if missing
+```
+Then set `monosapiens.vault` in `server/config/server.yaml` and restart the voice server.

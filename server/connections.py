@@ -1,0 +1,166 @@
+"""The HUD's Connections page: AI models, ElevenLabs voice, Google and Telegram.
+
+Everything still goes through Hermes and the install/ helpers; this module only reads status and
+makes small file edits. Secret values (API keys, bot tokens) are written but never returned.
+Sign-ins that need a browser or a QR code (a new AI subscription, Google, Telegram) open the
+Monosapiens Setup app on the matching screen.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+SCREENS = ("models", "google", "telegram")
+
+
+# ---- pure helpers (tested) ----
+
+_SAFE = re.compile(r"[A-Za-z0-9._:/\-]{1,200}")
+
+
+def safe_value(v: str) -> bool:
+    """Keys, voice IDs, provider and model names: one token, no spaces, quotes or line breaks."""
+    return bool(v) and bool(_SAFE.fullmatch(v))
+
+
+def _no_breaks(*values: str) -> None:
+    if any("\n" in v or "\r" in v for v in values):
+        raise ValueError("line breaks are not allowed in settings values")
+
+
+def env_get(text: str, key: str) -> str:
+    m = re.search(rf"(?m)^{re.escape(key)}=(.*)$", text)
+    return m.group(1).strip() if m else ""
+
+
+def env_set(text: str, key: str, value: str) -> str:
+    _no_breaks(key, value)
+    line = f"{key}={value}"
+    if re.search(rf"(?m)^{re.escape(key)}=", text):
+        return re.sub(rf"(?m)^{re.escape(key)}=.*$", lambda _: line, text)
+    return (text if not text or text.endswith("\n") else text + "\n") + line + "\n"
+
+
+def voice_id(yaml_text: str) -> str:
+    m = re.search(r"(?m)^  voice_id:\s*\"?([^\"\n]*)\"?\s*$", yaml_text)
+    vid = m.group(1).strip() if m else ""
+    return "" if vid.startswith("YOUR_") else vid
+
+
+def set_voice_id(yaml_text: str, vid: str, name: str = "") -> str:
+    _no_breaks(vid, name)
+    name = name.replace('"', "'")
+    yaml_text = re.sub(r"(?m)^  voice_id:.*$", lambda _: f"  voice_id: {vid}", yaml_text, count=1)
+    if name:
+        yaml_text = re.sub(r"(?m)^  voice_name:.*$", lambda _: f'  voice_name: "{name}"', yaml_text, count=1)
+    return yaml_text
+
+
+def mirror_on(yaml_text: str) -> bool:
+    """chat.mirror_to_telegram: copy HUD/voice exchanges into Telegram. Off unless set."""
+    m = re.search(r"(?m)^  mirror_to_telegram:\s*(\S+)", yaml_text)
+    return bool(m) and m.group(1).lower() == "true"
+
+
+def set_mirror(yaml_text: str, on: bool) -> str:
+    line = f"  mirror_to_telegram: {'true' if on else 'false'}"
+    if re.search(r"(?m)^  mirror_to_telegram:", yaml_text):
+        return re.sub(r"(?m)^  mirror_to_telegram:.*$", line, yaml_text, count=1)
+    if re.search(r"(?m)^chat:\s*$", yaml_text):
+        return re.sub(r"(?m)^chat:\s*$", "chat:\n" + line, yaml_text, count=1)
+    return (yaml_text if yaml_text.endswith("\n") else yaml_text + "\n") + "chat:\n" + line + "\n"
+
+
+def main_title(yaml_text: str) -> str:
+    m = re.search(r"(?m)^  main_title:\s*(.*?)\s*$", yaml_text)
+    if not m or not m.group(1):
+        return "Main"
+    try:
+        v = json.loads(m.group(1))             # written as a JSON string, which is also valid YAML
+    except ValueError:
+        v = m.group(1).strip('"')
+    return str(v) if str(v).strip() else "Main"
+
+
+def set_main_title(yaml_text: str, title: str) -> str:
+    _no_breaks(title)
+    line = "  main_title: " + json.dumps(title, ensure_ascii=False)
+    if re.search(r"(?m)^  main_title:", yaml_text):
+        return re.sub(r"(?m)^  main_title:.*$", lambda _: line, yaml_text, count=1)
+    if re.search(r"(?m)^chat:\s*$", yaml_text):
+        return re.sub(r"(?m)^chat:\s*$", lambda _: "chat:\n" + line, yaml_text, count=1)
+    return (yaml_text if yaml_text.endswith("\n") else yaml_text + "\n") + "chat:\n" + line + "\n"
+
+
+_SECRETS = [re.compile(r"\d{6,12}:[A-Za-z0-9_-]{25,}"),            # Telegram bot tokens
+            re.compile(r"\b(sk|pk|xai|gsk|key)-[A-Za-z0-9_-]{16,}"),   # provider API keys
+            re.compile(r"(?i)(bearer\s+)[^\s'\"]+")]
+
+
+def redact(line: str) -> str:
+    """Hide anything that looks like a token or key before it reaches the screen."""
+    for pat in _SECRETS:
+        line = pat.sub(lambda m: (m.group(1) if m.re.groups and m.group(1) and m.group(1).lower().startswith("bearer") else "") + "<secret>", line)
+    return line
+
+
+# Keys the Settings page can set. Values go in, only "set / not set" ever comes out.
+KNOWN_KEYS = ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY",
+              "EXA_API_KEY", "FIRECRAWL_API_KEY", "BROWSERBASE_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]
+
+
+def key_rows(env_text: str, names: list) -> list:
+    return [{"name": n, "set": bool(env_get(env_text, n))} for n in names]
+
+
+def speech_ready(vid: str, has_key: bool) -> bool:
+    """Spoken replies need an ElevenLabs key and a chosen voice (not the YOUR_… placeholder)."""
+    return bool(has_key) and bool(vid) and not vid.startswith("YOUR_")
+
+
+def telegram_connected(env_text: str) -> bool:
+    return len(env_get(env_text, "TELEGRAM_BOT_TOKEN")) > 20
+
+
+def setup_args(screen: str) -> list[str] | None:
+    return ["--screen", screen] if screen in SCREENS else None
+
+
+# ---- the Mac ----
+
+HOME = Path.home()
+PROFILE_ENV = HOME / ".hermes" / "profiles" / "monosapiens" / ".env"
+SETUP_PATH_FILE = HOME / ".monosapiens" / "setup-app"     # the Setup app writes its own path here
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def run_json(cmd: list[str], timeout: int = 60) -> dict:
+    """Run an install/ helper and return its last JSON line ({} on any failure)."""
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+        lines = [l for l in out.splitlines() if l.startswith("{")]
+        return json.loads(lines[-1]) if lines else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def setup_app() -> str:
+    path = _read(SETUP_PATH_FILE).strip()
+    return path if path and Path(path).exists() else ""
+
+
+def open_setup(screen: str) -> bool:
+    args, app = setup_args(screen), setup_app()
+    if not args or not app:
+        return False
+    # -n: a fresh window on that screen even if Setup is already open somewhere
+    return subprocess.run(["/usr/bin/open", "-n", "-a", app, "--args", *args], timeout=15).returncode == 0

@@ -21,3 +21,8 @@ venv/
 .DS_Store
 Thumbs.db
 nohup.out
+
+# local tooling + big media
+.playwright-mcp/
+recordings/*.mp4
+dist/

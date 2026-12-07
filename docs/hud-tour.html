@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monosapiens HUD Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#17111b; --panel:#221a28; --panel2:#2b2131; --line:rgba(255,214,160,.16);
+  --txt:#f3ebe4; --dim:#c4b6ad; --gold:#ffc36b; --gold2:#f0a650; --lav:#c9b3ff; --mint:#8fe3c8; --green:#9ff0bf; --orange:#ff9a5a;
+}
+*{box-sizing:border-box; margin:0}
+body{background:radial-gradient(ellipse at 50% -10%,#3a2536 0,var(--bg) 55%); color:var(--txt); font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:1180px; margin:0 auto; padding:56px 28px 90px}
+h1,h2,h3{font-family:Outfit,sans-serif; line-height:1.15}
+h1{font-size:46px; letter-spacing:-.5px}
+h1 em{font-style:normal; background:linear-gradient(180deg,#fff1d6,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent}
+h2{font-size:30px; margin:72px 0 8px}
+h2 small{display:block; font:600 12px Inter; letter-spacing:3px; color:var(--gold); text-transform:uppercase; margin-bottom:8px}
+h3{font-size:19px; margin-bottom:6px}
+p.lede{font-size:18px; color:var(--dim); max-width:760px; margin-top:12px}
+p{color:var(--dim)} b,strong{color:var(--txt)}
+code{font:13px ui-monospace,Menlo,monospace; background:rgba(255,255,255,.06); padding:1px 6px; border-radius:5px; color:#ffe2b8}
+figure{margin:22px 0 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#000; box-shadow:0 20px 60px rgba(0,0,0,.45)}
+figure img{display:block; width:100%; height:auto}
+figcaption{background:var(--panel); padding:10px 16px; font-size:14px; color:var(--dim)}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+.grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px}
+.card p{font-size:14.5px}
+.pill{display:inline-block; font:600 12px Inter; padding:2px 10px; border-radius:20px; margin-right:6px}
+.p-lav{background:rgba(155,124,255,.18); color:#ddd0ff} .p-grn{background:rgba(76,199,127,.18); color:var(--green)}
+.p-gold{background:rgba(255,195,107,.16); color:var(--gold)} .p-mint{background:rgba(143,227,200,.16); color:var(--mint)}
+.p-org{background:rgba(255,154,90,.16); color:var(--orange)}
+table{width:100%; border-collapse:collapse; margin-top:16px; font-size:14.5px}
+th,td{text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+th{font:600 12px Inter; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold)}
+td{color:var(--dim)} td b{color:var(--txt)}
+.status td:last-child{white-space:nowrap}
+.ok{color:var(--green)} .todo{color:var(--gold)}
+.diagram{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; margin-top:20px}
+.diagram svg{width:100%; height:auto; display:block}
+.say{font:500 14px Inter; color:#ffe2b8}
+.say::before{content:"“"} .say::after{content:"”"}
+.callout{border-left:3px solid var(--gold); padding:10px 16px; background:rgba(255,195,107,.06); border-radius:0 10px 10px 0; margin-top:18px; color:var(--dim)}
+@media (max-width:860px){.grid2,.grid3{grid-template-columns:1fr} h1{font-size:34px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Monosapiens <em>HUD tour</em></h1>
+<p class="lede">Every screenshot below is the real HUD running against a sample vault: numbers come from the vault, and each animation was triggered by logging a real event, not faked in the browser.</p>
+
+<h2><small>Status</small>What's built, what's waiting on you</h2>
+<table class="status">
+<tr><th>Piece</th><th>What it does</th><th>State</th></tr>
+<tr><td><b>HUD</b> <code>server/hud/index.html</code></td><td>Reads <code>/api/life</code> every 4 s (and instantly on <code>life_changed</code>); diffs each snapshot and animates whatever moved.</td><td class="ok">Built · screenshotted</td></tr>
+<tr><td><b>Life model</b> <code>server/life.py</code></td><td>Turns the vault into % known, levels, XP, streak, tasks, calendar, noticed.</td><td class="ok">Built · tested</td></tr>
+<tr><td><b>Voice server routes</b> <code>server/server.py</code></td><td><code>GET /api/life</code>, <code>/api/sources</code>, <code>open_view</code>/<code>close_view</code> via <code>/api/summon</code>, ledger watcher.</td><td class="todo">Code done · needs a restart</td></tr>
+<tr><td><b>Profile</b> <code>profile/</code></td><td>SOUL, 8 skills, plugin with 6 tools, vault template, 3 scripts, 4 cron jobs.</td><td class="ok">Built · trial-installed OK</td></tr>
+<tr><td><b>Your real vault</b> <code>~/monosapiens</code></td><td>Untouched. The installer won't overwrite a folder that isn't a Monosapiens vault.</td><td class="todo">Your call</td></tr>
+<tr><td><b>Google Calendar</b></td><td>Sync script ready; needs the google-workspace skill linked in this profile.</td><td class="todo">Not linked</td></tr>
+</table>
+
+<h2><small>01 · Home</small>The screen at rest</h2>
+<figure><img src="shots/01-home.jpg" alt="Monosapiens HUD home screen"><figcaption>12 pillar cards orbit the avatar clockwise. Gold dashed arcs between cards are the flywheel: each pillar “gives” to the next.</figcaption></figure>
+<div class="grid3" style="margin-top:20px">
+  <div class="card"><h3><span class="pill p-lav">82% known</span></h3><p><b>How well Monosapiens knows this pillar.</b> Onboarding answers 40, pillar card 25, notes 20, updated in the last 30 days 15. Stops at 100. Lavender bar.</p></div>
+  <div class="card"><h3><span class="pill p-grn">Lv 3</span></h3><p><b>How much you show up.</b> Earned from check-ins, meetings, tasks, reviews. Never tops out. Thin green bar under the card = progress to the next level.</p></div>
+  <div class="card"><h3><span class="pill p-gold">Lv. 6 · 34 days</span></h3><p><b>Header:</b> overall level (all 12 pillars' XP combined) and the streak of evening check-ins, with the last 9 days as dots.</p></div>
+</div>
+<p style="margin-top:14px">Everything else on the screen is live from the vault too: the calendar card reads <code>.cache/calendar-today.json</code>, tasks read <code>00-core/tasks.md</code>, AI Noticed is rebuilt nightly, and the Event Propagation strip shows today's event that touched the most pillars.</p>
+
+<h2><small>02 · The loop</small>How a sentence becomes an animation</h2>
+<div class="diagram">
+<svg viewBox="0 0 1100 300" role="img" aria-label="Flow from voice to HUD animation">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ffc36b"/></marker></defs>
+<g font-family="Inter" font-size="13" fill="#f3ebe4">
+  <rect x="10" y="40" width="170" height="86" rx="14" fill="#2b2131" stroke="#8fe3c8"/>
+  <text x="95" y="72" text-anchor="middle" font-weight="600" font-size="15">You</text>
+  <text x="95" y="94" text-anchor="middle" fill="#c4b6ad">“Lunch with Xavier,</text><text x="95" y="111" text-anchor="middle" fill="#c4b6ad">I paid S$324”</text>
+  <rect x="240" y="40" width="200" height="86" rx="14" fill="#2b2131" stroke="#ffc36b"/>
+  <text x="340" y="72" text-anchor="middle" font-weight="600" font-size="15">Monosapiens profile</text>
+  <text x="340" y="94" text-anchor="middle" fill="#c4b6ad">Hermes + ms-capture skill</text><text x="340" y="111" text-anchor="middle" fill="#c4b6ad">writes notes, people, tasks</text>
+  <rect x="500" y="40" width="190" height="86" rx="14" fill="#2b2131" stroke="#ffc36b"/>
+  <text x="595" y="72" text-anchor="middle" font-weight="600" font-size="15">log_event tool</text>
+  <text x="595" y="94" text-anchor="middle" fill="#c4b6ad">kind: meeting</text><text x="595" y="111" text-anchor="middle" fill="#c4b6ad">pillars: 05, 10, 09</text>
+  <rect x="750" y="40" width="160" height="86" rx="14" fill="#2b2131" stroke="#c9b3ff"/>
+  <text x="830" y="72" text-anchor="middle" font-weight="600" font-size="15">Vault</text>
+  <text x="830" y="94" text-anchor="middle" fill="#c4b6ad">xp-ledger.jsonl</text><text x="830" y="111" text-anchor="middle" fill="#c4b6ad">+ pillar notes</text>
+  <rect x="930" y="40" width="160" height="86" rx="14" fill="#2b2131" stroke="#c9b3ff"/>
+  <text x="1010" y="72" text-anchor="middle" font-weight="600" font-size="15">Voice server</text>
+  <text x="1010" y="94" text-anchor="middle" fill="#c4b6ad">life.py prices XP</text><text x="1010" y="111" text-anchor="middle" fill="#c4b6ad">watcher: ledger changed</text>
+  <rect x="560" y="196" width="530" height="86" rx="14" fill="#2b2131" stroke="#9ff0bf"/>
+  <text x="825" y="228" text-anchor="middle" font-weight="600" font-size="15">HUD</text>
+  <text x="825" y="250" text-anchor="middle" fill="#c4b6ad">life_changed → fetch /api/life → compare with last snapshot</text>
+  <text x="825" y="268" text-anchor="middle" fill="#c4b6ad">XP up → orb + “+15 XP” · level up → banner, sparks, shockwave, chime</text>
+  <rect x="10" y="196" width="480" height="86" rx="14" fill="#2b2131" stroke="#ff9a5a"/>
+  <text x="250" y="228" text-anchor="middle" font-weight="600" font-size="15">Asking to see something</text>
+  <text x="250" y="250" text-anchor="middle" fill="#c4b6ad">“Open my health pillar” → hud_open(view: pillar, id: 03)</text>
+  <text x="250" y="268" text-anchor="middle" fill="#c4b6ad">→ /api/summon → open_view over the WebSocket</text>
+</g>
+<g stroke="#ffc36b" stroke-width="2" fill="none" marker-end="url(#a)">
+  <path d="M180 83h56"/><path d="M440 83h56"/><path d="M690 83h56"/><path d="M910 83h16"/>
+  <path d="M1010 126v66"/><path d="M490 239h66"/>
+</g>
+</svg>
+</div>
+<div class="callout"><b>The agent never sets a number.</b> It picks an event kind and the pillars; the server applies the price list (check-in 20, meeting 15, task 10, capture 5, milestone 100…) and a daily cap of 60 XP per pillar. Fake “onboarding complete” calls are refused unless all five questions really are answered.</div>
+
+<h2><small>03 · Rewards</small>XP, level-up and streak</h2>
+<div class="grid2">
+  <figure><img src="shots/03-xp-gain.jpg" alt="XP gain animation"><figcaption><b>XP gain:</b> the card glows green, “+15 XP” floats up, and a glowing orb arcs from the card into the header XP bar, which bumps and fills.</figcaption></figure>
+  <figure><img src="shots/05-streak.jpg" alt="Streak animation"><figcaption><b>Streak:</b> after the evening check-in the flame flares, “🔥 35 days” floats up, and the newest dot pops in.</figcaption></figure>
+</div>
+<figure><img src="shots/04-level-up.jpg" alt="Level up animation"><figcaption><b>Level up:</b> the card pops with a gold shockwave ring and sparks; a 3D <b>LEVEL UP</b> banner drops in over the avatar (it tilts down from 80° like a sign flipping), says what the pillar now gives the next one, and a 3D torus ripples out of the core rings while a four-note chime plays. Overall level-ups do the same on the header XP pill.</figcaption></figure>
+
+<h2><small>04 · Voice</small>What it does while you talk</h2>
+<div class="grid3">
+  <figure><img src="shots/06-listening.jpg" alt="Listening state"><figcaption><span class="pill p-mint">Listening</span> rings turn mint and swell with your mic level; your words appear live in the chat bubble.</figcaption></figure>
+  <figure><img src="shots/07-thinking.jpg" alt="Thinking state"><figcaption><span class="pill p-lav">Thinking</span> rings spin up and turn lavender; the equaliser under the core runs a slow wave. Tool calls turn it orange (“Working…”).</figcaption></figure>
+  <figure><img src="shots/08-speaking.jpg" alt="Speaking state"><figcaption><span class="pill p-gold">Speaking</span> gold. An audio analyser reads Monosapiens's own voice, so the rings, glow and 14 equaliser bars move with each syllable.</figcaption></figure>
+</div>
+<p style="margin-top:14px">One table drives every state (colour, ring speed, pulse, label), so the 3D rings, the core label and the equaliser always agree. Press <b>Space</b> or click the avatar to talk, <b>Esc</b> to stop.</p>
+
+<h2><small>05 · Opening things</small>Click it or ask for it</h2>
+<div class="grid2">
+  <figure><img src="shots/02a-pillar-flipping.jpg" alt="Pillar card flipping open"><figcaption><b>Mid-flip.</b> The card you clicked spins 180° in 3D and grows into the sheet; the background dims and the % ring starts filling.</figcaption></figure>
+  <figure><img src="shots/02-pillar-open.jpg" alt="Pillar sheet open"><figcaption><b>Pillar sheet:</b> % known ring, level and XP, the four parts of % known, the flywheel (who feeds it, who it feeds), recent XP, and two buttons that ask Monosapiens to coach you or fill gaps.</figcaption></figure>
+  <figure><img src="shots/09-calendar-view.jpg" alt="Calendar view"><figcaption><b>Calendar view</b> with “Prep my next meeting”.</figcaption></figure>
+  <figure><img src="shots/10-streak-view.jpg" alt="Streak view"><figcaption><b>Streak view</b> with a “Check in now” button.</figcaption></figure>
+</div>
+<table>
+<tr><th>To open</th><th>Click</th><th>Or say</th></tr>
+<tr><td><b>A pillar</b></td><td>Any pillar card, an AI Noticed row, “Life OS” (opens your weakest), or the XP pill (opens the one closest to levelling)</td><td><span class="say">Open my health pillar</span> · <span class="say">What's weakest right now?</span></td></tr>
+<tr><td><b>Calendar</b></td><td>“View Full”, sidebar Calendar, “View Calendar” in the assistant card</td><td><span class="say">Show my calendar</span></td></tr>
+<tr><td><b>Tasks</b></td><td>“View All”, sidebar Tasks</td><td><span class="say">What's on my list?</span></td></tr>
+<tr><td><b>Streak</b></td><td>The streak pill</td><td><span class="say">How's my streak?</span></td></tr>
+<tr><td><b>Videos, pages, images</b></td><td>-</td><td><span class="say">Put the Esperanza deck up</span> (floating holo panel via <code>hud_display</code>)</td></tr>
+<tr><td><b>Close</b></td><td>✕, Esc, or click outside</td><td><span class="say">Close it</span> (the sheet flips back into its card)</td></tr>
+</table>
+
+<h2><small>06 · Motion list</small>Every press and 3D effect</h2>
+<table>
+<tr><th>Trigger</th><th>Animation</th></tr>
+<tr><td><b>Always</b></td><td>3D star-field world drifting behind glass; cards float on their own slow rhythms; the gold flywheel dashes flow around the ring. No mouse parallax.</td></tr>
+<tr><td><b>Hover a card</b></td><td>Lifts 6%, border warms to gold, soft glow underneath.</td></tr>
+<tr><td><b>Click a card</b></td><td>3D flip: the card rotates 180° on Y and scales into the full sheet; core rings fire a lavender ripple. Bars and the % ring fill after it lands.</td></tr>
+<tr><td><b>Close a sheet</b></td><td>Reverse flip back into the exact card it came from.</td></tr>
+<tr><td><b>XP earned</b></td><td>Green card glow · “+N XP” float · orb flies in an arc to the header · XP pill bump · bars ease to their new width.</td></tr>
+<tr><td><b>% known rises</b></td><td>Lavender “+N% known” float over the card.</td></tr>
+<tr><td><b>Level up</b></td><td>Card pop with an expanding gold shock ring · 22 sparks · 3D banner flip-down · 3D torus shockwave from the core · rings briefly spin faster · chime.</td></tr>
+<tr><td><b>Streak +1</b></td><td>Flame flare and wobble · dot pops in.</td></tr>
+<tr><td><b>Talking</b></td><td>Colour shift per state · rings scale with voice level · centre glow pulses · 14-bar equaliser.</td></tr>
+<tr><td><b>Boot</b></td><td>Logo, boot lines, then every panel scales in.</td></tr>
+</table>
+<p style="margin-top:12px">If “reduce motion” is set on the computer, the floats, sparks and orbs are switched off and the numbers just update.</p>
+
+<h2><small>07 · Install</small>Turning it on for real</h2>
+<div class="card" style="margin-top:16px">
+<p>1. <code>hermes profile install ./profile --name monosapiens -y</code></p>
+<p>2. <code>hermes -p monosapiens plugins enable monosapiens</code> (Hermes installs user plugins switched off)</p>
+<p>3. <code>python3 ~/.hermes/profiles/monosapiens/scripts/ms_init_vault.py</code> creates <code>~/monosapiens</code>. Your existing folder there must be moved aside first.</p>
+<p>4. Resume the calendar and noticed cron jobs; the brief and check-in stay paused until you pick times.</p>
+<p>5. Add <code>monosapiens: vault: ~/monosapiens</code> to <code>server.yaml</code> and restart the voice server.</p>
+</div>
+</main>
+</body>
+</html>

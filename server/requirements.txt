@@ -1,0 +1,25 @@
+# Monosapiens voice server. Versions match the setup known to work (2026-12-05).
+# Installed by install/install.sh with uv. RealtimeSTT is installed separately with
+# --no-deps so PyAudio is skipped: the server takes audio from the browser over a
+# WebSocket (use_microphone=False), and PyAudio would need Homebrew + a compiler.
+fastapi==0.165.1
+uvicorn==0.55.0
+requests==2.34.2
+PyYAML==6.0.4
+numpy==2.5.5
+anthropic==2.17.0
+websockets==16.0
+psutil==7.2.2
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+silero-vad==6.3
+onnxruntime==1.32.0
+torch==2.15.0
+torchaudio==2.11.1
+# RealtimeSTT's own dependencies, minus PyAudio
+webrtcvad-wheels==2.0.14
+halo==0.0.31
+colorama==0.4.6
+scipy==1.17.1
+websocket-client==1.9.0
+soundfile==0.13.1

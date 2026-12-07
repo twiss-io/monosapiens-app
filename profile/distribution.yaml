@@ -1,0 +1,15 @@
+name: monosapiens
+version: 0.1.0
+description: "Monosapiens: an AI chief of staff built on 12 life pillars, a private vault, XP and streaks, and a 3D HUD."
+hermes_requires: ">=0.9"
+author: Twiss
+license: proprietary
+env_requires: []          # optional: JARVIS_HUD_TOKEN (HUD auth), MONOSAPIENS_VAULT (default ~/monosapiens)
+distribution_owned:
+  - SOUL.md
+  - skills/monosapiens
+  - plugins/monosapiens
+  - scripts
+  - vault-template
+  - cron/jobs.json
+source: jarvis/profile

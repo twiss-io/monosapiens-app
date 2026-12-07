@@ -1,0 +1,97 @@
+"""Unit tests for server/connections.py (pure file edits behind the HUD's Connections page)."""
+import importlib.util
+from pathlib import Path
+
+_path = Path(__file__).resolve().parents[2] / "server" / "connections.py"
+_spec = importlib.util.spec_from_file_location("connections", _path)
+cn = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cn)
+
+YAML = 'voice:\n  model: eleven_flash_v2_5\n  voice_name: "Your chosen voice"\n  voice_id: YOUR_ELEVENLABS_VOICE_ID\nhermes:\n  voice_provider: ""\n'
+
+
+def test_env_get_and_set():
+    env = "A=1\nELEVENLABS_API_KEY=old\n"
+    assert cn.env_get(env, "ELEVENLABS_API_KEY") == "old"
+    assert cn.env_get(env, "MISSING") == ""
+    out = cn.env_set(env, "ELEVENLABS_API_KEY", "new")
+    assert out == "A=1\nELEVENLABS_API_KEY=new\n"
+    assert cn.env_set("A=1", "B", "2") == "A=1\nB=2\n"
+
+
+def test_voice_id_ready_and_set():
+    assert cn.voice_id(YAML) == ""                      # placeholder counts as unset
+    out = cn.set_voice_id(YAML, "CwhRBWXzGAHq8TQ4Fs17", "Roger")
+    assert cn.voice_id(out) == "CwhRBWXzGAHq8TQ4Fs17"
+    assert '  voice_name: "Roger"\n' in out and "model: eleven_flash_v2_5" in out
+
+
+def test_telegram_connected_never_needs_the_token_value():
+    assert cn.telegram_connected("TELEGRAM_BOT_TOKEN=123456:abcdefghijklmnopqrstuvwxyz\n") is True
+    assert cn.telegram_connected("TELEGRAM_BOT_TOKEN=\n") is False
+    assert cn.telegram_connected("") is False
+
+
+def test_setup_screen_whitelist():
+    assert cn.setup_args("google") == ["--screen", "google"]
+    assert cn.setup_args("rm -rf") is None
+
+
+def test_safe_value_rejects_line_breaks_and_odd_characters():
+    assert cn.safe_value("sk_abc123-XYZ_456") is True
+    assert cn.safe_value("claude-sonnet-5-5") and cn.safe_value("anthropic/claude-sonnet-5.5")
+    assert cn.safe_value("x\nJARVIS_HUD_TOKEN=evil") is False
+    assert cn.safe_value("a b") is False and cn.safe_value("") is False and cn.safe_value('a"b') is False
+
+
+def test_writers_refuse_line_breaks():
+    import pytest
+    with pytest.raises(ValueError):
+        cn.env_set("A=1\n", "ELEVENLABS_API_KEY", "k\nB=2")
+    with pytest.raises(ValueError):
+        cn.set_voice_id("  voice_id: x\n", "id\nevil: 1")
+
+
+def test_mirror_setting_defaults_off_and_round_trips():
+    base = "server:\n  port: 8765\n"
+    assert cn.mirror_on(base) is False
+    on = cn.set_mirror(base, True)
+    assert cn.mirror_on(on) is True and on.startswith(base)
+    off = cn.set_mirror(on, False)
+    assert cn.mirror_on(off) is False and off.count("mirror_to_telegram") == 1
+
+
+def test_speech_ready_needs_a_key_and_a_real_voice():
+    assert cn.speech_ready("CwhRBWXzGAHq8TQ4Fs17", True) is True
+    assert cn.speech_ready("", True) is False
+    assert cn.speech_ready("YOUR_VOICE_ID", True) is False
+    assert cn.speech_ready("CwhRBWXzGAHq8TQ4Fs17", False) is False
+
+
+def test_main_title_round_trip():
+    base = "chat:\n  mirror_to_telegram: false\n"
+    assert cn.main_title(base) == "Main"
+    out = cn.set_main_title(base, "Daily: me")
+    assert cn.main_title(out) == "Daily: me" and "mirror_to_telegram: false" in out
+    assert cn.main_title(cn.set_main_title(out, "Life")) == "Life"
+    assert cn.main_title(cn.set_main_title("server:\n  port: 1\n", "X")) == "X"
+
+
+def test_redact_hides_tokens_and_keys():
+    line = "send failed bot123456789:AAHq3xYzAbCdEfGhIjKlMnOpQrStUvWxYz12 key sk-ant-abcdefghijklmnopqrstuvwx1234 Bearer abc.def.ghi"
+    out = cn.redact(line)
+    assert "AAHq3x" not in out and "abcdefghijklmnop" not in out and "abc.def.ghi" not in out and out.count("<secret>") == 3
+
+
+def test_key_rows_names_only():
+    env = "OPENROUTER_API_KEY=sk-or-123456789\nTELEGRAM_BOT_TOKEN=1:x\nEMPTY_API_KEY=\n"
+    rows = cn.key_rows(env, ["OPENROUTER_API_KEY", "EXA_API_KEY"])
+    assert rows == [{"name": "OPENROUTER_API_KEY", "set": True}, {"name": "EXA_API_KEY", "set": False}]
+    assert "sk-or" not in str(rows)
+
+
+def test_main_title_with_backslash_and_quotes_stays_valid_yaml():
+    import yaml
+    out = cn.set_main_title("chat:\n  mirror_to_telegram: false\n", 'My "life" \\')
+    assert yaml.safe_load(out)["chat"]["main_title"] == 'My "life" \\'
+    assert cn.main_title(out) == 'My "life" \\'

@@ -1,0 +1,4 @@
+name: monosapiens
+version: 0.1.0
+description: "Monosapiens tools: open views on the HUD, log XP events, read pillar status."
+provides_tools: [hud_open, hud_close, hud_display, hud_dismiss, log_event, life_status]

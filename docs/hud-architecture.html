@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis HUD Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for the person who runs this system
+   IDEA the HUD's own control-room look: plum night, gold wiring between parts
+   PICTURE one large wiring diagram of every process, port and route, a token travelling the voice path
+   COLOUR plum ground, warm ink, gold for the live path and the plugin, lavender for Hermes
+   TYPE Outfit (the HUD's display face) + Inter
+   LAYOUT title and one-line answer across the top, full-width diagram beneath; then sequence, plugin strip, tables */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1b1320);--panel:light-dark(#f6f1f8,#261b2d);--ink:light-dark(#24172b,#f3e9df);
+  --dim:light-dark(#6b5a72,#b8a8b8);--line:light-dark(#d9cfdf,#4a3a52);
+  --gold:light-dark(#b8681a,#f0b25e);--goldbg:light-dark(#fff3e2,#3a2a1e);--lav:light-dark(#6a4fc4,#c3adff);--lavbg:light-dark(#f0ebff,#2e2442)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+h3{font-size:18px}
+p{margin:.5em 0;max-width:70ch}
+.lede{font-size:18px;color:var(--dim);max-width:62ch;margin-top:14px}
+.lede b{color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:22px}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.key{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.key b{display:block;font:600 22px Outfit,sans-serif;white-space:nowrap}
+.key span{font-size:13px;color:var(--dim)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--dim);margin-top:10px;max-width:80ch}
+svg.dia{display:block;width:100%;height:auto;min-width:860px;font-family:Inter,sans-serif}
+svg text{fill:var(--ink);font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+svg .row{fill:var(--bg);stroke:var(--line)}
+svg .hz{fill:var(--lavbg);stroke:var(--lav);stroke-width:1.5}
+svg .gz{fill:var(--goldbg);stroke:var(--gold);stroke-width:1.5}
+svg .t{font:600 16px Outfit,sans-serif}
+svg .s{font-size:11.5px;fill:var(--dim)}
+svg .code{font:500 12.5px ui-monospace,Menlo,monospace}
+svg .w{fill:none;stroke:var(--dim);stroke-width:1.6}
+svg .wg{fill:none;stroke:var(--gold);stroke-width:2.2}
+svg .wd{stroke-dasharray:6 5}
+svg .lbl{font-size:11.5px;fill:var(--dim)}
+svg .lg{font-size:11.5px;fill:var(--gold);font-weight:600}
+.tok{fill:var(--gold)}
+@media (prefers-reduced-motion:reduce){.tok{display:none}}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;counter-reset:s;padding:0;list-style:none;margin:14px 0 0}
+.strip li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative;font-size:14.5px}
+.strip li b{display:block;font:600 15px Outfit,sans-serif;margin-bottom:4px}
+.strip li.g{background:var(--goldbg);border-color:var(--gold)}
+.strip code,td code,p code{font:500 13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px 6px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:9px;white-space:nowrap}
+.live{background:var(--goldbg);color:var(--gold)}.demo{background:var(--panel);color:var(--dim);border:1px solid var(--line)}
+.alt{background:var(--panel)}
+ul{padding-left:1.2em;margin:.4em 0}li{margin:.25em 0}
+.note{font-size:13px;color:var(--dim)}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--dim);font-size:12px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>The HUD is a web page, not a plugin. Hermes reaches it through one small plugin.</h1>
+      <p class="lede">The Jarvis <b>voice server</b> (FastAPI) serves the HUD, carries your voice and chat to <b>Hermes</b>, and streams replies back as speech. The only plugin, <b>hud_display</b>, runs inside Hermes and lets the agent push media onto your screen.</p>
+    </div>
+    <div class="keys">
+      <div class="key"><b>1 file</b><span>server/hud/index.html</span></div>
+      <div class="key"><b>:443</b><span>HUD over https / wss</span></div>
+      <div class="key"><b>:8642</b><span>Hermes API, loopback only</span></div>
+      <div class="key"><b>~4 s</b><span>simple voice turn, end to end</span></div>
+    </div>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 1100 600" role="img" aria-label="Wiring diagram: browser HUD and push-to-talk client connect to the Jarvis voice server, which talks to Hermes over its Sessions API, to a GPU speech-to-text worker and to ElevenLabs; the hud_display plugin inside Hermes posts back to the voice server's summon route, which broadcasts to the HUD.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--dim)"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gold)"/></marker>
+      </defs>
+
+      <!-- devices -->
+      <text x="20" y="24" class="s">YOUR DEVICES</text>
+      <rect class="box" x="20" y="40" width="230" height="64" rx="12"/>
+      <text x="36" y="66" class="t">Windows PTT client</text>
+      <text x="36" y="88" class="s">client/client.py · wake word</text>
+      <rect class="gz" x="20" y="124" width="230" height="330" rx="14"/>
+      <text x="36" y="152" class="t">Browser HUD</text>
+      <text x="36" y="174" class="s">index.html · Jem OS layout</text>
+      <text x="36" y="214">Mic → 16 kHz PCM</text>
+      <text x="36" y="238">Plays reply audio</text>
+      <text x="36" y="262">3D world · pillars</text>
+      <text x="36" y="286">Chat · activity</text>
+      <text x="36" y="310">Approvals ✓ ✕</text>
+      <text x="36" y="350">Holographic panels</text>
+      <text x="36" y="430">Dashboard iframe</text>
+
+      <!-- voice server -->
+      <text x="340" y="24" class="s">MAC MINI</text>
+      <rect class="box" x="340" y="40" width="380" height="545" rx="16"/>
+      <text x="358" y="66" class="t">Jarvis voice server</text>
+      <text x="700" y="66" class="s" text-anchor="end">server/server.py</text>
+      <g class="code">
+        <rect class="row" x="358" y="80" width="344" height="36" rx="8"/><text x="372" y="103" class="code">/ws</text><text x="690" y="103" class="s" text-anchor="end">voice turns, events</text>
+        <rect class="row" x="358" y="132" width="344" height="36" rx="8"/><text x="372" y="155" class="code">/hud/</text><text x="690" y="155" class="s" text-anchor="end">static page</text>
+        <rect class="row" x="358" y="184" width="344" height="36" rx="8"/><text x="372" y="207" class="code">/api/chat</text><text x="690" y="207" class="s" text-anchor="end">typed chat, same session</text>
+        <rect class="row" x="358" y="236" width="344" height="36" rx="8"/><text x="372" y="259" class="code">/api/hermes/*</text><text x="690" y="259" class="s" text-anchor="end">allow-list, adds key</text>
+        <rect class="gz" x="358" y="288" width="344" height="36" rx="8"/><text x="372" y="311" class="code">/api/summon</text><text x="690" y="311" class="s" text-anchor="end">broadcast to HUDs</text>
+        <rect class="row" x="358" y="340" width="344" height="36" rx="8"/><text x="372" y="363" class="code">/api/usage · /machines</text><text x="690" y="363" class="s" text-anchor="end">stats</text>
+        <rect class="row" x="358" y="392" width="344" height="36" rx="8"/><text x="372" y="415" class="code">:9443 proxy</text><text x="690" y="415" class="s" text-anchor="end">dashboard over TLS</text>
+      </g>
+      <rect class="row" x="358" y="450" width="344" height="118" rx="10"/>
+      <text x="372" y="474" class="t" style="font-size:14px">Voice pipeline</text>
+      <text x="372" y="500">STT: GPU worker, else local Whisper</text>
+      <text x="372" y="524">Split reply into sentences</text>
+      <text x="372" y="548">Redact secrets → TTS stream</text>
+
+      <!-- hermes -->
+      <text x="800" y="24" class="s">SAME MACHINE · LOOPBACK</text>
+      <rect class="hz" x="800" y="40" width="280" height="400" rx="16"/>
+      <text x="818" y="66" class="t">Hermes agent</text>
+      <text x="1062" y="66" class="s" text-anchor="end">:8642</text>
+      <rect class="row" x="818" y="82" width="244" height="40" rx="8"/><text x="832" y="100">Sessions API</text><text x="832" y="115" class="s">memory per conversation</text>
+      <rect class="row" x="818" y="136" width="244" height="54" rx="8"/><text x="832" y="157">LLM · skills · tools</text><text x="832" y="177" class="s">jobs, approvals</text>
+      <rect class="row" x="818" y="236" width="244" height="36" rx="8"/><text x="832" y="259">REST: health, skills, jobs</text>
+      <rect class="gz" x="818" y="288" width="244" height="36" rx="8"/><text x="832" y="311" style="font-weight:600">hud_display plugin</text>
+      <rect class="row" x="818" y="392" width="244" height="36" rx="8"/><text x="832" y="415">Web dashboard</text>
+
+      <rect class="box" x="800" y="466" width="280" height="44" rx="10"/><text x="816" y="486">GPU STT worker</text><text x="816" y="502" class="s">worker/stt_server.py · LAN</text>
+      <rect class="box" x="800" y="530" width="280" height="44" rx="10"/><text x="816" y="550">ElevenLabs</text><text x="816" y="566" class="s">cloud text-to-speech</text>
+
+      <!-- device → server wires -->
+      <path class="w" d="M250 72 H300 V92 H356" marker-end="url(#a)"/><text x="292" y="64" class="lbl" text-anchor="middle">ws :8765</text>
+      <path class="wg" d="M250 104 H356" marker-start="url(#ag)" marker-end="url(#ag)" transform="translate(0,4)"/><text x="304" y="126" class="lg" text-anchor="middle">wss :443</text>
+      <path class="w" d="M356 150 H250" marker-end="url(#a)"/><text x="304" y="144" class="lbl" text-anchor="middle">page</text>
+      <path class="w" d="M250 202 H356" marker-end="url(#a)"/><text x="304" y="196" class="lbl" text-anchor="middle">POST chat</text>
+      <path class="wg wd" d="M356 306 H250" marker-end="url(#ag)"/><text x="304" y="300" class="lg" text-anchor="middle">summon_panel</text>
+      <path class="w wd" d="M250 410 H356" marker-start="url(#a)" marker-end="url(#a)"/><text x="304" y="404" class="lbl" text-anchor="middle">iframe</text>
+
+      <!-- server → hermes wires -->
+      <path class="wg" d="M702 100 H814" marker-start="url(#ag)" marker-end="url(#ag)"/><text x="758" y="92" class="lg" text-anchor="middle">SSE stream</text>
+      <path class="w" d="M702 202 H760 V114 H814" marker-end="url(#a)"/><text x="760" y="222" class="lbl" text-anchor="middle">same session</text>
+      <path class="w" d="M702 254 H814" marker-end="url(#a)"/><text x="758" y="248" class="lbl" text-anchor="middle">GET + key</text>
+      <path class="wg" d="M818 306 H706" marker-end="url(#ag)"/><text x="760" y="300" class="lg" text-anchor="middle">POST :8765</text>
+      <path class="w" d="M702 410 H814" marker-end="url(#a)"/><text x="758" y="404" class="lbl" text-anchor="middle">proxied</text>
+      <path class="w" d="M702 488 H796" marker-start="url(#a)" marker-end="url(#a)"/><text x="750" y="480" class="lbl" text-anchor="middle">PCM → text</text>
+      <path class="w" d="M702 552 H796" marker-start="url(#a)" marker-end="url(#a)"/><text x="750" y="544" class="lbl" text-anchor="middle">text → PCM</text>
+
+      <!-- the voice path, travelled by one token -->
+      <circle class="tok" r="6">
+        <animateMotion dur="6s" repeatCount="indefinite" path="M250 108 H530 V100 H814 M814 100 H702 V488 H796 M796 552 H530 V108 H250"/>
+      </circle>
+    </svg>
+    </div>
+    <figcaption>Gold marks the live paths: your voice goes in over <b>wss</b>, the server streams it to Hermes, and the reply comes back as audio. The dashed gold line is the plugin route: Hermes posts to <code>/api/summon</code> and the server pushes the panel to every open HUD. The Hermes API key never leaves the Mac.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>One voice turn, from your mouth to Jarvis's voice</h2>
+  <p>Everything rides one WebSocket. The HUD only listens for events and plays audio; the server does all the talking to Hermes.</p>
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 1060 520" role="img" aria-label="Sequence of a voice turn between the HUD, the voice server, Hermes and ElevenLabs.">
+      <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--dim)"/></marker>
+      <marker id="bg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gold)"/></marker></defs>
+      <g id="heads"></g>
+    </svg>
+    </div>
+    <figcaption>Say "start" again while Jarvis is talking and the server cancels the run (barge-in), then tells Hermes on the next turn what you actually heard. Typed chat skips the audio rows: <code>POST /api/chat</code> runs the same Hermes session, so voice and text share one memory.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>The plugin: how Hermes puts something on your screen</h2>
+  <p><code>hermes-plugin/hud_display</code> adds two tools to the agent, <code>hud_display</code> and <code>hud_dismiss</code>. It exists because instructions alone could not stop the agent from "showing" videos in its own invisible browser; a real tool with a schema fixed that at once.</p>
+  <ol class="strip">
+    <li><b>You ask</b>"Show me the SuperCane promo video."</li>
+    <li><b>Hermes picks the tool</b><code>hud_display(media, src, title, position)</code></li>
+    <li class="g"><b>Plugin posts</b><code>POST 127.0.0.1:8765/api/summon</code> with the HUD token</li>
+    <li class="g"><b>Server broadcasts</b><code>summon_panel</code> to every open HUD socket</li>
+    <li><b>Panel flies in</b>The tool tells Hermes how many screens showed it, or that none were open.</li>
+  </ol>
+</div></section>
+
+<section class="band alt"><div class="wrap two">
+  <div>
+    <h2>What feeds each part of the HUD</h2>
+    <table class="stack">
+      <thead><tr><th>HUD area</th><th>Source</th><th>State</th></tr></thead>
+      <tbody id="areas"></tbody>
+    </table>
+    <p class="note">Sample sections read from the <code>DEMO</code> object at the top of the HUD script. Wiring one means adding a server route (for example <code>/api/pillars</code>) and fetching it instead.</p>
+  </div>
+  <div>
+    <h2>Ports and trust</h2>
+    <table class="stack">
+      <thead><tr><th>Port</th><th>Who uses it</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Port"><code>443 · 8766</code></td><td data-l="Who uses it">HUD over https/wss; browsers need TLS for the mic</td></tr>
+        <tr><td data-l="Port"><code>8765</code></td><td data-l="Who uses it">Plain ws for the PTT client; loopback target of the plugin</td></tr>
+        <tr><td data-l="Port"><code>9443</code></td><td data-l="Who uses it">TLS proxy of the Hermes dashboard so the HUD can frame it</td></tr>
+        <tr><td data-l="Port"><code>8642</code></td><td data-l="Who uses it">Hermes API, reached only by the voice server</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>One access code</b> (<code>JARVIS_HUD_TOKEN</code>, the pin-screen cookie) guards <code>/api/*</code>, browser sockets and the dashboard proxy.</li>
+      <li><b>The Hermes key</b> is added by the server's allow-listed proxy and never reaches a browser.</li>
+      <li><b>Secret-looking text</b> is stripped before any sentence goes to ElevenLabs.</li>
+      <li><b>launchd</b> keeps the voice server and dashboard proxy running (<code>launchd/*.plist</code>).</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+  const areas=[
+    ["Core rings and state label","agent_status events on /ws","live"],
+    ["Assistant chat, chat bar, mic","/ws turns and /api/chat → Hermes session","live"],
+    ["AI Activity","Hermes tool.started events","live"],
+    ["Approvals","Hermes approval events; ✓ ✕ sent back","live"],
+    ["Holographic panels","hud_display plugin → /api/summon","live"],
+    ["Projects, Knowledge","Hermes dashboard via :9443","live"],
+    ["12 pillars","DEMO.pillars","sample"],
+    ["Calendar, tasks, AI Noticed","DEMO lists","sample"],
+    ["XP, streak, ecosystem, dock","DEMO and fixed markup","sample"],
+  ];
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  document.getElementById("areas").innerHTML=areas.map(([a,s,k])=>`<tr><td data-l="HUD area">${esc(a)}</td><td data-l="Source">${esc(s)}</td><td data-l="State"><span class="pill ${k==="live"?"live":"demo"}">${k==="live"?"Live":"Sample"}</span></td></tr>`).join("");
+
+  // sequence diagram: lifelines and messages from data
+  const g=document.getElementById("heads");
+  const cols=[["Browser HUD",90],["Voice server",390],["Hermes",690],["ElevenLabs",970]];
+  const msgs=[ // [from, to, label, gold]
+    [0,1,'start + mic PCM chunks',1],
+    [1,0,'partial_transcript (every ~1.2 s)',0],
+    [0,1,'stop',0],
+    [1,0,'transcript (final STT)',0],
+    [1,2,'POST sessions/{id}/chat/stream',1],
+    [2,1,'run.started · assistant.delta',0],
+    [1,0,'run_started · agent_status: thinking',0],
+    [2,1,'tool.started · approval',0],
+    [1,0,'tool_use → activity · approval card',0],
+    [1,3,'each finished sentence',1],
+    [3,1,'PCM audio frames',0],
+    [1,0,'speaking + binary PCM (plays)',1],
+    [2,1,'run.completed',0],
+    [1,0,'done{timing} · reply text',0],
+  ];
+  const top=64,step=31,end=top+msgs.length*step+10;
+  let h=cols.map(([n,x])=>`<rect class="${n==="Hermes"?"hz":n==="Browser HUD"?"gz":"box"}" x="${x-80}" y="8" width="160" height="36" rx="10"/><text x="${x}" y="31" text-anchor="middle" style="font-weight:600">${n}</text><line x1="${x}" y1="44" x2="${x}" y2="${end}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 4"/>`).join("");
+  h+=msgs.map(([f,t,l,gd],i)=>{
+    const y=top+i*step+12, x1=cols[f][1], x2=cols[t][1], dir=x2>x1?1:-1;
+    const mx=(x1+x2)/2;
+    return `<line x1="${x1+dir*4}" y1="${y}" x2="${x2-dir*6}" y2="${y}" stroke="${gd?"var(--gold)":"var(--dim)"}" stroke-width="${gd?2.2:1.5}" marker-end="url(#${gd?"bg":"b"})"/><text x="${mx}" y="${y-6}" text-anchor="middle" class="${gd?"lg":"lbl"}">${l}</text>`;
+  }).join("");
+  g.innerHTML=h;
+}
+</script>
+</body>
+</html>

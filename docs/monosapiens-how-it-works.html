@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monosapiens Profile Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a proposal the owner reads, corrects and approves
+   IDEA the HUD's own control room: plum night, gold wiring, lavender for the Hermes brain
+   PICTURE one loop diagram: you speak, the profile writes the vault, the server reads it, the HUD lights up
+   COLOUR plum ground, warm ink, gold for data paths, lavender for the profile, green for XP
+   TYPE Outfit + Inter (the HUD's faces)
+   LAYOUT title + answer, full-width loop; then package tree beside install steps; XP rules; HUD map; open calls */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1b1320);--panel:light-dark(#f6f1f8,#261b2d);--ink:light-dark(#24172b,#f3e9df);
+  --dim:light-dark(#6b5a72,#b8a8b8);--line:light-dark(#d9cfdf,#4a3a52);
+  --gold:light-dark(#b8681a,#f0b25e);--goldbg:light-dark(#fff3e2,#3a2a1e);
+  --lav:light-dark(#6a4fc4,#c3adff);--lavbg:light-dark(#f0ebff,#2e2442);
+  --grn:light-dark(#1d8a4c,#6fdc9c);--grnbg:light-dark(#e8f7ee,#1d3326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);text-wrap:balance;max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:.5em 0;max-width:72ch}
+.lede{font-size:18px;color:var(--dim);max-width:66ch;margin-top:14px}
+.lede b{color:var(--ink)}
+code{font:500 13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+figure{margin:22px 0 0}
+figcaption{font-size:14px;color:var(--dim);margin-top:10px;max-width:84ch}
+svg.dia{display:block;width:100%;height:auto;min-width:880px;font-family:Inter,sans-serif}
+svg text{fill:var(--ink);font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+svg .row{fill:var(--bg);stroke:var(--line)}
+svg .hz{fill:var(--lavbg);stroke:var(--lav);stroke-width:1.5}
+svg .gz{fill:var(--goldbg);stroke:var(--gold);stroke-width:1.5}
+svg .xz{fill:var(--grnbg);stroke:var(--grn);stroke-width:1.5}
+svg .t{font:600 16px Outfit,sans-serif}
+svg .s{font-size:11.5px;fill:var(--dim)}
+svg .n{font:700 13px Outfit,sans-serif;fill:var(--gold)}
+svg .w{fill:none;stroke:var(--dim);stroke-width:1.6}
+svg .wg{fill:none;stroke:var(--gold);stroke-width:2.2}
+svg .wd{stroke-dasharray:6 5}
+svg .lbl{font-size:11.5px;fill:var(--dim)}
+svg .lg{font-size:11.5px;fill:var(--gold);font-weight:600}
+.tok{fill:var(--gold)}
+@media (prefers-reduced-motion:reduce){.tok{display:none}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+pre.tree{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:10px 0 0;font:500 13px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto}
+.alt pre.tree{background:var(--bg)}
+.tree i{font-style:normal;color:var(--dim)}
+.tree b{color:var(--gold);font-weight:600}
+ol.steps{list-style:none;padding:0;margin:10px 0 0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:10px 0 10px 46px;border-bottom:1px solid var(--line)}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:30px;height:30px;border-radius:50%;background:var(--goldbg);color:var(--gold);border:1.5px solid var(--gold);display:grid;place-items:center;font:700 14px Outfit,sans-serif}
+ol.steps b{display:block}
+.day{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.slot{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.alt .slot{background:var(--bg)}
+.slot time{font:700 22px Outfit,sans-serif;white-space:nowrap;display:block}
+.slot .say{font-style:italic;margin:6px 0}
+.slot .xp{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:9px;background:var(--grnbg);color:var(--grn);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px 6px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;color:var(--grn)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:9px;white-space:nowrap}
+.p-live{background:var(--goldbg);color:var(--gold)}.p-file{background:var(--lavbg);color:var(--lav)}.p-xp{background:var(--grnbg);color:var(--grn)}
+.calls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.call{border:1.5px solid var(--gold);background:var(--goldbg);border-radius:14px;padding:14px 16px}
+.call p{font-size:14.5px;margin:.3em 0 0}
+.note{font-size:13px;color:var(--dim)}
+.meters{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:18px;align-items:start}
+.pcard{background:var(--bg);border:1.5px solid var(--gold);border-radius:18px;padding:20px}
+.ph{display:flex;gap:10px;align-items:baseline;font:600 20px Outfit,sans-serif}.pn{font-size:13px;color:var(--gold)}
+.prow{display:flex;justify-content:space-between;margin-top:12px;font:700 26px Outfit,sans-serif}.lv{color:var(--grn)}.pct{color:var(--lav)}
+.bar,.xpbar{height:10px;border-radius:6px;background:var(--panel);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lav)}.xpbar i{display:block;height:100%;background:var(--grn)}
+.cap{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin:8px 0 12px;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:9px;margin-right:6px}.tag.a{background:var(--lavbg);color:var(--lav)}.tag.b{background:var(--grnbg);color:var(--grn)}
+.mcol h3{display:flex;gap:8px;align-items:center}
+@media(max-width:900px){.meters{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.two,.calls{grid-template-columns:minmax(0,1fr)}.day{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.day{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--dim);font-size:12px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Monosapiens: one Hermes profile that runs your 12 pillars, and the HUD shows it live</h1>
+  <p class="lede">Everything ships from this repo as one installable profile: the <b>personality</b>, the <b>skills</b>, the <b>plugin</b> that talks to the HUD, the <b>scheduled jobs</b> and a <b>vault template</b>. You talk; Monosapiens files it into the right pillar and logs XP; the voice server reads the vault and the HUD lights up. Nothing on the screen is sample data anymore.</p>
+
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 1120 470" role="img" aria-label="Loop: you speak or type, the Monosapiens profile in Hermes writes notes, journal, tasks and XP events into the vault, scheduled jobs cache the calendar, the voice server reads the vault and serves it to the HUD.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--dim)"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gold)"/></marker>
+      </defs>
+
+      <!-- you -->
+      <rect class="box" x="10" y="150" width="150" height="150" rx="14"/>
+      <text x="26" y="178" class="t">You</text>
+      <text x="26" y="206">Voice on the HUD</text>
+      <text x="26" y="230">Typed chat</text>
+      <text x="26" y="254">Telegram</text>
+      <text x="26" y="284" class="s">"Lunch with Xavier, S$324"</text>
+
+      <!-- profile -->
+      <text x="220" y="26" class="s">HERMES · PROFILE "monosapiens"</text>
+      <rect class="hz" x="220" y="40" width="270" height="400" rx="16"/>
+      <text x="238" y="68" class="t">Monosapiens</text>
+      <rect class="row" x="238" y="84" width="234" height="40" rx="8"/><text x="252" y="102">SOUL.md</text><text x="252" y="117" class="s">chief-of-staff personality</text>
+      <rect class="row" x="238" y="136" width="234" height="96" rx="8"/><text x="252" y="156">Skills</text>
+      <text x="252" y="178" class="s">ms-vault · ms-capture · ms-pillars</text>
+      <text x="252" y="198" class="s">ms-calendar · ms-people · ms-xp</text>
+      <text x="252" y="218" class="s">ms-rhythms · ms-onboarding</text>
+      <rect class="gz" x="238" y="244" width="234" height="62" rx="8"/><text x="252" y="264" style="font-weight:600">Plugin: monosapiens</text>
+      <text x="252" y="284" class="s">hud_display · hud_dismiss</text>
+      <text x="252" y="300" class="s">log_event (XP ledger)</text>
+      <rect class="row" x="238" y="318" width="234" height="54" rx="8"/><text x="252" y="338">Cron jobs</text><text x="252" y="358" class="s">brief · calendar sync · noticed</text>
+      <rect class="row" x="238" y="384" width="234" height="40" rx="8"/><text x="252" y="402">Google login</text><text x="252" y="417" class="s">calendar read, create on a yes</text>
+
+      <!-- vault -->
+      <text x="560" y="26" class="s">VAULT · ~/monosapiens (your data)</text>
+      <rect class="box" x="560" y="40" width="260" height="400" rx="16"/>
+      <text x="578" y="68" class="t">Vault files</text>
+      <g>
+        <rect class="row" x="578" y="84" width="224" height="36" rx="8"/><text x="592" y="107">01-faith … 12-legacy</text>
+        <rect class="row" x="578" y="130" width="224" height="36" rx="8"/><text x="592" y="153">journal/ · inbox/</text>
+        <rect class="row" x="578" y="176" width="224" height="36" rx="8"/><text x="592" y="199">00-core/tasks.md</text>
+        <rect class="xz" x="578" y="222" width="224" height="36" rx="8"/><text x="592" y="245" style="font-weight:600">.system/xp-ledger.jsonl</text>
+        <rect class="row" x="578" y="268" width="224" height="36" rx="8"/><text x="592" y="291">.cache/calendar-today.json</text>
+        <rect class="row" x="578" y="314" width="224" height="36" rx="8"/><text x="592" y="337">.cache/noticed.json</text>
+        <rect class="gz" x="578" y="380" width="224" height="40" rx="8"/><text x="592" y="398" style="font-weight:600">dashboard/data.json</text><text x="592" y="413" class="s">built after every change</text>
+      </g>
+
+      <!-- server -->
+      <text x="880" y="26" class="s">VOICE SERVER + HUD</text>
+      <rect class="box" x="880" y="40" width="230" height="250" rx="16"/>
+      <text x="898" y="68" class="t">Voice server</text>
+      <rect class="row" x="898" y="84" width="194" height="34" rx="8"/><text x="910" y="106">/api/life</text>
+      <rect class="row" x="898" y="128" width="194" height="34" rx="8"/><text x="910" y="150">/api/calendar</text>
+      <rect class="row" x="898" y="172" width="194" height="34" rx="8"/><text x="910" y="194">/api/sources</text>
+      <rect class="row" x="898" y="216" width="194" height="34" rx="8"/><text x="910" y="238">/ws · /api/summon</text>
+      <rect class="gz" x="880" y="320" width="230" height="120" rx="16"/>
+      <text x="898" y="348" class="t">HUD</text>
+      <text x="898" y="374">12 pillars · Lv · XP</text>
+      <text x="898" y="398">Streak · calendar · tasks</text>
+      <text x="898" y="422">AI Noticed · dock</text>
+
+      <!-- wires -->
+      <path class="wg" d="M160 225 H216" marker-end="url(#ag)"/><text x="188" y="217" class="lg" text-anchor="middle">talk</text>
+      <path class="wg" d="M472 160 H574" marker-end="url(#ag)"/><text x="523" y="152" class="lg" text-anchor="middle">writes notes</text>
+      <path class="wg" d="M472 275 H520 V240 H574" marker-end="url(#ag)"/><text x="523" y="290" class="lg" text-anchor="middle">log_event</text>
+      <path class="w" d="M472 345 H520 V286 H574" marker-end="url(#a)"/><text x="523" y="362" class="lbl" text-anchor="middle">every 15 min</text>
+      <path class="w wd" d="M472 404 H540 V332 H574" marker-end="url(#a)"/><text x="523" y="428" class="lbl" text-anchor="middle">nightly</text>
+      <path class="wg" d="M802 400 H850 V101 H894" marker-end="url(#ag)"/><text x="842" y="94" class="lg" text-anchor="end">reads</text>
+      <path class="w" d="M802 286 H836 V145 H894" marker-end="url(#a)"/>
+      <path class="w" d="M802 240 H824 V100" />
+      <path class="wg" d="M995 290 V316" marker-end="url(#ag)"/><text x="1003" y="308" class="lg">JSON</text>
+      <path class="w wd" d="M472 268 C 640 0, 860 10, 894 233" marker-end="url(#a)"/><text x="772" y="62" class="lbl" text-anchor="middle">panels</text>
+
+      <circle class="tok" r="6"><animateMotion dur="5s" repeatCount="indefinite" path="M160 225 H230 V160 H574 V240 M574 240 H802 V400 H850 V101 H995 V320"/></circle>
+    </svg>
+    </div>
+    <figcaption>The vault is the single source of truth. The profile only writes files; the voice server only reads them. That keeps the HUD fast (no model call to draw a screen) and means you can open the same vault in Obsidian and see exactly what the HUD sees.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>A day with it</h2>
+  <p>What you would do, and what changes on the HUD each time. XP numbers are a first proposal.</p>
+  <div class="day" id="day"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>What ships in this repo</h2>
+    <pre class="tree"><b>profile/</b>                        <i>installs as "monosapiens"</i>
+├─ distribution.yaml            <i>name, version, needs</i>
+├─ SOUL.md                      <i>chief-of-staff voice</i>
+├─ skills/monosapiens/
+│  ├─ ms-vault/                 <i>layout + writing rules</i>
+│  ├─ ms-capture/               <i>"file this" → right pillar</i>
+│  ├─ ms-pillars/               <i>12 cards, score, coach</i>
+│  ├─ ms-calendar/              <i>Google: read, draft, create</i>
+│  ├─ ms-people/                <i>people + follow-ups</i>
+│  ├─ ms-xp/                    <i>when to log_event</i>
+│  ├─ ms-rhythms/               <i>daily · weekly · monthly</i>
+│  └─ ms-onboarding/            <i>first-run interview</i>
+├─ plugins/monosapiens/         <i>hud_display, log_event</i>
+├─ cron/jobs.json
+└─ vault-template/              <i>folders + .system/ scripts</i>
+<b>server/</b>                         <i>voice server, renamed</i>
+├─ server.py   + /api/life /api/calendar /api/sources
+└─ hud/index.html               <i>reads the API, no DEMO</i></pre>
+  </div>
+  <div>
+    <h2>Install, once</h2>
+    <ol class="steps">
+      <li><b><code>hermes profile install ./profile</code></b>Creates the monosapiens profile with its personality, skills, plugin and jobs.</li>
+      <li><b>Vault is created</b>From <code>vault-template/</code> at <code>~/monosapiens</code>. Your old vault there is moved aside first, not deleted.</li>
+      <li><b>Log in to Google once</b>Monosapiens can then read your calendar. It creates or moves events only after you say yes.</li>
+      <li><b>Point the voice server at it</b>The HUD now talks to monosapiens instead of your default profile, which goes back to being general.</li>
+      <li><b>Onboarding interview</b>A short chat per pillar fills in its first data, so each card opens with a real completeness %. Finishing a pillar gives +100 XP.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Two numbers on every pillar: how well it knows you, and how much you show up</h2>
+  <p>The <b>%</b> fills up as the pillar's data gets complete, then stops. The <b>level</b> grows from ongoing input, led by the daily check-in, and never tops out.</p>
+  <div class="meters">
+    <div class="pcard">
+      <div class="ph"><span class="pn">03</span><b>Health &amp; Longevity</b></div>
+      <div class="prow"><span class="lv">Lv. 7</span><span class="pct">64%</span></div>
+      <div class="bar"><i style="width:64%"></i></div>
+      <div class="xpbar"><i style="width:38%"></i></div>
+      <div class="cap"><span>XP to Lv. 8: 152 / 400</span><span>data 64%</span></div>
+      <span class="tag a">% · completeness</span><span class="tag b">Lv · XP</span>
+    </div>
+    <div class="mcol">
+      <h3><span class="pill p-file">%</span> Data completeness</h3>
+      <p>How well Monosapiens knows this pillar. Counted from the vault, no AI guess.</p>
+      <table class="stack"><thead><tr><th>Counts toward 100%</th><th style="text-align:right">Weight</th></tr></thead><tbody id="comp"></tbody></table>
+      <p class="note">Stops at 100%. A low card is a to-do: fill this pillar in.</p>
+    </div>
+    <div class="mcol">
+      <h3><span class="pill p-xp">Lv</span> XP from showing up</h3>
+      <p>Logged by <code>log_event</code>, one line per thing you did; the server adds it up.</p>
+      <table class="stack"><thead><tr><th>You did</th><th style="text-align:right">XP</th></tr></thead><tbody id="xp"></tbody></table>
+      <p class="note">Cap: 60 XP per pillar per day, so dumping notes can't farm levels.</p>
+    </div>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>The rest of the numbers</h3>
+      <ul>
+        <li><b>Streak</b> counts days in a row with an evening check-in. The 9 dots on the HUD are the last 9 days. Miss a day and it resets.</li>
+        <li><b>Overall Lv and XP bar</b> in the header add up all 12 pillars' XP.</li>
+        <li><b>The bridge:</b> finishing a pillar's onboarding gives a one-off +100 XP, so filling data in feels rewarded, but only once.</li>
+        <li><b>Level curve:</b> each level costs 50 XP more than the last (100, 150, 200 and so on), so early levels come fast and later ones take months of steady check-ins.</li>
+        <li><b>Flywheel:</b> a card with a low % points at the pillar before it, since that one feeds it.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Where each HUD section reads from</h3>
+      <table class="stack"><thead><tr><th>HUD section</th><th>Source</th></tr></thead><tbody id="map"></tbody></table>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Three calls left before I write the build plan</h2>
+  <div class="calls">
+    <div class="call"><h3>XP numbers</h3><p>Check-in +20, cap 60 per pillar per day, +100 when a pillar&#39;s onboarding is done. Change any number before I build.</p></div>
+    <div class="call"><h3>Tasks live where?</h3><p>Proposed: a plain checklist in the vault (<code>00-core/tasks.md</code>). Say so if they should come from ClickUp or Google Tasks instead.</p></div>
+    <div class="call"><h3>Old vault</h3><p>Proposed: move the current <code>~/monosapiens</code> aside and start fresh. Or keep its notes and carry them in.</p></div>
+  </div>
+  <p class="note" style="margin-top:16px">The ecosystem panel (Axcel Partners and its businesses) stays as you set it, read from <code>00-core/ecosystem.md</code> in the vault.</p>
+</div></section>
+
+<script>
+{
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const day=[
+    ["07:30","Morning brief arrives","\"Three meetings today. Health has slipped 9 points this month.\"","HUD greets you, calendar fills, AI Noticed shows the slip","+0"],
+    ["12:55","You say it","\"Lunch with Xavier went well, I paid S$324. Follow up on SuperCane next week.\"","Note in People and Finance, expense logged, task added; People data goes from 58% to 61%","+25 XP"],
+    ["17:40","Approve and plan","\"Yes, book the follow-up Tuesday 3pm.\"","Approval card, event created on yes, calendar refreshes","+10 XP"],
+    ["22:10","Evening check-in","\"Energy 7. Gym done, skipped reading.\"","Check-in saved, streak goes to 35, Health XP bar moves","+20 XP"],
+  ];
+  document.getElementById("day").innerHTML=day.map(([t,h,s,e,x])=>`<div class="slot"><time>${esc(t)}</time><b>${esc(h)}</b><div class="say">${esc(s)}</div><div>${esc(e)}</div><span class="xp">${esc(x)}</span></div>`).join("");
+
+  const xp=[
+    ["Evening check-in (keeps the streak)",20],
+    ["Weekly review",50],
+    ["Meeting logged with notes",15],
+    ["Pillar card reviewed",15],
+    ["Task done",10],
+    ["Capture filed (note, idea, expense)",5],
+    ["Milestone reached",100],
+  ];
+  const comp=[
+    ["Onboarding questions answered",40],
+    ["Pillar card filled (goals, current state)",25],
+    ["Working notes in the folder (up to 10)",20],
+    ["Updated in the last 30 days",15],
+  ];
+  document.getElementById("comp").innerHTML=comp.map(([a,c])=>`<tr><td data-l="Counts toward 100%">${esc(a)}</td><td class="num" style="color:var(--lav)" data-l="Weight">${c}%</td></tr>`).join("");
+  document.getElementById("xp").innerHTML=xp.map(([a,c])=>`<tr><td data-l="You did">${esc(a)}</td><td class="num" data-l="XP">+${c}</td></tr>`).join("");
+
+  const map=[
+    ["Pillar %","vault completeness (data.json)"],
+    ["Pillar Lv","XP ledger"],
+    ["Overall Lv, XP bar","XP ledger, all pillars"],
+    ["Streak","check-ins in journal/"],
+    ["Today's Calendar","calendar cache (Google)"],
+    ["My Tasks","00-core/tasks.md"],
+    ["AI Noticed","noticed.json (nightly job)"],
+    ["Ecosystem","00-core/ecosystem.md"],
+    ["AI Activity, approvals, chat","live from Hermes"],
+    ["Dock tiles on/off","/api/sources checks"],
+  ];
+  document.getElementById("map").innerHTML=map.map(([a,b])=>`<tr><td data-l="HUD section">${esc(a)}</td><td data-l="Source">${esc(b)}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

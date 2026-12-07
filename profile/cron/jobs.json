@@ -1,0 +1,104 @@
+{
+ "jobs": [
+  {
+   "id": "ms0calsync01",
+   "name": "ms-calendar-sync",
+   "enabled": true,
+   "state": "scheduled",
+   "paused_at": null,
+   "paused_reason": null,
+   "repeat": {
+    "completed": 0,
+    "times": null
+   },
+   "skills": [],
+   "script": "ms_calendar_sync.py",
+   "schedule": {
+    "kind": "cron",
+    "expr": "*/15 * * * *",
+    "display": "*/15 * * * *"
+   },
+   "schedule_display": "*/15 * * * *",
+   "model": null,
+   "deliver": null,
+   "prompt": "",
+   "no_agent": true
+  },
+  {
+   "id": "ms0noticed01",
+   "name": "ms-noticed",
+   "enabled": true,
+   "state": "scheduled",
+   "paused_at": null,
+   "paused_reason": null,
+   "repeat": {
+    "completed": 0,
+    "times": null
+   },
+   "skills": [],
+   "script": "ms_noticed.py",
+   "schedule": {
+    "kind": "cron",
+    "expr": "15 3 * * *",
+    "display": "15 3 * * *"
+   },
+   "schedule_display": "15 3 * * *",
+   "model": null,
+   "deliver": null,
+   "prompt": "",
+   "no_agent": true
+  },
+  {
+   "id": "ms0brief0001",
+   "name": "ms-morning-brief",
+   "enabled": false,
+   "state": "paused",
+   "paused_at": null,
+   "paused_reason": "enable when the person picks a time",
+   "repeat": {
+    "completed": 0,
+    "times": null
+   },
+   "skills": [
+    "ms-rhythms"
+   ],
+   "script": null,
+   "schedule": {
+    "kind": "cron",
+    "expr": "30 7 * * *",
+    "display": "30 7 * * *"
+   },
+   "schedule_display": "30 7 * * *",
+   "model": null,
+   "deliver": "telegram",
+   "prompt": "Give my morning brief.",
+   "no_agent": false
+  },
+  {
+   "id": "ms0checkin01",
+   "name": "ms-evening-checkin",
+   "enabled": false,
+   "state": "paused",
+   "paused_at": null,
+   "paused_reason": "enable when the person picks a time",
+   "repeat": {
+    "completed": 0,
+    "times": null
+   },
+   "skills": [
+    "ms-rhythms"
+   ],
+   "script": null,
+   "schedule": {
+    "kind": "cron",
+    "expr": "30 21 * * *",
+    "display": "30 21 * * *"
+   },
+   "schedule_display": "30 21 * * *",
+   "model": null,
+   "deliver": "telegram",
+   "prompt": "Start my evening check-in.",
+   "no_agent": false
+  }
+ ]
+}

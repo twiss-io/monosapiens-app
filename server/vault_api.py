@@ -1,0 +1,482 @@
+"""Read and write the Monosapiens vault for the HUD's pages.
+
+Same file formats the Monosapiens skills use (profile/skills/monosapiens/ms-vault/SKILL.md), so an
+edit on a page and an edit from chat are the same change. Every page write is compare-and-swap:
+the page sends the version it read, and the write is refused (Conflict) if the file changed since,
+so a page left open can never overwrite what Monosapiens just wrote.
+
+Pure functions over text, plus the small file layer (read_versioned / write_cas). No web code here.
+"""
+from __future__ import annotations
+
+import fcntl
+import os
+import re
+import tempfile
+import unicodedata
+from contextlib import contextmanager
+from datetime import date
+from pathlib import Path
+
+
+class Conflict(Exception):
+    """The file changed since the page read it."""
+
+
+# ---------------------------------------------------------------- files
+
+def version_of(path: Path) -> str:
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return "0"
+    return f"{st.st_mtime_ns}-{st.st_size}"
+
+
+def read_versioned(path: Path) -> tuple[str, str]:
+    try:
+        with open(path, encoding="utf-8", newline="") as f:   # keep \r\n as written
+            text = f.read()
+    except FileNotFoundError:
+        return "", "0"
+    return text, version_of(path)
+
+
+LOCK_DIR = Path(tempfile.gettempdir()) / "monosapiens-vault-locks"   # never inside the vault
+
+
+@contextmanager
+def _locked(path: Path):
+    import hashlib
+    path.parent.mkdir(parents=True, exist_ok=True)
+    LOCK_DIR.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha1(str(path.resolve()).encode()).hexdigest()
+    with open(LOCK_DIR / key, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def write_cas(path: Path, text: str, expected: str) -> str:
+    """Write *text* if the file is still at version *expected*; atomic. Returns the new version."""
+    with _locked(path):
+        if version_of(path) != expected:
+            raise Conflict(str(path))
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            if path.exists():
+                os.chmod(tmp, path.stat().st_mode & 0o777)
+            os.replace(tmp, path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        return version_of(path)
+
+
+def single_line(s: str) -> str:
+    s = str(s or "")
+    if "\n" in s or "\r" in s:
+        raise ValueError("line breaks aren't allowed here")
+    return s.strip()
+
+
+# ---------------------------------------------------------------- tasks (00-core/tasks.md)
+# - [ ] text #Tag +Project ⭐   (trailing tokens in any order)
+
+_TASK = re.compile(r"^- \[( |x|X)\] (.*)$")
+_TAG = re.compile(r"^#([A-Za-z][\w-]*)$")
+_PROJ = re.compile(r"^\+([\w][\w-]*)$")
+
+
+def _lines(text: str) -> tuple[list[str], str]:
+    nl = "\r\n" if "\r\n" in text else "\n"
+    return text.split(nl), nl
+
+
+def _parse_task_body(body: str) -> tuple[str, list[str], str, bool]:
+    words = body.rstrip().split(" ")
+    tags: list[str] = []
+    project, star = "", False
+    while words:
+        w = words[-1]
+        if w == "⭐":
+            star = True
+        elif _TAG.match(w):
+            tags.insert(0, _TAG.match(w).group(1))
+        elif _PROJ.match(w) and not project:
+            project = _PROJ.match(w).group(1)
+        elif w == "":
+            pass
+        else:
+            break
+        words.pop()
+    return " ".join(words).rstrip(), tags, project, star
+
+
+def _render_task(text: str, done: bool, tags, project: str, star: bool) -> str:
+    parts = [f"- [{'x' if done else ' '}] {single_line(text)}"]
+    parts += [f"#{single_line(t).lstrip('#')}" for t in tags if str(t).strip()]
+    if project:
+        parts.append(f"+{single_line(project).lstrip('+')}")
+    if star:
+        parts.append("⭐")
+    return " ".join(parts)
+
+
+def parse_tasks(text: str) -> list[dict]:
+    lines, _ = _lines(text)
+    out = []
+    for i, line in enumerate(lines):
+        m = _TASK.match(line)
+        if not m:
+            continue
+        body, tags, project, star = _parse_task_body(m.group(2))
+        out.append({"id": i, "text": body, "done": m.group(1) != " ", "star": star,
+                    "tags": tags, "project": project})
+    return out
+
+
+def add_task(text: str, title: str, tags=(), project: str = "", star: bool = False) -> str:
+    line = _render_task(title, False, list(tags), project, star)
+    if not text:
+        return line + "\n"
+    nl = "\r\n" if "\r\n" in text else "\n"
+    return text + ("" if text.endswith(nl) else nl) + line + nl
+
+
+def _task_at(text: str, task_id: int, expect: str | None = None) -> tuple[list[str], str, dict]:
+    """The task on that line. With *expect* (the text the page showed), refuse if the line now holds a
+    different task: someone added or removed a line above it since the page loaded."""
+    lines, nl = _lines(text)
+    if not (0 <= task_id < len(lines)) or not _TASK.match(lines[task_id]):
+        raise KeyError(task_id)
+    t = next(t for t in parse_tasks(text) if t["id"] == task_id)
+    if expect is not None and t["text"] != expect:
+        raise Conflict(f"task {task_id} changed")
+    return lines, nl, t
+
+
+def update_task(text: str, task_id: int, expect: str | None = None, **fields) -> str:
+    lines, nl, t = _task_at(text, task_id, expect)
+    t.update({k: v for k, v in fields.items() if v is not None and k in ("text", "done", "star", "tags", "project")})
+    if "title" in fields and fields["title"] is not None:
+        t["text"] = fields["title"]
+    lines[task_id] = _render_task(t["text"], bool(t["done"]), t["tags"], t["project"], bool(t["star"]))
+    return nl.join(lines)
+
+
+def delete_task(text: str, task_id: int, expect: str | None = None) -> str:
+    lines, nl, _ = _task_at(text, task_id, expect)
+    del lines[task_id]
+    return nl.join(lines)
+
+
+# ---------------------------------------------------------------- people (05-people/people/<slug>.md)
+
+PERSON_KEYS = ("type", "name", "circle", "last_met", "updated")
+
+
+def slug(name: str) -> str:
+    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60].strip("-")
+    return s or "person"
+
+
+def person_path(folder: Path, name: str) -> Path:
+    base = slug(name)
+    p, n = folder / f"{base}.md", 2
+    while p.exists():
+        p, n = folder / f"{base}-{n}.md", n + 1
+    return p
+
+
+def split_front(text: str) -> tuple[dict, str]:
+    """`---` key: value lines `---` + body. Values are plain strings."""
+    if not text.startswith("---\n"):
+        return {}, text
+    end = text.find("\n---\n", 4)
+    if end < 0:
+        return {}, text
+    meta = {}
+    for line in text[4:end].splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip()] = v.strip()
+    return meta, text[end + 5:]
+
+
+def parse_person(text: str) -> dict:
+    meta, body = split_front(text)
+    lines = body.split("\n")
+    if lines and lines[0].startswith("# "):
+        lines = lines[1:]
+    return {"name": meta.get("name", ""), "circle": meta.get("circle", ""), "last_met": meta.get("last_met", ""),
+            "updated": meta.get("updated", ""), "notes": "\n".join(lines).lstrip("\n")}
+
+
+def render_person(p: dict, today: date) -> str:
+    name = single_line(p.get("name", ""))
+    if not name:
+        raise ValueError("a person needs a name")
+    vals = {"type": "person", "name": name, "circle": single_line(p.get("circle", "")),
+            "last_met": single_line(p.get("last_met", "")), "updated": today.isoformat()}
+    front = "\n".join(f"{k}: {vals[k]}" for k in PERSON_KEYS)
+    notes = str(p.get("notes") or "## Notes from meetings\n")
+    return f"---\n{front}\n---\n# {name}\n\n{notes.lstrip(chr(10))}" + ("" if notes.endswith("\n") else "\n")
+
+
+def list_people(folder: Path) -> list[dict]:
+    rows = []
+    for f in sorted(folder.glob("*.md")):
+        if f.name.startswith("_"):
+            continue
+        text, version = read_versioned(f)
+        p = parse_person(text)
+        rows.append({"id": f.stem, "name": p["name"] or f.stem, "circle": p["circle"], "last_met": p["last_met"],
+                     "updated": p["updated"], "version": version})
+    return rows
+
+
+def touch_updated(text: str, today: date) -> str:
+    """Set the frontmatter `updated:` date (pillar READMEs, per the vault rules)."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 4)
+    head = text[:end]
+    if re.search(r"(?m)^updated:", head):
+        head = re.sub(r"(?m)^updated:.*$", f"updated: {today.isoformat()}", head, count=1)
+    else:
+        head += f"\nupdated: {today.isoformat()}"
+    return head + text[end:]
+
+
+# ---------------------------------------------------------------- schedules (Automations page)
+# Plain pickers -> the 5-field cron expression Hermes's scheduler takes, and back to words.
+
+DAYS = {"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
+_DAY_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
+_CRON_FIELD = re.compile(r"^[0-9*/,\-]+$")
+
+
+def _hm(t: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(t or ""))
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        raise ValueError("Pick a time like 07:30.")
+    return int(m.group(1)), int(m.group(2))
+
+
+def schedule_from(preset: dict) -> str:
+    kind = (preset or {}).get("kind")
+    if kind in ("daily", "weekdays"):
+        h, m = _hm(preset.get("time"))
+        return f"{m} {h} * * {'1-5' if kind == 'weekdays' else '*'}"
+    if kind == "every":
+        try:
+            n = int(preset.get("minutes"))
+        except (TypeError, ValueError):
+            n = 0
+        if not 1 <= n <= 720:
+            raise ValueError("Every 1 to 720 minutes.")
+        return f"*/{n} * * * *" if n < 60 else f"0 */{max(1, n // 60)} * * *"
+    if kind == "weekly":
+        day = str(preset.get("day", "")).lower()[:3]
+        if day not in DAYS:
+            raise ValueError("Pick a day of the week.")
+        h, m = _hm(preset.get("time"))
+        return f"{m} {h} * * {DAYS[day]}"
+    if kind == "cron":
+        expr = " ".join(str(preset.get("expr", "")).split())
+        fields = expr.split(" ")
+        if len(fields) != 5 or not all(_CRON_FIELD.match(f) for f in fields):
+            raise ValueError("A schedule code has 5 parts, like 30 7 * * *.")
+        return expr
+    raise ValueError("Pick how often it should run.")
+
+
+def schedule_words(expr: str) -> str:
+    e = " ".join(str(expr or "").split())
+    m = re.fullmatch(r"\*/(\d+) \* \* \* \*", e)
+    if m:
+        return f"Every {m.group(1)} minutes"
+    m = re.fullmatch(r"(\d+) (\d+) \* \* (\*|1-5|[0-6])", e)
+    if m:
+        t = f"{int(m.group(2)):02d}:{int(m.group(1)):02d}"
+        d = m.group(3)
+        return f"Every day at {t}" if d == "*" else f"Weekdays at {t}" if d == "1-5" else f"{_DAY_NAMES[int(d)]} at {t}"
+    return e
+
+
+# ---------------------------------------------------------------- business (00-core/ecosystem.md)
+# ## Group | subtitle   then   - item   (what Home's Ecosystem card reads)
+
+def _sections(text: str) -> tuple[str, list[tuple[str, list[str]]]]:
+    """Split at '## ' headings: (everything before the first, [(heading, body lines)])."""
+    pre, secs = [], []
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            secs.append((line[3:], []))
+        elif secs:
+            secs[-1][1].append(line)
+        else:
+            pre.append(line)
+    return "\n".join(pre), secs
+
+
+def parse_ecosystem(text: str) -> list[dict]:
+    out = []
+    for head, body in _sections(text)[1]:
+        name, _, sub = head.partition("|")
+        items = [re.sub(r"^\s*-\s+", "", l).strip() for l in body if re.match(r"^\s*-\s+", l)]
+        out.append({"id": len(out), "name": name.strip(), "subtitle": sub.strip(), "items": items})
+    return out
+
+
+def render_ecosystem(original: str, groups: list[dict], today: date) -> str:
+    pre = _sections(original or "---\ntype: ecosystem\nupdated: \n---\n# Ecosystem\n")[0].rstrip("\n")
+    pre = touch_updated(pre + "\n", today).rstrip("\n")
+    parts = [pre, ""]
+    for g in groups:
+        name, sub = single_line(g.get("name", "")), single_line(g.get("subtitle", ""))
+        if not name:
+            raise ValueError("Each venture needs a name.")
+        parts.append(f"## {name}" + (f" | {sub}" if sub else ""))
+        parts += [f"- {single_line(i)}" for i in g.get("items", []) if str(i).strip()]
+        parts.append("")
+    return "\n".join(parts).rstrip("\n") + "\n"
+
+
+# ---------------------------------------------------------------- projects (00-core/projects.md)
+# ## Name | todo|doing|done   then   - note      Tasks join a project with a +Project-Name tag.
+
+STATUSES = ("todo", "doing", "done")
+
+
+def parse_projects(text: str) -> list[dict]:
+    out = []
+    for head, body in _sections(text)[1]:
+        name, _, status = head.partition("|")
+        status = status.strip().lower() or "todo"
+        notes = [re.sub(r"^\s*-\s+", "", l).strip() for l in body if re.match(r"^\s*-\s+", l)]
+        out.append({"id": len(out), "name": name.strip(), "status": status if status in STATUSES else "todo", "notes": notes})
+    return out
+
+
+def render_projects(projects: list[dict]) -> str:
+    parts = ["# Projects", ""]
+    for p in projects:
+        name, status = single_line(p.get("name", "")), str(p.get("status") or "todo")
+        if not name:
+            raise ValueError("A project needs a name.")
+        if status not in STATUSES:
+            raise ValueError("Status is To do, Doing or Done.")
+        parts.append(f"## {name} | {status}")
+        parts += [f"- {single_line(n)}" for n in p.get("notes", []) if str(n).strip()]
+        parts.append("")
+    return "\n".join(parts).rstrip("\n") + "\n"
+
+
+def project_tag(name: str) -> str:
+    return re.sub(r"[^\w-]+", "-", single_line(name)).strip("-")
+
+
+def retag_tasks(text: str, old: str, new: str) -> str:
+    """Rename (or with new="" remove) a +Project tag on every task."""
+    pat = re.compile(rf"(?m)^(- \[[ xX]\] .*?) \+{re.escape(old)}(?=\s|$)")
+    return pat.sub(lambda m: m.group(1) + (f" +{new}" if new else ""), text)
+
+
+# ---------------------------------------------------------------- Life OS + Knowledge
+
+def set_front(text: str, fields: dict, today: date) -> str:
+    """Set single-line frontmatter fields (and `updated:`), keeping every other line, the body and the
+    file's line endings as written. A file without frontmatter gets a new block in front of it."""
+    nl = "\r\n" if "\r\n" in text else "\n"
+    opener, closer = f"---{nl}", f"{nl}---{nl}"
+    end = text.find(closer, len(opener) - 1) if text.startswith(opener) else -1
+    if end < 0:                                    # no frontmatter: keep everything as the body
+        head, rest = [], closer + text
+    else:
+        inner = text[len(opener):end]
+        head, rest = (inner.split(nl) if inner else []), text[end:]
+    fields = {**{k: single_line(v) for k, v in fields.items()}, "updated": today.isoformat()}
+    seen = set()
+    for i, line in enumerate(head):
+        k = line.split(":", 1)[0].strip()
+        if k in fields:
+            head[i] = f"{k}: {fields[k]}" if fields[k] else f"{k}: "
+            seen.add(k)
+    head += [f"{k}: {v}" for k, v in fields.items() if k not in seen]
+    return opener + nl.join(head) + rest
+
+
+def parse_onboarding(text: str) -> list[dict]:
+    out, cur = [], None
+    for line in text.split("\n"):
+        m = re.match(r"^- Q: (.*)$", line)
+        if m:
+            cur = {"q": m.group(1).strip(), "a": ""}
+            out.append(cur)
+            continue
+        m = re.match(r"^\s+A:\s?(.*)$", line)
+        if m and cur is not None:
+            cur["a"] = m.group(1).strip()
+    return out
+
+
+def set_answers(text: str, answers: list, today: date) -> str:
+    lines, i = text.split("\n"), -1
+    for n, line in enumerate(lines):
+        if re.match(r"^- Q: ", line):
+            i += 1
+        elif re.match(r"^\s+A:", line) and 0 <= i < len(answers) and answers[i] is not None:
+            lines[n] = f"  A: {single_line(answers[i])}"
+    return touch_updated("\n".join(lines), today)
+
+
+PILLAR_DIR = re.compile(r"^\d{2}-[a-z0-9-]+$")
+NOTE_FOLDER = re.compile(r"^(\d{2}-[a-z0-9-]+|inbox)$")
+RESERVED = {"readme", "onboarding"}
+
+
+def note_path(vault: Path, folder: str, title: str) -> Path:
+    if not NOTE_FOLDER.match(folder or "") or not (vault / folder).is_dir():
+        raise KeyError(folder)
+    base = slug(title)
+    if base in RESERVED:
+        base += "-note"
+    p, n = vault / folder / f"{base}.md", 2
+    while p.exists():
+        p, n = vault / folder / f"{base}-{n}.md", n + 1
+    return p
+
+
+def existing_note(vault: Path, folder: str, name: str) -> Path:
+    if not NOTE_FOLDER.match(folder or "") or not re.fullmatch(r"[a-z0-9-]{1,80}", name or "") or name.lower() in RESERVED:
+        raise KeyError(name)
+    p = vault / folder / f"{name}.md"
+    if not p.is_file():
+        raise KeyError(name)
+    return p
+
+
+def upload_name(filename: str) -> str:
+    stem, dot, ext = str(filename or "file").rpartition(".")
+    if not dot:
+        stem, ext = ext, ""
+    ext = re.sub(r"[^a-z0-9]", "", ext.lower())[:10]
+    s = slug(stem)
+    if s == "person" and "person" not in stem.lower():   # slug()'s fallback name
+        s = "file"
+    return s + (f".{ext}" if ext else "")
+
+
+def with_body(text: str, body: str) -> str:
+    """Keep the file's frontmatter block, replace everything after it."""
+    nl = "\r\n" if "\r\n" in text else "\n"
+    opener, closer = f"---{nl}", f"{nl}---{nl}"
+    end = text.find(closer, len(opener) - 1) if text.startswith(opener) else -1
+    return (text[: end + len(closer)] if end >= 0 else "") + str(body or "")
