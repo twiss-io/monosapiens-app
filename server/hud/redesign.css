@@ -271,3 +271,27 @@
 .bzSyn{display:grid; grid-template-columns:repeat(4,1fr); text-align:center} .bzSyn div{display:flex; flex-direction:column; align-items:center; gap:2px}
 .bzSyn svg{font-size:20px; color:var(--gold1)} .bzSyn b{font:600 20px 'Outfit'} .bzSyn small{font-size:11.5px; color:#d8cabf}
 .bzTeam{display:flex; gap:14px; align-items:center} .bzTeam > div:first-child{text-align:center} .bzTeam b{font:600 30px 'Outfit'; display:block} .bzTeam small{color:var(--dim); font-size:12px}
+
+/* ---------- Projects ---------- */
+.pjBody{flex:1; min-height:0; display:flex; flex-direction:column; gap:12px}
+.pjStrip{display:grid; grid-template-columns:1.3fr repeat(5,1fr); align-items:center; gap:10px; padding:12px 18px}
+.pjSum{display:flex; gap:12px; align-items:center} .pjSum svg{font-size:30px; color:var(--gold1)} .pjSum b{display:block; font:600 17px 'Outfit'} .pjSum small{color:var(--dim); font-size:12px}
+.pjStat{display:flex; gap:10px; align-items:center; border-left:1px solid var(--line); padding-left:14px} .pjStat svg{font-size:24px; color:var(--gold1); flex:none}
+.pjStat b{display:block; font:600 22px 'Outfit'} .pjStat small{font-size:12px; color:#d8cabf}
+.pjGrid{flex:1; display:grid; grid-template-columns:300px minmax(0,1fr) 340px; gap:14px; min-height:0}
+.pjList{display:flex; flex-direction:column; min-height:0} .pjItems{flex:1; overflow:auto; scrollbar-width:thin; display:flex; flex-direction:column; gap:7px; margin-top:6px}
+.pjItem{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.035); border:1px solid transparent; cursor:pointer}
+.pjItem.on{border-color:rgba(255,206,140,.55); background:rgba(255,195,107,.1)} .pjItem .grow{flex:1; min-width:0}
+.pjItem b{display:block; font:600 14px 'Inter'} .pjItem small{font-size:11.5px; color:var(--dim)} .pjItem .mBar{margin-top:6px} .pjPct{font:600 13px 'Inter'}
+.pjMid{display:flex; flex-direction:column; gap:12px; min-height:0}
+.pjGraph{flex:1; display:flex; flex-direction:column; min-height:0} .pjCanvas{position:relative; flex:1; min-height:200px}
+.pjCanvas svg.lines{position:absolute; inset:0; width:100%; height:100%}
+.pjHub{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:170px; padding:14px; text-align:center; border-radius:18px; background:var(--cardBg);
+  border:1px solid rgba(255,214,160,.6); box-shadow:0 0 40px rgba(255,170,70,.4)} .pjHub svg{font-size:30px; color:var(--gold1)} .pjHub b{display:block; font:600 16px 'Outfit'} .pjHub small{color:#d8cabf; font-size:12px}
+.pjNode{position:absolute; transform:translate(-50%,-50%); max-width:170px; padding:8px 12px; border-radius:12px; font-size:12.5px; background:var(--cardBg); border:1px solid rgba(255,214,160,.3);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .pjNode.done{opacity:.6}
+.pjDuo{display:grid; grid-template-columns:1fr 1fr; gap:12px} .pjDuo .mCard{padding:12px 14px}
+.pjDetail{overflow:auto; scrollbar-width:thin} .pjTop{display:flex; gap:16px; align-items:center}
+.pjMeta{flex:1; display:flex; flex-direction:column; gap:8px} .pjMeta div{display:flex; justify-content:space-between; align-items:center} .pjMeta small{color:var(--dim); font-size:12.5px}
+.pjMeta select{font:13px 'Inter'; color:var(--txt); background:rgba(0,0,0,.3); border:1px solid var(--line2); border-radius:8px; padding:4px 8px}
+.pjTasks .mRow{font-size:13px} .pjNote{font-size:13px; color:#e1d5cc; line-height:1.45}
