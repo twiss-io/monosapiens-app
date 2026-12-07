@@ -81,7 +81,7 @@ namespace Monosapiens
                 Ui.Row("pf-mini-stats", Ui.Stat("zap", streak.ToString(), "Streak"), Ui.Stat("checksq", questsDone.ToString(), "Quests Done"), Ui.Stat("award", achievementsCount.ToString(), "Achievements"))));
             cols.Add(left);
 
-            var right = Ui.Col("pf-right stack");
+            var right = Ui.Scroll("pf-right");
             if (tab == "overview") BuildOverview(right, pillars);
             else BuildProgress(right, pillars);
             cols.Add(right);
@@ -101,17 +101,16 @@ namespace Monosapiens
                 cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
                 grid.Add(cell);
             }
-            right.Add(ring);
 
             var strengths = Ui.Card("pf-strengths", Ui.Head("stack", "Strengths"));
-            var srow = Ui.E("pf-chip-row"); Ui.Put(strengths, srow);
+            var srow = Ui.Col("pf-chip-col"); Ui.Put(strengths, srow);
             foreach (var p in pillars.OrderByDescending(p => (int?)p["level"] ?? 0).Take(6))
             {
                 var folder = (string)p["folder"];
                 var chip = Ui.Btn((string)p["title"], () => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); }, "pill", PICON[pillars.IndexOf(p) % PICON.Length]);
                 srow.Add(chip);
             }
-            right.Add(strengths);
+            right.Add(Ui.Row("pf-row1", ring, strengths));
 
             var focus = Ui.Card("pf-focus", Ui.Head("target", "Current Focus", Ui.Btn("View Plan →", () => Router.Go("campaigns"), "link")));
             foreach (var p in projects.Where(x => (string)x["status"] != "done").OrderByDescending(PctOf).Take(3))
@@ -121,30 +120,28 @@ namespace Monosapiens
                 Ui.Put(focus, row);
             }
             if (projects.Count(x => (string)x["status"] != "done") == 0) Ui.Put(focus, Ui.Note("Start a project to see it here."));
-            right.Add(focus);
 
-            var acc = Ui.Card("pf-acc fill", Ui.Head("award", "Recent Accomplishments", Ui.Btn("View All →", () => Router.Go("chronicle"), "link")));
+            var acc = Ui.Card("pf-acc", Ui.Head("award", "Recent Accomplishments", Ui.Btn("View All →", () => Router.Go("chronicle"), "link")));
             var acts = (LifeState.Data?["activity"] as JArray)?.OfType<JObject>().OrderByDescending(e => (int?)e["xp"] ?? 0).Take(5) ?? Enumerable.Empty<JObject>();
             bool any = false;
             foreach (var e in acts) { any = true; Ui.Put(acc, Ui.Row("mrow", Ui.L((string)e["note"] is string n && n != "" ? n : ((string)e["kind"] ?? "").Replace("_", " "), "grow"), Ui.Col("meta", Ui.L(Ui.When((string)e["ts"]), "s"), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain")))); }
             if (!any) Ui.Put(acc, Ui.Note("Nothing logged yet. Tell Monosapiens about your day."));
-            right.Add(acc);
+            right.Add(Ui.Row("pf-row2", focus, acc));
 
-            var evo = Ui.Card("pf-evo", Ui.Head("brain", "Evolving Profile", null, "How Monosapiens understands you"));
+            var evo = Ui.Card("pf-evo-full", Ui.Head("brain", "Evolving Profile", null, "How Monosapiens understands you"));
             Ui.Put(evo, string.IsNullOrWhiteSpace(profileBody) ? (VisualElement)Ui.Empty("Not written yet", "Tell Monosapiens about yourself and this builds over time.", "brain", "Tell Monosapiens about yourself", () => App.Ask("Here's a bit about me: ")) : Ui.L(profileBody.Trim(), "note"));
             right.Add(evo);
         }
 
         void BuildProgress(VisualElement right, List<JObject> pillars)
         {
-            var card = Ui.Card("pf-progress-list fill", Ui.Head("trend", "All 12 Pillars"));
-            var scroll = Ui.Scroll(); Ui.Put(card, scroll);
+            var card = Ui.Card("pf-progress-list", Ui.Head("trend", "All 12 Pillars"));
             for (int i = 0; i < pillars.Count; i++)
             {
                 var p = pillars[i]; string folder = (string)p["folder"];
                 var row = Ui.Row("mrow click", Ui.Ic(PICON[i % PICON.Length], 16, "gold"), Ui.L((string)p["title"], "grow"), Ui.L($"Lv.{(int?)p["level"] ?? 1}", "s"), Ui.Bar((int?)p["pct"] ?? 0, 160), Ui.L($"{(int?)p["pct"] ?? 0}%", "s"));
                 row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
-                scroll.Add(row);
+                Ui.Put(card, row);
             }
             right.Add(card);
         }
