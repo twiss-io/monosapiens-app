@@ -438,3 +438,25 @@
 .gdMini{display:flex; gap:8px; align-items:center; padding:5px 14px 5px 6px; border-radius:24px; border:1px solid var(--cardLine); cursor:pointer}
 .gdMini b{display:block; font:600 13px 'Inter'} .gdMini small{font-size:11px; color:#7fe0a4} .gdStrip .va{margin-left:auto; cursor:pointer}
 .gdDet > *{flex:none} .gdCard p{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+
+/* ---------- Settings overview ---------- */
+.stGrid{flex:1; display:grid; grid-template-columns:300px minmax(0,1fr) 340px; gap:14px; min-height:0}
+.stProfile{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; overflow:auto; scrollbar-width:thin;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,180,90,.25),transparent 55%), var(--cardBg)}
+.stProfile img{width:130px; height:130px; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px rgba(255,206,140,.45), 0 0 40px rgba(255,170,70,.55); margin-top:6px}
+.stProfile h2{font:600 24px 'Outfit'} .stChips{display:flex; flex-wrap:wrap; gap:6px; justify-content:center}
+.stRows{width:100%; text-align:left} .stRows > div{display:flex; justify-content:space-between; padding:8px 2px; border-bottom:1px solid var(--line)}
+.stRows small{color:#d8cabf; font-size:12px} .stRows b{font:600 13px 'Inter'}
+.stProfile .onbBtn{width:100%; justify-content:center; margin-top:auto}
+.stMid{display:flex; flex-direction:column; gap:12px; min-height:0} .stH{margin:0}
+.stTiles{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+.stTile{position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 12px; cursor:pointer; text-align:center}
+.stTile:hover{border-color:var(--gold1)} .stTile > svg{font-size:32px; color:var(--gold1)} .stTile b{font:600 15px 'Inter'}
+.stTile em{font-style:normal; font:600 13px 'Inter'; color:#ffd18a; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .stTile small{font-size:11.5px; color:var(--dim)}
+.stLed{position:absolute; top:12px; right:12px; width:9px; height:9px; border-radius:50%; background:#6b5a6e}
+.stTile.on .stLed{background:#3fae6a; box-shadow:0 0 10px #3fae6a}
+.stVault{flex:1} .stPath{font:13px ui-monospace,Menlo,monospace; color:#e8dccf; margin:4px 0 6px; word-break:break-all}
+.stHealth{display:flex; flex-direction:column; gap:12px; overflow:auto; scrollbar-width:thin}
+.stRing{width:130px; height:130px; align-self:center} .stRing b{font-size:26px} .stRing small{display:block; font-size:11px; color:#d8cabf}
+.stBtns{display:flex; gap:8px; justify-content:center} .crChk:not(.on){color:#ffb0a8; border-color:#ef4d55}
+.stBack{position:absolute; bottom:14px; right:18px; z-index:3}
