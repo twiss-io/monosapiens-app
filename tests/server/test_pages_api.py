@@ -558,3 +558,15 @@ def test_hermes_error_message_reads_every_shape():
     assert pages_api.hermes_error({"detail": "Not allowed"}, "raw") == "Not allowed"
     assert pages_api.hermes_error("plain text", "plain text") == "plain text"
     assert pages_api.hermes_error(None, "fallback") == "fallback"
+
+
+def test_approval_body_speaks_hermes_choice_vocabulary():
+    assert pages_api.approval_body("allow", "req-1") == {"choice": "once", "request_id": "req-1"}
+    assert pages_api.approval_body("approve", None) == {"choice": "once"}
+    assert pages_api.approval_body("once", "") == {"choice": "once"}
+    assert pages_api.approval_body("deny", "r") == {"choice": "deny", "request_id": "r"}
+    assert pages_api.approval_body("whatever", None) == {"choice": "deny"}   # anything unclear is a refusal
+    # Hermes session-authority runs want exactly {request_id, execution_generation, choice}, taken from the request
+    req = {"request_id": "ap_9", "execution_generation": 3, "command": "rm -rf /tmp/x"}
+    assert pages_api.approval_body("allow", None, req) == {"choice": "once", "request_id": "ap_9", "execution_generation": 3}
+    assert pages_api.approval_body("deny", "ap_9", {"request_id": "ap_9"}) == {"choice": "deny", "request_id": "ap_9"}
