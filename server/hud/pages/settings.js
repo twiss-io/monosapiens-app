@@ -40,7 +40,8 @@
           <label class="pgField"><span>Initials (top-right badge)</span><input id="pf_initials" value="${esc(m.initials || "")}" maxlength="3"></label>
           <label class="pgField"><span>Time zone</span><input id="pf_tz" value="${esc(m.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone)}"></label>
           <label class="pgField"><span>About you</span><textarea id="pf_body" rows="10">${esc(r.data.body)}</textarea></label>
-          <div class="loSave"><button class="btn gold" id="pf_save">Save</button></div></div>`;
+          <div class="loSave"><button class="btn" id="pf_onb">Run onboarding again</button><button class="btn gold" id="pf_save">Save</button></div></div>`;
+        pg.body.querySelector("#pf_onb").onclick = () => MS.onboarding();
         pg.body.querySelector("#pf_save").onclick = async () => {
           const res = await MS.api("PUT", "/api/vault/doc/profile", { body: pg.body.querySelector("#pf_body").value, version: r.data.version,
             meta: { alias: pg.body.querySelector("#pf_alias").value, initials: pg.body.querySelector("#pf_initials").value.toUpperCase(), timezone: pg.body.querySelector("#pf_tz").value } });

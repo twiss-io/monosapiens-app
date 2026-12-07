@@ -553,6 +553,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
 .ckComposer textarea{flex:1; resize:none; font:15px 'Inter'; color:var(--txt); background:rgba(0,0,0,.28); border:1px solid var(--line2); border-radius:14px; padding:11px 14px; max-height:180px; line-height:1.4}
 .ckSend{padding:10px 14px; font-size:18px; display:flex}
 </style>
+<link rel="stylesheet" href="redesign.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c8"/><stop offset="1" stop-color="#f0a650"/></linearGradient><linearGradient id="lavGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f6bff"/><stop offset="1" stop-color="#e3d8ff"/></linearGradient></defs></svg>
@@ -1636,6 +1637,7 @@ bootSequence(new URLSearchParams(location.search).get("boot")==="full");
 <script src="pages/knowledge.js"></script>
 <script src="pages/plugins.js"></script>
 <script src="pages/settings.js"></script>
+<script src="pages/moments.js"></script>
 <script>MS.start();</script>
 
 <!-- ============ WebGL world + 3D rings around the avatar (2D ring fallback if this fails) ============ -->
