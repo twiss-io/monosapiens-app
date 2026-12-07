@@ -405,3 +405,36 @@
 .crChk.on{background:#3fae6a; border-color:#3fae6a; color:#fff}
 .crNext{background:radial-gradient(ellipse at 80% 0%,rgba(255,170,70,.25),transparent 60%), var(--cardBg)} .crNext p{font-size:13px; color:#e8dccf; margin-bottom:10px} .crNext .onbBtn{width:100%; justify-content:center}
 .crItem{flex:none} .crLine::before{height:auto}
+
+/* ---------- Agent Guild ---------- */
+.gdTop{align-items:center} .gdStats{display:flex; gap:22px; padding:8px 18px; margin-left:auto}
+.gdStats > div{display:grid; grid-template-columns:auto auto; column-gap:8px; align-items:center} .gdStats svg{grid-row:span 2; font-size:24px; color:var(--gold1)}
+.gdStats b{font:600 18px 'Outfit'} .gdStats small{font-size:11px; color:#d8cabf}
+.gdTop .ppTop{margin-left:14px}
+.gdTabs{display:flex; gap:8px; margin-bottom:10px}
+.gdGrid{flex:1; display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:14px; min-height:0}
+.gdCards{display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:min-content; gap:12px; overflow:auto; scrollbar-width:thin; padding:2px}
+.gdCard{position:relative; display:flex; flex-direction:column; gap:6px; cursor:pointer; padding:10px 12px; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--ac) 35%,transparent),transparent 62%), var(--cardBg)}
+.gdCard:hover{border-color:var(--ac)} .gdCard.sel{border-color:#ffc46b; box-shadow:0 0 0 1px #ffc46b, 0 0 26px rgba(255,180,80,.35)}
+.gdCard.off{filter:saturate(.35) brightness(.8)}
+.gdState{position:absolute; top:10px; right:10px; font:600 11px 'Inter'; padding:2px 8px; border-radius:10px; background:rgba(63,174,106,.2); color:#9fe8bd}
+.gdCard.off .gdState{background:rgba(255,255,255,.08); color:#d8cabf}
+.gdPort{height:92px; display:grid; place-items:center}
+.gdOrb{width:76px; height:76px; border-radius:50%; display:grid; place-items:center; font-size:34px; color:#fff;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ac) 85%,#fff),var(--ac) 45%,color-mix(in srgb,var(--ac) 40%,#000));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 40%,transparent), 0 0 34px color-mix(in srgb,var(--ac) 65%,transparent); animation:float 7s ease-in-out infinite}
+.gdOrb.big{width:110px; height:110px; font-size:48px} .gdOrb.sm{width:40px; height:40px; font-size:18px; animation:none}
+.gdName{display:flex; align-items:center; gap:8px} .gdName > svg{color:var(--ac); font-size:20px} .gdName b{font:600 17px 'Outfit'; flex:1}
+.gdLv{font:600 12px 'Inter'; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,.3)}
+.gdCard p{font-size:12.5px; color:#d8cabf; min-height:34px} .gdTags{display:flex; gap:6px; flex-wrap:wrap} .gdCard small{font-size:11.5px; color:#d8cabf}
+.mTag.gold{background:rgba(255,190,90,.2); color:#ffd18a; border:1px solid rgba(255,190,90,.45)}
+.gdDet{display:flex; flex-direction:column; gap:10px; overflow:auto; scrollbar-width:thin}
+.gdDHead{display:flex; gap:16px; align-items:center} .gdDHead h2{font:600 26px 'Outfit'} .gdDesc{font-size:13px; color:#e1d5cc}
+.gdBox{padding:10px 12px; background:rgba(0,0,0,.16)} .gdCap{display:flex; gap:8px; align-items:center; font-size:13px; padding:3px 0}
+.gdAssign{justify-content:center; width:100%} .gdDet > .mPill{align-self:center}
+.gdStrip{display:flex; align-items:center; gap:14px; padding:8px 16px; margin-top:12px}
+.gdStripH{display:flex; gap:8px; align-items:center; font:600 16px 'Outfit'; white-space:nowrap} .gdStripH svg{color:var(--gold1)}
+.gdMini{display:flex; gap:8px; align-items:center; padding:5px 14px 5px 6px; border-radius:24px; border:1px solid var(--cardLine); cursor:pointer}
+.gdMini b{display:block; font:600 13px 'Inter'} .gdMini small{font-size:11px; color:#7fe0a4} .gdStrip .va{margin-left:auto; cursor:pointer}
+.gdDet > *{flex:none} .gdCard p{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}

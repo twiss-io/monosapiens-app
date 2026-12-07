@@ -598,6 +598,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
     <button class="nav" data-go="/knowledge"><i data-ic="book"></i>Knowledge</button>
     <button class="nav" data-go="/automations"><i data-ic="clock"></i>Automations</button>
     <button class="nav" data-go="/plugins"><i data-ic="cube"></i>Plugins</button>
+    <button class="nav" data-go="/guild"><i data-ic="users"></i>Agent Guild</button>
     <button class="nav" data-go="/settings"><i data-ic="gear"></i>Settings</button>
     <div class="sidefoot"><div class="ap">AP</div><div>Axcel<br>Partners<br><span style="font-size:15px">Ecosystem</span></div></div>
   </nav>
@@ -1640,6 +1641,7 @@ bootSequence(new URLSearchParams(location.search).get("boot")==="full");
 <script src="pages/settings.js"></script>
 <script src="pages/moments.js"></script>
 <script src="pages/chronicle.js"></script>
+<script src="pages/guild.js"></script>
 <script>MS.start();</script>
 
 <!-- ============ WebGL world + 3D rings around the avatar (2D ring fallback if this fails) ============ -->
