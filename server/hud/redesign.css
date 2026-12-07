@@ -31,23 +31,23 @@
 .pgTitleRow h1{font:600 30px 'Outfit'; line-height:1} .pgTitleRow p{font-size:13.5px; color:#d7cbc2; margin-top:4px}
 
 /* ---------- the avatar ring with orbiting tiles (Life OS, Business, Projects, Calendar, Chat) ---------- */
-.ring{position:relative}
-.ring .core{position:absolute; left:50%; top:50%; width:300px; height:300px; transform:translate(-50%,-50%); border-radius:50%;
+.mRing{position:relative}
+.mRing .core{position:absolute; left:50%; top:50%; width:300px; height:300px; transform:translate(-50%,-50%); border-radius:50%;
   background:radial-gradient(circle at 50% 45%,rgba(255,196,110,.55),rgba(255,150,60,.15) 45%,transparent 70%)}
-.ring .core img{position:absolute; left:50%; top:50%; width:230px; height:230px; transform:translate(-50%,-55%); border-radius:50%; object-fit:cover;
+.mRing .core img{position:absolute; left:50%; top:50%; width:230px; height:230px; transform:translate(-50%,-55%); border-radius:50%; object-fit:cover;
   -webkit-mask:radial-gradient(circle,#000 60%,transparent 72%); mask:radial-gradient(circle,#000 60%,transparent 72%)}
-.ring .core::before{content:""; position:absolute; inset:-30px; border-radius:50%; border:1px solid rgba(255,206,140,.35); animation:spin 60s linear infinite}
-.ring .core::after{content:""; position:absolute; inset:10px; border-radius:50%; border:1px dashed rgba(255,206,140,.25); animation:spin 90s linear infinite reverse}
+.mRing .core::before{content:""; position:absolute; inset:-30px; border-radius:50%; border:1px solid rgba(255,206,140,.35); animation:spin 60s linear infinite}
+.mRing .core::after{content:""; position:absolute; inset:10px; border-radius:50%; border:1px dashed rgba(255,206,140,.25); animation:spin 90s linear infinite reverse}
 @keyframes spin{to{transform:rotate(360deg)}}
-.ring .label{position:absolute; left:50%; bottom:18px; transform:translateX(-50%); text-align:center; padding:10px 26px; border-radius:16px;
+.mRing .label{position:absolute; left:50%; bottom:18px; transform:translateX(-50%); text-align:center; padding:10px 26px; border-radius:16px;
   background:var(--cardBg); border:1px solid rgba(255,214,160,.4); box-shadow:var(--glow)}
-.ring .label b{display:block; font:600 26px 'Outfit'} .ring .label b svg{color:var(--gold1); font-size:20px}
-.ring .label small{font-size:12.5px; color:#d8cabf}
-.orb{position:absolute; transform:translate(-50%,-50%); min-width:130px; padding:9px 12px 10px; border-radius:14px; background:var(--cardBg);
+.mRing .label b{display:block; font:600 26px 'Outfit'} .mRing .label b svg{color:var(--gold1); font-size:20px}
+.mRing .label small{font-size:12.5px; color:#d8cabf}
+.mOrb{position:absolute; transform:translate(-50%,-50%); min-width:130px; padding:9px 12px 10px; border-radius:14px; background:var(--cardBg);
   border:1px solid rgba(255,214,160,.32); box-shadow:0 0 18px rgba(255,170,80,.16); cursor:pointer; animation:float 7s ease-in-out infinite}
-.orb:hover{border-color:var(--gold1)} .orb .t{display:flex; align-items:center; gap:8px; font:600 14px 'Inter'}
-.orb .t svg{font-size:20px; color:var(--gold1)} .orb small{display:block; font-size:11.5px; color:#d8cabf; margin-top:2px}
-.orb .mBar{margin-top:6px; height:4px} .orb .lv{font:600 11px 'Inter'; color:var(--gold1)}
+.mOrb:hover{border-color:var(--gold1)} .mOrb .t{display:flex; align-items:center; gap:8px; font:600 14px 'Inter'}
+.mOrb .t svg{font-size:20px; color:var(--gold1)} .mOrb small{display:block; font-size:11.5px; color:#d8cabf; margin-top:2px}
+.mOrb .mBar{margin-top:6px; height:4px} .mOrb .lv{font:600 11px 'Inter'; color:var(--gold1)}
 @keyframes float{0%,100%{margin-top:0} 50%{margin-top:-5px}}
 
 /* ---------- onboarding (6 steps) ---------- */
@@ -209,3 +209,57 @@
 .plRow{display:flex; align-items:center; gap:14px; padding:10px 14px; border-radius:12px; background:rgba(255,255,255,.035); cursor:pointer}
 .plRow:hover{background:rgba(255,255,255,.06)} .plRow .grow b{display:block; font:600 14.5px 'Inter'} .plRow .grow small{color:var(--dim); font-size:12.5px}
 .plIc{font-size:18px; color:#d8cabf; padding:6px; border-radius:8px} .plIc:hover{background:rgba(255,255,255,.08); color:#fff}
+
+/* ---------- Life OS ---------- */
+.loBody{flex:1; min-height:0; display:flex; flex-direction:column}
+.loGrid3{flex:1; display:grid; grid-template-columns:330px minmax(0,1fr) 350px; gap:14px; min-height:0}
+.loCol{display:flex; flex-direction:column; gap:12px; min-height:0; overflow:auto; scrollbar-width:none}
+.loCol .mCard{padding:12px 14px} .loCol .mHead{margin-bottom:8px} .loCol .mHead h3{font-size:15.5px}
+.loScore{display:flex; gap:12px; align-items:center} .loScore img{width:52px; height:52px; border-radius:50%; object-fit:cover; border:1px solid var(--line2)}
+.loScore b{font:600 22px 'Outfit'} .loScore b small{font-size:12px; color:var(--dim)}
+.loMini{display:grid; grid-template-columns:repeat(4,1fr); margin-top:12px; text-align:center} .loMini div{display:flex; flex-direction:column; align-items:center; gap:2px}
+.loMini svg{font-size:20px; color:var(--gold1)} .loMini small{font-size:12px; color:#d8cabf} .loMini b{font:600 17px 'Outfit'}
+.loCenter{display:flex; flex-direction:column; gap:12px; min-height:0}
+.loRing{position:relative; flex:1; min-height:0} .loRing .mRing{pointer-events:none}
+.loRing .mRing .core{width:260px; height:260px} .loRing .mRing .core img{width:200px; height:200px}
+.loRing .mOrb{min-width:118px; padding:7px 10px 8px; z-index:2} .loRing .mOrb .t{font-size:13px}
+.loLabel{position:absolute; left:50%; top:66%; transform:translateX(-50%); text-align:center; padding:8px 18px 10px; border-radius:14px; background:var(--cardBg); border:1px solid rgba(255,214,160,.4); box-shadow:var(--glow); z-index:3; width:230px}
+.loLabel b{display:block; font:600 22px 'Outfit'} .loLabel b svg{color:var(--gold1); font-size:18px} .loLabel small{font-size:11.5px; color:#d8cabf}
+.lvRow{display:flex; align-items:center; gap:8px; margin-top:6px; font:600 13px 'Inter'} .lvRow .mBar{flex:1} .lvRow small{font-size:10.5px}
+.loBottom{display:grid; grid-template-columns:1fr 1fr; gap:12px} .loBottom .mCard{padding:12px 14px}
+.loSteps{display:flex; justify-content:space-between; font-size:12px; color:#d8cabf}
+.loSteps span{display:flex; flex-direction:column; align-items:center; gap:4px} .loSteps i{width:18px; height:18px; border-radius:50%; border:1.5px solid var(--line2)}
+.loSteps span.on i{background:var(--gold); border-color:transparent}
+.loMood{display:grid; grid-template-columns:repeat(5,1fr); gap:6px}
+.loMood button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 2px; border-radius:12px; border:1px solid var(--cardLine); background:rgba(255,255,255,.04); color:var(--txt); font:12px 'Inter'; cursor:pointer}
+.loMood button span{font-size:20px} .loMood button.on{border-color:var(--gold1); background:rgba(255,195,107,.15)}
+.loPillar{flex:1; overflow:auto; scrollbar-width:thin} .loPillar .loCols{gap:14px; margin-top:10px}
+.loJournal{flex:1; display:grid; grid-template-columns:220px 1fr; gap:14px; min-height:0}
+.loJournal aside{overflow:auto; display:flex; flex-direction:column; gap:4px} .loJournal aside .chItem{border:none; background:none; color:var(--txt); font:14px 'Inter'; text-align:left; width:100%}
+.loJournal aside .chItem.on{background:rgba(255,195,107,.12)}
+
+/* ---------- Quests ---------- */
+.qsGrid{flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; gap:14px; overflow:auto; scrollbar-width:thin}
+.qsBossArt{font-size:90px; text-align:center; filter:drop-shadow(0 0 30px rgba(255,170,70,.6)); margin:6px 0}
+.qsAch{grid-column:1/3} .qsAchRow{display:grid; grid-template-columns:repeat(5,1fr); gap:12px}
+.qsA{display:flex; flex-direction:column; align-items:center; gap:4px; padding:14px 8px; border-radius:14px; background:rgba(255,255,255,.035); border:1px solid var(--cardLine); opacity:.45; text-align:center}
+.qsA.got{opacity:1} .qsA.now{border-color:var(--gold1); box-shadow:0 0 18px rgba(255,170,80,.35)}
+.qsA .hex{width:54px; height:60px; display:grid; place-items:center; font-size:26px; color:#ffd48a; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  background:linear-gradient(160deg,rgba(150,90,40,.9),rgba(70,40,20,.95))} .qsA b{font:600 13px 'Inter'} .qsA small{font-size:11.5px; color:var(--dim)}
+.qsA.got .hex{background:linear-gradient(160deg,#f6c26b,#a8642a); color:#2a190a}
+
+/* ---------- moments: achievement + new connection ---------- */
+.mMoment{position:fixed; inset:0; z-index:86; display:none; place-items:center; background:radial-gradient(ellipse at 50% 45%,rgba(50,28,40,.86),rgba(12,7,14,.95)); backdrop-filter:blur(3px)}
+.mMoment.on{display:grid} .mmStage{width:1100px; transform-origin:center}
+.achHead{display:flex; gap:18px; align-items:center; font-size:60px; margin-left:260px} .achHead h2{font:600 38px 'Outfit'; color:#ffd48a} .achHead p{font-size:17px; color:#d8cabf}
+.achMain{display:flex; align-items:center; gap:30px; margin:20px 0 20px 120px}
+.achBadge{width:230px; height:250px; display:grid; place-items:center; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); background:linear-gradient(160deg,#f6c26b,#8a4f1e); filter:drop-shadow(0 0 40px rgba(255,170,70,.7))}
+.achBadge span{width:190px; height:205px; display:grid; place-items:center; font-size:90px; color:#ffd48a; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); background:linear-gradient(160deg,#3d2a4a,#1f1527)}
+.achText{width:480px; padding:22px 26px} .achText h3{font:600 30px 'Outfit'; color:#ffd48a} .achText p{font-size:17px; margin:8px 0 14px}
+.cnBanner{width:max-content; margin:0 auto; padding:12px 30px; border-radius:16px; font:600 24px 'Outfit'; color:#ffd48a; background:var(--cardBg); border:1px solid rgba(255,214,160,.5); box-shadow:var(--glow)}
+.cnNet{position:relative; height:300px; display:flex; align-items:center; justify-content:center; gap:180px; margin-top:20px}
+.cnLine{position:absolute; left:50%; top:45%; width:300px; height:2px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,#ffd48a,transparent); box-shadow:0 0 16px #ffb04a}
+.cnNode{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:8px} .cnNode b{font:600 19px 'Inter'} .cnNode small{color:#d8cabf}
+.cnNode img{width:150px; height:150px; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px rgba(255,206,140,.5), 0 0 40px rgba(255,170,70,.6)}
+.cnNode .pgAv{width:150px; height:150px; font-size:48px; box-shadow:0 0 0 3px rgba(255,206,140,.5), 0 0 40px rgba(255,170,70,.6)}
+.cnTitle{text-align:center; font:600 34px 'Outfit'; margin-top:10px} .cnSub{text-align:center; font-size:16px; color:#d8cabf; margin:8px 0 20px}

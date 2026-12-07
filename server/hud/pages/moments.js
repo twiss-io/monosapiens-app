@@ -129,6 +129,64 @@
     d.onclick = e => { if (e.target === d) d.classList.remove("on"); };
   }
   MS.showLevelUp = showLevelUp;
+
+  /* ============================== achievements + new connections ============================== */
+  MS.questContext = async () => {
+    const [pr, pj, nt, jr] = await Promise.all([MS.api("GET", "/api/vault/doc/profile"), MS.api("GET", "/api/vault/projects"),
+                                              MS.api("GET", "/api/vault/notes"), MS.api("GET", "/api/vault/journal")]);
+    const L = (typeof LIFE !== "undefined" && LIFE) || {}, weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const meta = pr.ok ? pr.data.meta || {} : {};
+    return { onboarded: meta.onboarded, seen: String(meta.achievements || "").split(",").map(x => x.trim()).filter(Boolean),
+             streak: (L.streak || {}).days || 0, projects: pj.ok ? pj.data.projects.length : 0,
+             notesWeek: nt.ok ? nt.data.notes.filter(n => (n.updated || "") >= weekAgo).length : 0, journal: jr.ok ? jr.data.days.length : 0,
+             profile: pr.ok ? pr.data : null };
+  };
+
+  function moment(id, html) {
+    let d = document.getElementById(id);
+    if (!d) { d = document.createElement("div"); d.id = id; d.className = "mMoment"; document.body.appendChild(d); }
+    d.innerHTML = `<div class="mmStage">${html}</div>`;
+    d.querySelector(".mmStage").style.transform = `scale(${Math.min(innerWidth / 1400, innerHeight / 900, 0.9)})`;
+    d.classList.add("on");
+    d.onclick = e => { if (e.target === d || e.target.closest("[data-close]")) d.classList.remove("on"); };
+    return d;
+  }
+
+  MS.showAchievement = (a, all) => moment("achv", `<div class="achHead">🏆<div><h2>Achievement Unlocked!</h2><p>A milestone in your journey</p></div></div>
+      <div class="achMain"><div class="achBadge"><span>${ic(a.icon)}</span></div><div class="mCard achText"><h3>${esc(a.name)}</h3><p>${esc(a.sub)}</p><span class="mTag" style="background:rgba(255,195,107,.2);color:#ffd9a0">Unlocked</span></div></div>
+      <div class="mCard achAll"><div class="mHead"><h3>Your Achievements</h3><span class="va" data-close data-goq>View All →</span></div>
+        <div class="qsAchRow">${all.map(x => `<div class="qsA${x.got ? " got" : ""}${x.id === a.id ? " now" : ""}"><span class="hex">${ic(x.icon)}</span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></div>`).join("")}</div></div>
+      <div style="text-align:center;margin-top:18px"><button class="onbBtn" data-close>Continue →</button></div>`)
+    .querySelector("[data-goq]").addEventListener("click", () => MS.go("/lifeos/quests"));
+
+  MS.showConnection = (person, others) => moment("conn", `<div class="cnBanner">✨ New Connection Discovered!</div>
+      <div class="cnNet"><div class="cnNode you"><img src="${AVATAR}" alt=""><b>You</b></div><div class="cnLine"></div>
+        <div class="cnNode them"><span class="pgAv">${esc(MS.initials(person.name))}</span><b>${esc(person.name)}</b><small>${esc(person.circle || "")}</small></div></div>
+      <h2 class="cnTitle">You ↔ ${esc(person.name)}</h2><p class="cnSub">${esc(person.name)} has been added to your network${others ? `, joining ${others} other${others === 1 ? "" : "s"}` : ""}.</p>
+      <div style="text-align:center"><button class="onbBtn" data-close data-gop>Explore Connection →</button></div>`)
+    .querySelector("[data-gop]").addEventListener("click", () => MS.go("/people"));
+
+  async function checkMoments() {
+    if (document.querySelector(".mMoment.on, #onb.on, #lvl.on, #pgDrawer")) return;
+    // new connection: a person card that wasn't there last time (first run only records)
+    const pr = await MS.api("GET", "/api/vault/people");
+    if (pr.ok) {
+      const ids = pr.data.people.map(p => p.id), known = JSON.parse(localStorage.getItem("ms.people") || "null");
+      localStorage.setItem("ms.people", JSON.stringify(ids));
+      const fresh = known ? pr.data.people.filter(p => !known.includes(p.id)) : [];
+      if (fresh.length) return MS.showConnection(fresh[fresh.length - 1], ids.length - 1);
+    }
+    // achievement: earned but not yet celebrated (remembered in the profile)
+    const ctx = await MS.questContext(), all = MS.achievements ? MS.achievements(ctx) : [];
+    const fresh = all.find(a => a.got && !ctx.seen.includes(a.id));
+    if (fresh && ctx.profile) {
+      const seen = [...ctx.seen, fresh.id].join(", ");
+      const r = await MS.api("PUT", "/api/vault/doc/profile", { meta: { achievements: seen }, body: ctx.profile.body, version: ctx.profile.version });
+      if (r.ok) MS.showAchievement(fresh, all);
+    }
+  }
+  setInterval(checkMoments, 30000);
+  setTimeout(checkMoments, 12000);
   const orig = window.levelUp;
   if (typeof orig === "function") window.levelUp = p => { try { orig(p); } catch (e) {} setTimeout(() => showLevelUp(p), 900); };
 })();
