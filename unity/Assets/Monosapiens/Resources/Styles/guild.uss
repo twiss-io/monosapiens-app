@@ -6,8 +6,9 @@
 
 .guild-tabs { margin-bottom: 10px; }
 
-.guild-grid { flex-grow: 1; align-items: flex-start; }
-.guild-cards { flex-direction: row; flex-wrap: wrap; flex-grow: 1; align-items: flex-start; margin-right: 12px; }
+.guild-grid { flex-grow: 1; align-items: stretch; min-height: 0; }
+.guild-cards-scroll { flex-grow: 1; min-width: 0; margin-right: 12px; }
+.guild-cards { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 
 .guild-card { width: 230px; margin: 0 10px 10px 0; align-items: center; transition-property: scale, border-color, translate; transition-duration: 0.15s; }
 .guild-card:hover { scale: 1.02 1.02; border-color: var(--gold); translate: 0 -2px; }

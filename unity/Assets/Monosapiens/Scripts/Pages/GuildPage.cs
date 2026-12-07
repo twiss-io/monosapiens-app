@@ -95,11 +95,13 @@ namespace Monosapiens
             content.Add(tabsRow);
 
             var gridRow = Ui.Row("guild-grid");
+            var cardsScroll = Ui.Scroll("guild-cards-scroll");
             var cards = Ui.E("guild-cards");
             if (tab == "logs") cards.Add(LogsCard());
             else if (agents.Count == 0) cards.Add(Ui.Empty("No agents yet", "Install skills from the catalogue and they join your guild.", "users", "Discover agents", () => { Sfx.Play("tick"); Router.Go("plugins/hub"); }));
             else foreach (var a in agents) cards.Add(Card(a));
-            gridRow.Add(cards);
+            cardsScroll.Add(cards);
+            gridRow.Add(cardsScroll);
             gridRow.Add(Detail());
             content.Add(gridRow);
 
@@ -139,7 +141,7 @@ namespace Monosapiens
 
         VisualElement Detail()
         {
-            var aside = Ui.Col("guild-detail");
+            var aside = Ui.Scroll("guild-detail");
             var a = agents.FirstOrDefault(x => (string)x["id"] == sel);
             if (a == null) { aside.Add(Ui.Note("Pick an agent.")); return aside; }
             var id = (string)a["id"];
