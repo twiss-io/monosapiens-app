@@ -95,7 +95,7 @@ namespace Monosapiens
 
             var det = await Api.Get($"/api/vault/pillars/{Api.Q((string)gap["id"])}");
             if (!Alive) return;
-            var open = det.ok ? (det["onboarding"] as JArray)?.OfType<JObject>().Where(x => (bool?)x["a"] != true).ToList() ?? new() : new List<JObject>();
+            var open = det.ok ? (det["onboarding"] as JArray)?.OfType<JObject>().Where(x => string.IsNullOrEmpty((string)x["a"])).ToList() ?? new() : new List<JObject>();
 
             var sw = Ui.Row("kn-fogsw");
             var hubBtn = Ui.Pill("Hub", view == "hub", () => { Sfx.Play("tick"); view = "hub"; PlayerPrefs.SetString("ms.view.knowledge", "hub"); PlayerPrefs.Save(); _ = Fog(); });
@@ -181,7 +181,7 @@ namespace Monosapiens
             body.Clear();
             var card = Ui.Card("kn-list");
             var bar = Ui.Row("kn-bar");
-            var listHost = Ui.Col("kn-listhost");
+            var listHost = Ui.Scroll("kn-listhost");
             var searchF = Ui.Field(q, "Search notes…", false, "kn-search");
             searchF.RegisterValueChangedCallback(e => { q = (e.newValue ?? "").Trim().ToLowerInvariant(); RenderNoteList(inbox, listHost); });
             var addBtn = Ui.Btn(inbox ? "New capture" : "New note", () => { Sfx.Play("tick"); NewNote(inbox ? "inbox" : null); }, "btn gold", "plus");
