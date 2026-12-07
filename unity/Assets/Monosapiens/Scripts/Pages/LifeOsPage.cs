@@ -1,0 +1,504 @@
+// Life OS: the personal operating system page (docs/design-refs/lifeos.png, docs/design-refs/v1/lifeos-hub.jpg).
+// A left sub-nav (docs/design-refs/v1/weekly-boss.jpg) links to the dedicated Life OS screens another agent is
+// building (World Map, Skill Tree, Quests, Daily Missions, Weekly Boss, Campaigns, Achievements) plus Chronicle.
+// The main column keeps the five v0 tabs: Overview (pillar ring, personal stats, daily check-in, routines),
+// Quests (a short honest summary that links out instead of duplicating the dedicated pages), North star /
+// This season / Journal (vault doc + per-day journal editors). Clicking a pillar orb (or route lifeos/<folder>)
+// opens that pillar's why/goals/current-state + onboarding editor, same endpoints and conflict handling as v0.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Monosapiens
+{
+    public class LifeOsPage : Page
+    {
+        static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
+        static readonly (float x, float y)[] RING_POS =
+        {
+            (50, 8), (72, 14), (87, 30), (92, 52), (86, 73), (70, 88), (50, 94), (30, 88), (14, 73), (8, 52), (13, 30), (28, 14),
+        };
+        static readonly (string key, string label)[] TABS =
+        {
+            ("overview", "Overview"), ("quests", "Quests"), ("north-star", "North star"), ("season", "This season"), ("journal", "Journal"),
+        };
+        // the Life OS sub-nav from weekly-boss.jpg: routes another agent is building, plus our own Chronicle.
+        static readonly (string label, string icon, string route)[] SUBNAV =
+        {
+            ("Overview", "eye", null), ("World Map", "compass", "world"), ("Skill Tree", "tree", "skills"),
+            ("Quests", "target", "quests"), ("Daily Missions", "checksq", "missions"), ("Weekly Boss", "zap", "boss"),
+            ("Campaigns", "trend", "campaigns"), ("Achievements", "award", "achievements"), ("Chronicle", "bookopen", "chronicle"),
+        };
+
+        VisualElement body;
+        string tab = "overview";
+        string openPillar;
+        Action<string> selectTab;
+        Button subNavOverview;
+
+        public override void Mount()
+        {
+            var p0 = Param(0);
+            var tabKeys = new[] { "quests", "north-star", "season", "journal" };
+            if (p0 != null && Array.IndexOf(tabKeys, p0) >= 0) { tab = p0; openPillar = null; }
+            else if (!string.IsNullOrEmpty(p0)) { tab = "overview"; openPillar = p0; }
+            else { tab = "overview"; openPillar = null; }
+
+            var tabsRow = Pages.Tabs(TABS, tab, OnTab, out selectTab);
+            var mainCol = Ui.Col("lo-main grow");
+            mainCol.Add(Pages.Title("sun", "Life OS", "Your personal operating system for a balanced life.", tabsRow));
+            body = Ui.Col("lo-body fill");
+            mainCol.Add(body);
+            Root.Add(Ui.Row("lo-shell fill", BuildSubNav(), mainCol));
+            Show(tab);
+        }
+
+        public override void Refresh()
+        {
+            if (tab == "overview" && openPillar == null && body != null) _ = LoadOverview();
+        }
+
+        void OnTab(string k) { tab = k; openPillar = null; Show(k); }
+
+        void Show(string t)
+        {
+            tab = t;
+            UpdateSubNav();
+            body.Clear();
+            body.Add(Pages.Loading());
+            if (t == "overview") { if (openPillar != null) _ = LoadPillar(openPillar); else _ = LoadOverview(); return; }
+            if (t == "quests") { _ = LoadQuests(); return; }
+            if (t == "north-star") { _ = LoadDoc("north-star", "North star", "Where you're ultimately heading. Monosapiens reads this before helping you decide anything big."); return; }
+            if (t == "season") { _ = LoadDoc("current-season", "Current season", "What this season of life is about: the 1 to 3 things you're focusing on now, and your 30/90-day goals."); return; }
+            _ = LoadJournal(null);
+        }
+
+        void GoTab(string key) { Sfx.Play("tick"); tab = key; selectTab?.Invoke(key); Show(key); }
+        void Nav(string path) { Sfx.Play("tick"); Router.Go(path); }
+        void Ask(string text) { Sfx.Play("tick"); App.Ask(text); }
+
+        // ---------------------------------------------------------------------------------------------- sub-nav
+        VisualElement BuildSubNav()
+        {
+            var col = Ui.Col("lo-subnav");
+            col.Add(Ui.L("Life OS", "lo-subnav-head"));
+            foreach (var entry in SUBNAV)
+            {
+                var route = entry.route;
+                var btn = Ui.Btn(entry.label, null, "lo-subnav-item", entry.icon);
+                btn.clicked += () =>
+                {
+                    Sfx.Play("tick");
+                    if (route == null) { openPillar = null; tab = "overview"; selectTab?.Invoke("overview"); Show("overview"); }
+                    else Router.Go(route);
+                };
+                if (route == null) subNavOverview = btn;
+                col.Add(btn);
+            }
+            return col;
+        }
+
+        void UpdateSubNav() { if (subNavOverview != null) Ui.SetOn(subNavOverview, tab == "overview"); }
+
+        // ---------------------------------------------------------------------------------------------- overview
+        async Task LoadOverview()
+        {
+            var pl = Api.Get("/api/vault/pillars");
+            var tk = Api.Get("/api/vault/tasks");
+            var se = Api.Get("/api/vault/doc/current-season");
+            var au = Api.Get("/api/automations");
+            await Task.WhenAll(pl, tk, se, au);
+            if (!Alive) return;
+            var plR = pl.Result; var tkR = tk.Result; var seR = se.Result; var auR = au.Result;
+
+            var plist = plR.ok ? (plR["pillars"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>() : new List<JObject>();
+            int score = plist.Count > 0 ? Mathf.RoundToInt((float)plist.Sum(p => (int?)p["pct"] ?? 0) / plist.Count) : 0;
+            int PctOf(string id2)
+            {
+                var m = plist.FirstOrDefault(p => ((string)p["id"])?.StartsWith(id2) == true);
+                return (int?)m?["pct"] ?? 0;
+            }
+
+            var tasks = tkR.ok
+                ? (tkR["tasks"] as JArray)?.OfType<JObject>()
+                    .Where(t => (bool?)t["star"] == true || ((t["tags"] as JArray)?.Any(g => string.Equals((string)g, "today", StringComparison.OrdinalIgnoreCase)) ?? false))
+                    .ToList() ?? new List<JObject>()
+                : new List<JObject>();
+
+            var seasonBody = seR.ok ? (string)seR["body"] ?? "" : "";
+            var goals = Regex.Matches(seasonBody, @"^- \[( |x)\] (.+)$", RegexOptions.Multiline).Cast<Match>()
+                .Select(m => (done: m.Groups[1].Value == "x", text: m.Groups[2].Value)).ToList();
+
+            var routines = auR.ok
+                ? (auR["automations"] as JArray)?.OfType<JObject>().Where(a => Regex.IsMatch((string)a["schedule_words"] ?? "", "^Every day at|^Weekdays at")).ToList() ?? new List<JObject>()
+                : new List<JObject>();
+
+            var life = LifeState.Data;
+            if (!Alive) return;
+            body.Clear();
+
+            var left = Ui.Scroll("lo-col lo-col-left");
+            BuildPersonal(left, score, PctOf);
+            BuildFocus(left, tasks);
+            BuildGoals(left, goals);
+
+            var center = BuildCenter(life, goals);
+
+            var right = Ui.Scroll("lo-col lo-col-right");
+            BuildCheckinCard(right);
+            BuildHabits(right, life);
+            BuildRoutines(right, routines);
+
+            body.Add(Ui.Row("lo-grid3", left, center, right));
+        }
+
+        void BuildPersonal(VisualElement col, int score, Func<string, int> pct)
+        {
+            var card = Ui.Card("lo-personal", Ui.Head("star", "Personal Overview"));
+            var scoreRow = Ui.Row("lo-score", Ui.Avatar(54),
+                Ui.Col("grow", Ui.Row("", Ui.L("Life Score", "grow"), Ui.L(score.ToString(), "b"), Ui.L("/100", "s")), Ui.Bar(score)));
+            var mini = Ui.Row("lo-mini",
+                MiniStat("heart", "Health", pct("03")), MiniStat("brain", "Mind", pct("02")),
+                MiniStat("zap", "Energy", pct("04")), MiniStat("leaf", "Balance", pct("11")));
+            Ui.Put(card, scoreRow, mini);
+            col.Add(card);
+        }
+
+        static VisualElement MiniStat(string icon, string label, int val) =>
+            Ui.Col("lo-ministat", Ui.Ic(icon, 16, "gold"), Ui.L(val.ToString(), "b"), Ui.L(label, "s"));
+
+        void BuildFocus(VisualElement col, List<JObject> tasks)
+        {
+            var card = Ui.Card("lo-focus", Ui.Head("calendar", "Today's Focus"));
+            if (tasks.Count > 0)
+            {
+                foreach (var t in tasks.Take(4))
+                {
+                    bool done = (bool?)t["done"] == true;
+                    Ui.Put(card, Ui.Row("mrow", Ui.E("check" + (done ? " on" : "")), Ui.L((string)t["text"], "grow" + (done ? " done" : ""))));
+                }
+            }
+            else
+            {
+                Ui.Put(card, Ui.Note("Star a task or tag it #Today to focus on it here."), Ui.Btn("Open Tasks →", () => Nav("tasks"), "link"));
+            }
+            col.Add(card);
+        }
+
+        void BuildGoals(VisualElement col, List<(bool done, string text)> goals)
+        {
+            var card = Ui.Card("lo-goals", Ui.Head("target", "Goals & Progress", Ui.Btn("View All →", () => GoTab("season"), "link")));
+            if (goals.Count > 0)
+            {
+                foreach (var g in goals.Take(4))
+                    Ui.Put(card, Ui.Col("lo-goal-row", Ui.Row("", Ui.L(g.text, "grow"), g.done ? Ui.L("Done", "s") : null), Ui.Bar(g.done ? 100 : 8)));
+            }
+            else Ui.Put(card, Ui.Note("Set your 30/90-day goals in This season or during onboarding."));
+            col.Add(card);
+        }
+
+        VisualElement BuildCenter(JObject life, List<(bool done, string text)> goals)
+        {
+            var col = Ui.Col("lo-center");
+            var ring = Ui.E("lo-ring");
+            var pillars = LifeState.Pillars.OfType<JObject>().ToList();
+            for (int i = 0; i < pillars.Count && i < RING_POS.Length; i++)
+            {
+                var p = pillars[i];
+                var folder = (string)p["folder"];
+                int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
+                var orb = Ui.Card("lo-orb",
+                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 14, "gold"), Ui.L(((string)p["title"] ?? "").Split(' ')[0], "lo-orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "lo-orb-lv")),
+                    Ui.Bar(pct), Ui.L($"{pct}% known", "lo-orb-pct"));
+                orb.style.left = Length.Percent(RING_POS[i].x);
+                orb.style.top = Length.Percent(RING_POS[i].y);
+                orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+                orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder, false); });
+                float ph = i * .6f;
+                orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
+                ring.Add(orb);
+            }
+            ring.Add(Ui.E("lo-ring-core", Ui.Avatar(118)));
+            int ovLv = (int?)life?["overall"]?["level"] ?? 1, into = (int?)life?["overall"]?["into"] ?? 0, need = (int?)life?["overall"]?["need"] ?? 0;
+            ring.Add(Ui.Card("lo-ring-label",
+                Ui.L("✦ Life OS", "h3"), Ui.L("Your Personal Operating System", "s"),
+                Ui.Row("", Ui.L($"Lv.{ovLv}", "b"), Ui.Bar((float)into * 100 / Math.Max(1, need), 130), Ui.L($"{into} / {need} XP", "s"))));
+            col.Add(ring);
+
+            var bottom = Ui.Row("lo-bottom",
+                Ui.Card("lo-energy", Ui.Head("heartpulse", "Energy & Recovery"),
+                    Ui.Note("Connect a health source (Apple Health, Oura, Whoop) to see energy, sleep and recovery here.")),
+                BuildThisWeek(life, goals));
+            col.Add(bottom);
+            return col;
+        }
+
+        VisualElement BuildThisWeek(JObject life, List<(bool done, string text)> goals)
+        {
+            var activity = (life?["activity"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
+            var weekAgo = DateTime.Now.AddDays(-7);
+            var wk = activity.Where(e => ParseTs((string)e["ts"]) > weekAgo).ToList();
+            int xpSum = wk.Sum(e => (int?)e["xp"] ?? 0);
+            int goalsDone = goals.Count(g => g.done);
+            var card = Ui.Card("lo-week", Ui.Head("star", "This Week", Ui.Tag($"+{xpSum} XP", "gold")));
+            Ui.Put(card,
+                Ui.Row("mrow", Ui.L("Things logged", "grow"), Ui.L(wk.Count.ToString(), "b")),
+                Ui.Row("mrow", Ui.L("Goals done", "grow"), Ui.L($"{goalsDone} / {goals.Count}", "b")));
+            return card;
+        }
+
+        void BuildCheckinCard(VisualElement col)
+        {
+            var card = Ui.Card("lo-checkin", Ui.Head("star", "Daily Check-in"));
+            var steps = Ui.Row("lo-steps");
+            string[] stepNames = { "Check-in", "Reflect", "Plan", "Commit" };
+            for (int i = 0; i < stepNames.Length; i++)
+                steps.Add(Ui.Col("lo-step" + (i == 0 ? " on" : ""), Ui.E("lo-step-dot"), Ui.L(stepNames[i], "s")));
+            Ui.Put(card, steps, Ui.L("How are you feeling today?", "lo-mood-q"));
+
+            var moodRow = Ui.Row("lo-mood-row");
+            string mood = null;
+            var moodBtns = new List<Button>();
+            foreach (var m in new[] { "Great", "Good", "Okay", "Tired", "Stressed" })
+            {
+                var mm = m;
+                var b = Ui.Pill(m, false, null);
+                b.clicked += () => { Sfx.Play("tick"); mood = mm; foreach (var bb in moodBtns) Ui.SetOn(bb, bb == b); };
+                moodBtns.Add(b);
+                moodRow.Add(b);
+            }
+            Ui.Put(card, moodRow);
+
+            var complete = Ui.Primary("✓ Complete Check-in", null);
+            complete.clicked += async () =>
+            {
+                Sfx.Play("tick");
+                if (mood == null) { Toasts.Show("Pick how you're feeling first.", true); return; }
+                var day = DateTime.Today.ToString("yyyy-MM-dd");
+                var cur = await Api.Get("/api/vault/journal/" + day);
+                if (!Alive) return;
+                var prev = cur.ok ? (string)cur["body"] ?? "" : "";
+                var newBody = (prev.Length > 0 ? prev.TrimEnd() + "\n\n" : "") + $"Check-in: feeling {mood.ToLowerInvariant()}.\n";
+                var res = await Api.Put("/api/vault/journal/" + day, new JObject { ["body"] = newBody, ["version"] = cur.ok ? cur["version"] : (JToken)"0" });
+                if (!Alive) return;
+                Toasts.Show(res.ok ? "Checked in. Today counts toward your streak." : res.message, !res.ok);
+                if (res.ok)
+                {
+                    Sfx.Play("xp"); World.Pulse(1f);
+                    App.Ask($"I just checked in feeling {mood.ToLowerInvariant()}. ");
+                    await LifeState.Load();
+                }
+            };
+            Ui.Put(card, complete);
+            col.Add(card);
+        }
+
+        void BuildHabits(VisualElement col, JObject life)
+        {
+            int days = (int?)life?["streak"]?["days"] ?? 0;
+            var card = Ui.Card("lo-habits", Ui.Head("calendar", "Habits & Streaks"));
+            Ui.Put(card,
+                Ui.Note("No habits yet. Tell Monosapiens one to track (\"I want to work out 4 times a week\") and it shows here."),
+                Ui.Row("mrow", Ui.Ic("zap", 16, "flame"), Ui.L("Check-in streak", "grow"), Ui.L($"{days}d", "b")));
+            col.Add(card);
+        }
+
+        void BuildRoutines(VisualElement col, List<JObject> routines)
+        {
+            var card = Ui.Card("lo-routines", Ui.Head("clock", "Routines", Ui.Btn("Manage →", () => Nav("automations"), "link")));
+            if (routines.Count > 0)
+            {
+                foreach (var r in routines)
+                {
+                    string name = Regex.Replace((string)r["name"] ?? "", "^ms-", "").Replace("-", " ");
+                    string sched = Regex.Replace((string)r["schedule_words"] ?? "", "^Every day at |^Weekdays at ", "");
+                    bool enabled = (bool?)r["enabled"] == true;
+                    var row = Ui.Row("mrow", Ui.Ic("sun", 16, "gold"), Ui.L(name, "grow"), Ui.L(sched, "s"));
+                    row.style.opacity = enabled ? 1f : 0.55f;
+                    Ui.Put(card, row);
+                }
+            }
+            else Ui.Put(card, Ui.Note("Daily automations appear here as routines."));
+            col.Add(card);
+        }
+
+        static DateTime ParseTs(string iso) =>
+            DateTime.TryParse(iso ?? "", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var d) ? d : DateTime.MinValue;
+
+        // ---------------------------------------------------------------------------------------------- pillar detail
+        async Task LoadPillar(string id)
+        {
+            var r = await Api.Get("/api/vault/pillars/" + Api.Q(id));
+            if (!Alive) return;
+            if (!r.ok) { openPillar = null; _ = LoadOverview(); return; }
+            var p = r.data as JObject;
+            body.Clear();
+
+            body.Add(Ui.Btn("← All pillars", () =>
+            {
+                Sfx.Play("tick"); openPillar = null; tab = "overview"; selectTab?.Invoke("overview"); Show("overview");
+            }, "pill"));
+
+            string title = (string)p["title"] ?? id;
+            int lv = (int?)p["level"] ?? 1, into = (int?)p["into"] ?? 0, need = (int?)p["need"] ?? 0, pct = (int?)p["pct"] ?? 0;
+            string gives = (string)p["gives"]; string updated = (string)p["updated"];
+            body.Add(Ui.Row("lo-pillar-head",
+                Ui.L(title, "h2"),
+                !string.IsNullOrEmpty(gives) ? Ui.Tag("gives " + gives) : null,
+                !string.IsNullOrEmpty(updated) ? Ui.L("Updated " + Ui.When(updated), "s") : null,
+                Ui.Grow(),
+                Ui.L($"Lv.{lv}", "b"), Ui.Bar((float)into * 100 / Math.Max(1, need), 120), Ui.L($"{into} / {need} XP", "s"), Ui.Tag($"{pct}% known", "gold")));
+
+            var cols = Ui.Row("lo-pillar-cols");
+            var leftCard = Ui.Card("lo-pillar-left");
+            var whyField = Ui.Field((string)p["why"] ?? "", "In your own words");
+            var goalsField = Ui.Field((string)p["goals"] ?? "", "Separate with ; e.g. Sleep 7h; Run a 10k");
+            var stateField = Ui.Field((string)p["current_state"] ?? "", "An honest snapshot");
+            Ui.Put(leftCard, Ui.Labeled("Why it matters to you", whyField), Ui.Labeled("Goals", goalsField), Ui.Labeled("Where you are now", stateField));
+            var notes = p["notes"] as JArray;
+            if (notes != null && notes.Count > 0)
+            {
+                var notesCol = Ui.Col("lo-pillar-notes");
+                notesCol.Add(Ui.L("Notes in this pillar", "field-label"));
+                foreach (JObject n in notes)
+                {
+                    string nid = (string)n["id"];
+                    var row = Ui.Row("mrow click", Ui.Ic("book", 16), Ui.L((string)n["title"], "grow"));
+                    row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + nid); });
+                    notesCol.Add(row);
+                }
+                Ui.Put(leftCard, notesCol);
+            }
+            cols.Add(leftCard);
+
+            var rightCard = Ui.Card("lo-pillar-right");
+            var onboarding = p["onboarding"] as JArray ?? new JArray();
+            int answered = onboarding.Count(q => !string.IsNullOrEmpty((string)q["a"]));
+            Ui.Put(rightCard, Ui.L($"Getting to know you ({answered}/{onboarding.Count} answered)", "field-label"));
+            var answerFields = new List<TextField>();
+            if (onboarding.Count > 0)
+            {
+                foreach (JObject q in onboarding)
+                {
+                    var f = Ui.Field((string)q["a"] ?? "", "Your answer");
+                    answerFields.Add(f);
+                    Ui.Put(rightCard, Ui.Labeled((string)q["q"], f));
+                }
+            }
+            else Ui.Put(rightCard, Ui.Note("No questions for this pillar."));
+            cols.Add(rightCard);
+            body.Add(cols);
+
+            var saveBtn = Ui.Primary("Save", null);
+            saveBtn.clicked += async () =>
+            {
+                Sfx.Play("tick");
+                var payload = new JObject
+                {
+                    ["why"] = whyField.value, ["goals"] = goalsField.value, ["current_state"] = stateField.value,
+                    ["answers"] = JArray.FromObject(answerFields.Select(f => f.value).ToList()),
+                    ["version"] = p["version"], ["onboarding_version"] = p["onboarding_version"],
+                };
+                var res = await Api.Put("/api/vault/pillars/" + Api.Q(id), payload);
+                if (!Alive) return;
+                if (res.ok) Toasts.Show("Saved"); else if (!res.conflict) Toasts.Show(res.message, true);
+                await LoadPillar(id);
+            };
+            body.Add(Ui.Row("lo-pillar-foot", Ui.Grow(), Ui.Btn("Talk it through with Monosapiens", () => Ask($"Coach me on my {title} pillar"), "pill", "chat"), saveBtn));
+        }
+
+        // ---------------------------------------------------------------------------------------------- quests
+        async Task LoadQuests()
+        {
+            var ctx = await Moments.Context();
+            if (!Alive) return;
+            var ach = Moments.Achievements(ctx);
+            body.Clear();
+
+            var boss = Ui.Card("lo-quest-card", Ui.Head("zap", "Weekly Boss", null, "A bigger challenge awaits…"));
+            Ui.Put(boss, Ui.Note("No boss this week. Ask Monosapiens to set one from your goals: a stretch challenge with 3 objectives and a reward."),
+                Ui.Row("lo-quest-actions", Ui.Primary("Open Weekly Boss →", () => Nav("boss")),
+                    Ui.Btn("Ask Monosapiens →", () => Ask("Set my weekly boss: a stretch challenge from my goals with 3 objectives."), "link")));
+
+            var camp = Ui.Card("lo-quest-card", Ui.Head("trend", "Campaigns", null, "Embark on longer journeys"));
+            Ui.Put(camp, Ui.Note("Campaigns are long journeys (a quarter, a year): \"Scale my business\", \"Improve fitness\". Ask Monosapiens to start one from your goals."),
+                Ui.Row("lo-quest-actions", Ui.Primary("Open Campaigns →", () => Nav("campaigns")),
+                    Ui.Btn("Start a campaign →", () => Ask("Start a campaign for me: "), "link")));
+
+            int gotCount = ach.Count(a => a.got);
+            var achCard = Ui.Card("lo-quest-ach", Ui.Head("award", "Your Achievements", Ui.Btn("View All →", () => Nav("achievements"), "link"), $"{gotCount} of {ach.Count}"));
+            var row = Ui.Row("ach-row");
+            foreach (var a in ach)
+                row.Add(Ui.Col("ach-mini" + (a.got ? " got" : "") + " r-" + a.rarity, Ui.E("hex", Ui.Ic(a.icon, 24)), Ui.L(a.name, "b"), Ui.L(a.sub, "s")));
+            Ui.Put(achCard, row);
+
+            body.Add(Ui.Row("lo-quests-grid", boss, camp));
+            body.Add(achCard);
+        }
+
+        // ---------------------------------------------------------------------------------------------- docs + journal
+        async Task LoadDoc(string name, string title, string hint)
+        {
+            var r = await Api.Get("/api/vault/doc/" + name);
+            if (!Alive) return;
+            body.Clear();
+            if (!r.ok) { body.Add(Ui.Empty("Couldn't read it", r.message)); return; }
+            var card = Ui.Card("lo-doc-card fill");
+            var ta = Ui.Field((string)r["body"] ?? "", null, true, "lo-doc");
+            var save = Ui.Primary("Save", null);
+            save.clicked += async () =>
+            {
+                var res = await Api.Put("/api/vault/doc/" + name, new JObject { ["body"] = ta.value, ["version"] = r["version"] });
+                if (!Alive) return;
+                Toasts.Show(res.ok ? "Saved" : res.message, !res.ok);
+            };
+            Ui.Put(card, Ui.Note(hint), ta,
+                Ui.Row("lo-save", Ui.Btn("Work on it with Monosapiens", () => Ask($"Help me write my {title.ToLowerInvariant()}"), "link", "chat"), Ui.Grow(), save));
+            body.Add(card);
+        }
+
+        async Task LoadJournal(string day)
+        {
+            day ??= DateTime.Today.ToString("yyyy-MM-dd");
+            var listT = Api.Get("/api/vault/journal");
+            var entryT = Api.Get("/api/vault/journal/" + day);
+            await Task.WhenAll(listT, entryT);
+            if (!Alive) return;
+            var list = listT.Result; var entry = entryT.Result;
+            var days = list.ok ? (list["days"] as JArray)?.Select(d => (string)d).ToList() ?? new List<string>() : new List<string>();
+            var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+            if (!days.Contains(todayStr)) days.Insert(0, todayStr);
+
+            body.Clear();
+            var aside = Ui.Card("lo-journal-days");
+            foreach (var d in days)
+            {
+                var dd = d;
+                var label = dd == todayStr ? "Today" : Ui.When(dd);
+                Ui.Put(aside, Ui.Btn(label, () => { Sfx.Play("tick"); _ = LoadJournal(dd); }, "lo-day" + (dd == day ? " on" : "")));
+            }
+
+            string heading = day == todayStr ? "Today" : (DateTime.TryParse(day, out var dparsed) ? dparsed.ToString("dddd, d MMMM", CultureInfo.InvariantCulture) : day);
+            var section = Ui.Card("lo-journal-main fill");
+            var ta = Ui.Field(entry.ok ? (string)entry["body"] ?? "" : "", "How did today go? What mattered?", true, "lo-doc");
+            var save = Ui.Primary("Save", null);
+            save.clicked += async () =>
+            {
+                var res = await Api.Put("/api/vault/journal/" + day, new JObject { ["body"] = ta.value, ["version"] = entry.ok ? entry["version"] : (JToken)"0" });
+                if (!Alive) return;
+                Toasts.Show(res.ok ? "Journal saved" : res.message, !res.ok);
+                await LoadJournal(day);
+            };
+            Ui.Put(section, Ui.L(heading, "h3"), ta,
+                Ui.Row("lo-save", Ui.Btn("Do my check-in with Monosapiens", () => Ask("Let's do my evening check-in"), "link", "chat"), Ui.Grow(), save));
+
+            body.Add(Ui.Row("lo-journal-grid", aside, section));
+        }
+    }
+}

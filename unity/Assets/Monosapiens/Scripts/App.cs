@@ -27,7 +27,7 @@ namespace Monosapiens
             ("home", "home", "Home"), ("chat", "chat", "Chat"), ("checkin", "checkc", "Check-in"), ("lifeos", "sun", "Life OS"),
             ("chronicle", "bookopen", "Chronicle"), ("business", "briefcase", "Business"), ("projects", "clipboard", "Projects"),
             ("calendar", "calendar", "Calendar"), ("tasks", "checksq", "Tasks"), ("people", "user", "People"),
-            ("knowledge", "book", "Knowledge"), ("automations", "clock", "Automations"), ("command", "sliders", "Command Centre"),
+            ("quests", "target", "Quest Board"), ("knowledge", "book", "Knowledge"), ("inventory", "cube", "Inventory"), ("automations", "clock", "Automations"), ("command", "sliders", "Command Centre"),
             ("plugins", "cube", "Plugins"), ("guild", "users", "Agent Guild"), ("settings", "gear", "Settings"),
         };
 
@@ -94,7 +94,10 @@ namespace Monosapiens
             var brand = Ui.Row("brand", Ui.Ic("star", 36, "brand-mark"), Ui.Col("brand-text", Ui.L("Monosapiens", "brand-name"), Ui.L("Your life, gamified.", "brand-tag")));
             dateLbl = Ui.L("", "date");
             greet = Ui.L("Welcome.", "greet");
-            var g = Ui.Col("greeting", dateLbl, greet);
+            var demoTag = Ui.Tag("DEMO DATA", "gold demo-tag");
+            demoTag.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
+            demoTag.schedule.Execute(() => demoTag.style.display = Demo.On ? DisplayStyle.Flex : DisplayStyle.None).Every(1000);
+            var g = Ui.Col("greeting", Ui.Row("", dateLbl, demoTag), greet);
             lvLbl = Ui.L("Lv. 1", "xp-lv"); xpLbl = Ui.L("", "xp-num"); xpBar = Ui.Bar(0, -1, "xp-bar");
             var xp = Ui.Card("xp-pill", Ui.Row("", Ui.Ic("star", 26, "gold"), Ui.Col("grow", Ui.Row("", lvLbl, Ui.Grow(), xpLbl), xpBar)));
             xp.RegisterCallback<ClickEvent>(_ => Router.Go("lifeos"));

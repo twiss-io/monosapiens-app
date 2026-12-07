@@ -13,8 +13,33 @@ namespace Monosapiens
         static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
         VisualElement left, center, right;
 
+        // Home has several dashboards; the choice is remembered.
+        static readonly (string key, string label, string icon)[] DASH =
+        {
+            ("deck", "Command Deck", "home"), ("world", "World Map", "compass"), ("missions", "Daily Missions", "target"), ("profile", "Character", "user"),
+        };
+        Page inner;
+
         public override void Mount()
         {
+            var dash = Param(0) ?? PlayerPrefs.GetString("ms.dash", "deck");
+            var sw = Ui.Row("dash-switch");
+            foreach (var (key, label, icon) in DASH)
+            {
+                var k = key;
+                sw.Add(Ui.Pill(label, k == dash, () => { Sfx.Play("tick"); PlayerPrefs.SetString("ms.dash", k); PlayerPrefs.Save(); Router.Go("home/" + k, false); }, icon));
+            }
+            Root.Add(sw);
+            if (dash != "deck")
+            {
+                inner = dash switch { "world" => new WorldMapPage(), "missions" => new MissionsPage(), "profile" => new ProfilePage(), _ => null };
+                if (inner != null)
+                {
+                    inner.Root = Ui.E("page page-" + dash + " dash-inner"); Root.Add(inner.Root);
+                    try { inner.Mount(); } catch (Exception e) { Debug.LogException(e); inner.Root.Add(Ui.Empty("This dashboard hit a problem.", e.Message, "bell")); }
+                    return;
+                }
+            }
             var cols = Ui.Row("cols home");
             left = Ui.Col("home-left stack"); center = Ui.E("home-center"); right = Ui.Col("home-right stack");
             cols.Add(left); cols.Add(center); cols.Add(right);
@@ -22,8 +47,11 @@ namespace Monosapiens
             Refresh();
         }
 
+        public override void Unmount() { inner?.Unmount(); }
+
         public override void Refresh()
         {
+            if (inner != null) { inner.Refresh(); return; }
             var L = LifeState.Data;
             if (L == null) { left.Clear(); left.Add(Pages.Loading()); return; }
             BuildLeft(L); BuildCenter(L); BuildRight(L);
@@ -76,7 +104,7 @@ namespace Monosapiens
             }
             var glow = Ui.E("core-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
             var core = Ui.Avatar(230); core.AddToClassList("core");
-            core.RegisterCallback<ClickEvent>(_ => Voice.Toggle());
+            core.RegisterCallback<ClickEvent>(ev => Voice.Toggle());
             core.schedule.Execute(() =>
             {
                 float lv = Mathf.Max(Voice.Level, Voice.OutLevel);
@@ -100,7 +128,7 @@ namespace Monosapiens
                     Ui.Bar(pct), Ui.L($"{pct}% known", "orb-pct"));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
                 var folder = (string)p["folder"];
-                orb.RegisterCallback<ClickEvent>(_ => Router.Go("lifeos/" + folder));
+                orb.RegisterCallback<ClickEvent>(ev => Router.Go("lifeos/" + folder));
                 float ph = i * .7f;
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
                 stage.Add(orb);

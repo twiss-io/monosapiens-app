@@ -1,0 +1,75 @@
+/* Business page (Ecosystem Command Centre). Two layouts: Hub (avatar ringed by venture badges, agenda, priorities,
+   AI insights/workflows) and Classic (the original ecosystem ring + synergy). Prefixed .bz- per page. */
+
+.bz-viewsw > Button { margin-left: 6px; }
+.bz-body { flex-grow: 1; min-height: 0; }
+.bz-cols { align-items: stretch; }
+.bz-col { flex-grow: 1; min-width: 0; }
+.bz-left { width: 330px; flex-shrink: 0; flex-grow: 0; }
+.bz-right { width: 350px; flex-shrink: 0; flex-grow: 0; }
+.bz-center { flex-grow: 1; min-width: 0; align-items: stretch; }
+
+/* ---- venture tiles (Hub: Portfolio & Units) ---- */
+.bz-tiles { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+.bz-tile { width: 92px; height: 92px; margin: 4px; align-items: center; justify-content: center; padding: 8px 6px;
+  transition-property: scale, border-color; transition-duration: 0.15s; }
+.bz-tile:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.bz-tile:active { scale: 0.96 0.96; }
+.bz-tile .avatar { margin-bottom: 6px; }
+.bz-tile .b { font-size: 11.5px; -unity-text-align: middle-center; white-space: normal; }
+.bz-tile .s { font-size: 10px; -unity-text-align: middle-center; white-space: normal; }
+.bz-tile-add { border-style: dashed; }
+
+/* ---- the avatar ring (shared shape, Classic and Hub) ---- */
+.bz-ring { position: relative; flex-grow: 1; min-height: 360px; align-items: center; justify-content: center; }
+.bz-glow { position: absolute; left: 50%; top: 42%; width: 360px; height: 360px; translate: -50% -50%;
+  -unity-background-image-tint-color: rgba(255, 170, 70, 0.55); }
+.bz-core { position: absolute; left: 50%; top: 42%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
+.bz-ring-empty { position: absolute; left: 50%; bottom: 6%; translate: -50% 0; white-space: nowrap; }
+
+/* Classic: venture orbs */
+.bz-orb { position: absolute; width: 150px; padding: 8px 10px; text-align: center; align-items: center;
+  transition-property: scale, border-color; transition-duration: 0.15s; }
+.bz-orb:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.bz-orb:active { scale: 0.97 0.97; }
+.bz-orb .avatar { margin-bottom: 4px; }
+.bz-orb .b { font-size: 13px; -unity-text-align: middle-center; }
+.bz-orb .s { font-size: 10.5px; -unity-text-align: middle-center; white-space: normal; max-width: 134px; }
+
+/* Hub: skill-style badges around the avatar */
+.bz-skill { position: absolute; width: 132px; padding: 8px 10px; align-items: center; text-align: center;
+  transition-property: scale, border-color; transition-duration: 0.15s; }
+.bz-skill:hover { border-color: var(--gold); scale: 1.06 1.06; }
+.bz-skill:active { scale: 0.97 0.97; }
+.bz-skill .b { font-size: 12.5px; -unity-text-align: middle-center; }
+.bz-skill .s { font-size: 10.5px; color: var(--gold); -unity-text-align: middle-center; }
+
+.bz-label { position: absolute; left: 50%; top: 80%; translate: -50% 0; align-items: center; padding: 8px 18px; }
+
+/* Classic: synergy stat row */
+.bz-syn { flex-shrink: 0; margin-top: 10px; }
+.bz-synrow { justify-content: space-around; }
+
+/* Hub: health stats, workflows bar */
+.bz-healthrow { justify-content: space-around; margin-bottom: 8px; }
+.bz-workflows { flex-shrink: 0; margin-top: 10px; }
+.bz-workflow-btns { justify-content: center; margin-top: 8px; }
+.bz-workflow-btns > Button { margin: 0 5px; }
+
+/* generic small-list wrapper used by card builders */
+.bz-list { flex-grow: 1; }
+
+/* ---- venture detail ---- */
+.bz-hero { width: 340px; flex-shrink: 0; align-items: center; text-align: center; }
+.bz-hero > .avatar { margin: 6px 0 8px 0; }
+.bz-hero > .h2 { -unity-text-align: middle-center; }
+.bz-hero > .sub { -unity-text-align: middle-center; margin-bottom: 8px; }
+.bz-herostats { justify-content: space-around; width: 100%; padding: 8px 0; border-top-width: 1px; border-bottom-width: 1px; border-color: rgba(255, 214, 150, 0.2); margin-bottom: 10px; }
+.bz-unitswrap { width: 100%; margin-bottom: 12px; }
+.bz-units { flex-direction: row; flex-wrap: wrap; }
+.bz-units > Button { margin: 3px 4px 3px 0; }
+.bz-acts { width: 100%; }
+.bz-acts > Button { margin-bottom: 8px; justify-content: center; }
+
+.bz-dcard { flex-grow: 1; min-height: 0; }
+.bz-dlist { flex-grow: 1; }

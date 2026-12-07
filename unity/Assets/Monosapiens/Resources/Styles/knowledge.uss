@@ -1,0 +1,70 @@
+/* Knowledge page: Knowledge Map (fog — Hub islands / Classic list), Notes, Inbox, Memory, Files, Inventory.
+   Prefixed .kn- per page. */
+
+.kn-tabsrow { flex-direction: row; flex-wrap: wrap; }
+.kn-tabsrow > Button { margin-left: 6px; margin-bottom: 4px; }
+.kn-body { flex-grow: 1; min-height: 0; }
+
+/* ---- fog map ---- */
+.kn-foggrid { align-items: stretch; flex-grow: 1; min-height: 0; }
+.kn-fogleft { flex-grow: 1; min-width: 0; }
+.kn-fogheadrow { margin-bottom: 6px; }
+.kn-fogsw > Button { margin-left: 6px; }
+.kn-map { position: relative; flex-grow: 1; min-height: 340px; border-radius: 20px; border-width: 1px; border-color: rgba(255, 214, 150, 0.2); background-color: rgba(30, 18, 40, 0.4); overflow: hidden; }
+.kn-coreglow { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; translate: -50% -50%; -unity-background-image-tint-color: rgba(150, 110, 220, 0.5); }
+.kn-core { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
+.kn-corelabel { position: absolute; left: 50%; top: 68%; translate: -50% 0; align-items: center; }
+.kn-isle, .kn-fog { position: absolute; translate: -50% -50%; width: 128px; padding: 8px 10px; align-items: center; text-align: center;
+  transition-property: scale, border-color; transition-duration: 0.15s; }
+.kn-isle:hover, .kn-fog:hover { border-color: var(--gold); scale: 1.06 1.06; }
+.kn-isle:active, .kn-fog:active { scale: 0.96 0.96; }
+.kn-isle.sel, .kn-fog.sel { border-color: var(--gold); background-color: rgba(255, 195, 107, 0.14); }
+.kn-fog { opacity: 0.6; }
+.kn-isle .b, .kn-fog .b { font-size: 12px; -unity-text-align: middle-center; margin: 2px 0; }
+.kn-isle .s, .kn-fog .s { font-size: 10.5px; color: var(--dim); }
+
+.kn-foglist { flex-grow: 1; min-height: 340px; }
+.kn-foglist .mrow.on { border-color: var(--gold); background-color: rgba(255, 195, 107, 0.12); }
+
+.kn-cover { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; }
+.kn-cover > * { margin-right: 16px; }
+.kn-covertext { max-width: 220px; }
+
+.kn-gap { width: 400px; flex-shrink: 0; overflow: hidden; }
+.kn-dot { color: #3fae6a; margin-right: 8px; }
+.kn-why { margin-top: 2px; }
+.kn-ways { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.kn-ways > Button { flex-direction: column; width: 110px; height: 66px; margin: 3px 4px 3px 0; }
+.kn-ways .ic { margin: 0 0 4px 0; }
+
+/* ---- notes / inbox ---- */
+.kn-list { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; }
+.kn-bar { flex-shrink: 0; margin-bottom: 8px; }
+.kn-search { width: 260px; }
+.kn-listhost { flex-grow: 1; }
+.kn-noterow .grow.click { color: var(--txt); }
+.kn-filesel { width: 170px; margin-left: 8px; }
+
+/* ---- memory ---- */
+.kn-memgrid { align-items: stretch; flex-grow: 1; min-height: 0; }
+.kn-memblock { flex-grow: 1; min-width: 0; }
+
+/* ---- files ---- */
+.kn-files { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; }
+.kn-crumbs { flex-direction: row; flex-wrap: wrap; }
+.kn-crumbs > Button { margin-right: 4px; }
+.kn-uploadpath { width: 320px; margin-right: 8px; }
+
+/* ---- inventory ---- */
+.kn-ivgrid { align-items: stretch; flex-grow: 1; min-height: 0; }
+.kn-ivhero { width: 300px; flex-shrink: 0; align-items: center; justify-content: center; text-align: center; }
+.kn-ivhero > .b { margin-top: 10px; }
+.kn-ivtiles { flex-grow: 1; flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; }
+.kn-ivtile { width: 150px; height: 150px; margin: 6px; align-items: center; justify-content: center;
+  transition-property: scale, border-color; transition-duration: 0.15s; }
+.kn-ivtile:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.kn-ivtile:active { scale: 0.96 0.96; }
+.kn-ivtile .b { margin-top: 8px; }
+.kn-ivrecent { width: 300px; flex-shrink: 0; align-items: center; justify-content: center; text-align: center; }
+.kn-ivrecent > .b { margin-top: 8px; -unity-text-align: middle-center; }
+.kn-ivrecent > Button { margin-top: 8px; }

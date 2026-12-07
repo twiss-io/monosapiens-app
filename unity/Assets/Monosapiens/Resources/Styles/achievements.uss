@@ -1,0 +1,12 @@
+/* Achievement Vault. Prefix: av- */
+.av-tabs-host { margin-bottom: 10px; flex-wrap: wrap; }
+.av-grid-host { flex-grow: 1; }
+.av-grid { flex-direction: row; flex-wrap: wrap; }
+.av-card { width: 210px; align-items: center; margin: 0 12px 14px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
+.av-card:hover { scale: 1.04 1.04; border-color: var(--gold); }
+.av-card.locked { opacity: 0.55; }
+.av-card > .h3 { -unity-text-align: middle-center; margin-top: 6px; }
+.av-card > .rarity { margin-top: 6px; }
+.av-hex { width: 80px; height: 80px; border-radius: 20px; rotate: 45deg; border-width: 2px; border-color: rgba(255, 209, 138, 0.6); align-items: center; justify-content: center; background-color: rgba(90, 50, 110, 0.5); margin-bottom: 4px; }
+.av-hex > .ic { rotate: -45deg; }
+.av-hex.r-rare { border-color: #5b9dff; } .av-hex.r-epic { border-color: #b47cff; } .av-hex.r-legendary { border-color: #ffb347; }

@@ -1,0 +1,43 @@
+/* Settings page. Prefix: settings-. */
+
+.settings-body { flex-grow: 1; }
+.settings-detail-body { flex-grow: 1; margin-top: 6px; }
+
+.settings-grid { flex-grow: 1; align-items: flex-start; }
+.settings-profile { width: 260px; align-items: center; margin-right: 12px; flex-shrink: 0; }
+.settings-profile .h2 { margin-top: 8px; }
+.settings-chips { flex-direction: row; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
+.settings-rows { width: 100%; margin: 10px 0; }
+.settings-row { flex-direction: row; justify-content: space-between; padding: 4px 0; border-bottom-width: 1px; border-color: rgba(255, 214, 150, 0.12); }
+.settings-profile > Button { width: 100%; margin-top: 6px; justify-content: center; }
+
+.settings-mid { flex-grow: 1; margin-right: 12px; }
+.settings-tiles { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
+.settings-tile { width: 155px; margin: 0 8px 8px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
+.settings-tile:hover { scale: 1.03 1.03; border-color: var(--gold); }
+.settings-tile .b { margin: 4px 0 2px 0; font-size: 13px; }
+.settings-tile-val { font-size: 12.5px; color: var(--gold); -unity-font-style: bold; }
+.settings-led { width: 9px; height: 9px; border-radius: 5px; background-color: var(--bad); position: absolute; top: 10px; right: 10px; }
+.settings-led.on { background-color: var(--ok); }
+
+.settings-vault { margin-bottom: 10px; }
+.settings-path { font-size: 12px; color: var(--dim); margin-bottom: 6px; white-space: normal; }
+
+.settings-prefs { }
+.settings-toggle-row { padding: 6px 0; }
+.settings-switch { width: 42px; height: 24px; border-radius: 12px; padding: 0; border-width: 1px; border-color: rgba(255, 214, 150, 0.35); background-color: rgba(0, 0, 0, 0.35); justify-content: flex-start; transition-property: background-color, border-color, scale; transition-duration: 0.18s; }
+.settings-switch:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.settings-switch:active { scale: 0.95 0.95; }
+.settings-switch.on { background-color: rgba(76, 199, 127, 0.35); border-color: rgba(76, 199, 127, 0.65); justify-content: flex-end; }
+.settings-thumb { width: 18px; height: 18px; border-radius: 9px; background-color: #f5ebe1; margin: 2px; transition-property: translate; transition-duration: 0.18s; }
+
+.settings-health { width: 300px; flex-shrink: 0; }
+.settings-ring-row { margin-bottom: 10px; }
+.settings-ring-text { margin-left: 14px; }
+.settings-health-btns { margin: 8px 0; }
+.settings-health-btns > Button { margin-right: 8px; }
+
+.settings-cx-card { margin-bottom: 12px; }
+.settings-cx-card > Button { margin-top: 6px; align-self: flex-start; }
+.settings-group { font-size: 11px; color: var(--gold); letter-spacing: 1.5px; margin: 14px 0 6px 2px; -unity-font-style: bold; }
+.settings-log-line { font-size: 11.5px; color: var(--dim); white-space: normal; margin-bottom: 3px; }

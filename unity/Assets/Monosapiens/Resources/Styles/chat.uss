@@ -1,0 +1,56 @@
+/* Chat page: conversation list · thread · "Context for This Chat", or (ms.view.chat) a Hub view with an
+   avatar ring of topics, Quick Chat templates and a richer side panel — over the same real conversations. */
+
+.ch-mode { flex-direction: row; }
+.ch-mode > Button { margin-right: 6px; }
+
+.ch-grid { flex-grow: 1; align-items: stretch; }
+
+.ch-list { width: 300px; flex-shrink: 0; align-items: stretch; }
+.ch-search { margin: 8px 0; }
+.ch-filters { flex-direction: row; margin-bottom: 8px; }
+.ch-filters > Button { margin-right: 6px; }
+.ch-items { flex-grow: 1; }
+
+.ch-thread { flex-grow: 1; align-items: stretch; }
+.ch-top { margin-bottom: 8px; }
+.ch-top > Label.h2 { margin-left: 8px; }
+.ch-more { width: 32px; height: 32px; padding: 0; }
+.ch-crumbs { flex-direction: row; margin-bottom: 8px; }
+.ch-msgs { flex-grow: 1; }
+.ch-sugg { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.ch-sugg > Button { margin-right: 6px; margin-top: 4px; }
+
+.ch-me { justify-content: flex-end; margin-bottom: 10px; }
+.ch-ai { justify-content: flex-start; margin-bottom: 10px; }
+.ch-ai > .avatar { margin-right: 10px; }
+.ch-bub { max-width: 560px; padding: 10px 14px; border-radius: 16px; border-width: 1px; border-color: var(--rim); background-color: rgba(255, 220, 180, 0.07); }
+.ch-me .ch-bub { background-color: rgba(201, 179, 255, 0.18); border-color: rgba(201, 179, 255, 0.4); }
+.ch-bub-text { white-space: normal; font-size: 13.5px; }
+
+.ch-side { width: 300px; flex-shrink: 0; }
+.ch-agentgrid { flex-direction: row; flex-wrap: wrap; }
+.ch-agent { width: 128px; align-items: center; padding: 10px; margin: 0 6px 6px 0; border-width: 1px; border-color: var(--line); border-radius: 12px;
+    transition-property: scale, border-color; transition-duration: 0.12s; }
+.ch-agent:hover { scale: 1.04 1.04; border-color: var(--gold); }
+
+/* hub */
+.ch-ringstage { position: relative; height: 210px; align-items: center; margin-bottom: 8px; }
+.ch-ringstage > .avatar { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.ch-ringlabel { position: absolute; left: 50%; top: 84%; translate: -50% 0; align-items: center; }
+.ch-ringmod { position: absolute; width: 110px; align-items: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.12s; }
+.ch-ringmod:hover { scale: 1.08 1.08; }
+
+.ch-quick { margin-bottom: 10px; }
+.ch-quickrow { flex-direction: row; flex-wrap: wrap; }
+.ch-quickrow > Button { margin-right: 6px; margin-bottom: 6px; }
+
+.ch-workflow { margin-bottom: 0; }
+.ch-wfrow { flex-direction: row; }
+.ch-wfstep { flex-grow: 1; align-items: center; padding: 8px; border-width: 1px; border-color: var(--line); border-radius: 12px; margin-right: 6px;
+    transition-property: scale, border-color; transition-duration: 0.12s; }
+.ch-wfstep:hover { scale: 1.03 1.03; border-color: var(--gold); }
+
+.ch-intelrow { flex-direction: row; }
+.ch-intel-tile { flex-grow: 1; align-items: center; padding: 6px; transition-property: scale; transition-duration: 0.12s; }
+.ch-intel-tile:hover { scale: 1.06 1.06; }

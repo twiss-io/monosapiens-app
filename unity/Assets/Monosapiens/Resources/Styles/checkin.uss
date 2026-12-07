@@ -1,0 +1,54 @@
+/* Daily Check-in page styles. Prefixed ci- so nothing here leaks into other pages; reuses Theme's shared
+   game-kit classes (card, mrow, bar, pill, sdot, field) for everything else. */
+
+.ci-shell { flex-direction: row; flex-grow: 1; }
+.ci-main { flex-grow: 1; margin-right: 12px; }
+.ci-side { width: 320px; flex-shrink: 0; }
+.ci-side > .card { margin-bottom: 12px; flex-shrink: 0; }
+.ci-main > .h2 { margin-top: 2px; }
+.ci-main > .sub { margin-bottom: 10px; }
+
+/* ---- hero: morning / today / evening ---- */
+.ci-hero { flex-direction: row; margin-bottom: 12px; }
+.ci-ritual { flex-grow: 1; margin: 0 6px; }
+.ci-ritual-head { margin-bottom: 10px; }
+.ci-ritual-row:hover { border-color: var(--gold); }
+.ci-hero-center { width: 170px; flex-shrink: 0; align-items: center; margin: 0 4px; }
+.ci-hero-center > .avatar { margin-bottom: 10px; }
+.ci-today { align-items: center; padding: 10px 18px; }
+
+/* ---- mood / energy ---- */
+.ci-mood-energy { flex-direction: row; margin-bottom: 12px; }
+.ci-mood-card, .ci-energy-card { flex-grow: 1; margin: 0 6px; }
+.ci-mood-row { flex-wrap: wrap; }
+.ci-mood-row > Button { margin: 2px 6px 2px 0; }
+.ci-energy-row { align-items: center; }
+.ci-energy-slider { flex-grow: 1; margin-right: 12px; }
+.ci-energy-row > .b { width: 50px; font-size: 16px; }
+
+/* ---- what happened ---- */
+.ci-happened { margin-bottom: 12px; }
+.ci-what { height: 90px; }
+
+/* ---- habits / pillar reflection ---- */
+.ci-bottom-row { flex-direction: row; margin-bottom: 12px; }
+.ci-habits, .ci-pillars { flex-grow: 1; margin: 0 6px; }
+.ci-pillar-row { flex-wrap: wrap; }
+.ci-pillar-chip { align-items: center; width: 78px; margin: 4px 6px 4px 0; padding: 6px 4px; border-radius: 10px; background-color: rgba(255, 220, 180, 0.05); }
+.ci-pillar-chip .ic { margin-bottom: 4px; }
+
+/* ---- complete ---- */
+.ci-complete-row { margin-bottom: 20px; }
+.ci-complete-btn { width: 320px; justify-content: center; }
+
+/* ---- side: streak / progress / reward ---- */
+.ci-streak { align-items: center; }
+.ci-streak-num { font-size: 44px; -unity-font-style: bold; color: var(--gold-hi); }
+.ci-streak-dots { margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+.ci-progress-row { margin-bottom: 10px; }
+.ci-progress-row .bar { margin-top: 4px; }
+.ci-reward .note { margin-bottom: 0; }
+
+/* every control on this page gets real hover/press feedback, even generic shared classes */
+.page-checkin .link:hover { border-color: var(--gold); scale: 1.02 1.02; }
+.page-checkin .link:active { scale: 0.96 0.96; }

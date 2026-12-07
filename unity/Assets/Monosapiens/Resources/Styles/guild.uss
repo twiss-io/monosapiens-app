@@ -1,0 +1,47 @@
+/* Agent Guild page. Prefix: guild-. */
+
+.guild-content { flex-grow: 1; }
+.guild-stats { margin-bottom: 10px; }
+.guild-stats .row { justify-content: space-around; }
+
+.guild-tabs { margin-bottom: 10px; }
+
+.guild-grid { flex-grow: 1; align-items: flex-start; }
+.guild-cards { flex-direction: row; flex-wrap: wrap; flex-grow: 1; align-items: flex-start; margin-right: 12px; }
+
+.guild-card { width: 230px; margin: 0 10px 10px 0; align-items: center; transition-property: scale, border-color, translate; transition-duration: 0.15s; }
+.guild-card:hover { scale: 1.02 1.02; border-color: var(--gold); translate: 0 -2px; }
+.guild-card.sel { border-color: var(--gold); }
+.guild-card.off { opacity: 0.55; }
+.guild-state { align-self: flex-start; font-size: 11px; color: var(--dim); margin-bottom: 4px; }
+.guild-state.on { color: var(--ok); }
+.guild-port { align-self: center; margin-bottom: 6px; }
+.guild-name { width: 100%; margin-bottom: 4px; }
+.guild-lv { font-size: 11px; color: var(--gold); -unity-font-style: bold; }
+.guild-card .note { -unity-text-align: middle-center; margin-bottom: 6px; }
+.guild-tags { justify-content: center; margin-bottom: 6px; }
+.guild-tags .tag { margin: 0 3px; }
+.guild-card .s { align-self: flex-start; }
+.guild-card .bar { width: 100%; }
+
+.guild-orb { width: 52px; height: 52px; border-radius: 26px; border-width: 2px; align-items: center; justify-content: center; }
+.guild-orb.big { width: 76px; height: 76px; border-radius: 38px; margin-right: 14px; }
+.guild-orb.sm { width: 34px; height: 34px; border-radius: 17px; margin-right: 8px; }
+
+.guild-detail { width: 330px; flex-shrink: 0; padding: 16px; border-width: 1px; border-color: rgba(255, 214, 150, 0.32); border-radius: 16px; background-color: rgba(70, 40, 90, 0.35); }
+.guild-dhead { margin-bottom: 10px; }
+.guild-desc { margin-bottom: 10px; }
+.guild-xp { margin-bottom: 14px; }
+.guild-box { margin-bottom: 12px; }
+.guild-cap { margin-bottom: 6px; }
+.guild-cap .ic { margin-right: 8px; }
+.guild-detail > Button { margin-bottom: 8px; }
+
+.guild-logscard { flex-grow: 1; }
+
+.guild-strip { flex-direction: row; align-items: center; margin-top: 12px; flex-shrink: 0; }
+.guild-strip-h { margin-right: 16px; -unity-font-style: bold; }
+.guild-mini { margin-right: 14px; transition-property: scale; transition-duration: 0.15s; }
+.guild-mini:hover { scale: 1.04 1.04; }
+.guild-mini .b { font-size: 13px; }
+.guild-mini .s { color: var(--ok); font-size: 11px; }

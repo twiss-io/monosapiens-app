@@ -1,0 +1,36 @@
+/* Automations page. Prefix: automations-. Clockwork cards: a slowly turning gear while on, a status glow. */
+
+.automations-search { width: 220px; margin-right: 10px; }
+.automations-body { flex-grow: 1; margin-top: 4px; }
+
+.automations-grid { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.automations-card { width: 340px; margin: 0 10px 14px 0; transition-property: opacity, translate, scale, border-color; transition-duration: 0.25s, 0.25s, 0.15s, 0.15s; }
+.automations-card:hover { scale: 1.015 1.015; border-color: var(--gold); }
+.automations-card.off { opacity: 0.6; }
+
+.automations-glow { position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; }
+.automations-glow.ok { -unity-background-image-tint-color: rgba(76, 199, 127, 0.5); }
+.automations-glow.bad { -unity-background-image-tint-color: rgba(239, 77, 85, 0.55); }
+.automations-glow.off { -unity-background-image-tint-color: rgba(179, 165, 173, 0.25); }
+
+.automations-gear { transition-property: opacity; }
+.automations-top { margin-bottom: 8px; }
+.automations-top .b { margin-left: 8px; font-size: 14.5px; }
+
+.automations-prompt { margin-bottom: 10px; -unity-text-align: upper-left; }
+.automations-meta { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
+.automations-meta .tag { margin: 0 6px 6px 0; }
+
+.automations-btns { flex-direction: row; }
+.automations-btns > Button { margin-right: 8px; }
+
+/* compact on/off switch */
+.automations-switch { width: 42px; height: 24px; border-radius: 12px; padding: 0; border-width: 1px; border-color: rgba(255, 214, 150, 0.35); background-color: rgba(0, 0, 0, 0.35); justify-content: flex-start; transition-property: background-color, border-color, scale; transition-duration: 0.18s; }
+.automations-switch:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.automations-switch:active { scale: 0.95 0.95; }
+.automations-switch.on { background-color: rgba(76, 199, 127, 0.35); border-color: rgba(76, 199, 127, 0.65); justify-content: flex-end; }
+.automations-thumb { width: 18px; height: 18px; border-radius: 9px; background-color: #f5ebe1; margin: 2px; transition-property: translate; transition-duration: 0.18s; }
+
+.automations-stat { width: 22px; -unity-text-align: middle-center; font-size: 16px; -unity-font-style: bold; color: var(--dim); margin-right: 10px; }
+.automations-stat.ok { color: var(--ok); }
+.automations-stat.bad { color: var(--bad); }

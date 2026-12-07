@@ -1,0 +1,13 @@
+/* Weekly Boss. Prefix: by- */
+.by-tabs-host { margin-bottom: 10px; }
+.by-body { flex-grow: 1; }
+.by-cols { align-items: stretch; flex-grow: 1; }
+.by-col { width: 1020px; flex-shrink: 0; }
+.by-right { width: 380px; flex-shrink: 0; }
+.by-hero { flex-grow: 1; }
+.by-obj-head { margin: 12px 0 6px 0; }
+.by-obj { margin-bottom: 14px; }
+.by-stage { margin-top: 6px; }
+.by-rewards > Button { margin-top: 10px; }
+.by-upcoming { margin-bottom: 10px; transition-property: scale, border-color; transition-duration: 0.15s; }
+.by-upcoming:hover { border-color: var(--gold); scale: 1.01 1.01; }

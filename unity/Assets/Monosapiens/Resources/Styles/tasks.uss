@@ -1,0 +1,36 @@
+/* Tasks page: Today ring + counts (left) and tabs/search/filters/rows (right). */
+
+.tk-grid { flex-grow: 1; align-items: stretch; }
+
+.tk-today { width: 300px; flex-shrink: 0; align-items: stretch; }
+.tk-today-inner { align-items: center; margin-bottom: 12px; }
+.tk-plan { width: 100%; justify-content: center; white-space: normal; }
+
+.tk-ring { align-items: center; justify-content: center; margin-bottom: 14px; transition-property: scale; transition-duration: 0.15s; }
+.tk-ring:hover { scale: 1.03 1.03; }
+.tk-ring-label { align-items: center; }
+.tk-ring-pct { font-size: 24px; -unity-font-style: bold; color: var(--gold-hi); }
+
+.tk-dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 10px; flex-shrink: 0; }
+
+.tk-list { flex-grow: 1; align-items: stretch; }
+.tk-bar { margin-bottom: 10px; }
+.tk-tabs { flex-direction: row; }
+.tk-tabs > Button { margin-right: 6px; }
+.tk-search { width: 190px; margin-right: 8px; }
+
+.tk-filters { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+.tk-filters > Button { margin-right: 6px; margin-bottom: 6px; }
+
+.tk-rows { flex-grow: 1; }
+.tk-row .ic { margin-right: 0; }
+.tk-row > Label.grow { flex-shrink: 1; -unity-text-overflow-position: end; text-overflow: ellipsis; white-space: nowrap; }
+
+.tk-box { transition-property: scale, border-color; transition-duration: 0.15s; }
+.tk-box:hover { border-color: var(--gold); scale: 1.08 1.08; }
+
+.tk-star { width: 30px; height: 30px; padding: 0; margin-left: 6px; }
+.tk-star .ic { margin-right: 0; color: var(--dim); }
+.tk-star.on .ic { color: var(--gold); }
+
+.tk-xpfloat { position: absolute; color: var(--gold); -unity-font-style: bold; font-size: 13px; transition-property: opacity, top; transition-duration: 0.55s; }

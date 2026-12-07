@@ -1,0 +1,20 @@
+/* World Map. Prefix: wm- */
+.wm-cols { align-items: stretch; flex-grow: 1; }
+.wm-stage { position: relative; }
+.wm-core-glow { position: absolute; left: 50%; top: 46%; width: 320px; height: 320px; translate: -50% -50%; -unity-background-image-tint-color: rgba(255, 170, 70, 0.55); }
+.wm-avatar { position: absolute; left: 50%; top: 46%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.8); transition-property: scale; transition-duration: 0.15s; }
+.wm-avatar:hover { scale: 1.04 1.04; }
+.wm-core-label { position: absolute; left: 50%; top: 68%; translate: -50% 0; align-items: center; }
+.wm-island { position: absolute; width: 150px; height: 110px; align-items: center; justify-content: center; transition-property: scale; transition-duration: 0.15s; }
+.wm-island:hover { scale: 1.06 1.06; }
+.wm-iglow { position: absolute; width: 150px; height: 110px; }
+.wm-island-shape { width: 120px; height: 56px; flex-shrink: 0; }
+.wm-label { align-items: center; margin-top: 4px; }
+.wm-name { font-size: 12.5px; -unity-font-style: bold; }
+.wm-fog-ic { position: absolute; top: 4px; right: 18px; opacity: 0.7; }
+.wm-island.fogged .wm-name, .wm-island.fogged .s { opacity: 0.55; }
+.wm-right { width: 400px; flex-shrink: 0; }
+.wm-pct { font-size: 34px; -unity-font-style: bold; color: var(--gold-hi); margin-top: 4px; }
+.wm-stats { margin-top: 10px; justify-content: space-between; }
+.wm-prog { flex-grow: 1; }
+.wm-quests { flex-shrink: 0; }

@@ -1,0 +1,13 @@
+/* Inventory. Prefix: iv- */
+.iv-bar { height: 40px; margin-bottom: 8px; }
+.iv-bar > .pill { margin-left: 8px; }
+.iv-tabs-host { margin-bottom: 10px; }
+.iv-cols { align-items: stretch; }
+.iv-grid-host { width: 1040px; flex-shrink: 0; }
+.iv-grid { flex-direction: row; flex-wrap: wrap; }
+.iv-card { width: 330px; margin: 0 10px 10px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
+.iv-card:hover { border-color: var(--gold); scale: 1.015 1.015; }
+.iv-sub { margin: 6px 0; white-space: normal; }
+.iv-right { width: 360px; flex-shrink: 0; }
+.iv-lvl { font-size: 26px; -unity-font-style: bold; color: var(--gold-hi); margin-bottom: 4px; }
+.iv-findings { flex-grow: 1; }

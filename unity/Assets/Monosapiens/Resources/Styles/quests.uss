@@ -1,0 +1,13 @@
+/* Quest Board. Prefix: qb- */
+.qb-tabs-host { margin-bottom: 10px; }
+.qb-cols { align-items: stretch; }
+.qb-left { width: 980px; flex-shrink: 0; }
+.qb-right { width: 420px; flex-shrink: 0; }
+.qb-section { margin: 10px 2px 8px 2px; }
+.qb-section .s { margin-left: 8px; }
+.qb-card { margin-bottom: 10px; flex-shrink: 0; transition-property: scale, border-color; transition-duration: 0.15s; }
+.qb-card:hover { border-color: var(--gold); scale: 1.01 1.01; }
+.qb-reward { align-items: flex-end; margin-left: 14px; width: 110px; flex-shrink: 0; }
+.qb-task { justify-content: space-between; }
+.qb-side { flex-shrink: 0; }
+.qb-pct { font-size: 30px; -unity-font-style: bold; color: var(--gold-hi); }

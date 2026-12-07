@@ -37,6 +37,16 @@ namespace Monosapiens
         public static event Action Unauthorized;          // 401: ask for the HUD code again
         public static event Action<string> Conflicted;    // 409: show a toast
 
+        /// <summary>The HUD code may only travel in cleartext to this Mac itself; any other server must be https.</summary>
+        public static bool SafeServer(string server)
+        {
+            if (!Uri.TryCreate(server, UriKind.Absolute, out var u)) return false;
+            if (u.Scheme == "https") return true;
+            if (u.Scheme != "http") return false;
+            var h = u.Host.Trim('[', ']').ToLowerInvariant();
+            return h == "localhost" || h == "127.0.0.1" || h == "::1";
+        }
+
         public static Task<ApiResult> Get(string path) => Call("GET", path);
         public static Task<ApiResult> Post(string path, object body = null) => Call("POST", path, body ?? new JObject());
         public static Task<ApiResult> Put(string path, object body) => Call("PUT", path, body);
@@ -48,6 +58,16 @@ namespace Monosapiens
         public static async Task<ApiResult> Call(string method, string path, object body = null, byte[] raw = null, string rawType = null)
         {
             var res = new ApiResult();
+            if (method != "GET" && path.Contains("/demo-"))
+            {
+                res.message = "That's demo data. Switch off demo data in Settings to work with your own.";
+                return res;
+            }
+            if (!SafeServer(Server))
+            {
+                res.message = "A remote Monosapiens server must use https:// (only this Mac may use http).";
+                return res;
+            }
             try
             {
                 using var req = new UnityWebRequest(Server + path, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 180 };
@@ -82,7 +102,9 @@ namespace Monosapiens
                     if (res.status == 409)
                     {
                         res.conflict = true;
-                        Conflicted?.Invoke(res.message ?? "That changed somewhere else. Reloaded the latest.");
+                        // version conflicts only (other 409s, e.g. "sign in first", are shown by the page itself)
+                        if ((res.message ?? "").IndexOf("Sign in", StringComparison.OrdinalIgnoreCase) < 0)
+                            Conflicted?.Invoke(res.message ?? "That changed somewhere else. Reloaded the latest.");
                     }
                 }
             }
@@ -91,6 +113,11 @@ namespace Monosapiens
                 res.ok = false;
                 res.message = "Monosapiens isn't reachable. Is the voice server running?";
                 Debug.LogWarning($"[Api] {method} {path}: {e.Message}");
+            }
+            if (method == "GET")
+            {
+                var mock = Demo.Fill(path, res);
+                if (mock != null) { res.data = mock; res.ok = true; res.message = null; res.status = 200; }
             }
             return res;
         }

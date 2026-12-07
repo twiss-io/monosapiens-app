@@ -26,13 +26,24 @@ namespace Monosapiens
             Router.Add("plugins", () => new PluginsPage());
             Router.Add("guild", () => new GuildPage());
             Router.Add("settings", () => new SettingsPage());
+            // game layer (v1 mockups)
+            Router.Add("quests", () => new QuestsPage());
+            Router.Add("boss", () => new BossPage());
+            Router.Add("campaigns", () => new CampaignsPage());
+            Router.Add("skills", () => new SkillTreePage());
+            Router.Add("world", () => new WorldMapPage());
+            Router.Add("missions", () => new MissionsPage());
+            Router.Add("profile", () => new ProfilePage());
+            Router.Add("inventory", () => new InventoryPage());
+            Router.Add("achievements", () => new AchievementsPage());
+            Router.Add("discovery", () => new DiscoveryPage());
         }
 
         /// <summary>Banner title row: gem emblem, gold title, subtitle, then right-hand controls.</summary>
         public static VisualElement Title(string icon, string title, string sub, params VisualElement[] right)
         {
             var r = Ui.Row("title-row", Ui.E("emblem", Ui.Ic(icon, 24)), Ui.Col("", Ui.L(title, "page-title"), Ui.L(sub, "page-sub")), Ui.Grow());
-            foreach (var x in right) if (x != null) r.Add(x);
+            if (right != null) foreach (var x in right) if (x != null) r.Add(x);
             return r;
         }
 

@@ -1,0 +1,44 @@
+/* Plugins page. Prefix: plugins-. Overview = toolkit hero + 6 tiles + spotlight (Inventory mockup). */
+
+.plugins-filters { flex-direction: row; }
+.plugins-filters > Button { margin-left: 6px; }
+.plugins-body { flex-grow: 1; margin-top: 4px; }
+
+.plugins-overview { align-items: flex-start; flex-grow: 1; }
+.plugins-main { flex-grow: 1; margin-right: 14px; }
+
+.plugins-hero { align-items: center; padding: 22px; margin-bottom: 14px; }
+.plugins-hero .h2 { margin-top: 10px; }
+
+.plugins-tiles { flex-direction: row; flex-wrap: wrap; }
+.plugins-tile { width: 228px; height: 120px; margin: 0 10px 10px 0; transition-property: scale, border-color, translate; transition-duration: 0.15s; }
+.plugins-tile:hover { scale: 1.03 1.03; border-color: var(--gold); translate: 0 -2px; }
+.plugins-tile:active { scale: 0.98 0.98; }
+.plugins-tile .b { margin-top: 6px; font-size: 14.5px; }
+.plugins-tile .s { color: var(--gold); -unity-font-style: bold; }
+
+.plugins-spotlight { width: 300px; align-items: center; flex-shrink: 0; }
+.plugins-spotlight .b { margin-top: 8px; font-size: 15px; }
+.plugins-spotlight .note { -unity-text-align: middle-center; margin: 4px 0 8px 0; }
+
+.plugins-nous { margin-bottom: 14px; }
+
+.plugins-grid { flex-direction: row; flex-wrap: wrap; align-items: flex-start; margin-bottom: 10px; }
+.plugins-item { width: 320px; padding: 12px 14px; margin: 0 10px 10px 0; border-width: 1px; border-color: rgba(255, 214, 150, 0.22); border-radius: 14px; background-color: rgba(255, 255, 255, 0.03); transition-property: border-color, background-color, translate; transition-duration: 0.15s; }
+.plugins-item:hover { border-color: rgba(255, 209, 138, 0.55); translate: 2px 0; }
+.plugins-item.off { opacity: 0.55; }
+.plugins-item .note { margin: 4px 0 6px 0; }
+.plugins-item > Button { margin-top: 8px; align-self: flex-start; }
+
+.plugins-group { font-size: 11px; color: var(--gold); letter-spacing: 1.5px; margin: 10px 0 6px 2px; -unity-font-style: bold; }
+
+.plugins-switch { width: 42px; height: 24px; border-radius: 12px; padding: 0; border-width: 1px; border-color: rgba(255, 214, 150, 0.35); background-color: rgba(0, 0, 0, 0.35); justify-content: flex-start; transition-property: background-color, border-color, scale; transition-duration: 0.18s; }
+.plugins-switch:hover { border-color: var(--gold); scale: 1.05 1.05; }
+.plugins-switch:active { scale: 0.95 0.95; }
+.plugins-switch.on { background-color: rgba(76, 199, 127, 0.35); border-color: rgba(76, 199, 127, 0.65); justify-content: flex-end; }
+.plugins-thumb { width: 18px; height: 18px; border-radius: 9px; background-color: #f5ebe1; margin: 2px; transition-property: translate; transition-duration: 0.18s; }
+
+.plugins-search { width: 260px; margin: 8px 0; }
+.plugins-hub-bar { margin: 8px 0 12px 0; }
+.plugins-hub-bar > Button { margin-left: 8px; }
+.plugins-hub-bar .field { margin-right: 0; }

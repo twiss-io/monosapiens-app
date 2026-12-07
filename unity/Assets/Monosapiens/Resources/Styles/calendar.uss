@@ -1,0 +1,73 @@
+/* Calendar page: Day/Week/Month grid, mini month, My Calendars, Focus & Capacity, Today's Agenda, AI
+   Scheduling, Insights — or (ms.view.calendar) a Hub view with a time-module ring and a day timeline. */
+
+.ca-mode { flex-direction: row; margin-right: 10px; }
+.ca-mode > Button { margin-right: 6px; }
+
+.ca-grid, .ca-hubmid { flex-grow: 1; align-items: stretch; }
+.ca-left, .ca-right { width: 230px; flex-shrink: 0; }
+.ca-main, .ca-hubday { flex-grow: 1; align-items: stretch; }
+
+.ca-bar { margin-bottom: 10px; }
+.ca-viewtabs { flex-direction: row; }
+.ca-viewtabs > Button { margin-right: 6px; }
+.ca-nav { flex-direction: row; align-items: center; }
+.ca-range { margin: 0 10px; min-width: 150px; -unity-text-align: middle-center; }
+
+.ca-view { align-items: stretch; }
+.ca-connect { align-items: center; justify-content: center; padding: 18px; margin-top: 10px; border-width: 1px; border-color: rgba(255, 214, 150, 0.35);
+    border-radius: 14px; background-color: rgba(150, 110, 200, 0.08); }
+
+/* week / day grid */
+.ca-week { flex-grow: 1; }
+.ca-head { flex-direction: row; height: 36px; }
+.ca-head-gutter { width: 50px; flex-shrink: 0; }
+.ca-head-day { flex-grow: 1; align-items: center; }
+.ca-head-day.today { color: var(--gold); }
+.ca-allday { flex-direction: row; min-height: 24px; margin-bottom: 4px; border-bottom-width: 1px; border-color: var(--line); padding-bottom: 4px; }
+.ca-allday > .grow { flex-direction: row; flex-wrap: wrap; }
+.ca-ev-all { margin: 1px 4px 1px 0; }
+
+.ca-body { flex-direction: row; flex-grow: 1; }
+.ca-hours { width: 50px; flex-shrink: 0; }
+.ca-hours > Label { height: 36px; color: var(--dim); font-size: 11px; }
+.ca-col { flex-grow: 1; overflow: visible; border-left-width: 1px; border-color: var(--line); transition-property: background-color; transition-duration: 0.12s; }
+.ca-col.today { background-color: rgba(255, 180, 80, 0.06); }
+.ca-col:hover { background-color: rgba(255, 220, 180, 0.05); }
+.ca-ev-all { transition-property: scale, border-color; transition-duration: 0.12s; }
+.ca-ev-all:hover { scale: 1.03 1.03; border-color: var(--gold); }
+.ca-ev { position: absolute; left: 2px; right: 2px; padding: 3px 6px; border-radius: 8px; overflow: hidden;
+    background-color: rgba(201, 179, 255, 0.22); border-width: 1px; border-color: rgba(201, 179, 255, 0.45);
+    transition-property: scale, border-color; transition-duration: 0.12s; }
+.ca-ev:hover { scale: 1.015 1.015; border-color: var(--gold); }
+.ca-ev > Label { font-size: 11px; }
+.ca-now { position: absolute; left: 0; right: 0; height: 2px; background-color: var(--bad); }
+
+/* month grid */
+.ca-month { flex-grow: 1; }
+.ca-month-dow { flex-direction: row; height: 22px; }
+.ca-month-row { flex-direction: row; flex-grow: 1; }
+.ca-cell { flex-grow: 1; border-width: 1px; border-color: var(--line); padding: 4px; transition-property: background-color, border-color; transition-duration: 0.12s; }
+.ca-cell.dim { opacity: 0.4; }
+.ca-cell.today { border-color: var(--gold); background-color: rgba(255, 180, 80, 0.08); }
+.ca-cell:hover { border-color: var(--gold); background-color: rgba(255, 220, 180, 0.05); }
+.ca-month-ev { margin-top: 2px; font-size: 10px; transition-property: scale; transition-duration: 0.12s; }
+.ca-month-ev:hover { scale: 1.05 1.05; }
+
+/* mini month */
+.ca-mini { flex-direction: row; flex-wrap: wrap; width: 196px; }
+.ca-mini > Label { width: 28px; height: 26px; -unity-text-align: middle-center; border-radius: 13px; transition-property: background-color, scale; transition-duration: 0.12s; }
+.ca-mini > Label:hover { scale: 1.1 1.1; background-color: rgba(255, 220, 180, 0.08); }
+.ca-mini-cell.dim { color: var(--dim); opacity: 0.5; }
+.ca-mini-cell.today { background-color: var(--gold); color: #2a170a; -unity-font-style: bold; }
+.ca-mini-cell.busy { color: var(--gold); -unity-font-style: bold; }
+
+.ca-focusring { align-items: center; justify-content: center; margin-right: 12px; }
+
+/* hub */
+.ca-ringstage { position: relative; height: 220px; align-items: center; }
+.ca-ringstage > .avatar { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.ca-ringlabel { position: absolute; left: 50%; top: 86%; translate: -50% 0; align-items: center; }
+.ca-ringmod { position: absolute; width: 120px; align-items: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.12s; }
+.ca-ringmod:hover { scale: 1.08 1.08; }
+.ca-hubday .time { width: 56px; }

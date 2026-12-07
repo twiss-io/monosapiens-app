@@ -1,0 +1,96 @@
+/* Life OS page styles. Prefixed lo- so nothing here leaks into other pages; reuses Theme's shared game-kit
+   classes (card, mrow, bar, tag, ach-row/ach-mini, field) for everything else. */
+
+.lo-shell { flex-direction: row; flex-grow: 1; }
+.lo-main { flex-grow: 1; }
+.lo-body { flex-grow: 1; }
+
+/* ---- left sub-nav (weekly-boss.jpg's Life OS menu) ---- */
+.lo-subnav { width: 174px; flex-shrink: 0; margin-right: 12px; padding-top: 2px; }
+.lo-subnav-head { font-size: 12px; -unity-font-style: bold; color: var(--gold); letter-spacing: 1.5px; margin: 2px 0 8px 4px; }
+.lo-subnav-item { justify-content: flex-start; width: 100%; margin: 3px 0; border-radius: 12px; padding: 8px 10px; }
+.lo-subnav-item:hover { border-color: var(--gold); scale: 1.02 1.02; translate: 2px 0; }
+.lo-subnav-item:active { scale: 0.97 0.97; }
+.lo-subnav-item.on .btn-label { color: #2a170a; -unity-font-style: bold; }
+.lo-subnav-item.on .ic { color: #2a170a; }
+
+/* ---- overview grid ---- */
+.lo-grid3 { flex-direction: row; flex-grow: 1; }
+.lo-grid3 > * { margin-left: 6px; margin-right: 6px; }
+.lo-col-left { width: 300px; flex-shrink: 0; }
+.lo-col-right { width: 330px; flex-shrink: 0; }
+.lo-col-left > .card, .lo-col-right > .card { margin-bottom: 12px; flex-shrink: 0; }
+
+.lo-score { margin-bottom: 10px; }
+.lo-score .avatar { margin-right: 12px; }
+.lo-mini { justify-content: space-between; }
+.lo-ministat { align-items: center; width: 64px; }
+.lo-ministat .ic { margin-bottom: 4px; }
+
+.lo-goal-row { margin-bottom: 8px; }
+.lo-goal-row .bar { margin-top: 4px; }
+
+/* ---- centre: pillar ring ---- */
+.lo-center { flex-grow: 1; }
+.lo-ring { position: relative; flex-grow: 1; min-height: 380px; margin-bottom: 10px; }
+.lo-orb { position: absolute; width: 142px; padding: 7px 9px; }
+.lo-orb:hover { border-color: var(--gold); scale: 1.04 1.04; }
+.lo-orb:active { scale: 0.98 0.98; }
+.lo-orb .bar { margin: 5px 0 3px 0; }
+.lo-orb-name { font-size: 12.5px; -unity-font-style: bold; margin-left: 5px; }
+.lo-orb-lv { font-size: 10.5px; color: var(--gold); }
+.lo-orb-pct { font-size: 10.5px; color: var(--dim); }
+.lo-ring-core { position: absolute; left: 50%; top: 42%; translate: -50% -50%; }
+.lo-ring-core .avatar { border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
+.lo-ring-label { position: absolute; left: 50%; top: 84%; translate: -50% 0; align-items: center; padding: 8px 16px; }
+.lo-ring-label .bar { margin: 0 8px; }
+
+.lo-bottom { flex-direction: row; flex-shrink: 0; }
+.lo-bottom > .card { flex-grow: 1; margin: 0 6px; }
+.lo-energy { max-width: 48%; }
+.lo-week { max-width: 48%; }
+
+/* ---- right: daily check-in / habits / routines ---- */
+.lo-steps { justify-content: space-between; margin-bottom: 10px; }
+.lo-step { align-items: center; opacity: 0.5; }
+.lo-step.on { opacity: 1; }
+.lo-step-dot { width: 10px; height: 10px; border-radius: 5px; background-color: rgba(255, 255, 255, 0.25); margin-bottom: 4px; }
+.lo-step.on .lo-step-dot { background-color: var(--gold); }
+.lo-mood-q { font-size: 13.5px; margin: 2px 0 8px 0; }
+.lo-mood-row { flex-wrap: wrap; margin-bottom: 10px; }
+.lo-mood-row > Button { margin: 0 6px 6px 0; }
+.lo-checkin > .primary { width: 100%; justify-content: center; }
+
+/* ---- quests tab ---- */
+.lo-quests-grid { flex-direction: row; margin-bottom: 12px; }
+.lo-quest-card { flex-grow: 1; margin: 0 6px; align-items: stretch; }
+.lo-quest-card .note { -unity-text-align: upper-left; margin-bottom: 10px; }
+.lo-quest-actions { justify-content: flex-end; }
+.lo-quest-actions > Button { margin-left: 8px; }
+.lo-quest-ach .note { margin-bottom: 0; }
+
+/* ---- doc / journal editors ---- */
+.lo-doc-card { flex-grow: 1; }
+.lo-doc { flex-grow: 1; margin: 10px 0; }
+.lo-doc > .unity-text-field__input { height: 100%; }
+.lo-save { margin-top: 4px; }
+.lo-save > Button { margin-left: 8px; }
+
+.lo-journal-grid { flex-direction: row; flex-grow: 1; }
+.lo-journal-days { width: 170px; flex-shrink: 0; margin-right: 10px; }
+.lo-journal-main { flex-grow: 1; }
+.lo-day { justify-content: flex-start; width: 100%; margin: 2px 0; }
+.lo-day:hover { border-color: var(--gold); }
+
+/* ---- pillar detail ---- */
+.lo-pillar-head { margin: 10px 0 14px 0; }
+.lo-pillar-head > .h2 { margin-right: 10px; }
+.lo-pillar-cols { flex-direction: row; flex-grow: 1; }
+.lo-pillar-left, .lo-pillar-right { flex-grow: 1; margin: 0 6px; }
+.lo-pillar-notes { margin-top: 10px; }
+.lo-pillar-foot { margin-top: 14px; }
+.lo-pillar-foot > Button { margin-left: 8px; }
+
+/* every control on this page gets real hover/press feedback, even generic shared classes */
+.page-lifeos .link:hover { border-color: var(--gold); scale: 1.02 1.02; }
+.page-lifeos .link:active { scale: 0.96 0.96; }

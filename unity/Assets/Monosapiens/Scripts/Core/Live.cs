@@ -51,6 +51,7 @@ namespace Monosapiens
             {
                 try
                 {
+                    if (!Api.SafeServer(Api.Server)) { await Task.Delay(5000, ct); continue; }   // never send the code in cleartext off this Mac
                     ws = new ClientWebSocket();
                     var url = Api.Server.Replace("https://", "wss://").Replace("http://", "ws://") + "/ws";
                     if (Api.Token != "") url += "?token=" + Uri.EscapeDataString(Api.Token);

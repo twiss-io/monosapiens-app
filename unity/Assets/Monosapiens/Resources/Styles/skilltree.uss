@@ -1,0 +1,17 @@
+/* Skill Tree. Prefix: sk- */
+.sk-chips { margin-bottom: 10px; flex-wrap: wrap; }
+.sk-chips > Button { margin: 0 6px 6px 0; }
+.sk-cols { align-items: stretch; flex-grow: 1; }
+.sk-stage-host { flex-grow: 1; }
+.sk-right { width: 360px; flex-shrink: 0; }
+.sk-stage { flex-grow: 1; position: relative; }
+.sk-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.sk-root-row { justify-content: center; margin-bottom: 70px; }
+.sk-branches { justify-content: center; flex-wrap: wrap; }
+.sk-node { width: 160px; align-items: center; margin: 0 8px 10px 8px; transition-property: scale, border-color; transition-duration: 0.15s; }
+.sk-node:hover { scale: 1.04 1.04; border-color: var(--gold); }
+.sk-node.sel { border-color: var(--gold); }
+.sk-node.locked { opacity: 0.6; }
+.sk-root { width: 190px; }
+.sk-node-t { -unity-text-align: middle-center; font-size: 12.5px; margin: 6px 0; white-space: normal; }
+.sk-info { flex-shrink: 0; }

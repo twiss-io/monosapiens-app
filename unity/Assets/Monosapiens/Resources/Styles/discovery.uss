@@ -1,0 +1,25 @@
+/* Discovery. Prefix: dc- */
+.dc-body { flex-grow: 1; }
+.dc-head { align-items: center; margin-bottom: 10px; flex-shrink: 0; }
+.dc-head > .h1 { -unity-text-align: middle-center; }
+.dc-head > .sub { -unity-text-align: middle-center; }
+.dc-cols { align-items: stretch; flex-grow: 1; }
+.dc-net { flex-grow: 1; overflow: hidden; }
+.dc-stage { flex-grow: 1; position: relative; }
+.dc-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.dc-node { position: absolute; width: 170px; align-items: center; transition-property: scale; transition-duration: 0.15s; }
+.dc-node:hover { scale: 1.05 1.05; }
+.dc-node-person { left: 50%; top: 4%; translate: -50% 0; }
+.dc-node-item { top: 58%; translate: -50% 0; }
+.dc-iconwrap { width: 120px; height: 120px; align-items: center; justify-content: center; position: relative; }
+.dc-glow { position: absolute; width: 150px; height: 150px; left: 50%; top: 50%; translate: -50% -50%; }
+.dc-circle { width: 94px; height: 94px; }
+.dc-node-t { margin-top: 8px; -unity-text-align: middle-center; white-space: normal; }
+.dc-node-s { -unity-text-align: middle-center; white-space: normal; }
+.dc-right { width: 400px; flex-shrink: 0; }
+.dc-insight { flex-shrink: 0; }
+.dc-impact { flex-shrink: 0; }
+.dc-actions { flex-grow: 1; }
+.dc-recent { margin-top: 10px; flex-shrink: 0; }
+.dc-recent-row { flex-direction: row; flex-wrap: wrap; }
+.dc-recent-chip { width: 320px; margin: 0 10px 8px 0; }

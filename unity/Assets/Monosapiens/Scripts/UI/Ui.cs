@@ -86,7 +86,7 @@ namespace Monosapiens
         {
             var e = new VisualElement();
             Cls(e, cls);
-            foreach (var k in kids) if (k != null) e.Add(k);
+            if (kids != null) foreach (var k in kids) if (k != null) e.Add(k);
             return e;
         }
 
@@ -121,7 +121,7 @@ namespace Monosapiens
             var c = E("card " + (cls ?? ""));
             Gfx.Bg(c, Gfx.Panel);
             var top = E("card-top"); Gfx.Bg(top, Gfx.TopLine); c.Add(top);
-            foreach (var k in kids) if (k != null) c.Add(k);
+            if (kids != null) foreach (var k in kids) if (k != null) c.Add(k);
             for (int i = 0; i < 4; i++) c.Add(new Corner(i));
             return c;
         }
@@ -131,7 +131,7 @@ namespace Monosapiens
         {
             int at = card.childCount;
             for (int i = 0; i < card.childCount; i++) if (card[i] is Corner) { at = i; break; }
-            foreach (var k in kids) if (k != null) card.Insert(at++, k);
+            if (kids != null) foreach (var k in kids) if (k != null) card.Insert(at++, k);
         }
 
         public static VisualElement Head(string icon, string title, VisualElement right = null, string sub = null)
