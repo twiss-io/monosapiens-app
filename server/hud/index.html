@@ -685,7 +685,6 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
       <button id="sendBtn" title="Send"><i data-ic="send"></i></button>
     </div>
     <div id="mode" class="glass" title="Choose the AI model"><span id="modeLabel">Model…</span><i data-ic="chevd"></i></div>
-    <div id="modeMenu" role="menu"></div>
   </div>
   <div id="dock" class="glass">
     <div class="dk src"><span class="dot" id="srcDot"></span><div><b>Connected Sources</b><small id="srcState">Checking…</small></div></div>
@@ -695,6 +694,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
 </div>
 
 <!-- overlays live OUTSIDE #grid: a transformed ancestor would re-anchor position:fixed -->
+<div id="modeMenu" role="menu"></div>
 <div id="holoStage"></div>
 <div id="sheetLayer" aria-live="polite"></div>
 <div id="plugPage" aria-label="Plugins"><div class="pp">
