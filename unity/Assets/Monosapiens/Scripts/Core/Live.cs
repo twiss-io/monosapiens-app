@@ -70,7 +70,7 @@ namespace Monosapiens
                         else
                         {
                             JObject o = null;
-                            try { o = JObject.Parse(Encoding.UTF8.GetString(bytes)); } catch { }
+                            try { o = Api.ParseJson(Encoding.UTF8.GetString(bytes)) as JObject; } catch { }
                             if (o != null) main.Enqueue(() => Message?.Invoke(o));
                         }
                     }

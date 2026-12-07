@@ -55,6 +55,13 @@ namespace Monosapiens
 
         public static string Q(string s) => Uri.EscapeDataString(s ?? "");
 
+        /// <summary>Parse JSON keeping dates as the server's ISO strings (Newtonsoft would turn them into DateTime).</summary>
+        public static JToken ParseJson(string text)
+        {
+            using var r = new JsonTextReader(new System.IO.StringReader(text)) { DateParseHandling = DateParseHandling.None };
+            return JToken.ReadFrom(r);
+        }
+
         public static async Task<ApiResult> Call(string method, string path, object body = null, byte[] raw = null, string rawType = null)
         {
             var res = new ApiResult();
@@ -87,7 +94,7 @@ namespace Monosapiens
 
                 res.status = req.responseCode;
                 var text = req.downloadHandler?.text ?? "";
-                try { res.data = string.IsNullOrWhiteSpace(text) ? new JObject() : JToken.Parse(text); }
+                try { res.data = string.IsNullOrWhiteSpace(text) ? new JObject() : ParseJson(text); }
                 catch { res.data = new JObject { ["message"] = text }; }
 
                 bool httpOk = req.result == UnityWebRequest.Result.Success && res.status < 400;
