@@ -589,6 +589,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
     <button class="nav on" data-go="/"><i data-ic="home"></i>Home</button>
     <button class="nav" data-go="/chat"><i data-ic="chat"></i>Chat</button>
     <button class="nav" data-go="/lifeos"><i data-ic="sun"></i>Life OS</button>
+    <button class="nav" data-go="/chronicle"><i data-ic="bookopen"></i>Chronicle</button>
     <button class="nav" data-go="/business"><i data-ic="briefcase"></i>Business</button>
     <button class="nav" data-go="/projects"><i data-ic="clipboard"></i>Projects</button>
     <button class="nav" data-go="/calendar"><i data-ic="calendar"></i>Calendar</button>
@@ -1638,6 +1639,7 @@ bootSequence(new URLSearchParams(location.search).get("boot")==="full");
 <script src="pages/plugins.js"></script>
 <script src="pages/settings.js"></script>
 <script src="pages/moments.js"></script>
+<script src="pages/chronicle.js"></script>
 <script>MS.start();</script>
 
 <!-- ============ WebGL world + 3D rings around the avatar (2D ring fallback if this fails) ============ -->

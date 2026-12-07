@@ -45,6 +45,13 @@ NOTE_TITLES = {
     "11-lifestyle": ["Japan trip ideas", "Home setup"],
     "12-legacy": ["What I want to leave behind"],
 }
+NOTE_BODIES = {"career-milestones": """- 2026 – now · AP × TWISS × Esperanza — Regional expansion across the AP ecosystem #business #strategy #fintech
+- 2025 · Biohackk — Metabolic health at scale: diagnostics, nutrition and therapy #healthtech #impact
+- 2024 · Legacy FA — CTO: tech and organisation at scale, S$200M+ policy transactions #fintech #enterprise
+- 2020 – 2023 · Stayr — Hospitality tech, S$2M revenue in year one #hospitality #platform
+- 2017 – 2020 · Legacy FA — HR Director, scaled the team from 30 to 500 #leadership #people
+- 2014 · TWISS — Founded a brand and technology studio #brand #technology #design
+"""}
 for folder, (ans, card, notes, ago) in SHAPE.items():
     f = dest / folder
     ob = (f / "onboarding.md").read_text()
@@ -64,7 +71,8 @@ for folder, (ans, card, notes, ago) in SHAPE.items():
         names = NOTE_TITLES.get(folder, [])
         title = names[i] if i < len(names) else f"Weekly log {today - dt.timedelta(weeks=i - len(names) + 1)}"
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-        (f / f"{slug}.md").write_text(f"---\ntitle: {title}\nupdated: {today - dt.timedelta(days=rnd.randint(0, 6))}\n---\n# {title}\n\nSample note for the demo vault.\n")
+        body = NOTE_BODIES.get(slug, "Sample note for the demo vault.\n")
+        (f / f"{slug}.md").write_text(f"---\ntitle: {title}\nupdated: {today - dt.timedelta(days=rnd.randint(0, 6))}\n---\n# {title}\n\n{body}")
 
 (dest / "00-core/profile.md").write_text(
     "---\ntype: profile\nalias: Jeremy\ninitials: JT\ntimezone: Asia/Singapore\nsetup: done\nonboarding: in-progress\n"
