@@ -294,12 +294,15 @@ namespace Monosapiens
                 case "life_changed": _ = LifeState.Load(); break;
                 case "open_view":
                     {
+                        // same as v0: voice opens a pop-up over whatever is on screen (pillar card), or the page itself
                         var view = (string)e["view"]; var id = (string)e["id"];
-                        var route = view switch { "pillar" => "lifeos/" + id, "person" => "people/" + id, "project" => "projects/" + id, "calendar" => "calendar", "tasks" => "tasks", _ => view };
+                        if (view == "pillar") { Moments.CloseAll(); Moments.PillarPopup(LifeState.Pillar(id)); break; }
+                        var route = view switch { "person" => "people/" + id, "project" => "projects/" + id, "calendar" => "calendar", "tasks" => "tasks", "streak" => "checkin", _ => view };
                         if (Router.Has(route.Split('/')[0])) Router.Go(route);
                         break;
                     }
-                case "close_view": Router.Go("home"); break;
+                case "close_view": case "dismiss_panels": Moments.CloseAll(); break;
+                case "summon_panel": Moments.Summon(e); break;
                 case "partial_transcript": Moments.Live((string)e["text"]); break;
                 case "transcript": Moments.Live(null); break;
                 case "agent_status": Moments.Agent((string)e["state"], (string)e["tool"]); break;

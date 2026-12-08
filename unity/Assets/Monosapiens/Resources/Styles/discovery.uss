@@ -27,3 +27,18 @@
 .dc-detailsrow > .primary { margin-left: 10px; }
 .dc-recent-row { flex-direction: row; flex-wrap: wrap; }
 .dc-recent-chip { width: 320px; margin: 0 10px 8px 0; }
+
+/* ---- discovery diamond (mockup discovery.jpg) ---- */
+.dc2 { position: relative; flex-grow: 1; min-height: 330px; }
+.dc2-star { position: absolute; left: 50%; top: 52%; width: 140px; height: 140px; translate: -50% -50%; -unity-background-image-tint-color: rgba(230, 200, 255, 0.85); }
+.dc2-staric { position: absolute; left: 50%; top: 52%; translate: -50% -50%; color: #fff6e8; }
+.dc2-orb { position: absolute; width: 170px; height: 170px; align-items: center; justify-content: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.18s; }
+.dc2-orb:hover { scale: 1.06 1.06; }
+.dc2-glow { position: absolute; left: -25px; top: -25px; width: 220px; height: 220px; }
+.dc2-disc { width: 150px; height: 150px; border-radius: 75px; border-width: 3px; align-items: center; justify-content: center; background-color: rgba(18, 12, 34, 0.95); padding: 10px; }
+.dc2-t { font-size: 17px; -unity-font-style: bold; color: #fff6e8; -unity-text-align: middle-center; white-space: normal; margin-top: 4px; }
+.dc2-s { font-size: 11.5px; color: rgba(240, 228, 255, 0.8); -unity-text-align: middle-center; white-space: normal; }
+.dc2-you { }
+.dc2-you .avatar { border-width: 3px; border-color: #ffd27a; }
+.dc2-chip { position: absolute; translate: -50% -50%; padding: 4px 12px; border-radius: 12px; font-size: 12px; color: #f4eaff; background-color: rgba(24, 14, 40, 0.92); border-width: 1px; border-color: rgba(200, 160, 255, 0.6); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.dc2-empty { position: absolute; left: 50%; bottom: 4%; translate: -50% 0; }

@@ -343,3 +343,40 @@ Button:active { scale: 0.96 0.96; }
 .ach-mini.now .medal { scale: 1.12 1.12; }
 /* gold buttons always carry dark, bold text (readable on the gold fill) */
 .btn.gold .btn-label, .btn.gold .ic { color: #2a170a; -unity-font-style: bold; }
+
+/* floating panels: shadow beneath every card */
+.card-shadow { position: absolute; left: -16px; right: -16px; top: 10px; bottom: -26px; -unity-background-image-tint-color: rgba(4, 2, 10, 0.75); }
+.card-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 15px; }
+
+/* Home ring: emblem nodes (sprite sheet look) */
+.orb2 { position: absolute; width: 112px; align-items: center; transition-property: scale; transition-duration: 0.18s; }
+.orb2:hover { scale: 1.1 1.1; }
+.orb2-em { width: 70px; height: 70px; margin-bottom: -10px; }
+.orb2-plate { width: 108px; align-items: center; padding: 10px 8px 6px 8px; border-radius: 12px; background-color: rgba(20, 12, 34, 0.88); border-width: 1px; border-color: rgba(255, 205, 130, 0.45); }
+.orb2-name { font-size: 13px; -unity-font-style: bold; color: #fff2de; }
+.orb2-row { width: 100%; justify-content: space-between; margin: 1px 0 3px 0; }
+.orb2-lv { font-size: 11px; color: #ffd27a; -unity-font-style: bold; }
+.orb2-pct { font-size: 11px; color: #f4eaff; }
+
+/* pillar pop-up */
+.pp-card { width: 620px; padding: 22px 26px; }
+.pp-close { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; }
+.pp-top { align-items: center; }
+.pp-em { width: 150px; height: 150px; align-items: center; justify-content: center; margin-right: 18px; flex-shrink: 0; }
+.pp-em .rays { position: absolute; width: 190px; height: 190px; }
+.pp-em-img { width: 130px; height: 130px; }
+.pp-head { flex-grow: 1; }
+.pp-title { font-size: 26px; -unity-font-style: bold; color: #fff2de; white-space: normal; }
+.pp-lvrow { align-items: center; margin-top: 12px; }
+.pp-lvbadge { width: 54px; height: 54px; align-items: center; justify-content: center; margin-right: 12px; }
+.pp-lvbadge-img { position: absolute; left: 0; top: 0; width: 54px; height: 54px; }
+.pp-lvnum { font-size: 18px; -unity-font-style: bold; color: #fff6e8; }
+.pp-stats { width: 100%; flex-direction: row; justify-content: space-between; margin: 18px 0 10px 0; }
+.pp-stat { align-items: center; width: 132px; flex-shrink: 0; padding: 10px 4px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.04); border-width: 1px; border-color: rgba(196, 160, 255, 0.16); }
+.pp-big { font-size: 20px; -unity-font-style: bold; color: #ffd27a; }
+.pp-actions { margin-top: 14px; align-items: center; }
+.pp-actions > .btn { margin-right: 8px; }
+.summon-card { width: 760px; }
+.summon-img { width: 720px; height: 440px; margin-top: 8px; }
+.pp-stat .s, .pp-big { white-space: nowrap; }
+.pp-card .note { white-space: normal; }

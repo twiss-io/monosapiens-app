@@ -119,11 +119,37 @@ namespace Monosapiens
         public static VisualElement Card(string cls = null, params VisualElement[] kids)
         {
             var c = E("card " + (cls ?? ""));
-            Gfx.Bg(c, Gfx.Panel);
+            // floating: a soft shadow beneath and a slow, per-panel bob, so panels hover over the scene like game HUD pieces
+            // (children paint over their parent, so the panel fill is its own layer above the shadow)
+            var shadow = E("card-shadow"); Gfx.Bg(shadow, Gfx.Glow(96, 1.2f)); c.Add(shadow);
+            var fill = E("card-bg"); Gfx.Bg(fill, Gfx.Panel); c.Add(fill);
+            Float(c);
             var top = E("card-top"); Gfx.Bg(top, Gfx.TopLine); c.Add(top);
             if (kids != null) foreach (var k in kids) if (k != null) c.Add(k);
             for (int i = 0; i < 4; i++) c.Add(new Corner(i));
             return c;
+        }
+
+        static int floatSeed;
+        /// <summary>Gentle ambient bob (±3px, 5–7s period, phase per element). Keeps any translate the element's USS
+        /// already gives it (centred overlays etc.) and only adds the drift on top.</summary>
+        public static void Float(VisualElement el, float amp = 3f)
+        {
+            float ph = (floatSeed++ % 17) * .73f, speed = 0.55f + (floatSeed % 5) * 0.06f;
+            float t0 = -1; Translate? mine = null;
+            el.schedule.Execute(() =>
+            {
+                if (el.panel == null || el.userData as string == "nofloat") return;
+                if (t0 < 0) { t0 = Time.time; return; }
+                if (Time.time - t0 < 0.6f) return;                       // let the page's own layout/animations claim it first
+                var cur = el.style.translate;
+                bool ownedElsewhere = mine == null
+                    ? cur.keyword != StyleKeyword.Undefined || el.resolvedStyle.translate.sqrMagnitude > 0.01f
+                    : !cur.value.Equals(mine.Value);
+                if (ownedElsewhere) { el.userData = "nofloat"; return; } // someone else moves this element: never fight it
+                var t = new Translate(0, Mathf.Sin(Time.time * speed + ph) * amp);
+                el.style.translate = t; mine = t;
+            }).Every(33);
         }
 
         /// <summary>Adds kids to a card before its corner ornaments so the corners stay on top.</summary>

@@ -136,16 +136,24 @@ namespace Monosapiens
             {
                 var p = pillars[i];
                 float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
-                float x = 50 + 40 * Mathf.Cos(ang), y = 43 + 37 * Mathf.Sin(ang);
+                float x = 50 + 38 * Mathf.Cos(ang), y = 45 + 38 * Mathf.Sin(ang);
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
                 var title = (string)p["title"] ?? "";
-                var orb = Ui.Card("orb", Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 16, "gold"), Ui.L(title.Split(' ')[0], "orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "orb-lv")),
-                    Ui.Bar(pct), Ui.L($"{pct}% known", "orb-pct"));
+                // game emblem node (sprite sheet): coloured hex emblem, name, Lv and % plate, progress bar
+                var orb = Ui.Col("orb2",
+                    Art.Img(Art.Emblem((string)p["id"] ?? (string)p["folder"]), "orb2-em"),
+                    Ui.Col("orb2-plate", Ui.L(title.Split(' ')[0], "orb2-name"), Ui.Row("orb2-row", Ui.L($"Lv.{lv}", "orb2-lv"), Ui.L($"{pct}%", "orb2-pct")), Ui.Bar(pct)));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
                 var folder = (string)p["folder"];
-                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => Router.Go("lifeos/" + folder));
-                float ph = i * .7f;
-                orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
+                var pp = p;
+                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => Moments.PillarPopup(pp));
+                // breathing: slow drift plus a soft scale pulse, each pillar on its own rhythm
+                float ph = i * .7f, br = 1.1f + (i % 4) * .12f;
+                orb.schedule.Execute(() =>
+                {
+                    orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3));
+                    float k = 1 + Mathf.Sin(Time.time * br + ph) * .035f; orb.style.scale = new Scale(new Vector3(k, k, 1));
+                }).Every(33);
                 stage.Add(orb);
             }
             var lbl = Ui.Card("core-label", Ui.L("✦ Monosapiens", "core-name"), Ui.L("Your AI Chief of Staff", "s"),

@@ -54,6 +54,15 @@ namespace Monosapiens
 
         public static Texture2D Icon(string name) => Scene("ic-" + name);
 
+        // ---- game UI kit (sprite sheet) ----
+        /// <summary>The pillar's coloured hexagon emblem (falls back to its painted icon).</summary>
+        public static Texture2D Emblem(string pillarIdOrName) => Scene("em-" + PillarKeys[PillarIndex(pillarIdOrName)]) ?? PillarIcon(pillarIdOrName);
+        /// <summary>Hexagon level badge frame by tier: bronze 1–9, silver 10–24, gold 25–49, purple 50–99, legendary 100+.</summary>
+        public static Texture2D LevelBadge(int lv) => Scene(lv >= 100 ? "lvl-legendary" : lv >= 50 ? "lvl-purple" : lv >= 25 ? "lvl-gold" : lv >= 10 ? "lvl-silver" : "lvl-bronze");
+        /// <summary>Avatar rank frame by level: 1 observer … 5 chief of staff.</summary>
+        public static Texture2D RankFrame(int lv) => Scene(lv >= 100 ? "rank-5" : lv >= 50 ? "rank-4" : lv >= 25 ? "rank-3" : lv >= 10 ? "rank-2" : "rank-1");
+        public static Texture2D Ribbon(string colour) => Scene("ribbon-" + colour);
+
         /// <summary>Line-icon name → painted icon file (ic-*). Big icons (≥22px) render painted wherever they appear.</summary>
         static readonly Dictionary<string, string> PAINT = new()
         {

@@ -121,45 +121,91 @@ namespace Monosapiens
             body.Add(RecentCard());
         }
 
+        /// <summary>The discovery diamond (mockup discovery.jpg): the person on top, up to three matched ventures/projects
+        /// left, right and bottom (you fill the bottom when there are fewer), glowing curved edges with relationship chips,
+        /// and a bright star at the centre.</summary>
         void BuildNetwork(VisualElement net, string name)
         {
-            var stage = Ui.E("dc-stage");
-            var shown = matches.Take(4).ToList();
-            var lines = new NetLines { count = shown.Count };
-            stage.Add(lines);
+            var stage = Ui.E("dc-stage dc2");
+            var lines = new Diamond(); stage.Add(lines);
+            var spots = new[] { new Vector2(50, 20), new Vector2(20, 52), new Vector2(80, 52), new Vector2(50, 84) };
+            var shown = matches.Take(3).ToList();
 
-            var person = NodeCircle("dc-node-person", name, "You ↔ " + name, Gfx.Hex("#ffd18a"), () => Router.Go("people/" + (string)featured["id"]));
-            Bob(person, 0);
-            stage.Add(person);
+            var star = Ui.E("dc2-star"); Gfx.Bg(star, Gfx.Glow(160, 1.3f)); stage.Add(star);
+            stage.Add(Ui.Ic("star", 34, "dc2-staric"));
 
+            var nodes = new List<(Vector2 at, VisualElement el)>();
+            nodes.Add((spots[0], Orb(name, "Person · " + (string)featured["role"] ?? "Contact", Gfx.Hex("#ffd18a"), "user", () => Router.Go("people/" + (string)featured["id"]))));
+            int[] order = { 1, 2, 3 };
             for (int i = 0; i < shown.Count; i++)
             {
                 var m = shown[i];
-                float fx = shown.Count == 1 ? 0.5f : (i + 0.5f) / shown.Count;
-                var color = m.kind == "venture" ? Gfx.Hex("#c9b3ff") : Gfx.Hex("#7bdff2");
-                var node = NodeCircle("dc-node-item", m.name, m.sub, color, m.open);
-                node.style.left = Length.Percent(fx * 100);
-                Bob(node, (i + 1) * 0.9f);
-                stage.Add(node);
-
-                // a small chip on the connecting line naming the relationship, like the mockup's edge labels
-                var edgeX = (50 + fx * 100) / 2f;
-                var chip = Ui.Tag(m.sub); chip.AddToClassList("dc-edgechip");
-                chip.style.left = Length.Percent(edgeX); chip.style.top = Length.Percent(50);
+                nodes.Add((spots[order[i]], Orb(m.name, m.kind == "venture" ? "Venture" : "Project", m.kind == "venture" ? Gfx.Hex("#b07cff") : Gfx.Hex("#5ad1ff"), m.kind == "venture" ? "briefcase" : "clipboard", m.open)));
+            }
+            if (shown.Count < 3)
+            {
+                var you = Ui.Col("dc2-orb dc2-you", Ui.Avatar(118), Ui.L("You", "dc2-t"));
+                nodes.Add((spots[order[shown.Count]], you));
+            }
+            foreach (var (at, el) in nodes) lines.Points.Add(at);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var (at, el) = nodes[i];
+                el.style.left = Length.Percent(at.x); el.style.top = Length.Percent(at.y);
+                Bob(el, i * .9f);
+                stage.Add(el);
+            }
+            // relationship chips on the edges from the person to each match
+            for (int i = 0; i < shown.Count; i++)
+            {
+                var a = spots[0]; var b = spots[order[i]];
+                var chip = Ui.L(shown[i].sub, "dc2-chip");
+                chip.style.left = Length.Percent((a.x + b.x) / 2 + (b.x < 50 ? -6 : b.x > 50 ? 6 : 8)); chip.style.top = Length.Percent((a.y + b.y) / 2 - 3);
                 stage.Add(chip);
             }
             if (shown.Count == 0)
-            {
-                var empty = Ui.Empty("No ecosystem links found", $"{name}'s notes don't mention a venture or project yet.", "compass", "Add notes from a meeting", () => App.Ask($"Here are my notes from meeting {name}: "));
-                empty.style.position = Position.Absolute; empty.style.left = Length.Percent(20); empty.style.right = Length.Percent(20); empty.style.top = Length.Percent(60);
-                stage.Add(empty);
-            }
+                stage.Add(Ui.Btn($"Add notes from meeting {name} →", () => App.Ask($"Here are my notes from meeting {name}: "), "link dc2-empty"));
             Ui.Put(net, stage);
+        }
+
+        VisualElement Orb(string title, string sub, Color color, string icon, Action onClick)
+        {
+            var orb = Ui.Col("dc2-orb");
+            var glow = Ui.E("dc2-glow"); Gfx.Bg(glow, Gfx.Glow(200, 1.5f)); glow.style.unityBackgroundImageTintColor = new Color(color.r, color.g, color.b, .7f);
+            orb.Add(glow);
+            var disc = Ui.Col("dc2-disc", Ui.Ic(icon, 30), Ui.L(title, "dc2-t"), Ui.L(sub, "dc2-s"));
+            disc.style.borderTopColor = disc.style.borderBottomColor = disc.style.borderLeftColor = disc.style.borderRightColor = color;
+            orb.Add(disc);
+            if (onClick != null) { orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); }); }
+            return orb;
+        }
+
+        class Diamond : VisualElement
+        {
+            public List<Vector2> Points = new();
+            public Diamond() { pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = 0; style.top = 0; style.right = 0; style.bottom = 0; generateVisualContent += Draw; }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0 || Points.Count < 2) return;
+                var p = mgc.painter2D; Vector2 P(Vector2 v) => new Vector2(r.width * v.x / 100f, r.height * v.y / 100f);
+                var c = new Vector2(r.width * .5f, r.height * .52f);
+                void Glow(Vector2 a, Vector2 b, Vector2 bend)
+                {
+                    foreach (var (col, w) in new[] { (new Color(.75f, .5f, 1f, .14f), 10f), (new Color(.85f, .65f, 1f, .4f), 4f), (new Color(1f, .9f, .8f, .9f), 1.5f) })
+                    { p.strokeColor = col; p.lineWidth = w; p.BeginPath(); p.MoveTo(a); p.QuadraticCurveTo((a + b) / 2 + bend, b); p.Stroke(); }
+                }
+                var pts = Points.Select(P).ToList();
+                // outer ring: top→left→bottom→right→top (whichever exist), bowed outwards
+                var ring = new List<Vector2>(); foreach (var idx in new[] { 0, 1, 3, 2 }) if (idx < pts.Count) ring.Add(pts[idx]);
+                // map back to spot order
+                for (int i = 0; i < ring.Count; i++) { var a = ring[i]; var b = ring[(i + 1) % ring.Count]; var mid = (a + b) / 2; Glow(a, b, (mid - c).normalized * 30f); }
+                foreach (var pt in pts) Glow(pt, c, Vector2.zero);
+            }
         }
 
         /// <summary>Gentle ambient bob for a network node (no parallax, just a slow vertical drift).</summary>
         static void Bob(VisualElement el, float phase) =>
-            el.schedule.Execute(() => el.style.translate = new Translate(Length.Percent(-50), Mathf.Sin(Time.time * .9f + phase) * 4)).Every(33);
+            el.schedule.Execute(() => el.style.translate = new Translate(Length.Percent(-50), Length.Percent(el.ClassListContains("dc2-orb") ? -50 + Mathf.Sin(Time.time * .9f + phase) * 2.5f : Mathf.Sin(Time.time * .9f + phase) * 4))).Every(33);
 
         VisualElement NodeCircle(string cls, string title, string sub, Color color, Action onClick)
         {

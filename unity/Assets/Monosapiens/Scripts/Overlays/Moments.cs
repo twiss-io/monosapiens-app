@@ -84,6 +84,69 @@ namespace Monosapiens
         }
 
         // ------------------------------------------------------------------------------------ stage
+        /// <summary>The pillar card that pops up from the Home ring / World Map: emblem, level and XP, how well
+        /// Monosapiens knows it, what's missing, and "More →" into the pillar in Life OS.</summary>
+        public static void PillarPopup(JObject p)
+        {
+            if (p == null) return;
+            Sfx.Play("tick"); World.Pulse(0.5f, "#ffd27a");
+            var stage = Stage("pillar-pop", out var close);
+            string title = (string)p["title"] ?? "", folder = (string)p["folder"] ?? "", id = (string)p["id"] ?? folder;
+            int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1, into = (int?)p["into"] ?? 0, need = Math.Max(1, (int?)p["need"] ?? 1);
+            int answered = (int?)p["answered"] ?? 0, total = (int?)p["total"] ?? 0, notes = (int?)p["notes"] ?? 0;
+            var card = Ui.Card("pp-card");
+            var x = Ui.Btn("", close, "btn icon pp-close", "plus"); x.style.rotate = new Rotate(45);
+            var em = Ui.E("pp-em", Rays(), Art.Img(Art.Emblem(id), "pp-em-img"));
+            em.schedule.Execute(() => { float k = 1 + Mathf.Sin(Time.time * 1.6f) * .04f; em.style.scale = new Scale(new Vector3(k, k, 1)); }).Every(33);
+            Ui.Put(card, x, Ui.Row("pp-top", em, Ui.Col("pp-head",
+                Ui.L(title, "pp-title"), Ui.L(string.IsNullOrEmpty((string)p["gives"]) ? "One of your 12 pillars" : $"Gives you {(string)p["gives"]}", "sub"),
+                Ui.Row("pp-lvrow", Ui.E("pp-lvbadge", Art.Img(Art.LevelBadge(lv), "pp-lvbadge-img"), Ui.L(lv.ToString(), "pp-lvnum")),
+                    Ui.Col("grow", Ui.Row("", Ui.L($"Lv.{lv}", "b"), Ui.Grow(), Ui.L($"{into} / {need} XP", "s")), Ui.Bar(into * 100 / need), Ui.L($"{need - into} XP to Lv.{lv + 1}", "s"))))));
+            Ui.Put(card, Ui.Row("pp-stats",
+                Ui.Col("pp-stat", Ui.L($"{pct}%", "pp-big"), Ui.L("Known", "s")),
+                Ui.Col("pp-stat", Ui.L($"{answered}/{total}", "pp-big"), Ui.L("Questions", "s")),
+                Ui.Col("pp-stat", Ui.L(notes.ToString(), "pp-big"), Ui.L("Notes", "s")),
+                Ui.Col("pp-stat", Ui.L(Ui.When((string)p["updated"]), "pp-big"), Ui.L("Last touched", "s"))));
+            Ui.Put(card, Ui.Note(pct < 25 ? "Still foggy: Monosapiens knows little here yet. A few answers will reveal it." : answered < total ? $"{total - answered} question{(total - answered == 1 ? "" : "s")} left to unlock the next level of insight." : "Well mapped. Keep logging notes and check-ins to keep it fresh."));
+            Ui.Put(card, Ui.Row("pp-actions",
+                Ui.Btn("Ask me about it", () => { close(); App.Ask($"Help me with my {title} pillar. Ask me what you still need to know."); }, "btn", "chat"),
+                Ui.Btn("Skill tree", () => { close(); Router.Go("skills/" + folder); }, "btn", "tree"),
+                Ui.Grow(),
+                Ui.Primary("More →", () => { close(); Router.Go("lifeos/" + folder); })));
+            stage.Add(card);
+        }
+
+        /// <summary>Closes every open moment / pop-up (voice "close it", "dismiss").</summary>
+        public static void CloseAll()
+        {
+            foreach (var v in Layers.Root.Query(className: "moment").ToList()) { v.style.opacity = 0; var vv = v; v.schedule.Execute(() => vv.RemoveFromHierarchy()).StartingIn(250); }
+        }
+
+        /// <summary>Hermes "summon" (POST /api/summon): an image is shown in a holographic panel; video / web pages get
+        /// a panel with an Open button (the native app has no embedded browser).</summary>
+        public static async void Summon(JObject e)
+        {
+            string media = (string)e["media"] ?? "iframe", src = (string)e["src"] ?? "", title = (string)e["title"] ?? "Incoming feed";
+            if (string.IsNullOrEmpty(src)) return;
+            Sfx.Play("connect"); World.Pulse(0.8f, "#7bdff2");
+            var stage = Stage("summon", out var close);
+            var card = Ui.Card("summon-card", Ui.Head("image", title, Ui.Btn("Close", close, "btn")));
+            stage.Add(card);
+            if (media == "image" && (src.StartsWith("https://") || src.StartsWith("http://")))
+            {
+                using var req = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(src);
+                var op = req.SendWebRequest();
+                while (!op.isDone) await Task.Yield();
+                if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                {
+                    var tex = UnityEngine.Networking.DownloadHandlerTexture.GetContent(req);
+                    Ui.Put(card, Art.Img(tex, "summon-img"));
+                    return;
+                }
+            }
+            Ui.Put(card, Ui.Note(src), Ui.Primary("Open", () => { Application.OpenURL(src); close(); }));
+        }
+
         static VisualElement Stage(string cls, out Action close)
         {
             var veil = Ui.E("moment " + cls);
