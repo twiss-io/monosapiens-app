@@ -54,6 +54,22 @@ namespace Monosapiens
 
         public static Texture2D Icon(string name) => Scene("ic-" + name);
 
+        /// <summary>Line-icon name → painted icon file (ic-*). Big icons (≥22px) render painted wherever they appear.</summary>
+        static readonly Dictionary<string, string> PAINT = new()
+        {
+            ["award"] = "badge", ["bag"] = "chest", ["bars"] = "chart", ["bed"] = "moon", ["bell"] = "bell", ["book"] = "playbook",
+            ["bookopen"] = "learning", ["brain"] = "brain", ["briefcase"] = "career", ["bulb"] = "bulb", ["calendar"] = "calendar",
+            ["cap"] = "learning", ["card"] = "finance", ["chat"] = "chat", ["clipboard"] = "checklist", ["checksq"] = "checklist",
+            ["clock"] = "time", ["compass"] = "compass", ["cube"] = "cube", ["diamond"] = "identity", ["eye"] = "identity",
+            ["folder"] = "folder", ["gear"] = "gear", ["gift"] = "gift", ["heart"] = "health", ["heartpulse"] = "heartpulse",
+            ["home"] = "lifestyle", ["layers"] = "layers", ["leaf"] = "lifestyle", ["lotus"] = "faith", ["mail"] = "mail", ["mic"] = "mic",
+            ["sliders"] = "sliders", ["stack"] = "finance", ["star"] = "xp", ["sun"] = "sun", ["target"] = "target", ["tool"] = "tool",
+            ["tree"] = "legacy", ["trend"] = "work", ["user"] = "user", ["users"] = "users", ["zap"] = "skill", ["pin"] = "map",
+            ["palette"] = "brand", ["headphones"] = "mic", ["send"] = "rocket",
+        };
+
+        public static Texture2D Painted(string lineIcon) => lineIcon != null && PAINT.TryGetValue(lineIcon, out var f) ? Icon(f) : null;
+
         static readonly (string[] keys, string file)[] AgentMap =
         {
             (new[] { "vault", "file", "archive", "memory", "note" }, "agent-archivist"),

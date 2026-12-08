@@ -104,7 +104,7 @@ namespace Monosapiens
                 bool needsAnswer = q != null && string.IsNullOrWhiteSpace((string)q["a"]);
                 int bUnlocked = Enumerable.Range(0, skills.Length).Count(j => State(b, j) == "done");
                 var col = Ui.Col("sk-branch");
-                var hex = Ui.E("sk-hex sk-hex-branch" + (bUnlocked > 0 ? " unlocked" : " locked") + (needsAnswer ? " alert" : ""), Ui.Ic(bicon, 26, "gold"));
+                var hex = Ui.E("sk-hex sk-hex-branch" + (bUnlocked > 0 ? " unlocked" : " locked") + (needsAnswer ? " alert" : ""), Ui.Ic(bicon, 34, "gold"));
                 col.Add(Ui.Col("sk-node", hex, Ui.L(bname, "sk-node-t"), Ui.L($"Lv.{level + bUnlocked}", "s")));
                 if (needsAnswer) col.Add(Ui.L("!", "sk-alert"));
                 for (int j = 0; j < skills.Length; j++)
@@ -169,7 +169,7 @@ namespace Monosapiens
 
         static VisualElement RootHex(string title, int level, bool selected, Action onClick)
         {
-            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 30, "gold"), Ui.L(title.Split(' ')[0], "sk-root-t"), Ui.L($"Lv.{level}", "sk-root-lv"));
+            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 32, "gold"), Ui.L(title.Split(' ')[0], "sk-root-t"), Ui.L($"Lv.{level}", "sk-root-lv"));
             var node = Ui.Col("sk-node sk-root" + (selected ? " sel" : ""), hex);
             node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => onClick());
             return node;

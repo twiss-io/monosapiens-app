@@ -209,17 +209,30 @@ namespace Monosapiens
         public bool fill;
         public Color? tint;
 
+        /// <summary>Icons drawn at this size or larger use the painted 3D art when there is one (the game look);
+        /// smaller ones stay crisp line icons (inline in lists, buttons and headings, as in the mockups).</summary>
+        public const float PaintedFrom = 22f;
+        public bool painted;
+
         public Icon(string name, float size = 18)
         {
-            shapes = Svg.Shapes(name);
             AddToClassList("ic");
             style.width = size; style.height = size; style.flexShrink = 0;
+            var tex = size >= PaintedFrom ? Art.Painted(name) : null;
+            if (tex != null)
+            {
+                painted = true; AddToClassList("ic-painted");
+                float s2 = size * 1.35f; style.width = s2; style.height = s2;
+                style.backgroundImage = new StyleBackground(tex);
+                style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
+            }
+            else shapes = Svg.Shapes(name);
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;
             RegisterCallback<CustomStyleResolvedEvent>(_ => MarkDirtyRepaint());
         }
 
-        public void Set(string name) { shapes = Svg.Shapes(name); MarkDirtyRepaint(); }
+        public void Set(string name) { if (painted) { var t = Art.Painted(name); if (t != null) { style.backgroundImage = new StyleBackground(t); return; } } shapes = Svg.Shapes(name); MarkDirtyRepaint(); }
 
         void Draw(MeshGenerationContext mgc)
         {
