@@ -1,25 +1,23 @@
-/* Plugins page. Prefix: plugins-. Overview = toolkit hero + 6 tiles + spotlight (Inventory mockup). */
+/* Plugins page. Prefix: plugins-. Overview = category sidebar + a grid of individual app/skill/tool tiles
+   (docs/design-refs/v1 compact grid). Detail pages (connectors/skills/tools/mcp/add-ons) below are unchanged. */
 
-.plugins-filters { flex-direction: row; }
-.plugins-filters > Button { margin-left: 6px; }
+.plugins-toptabs { margin-right: 14px; }
 .plugins-body { flex-grow: 1; margin-top: 4px; }
 
 .plugins-overview { align-items: flex-start; flex-grow: 1; }
-.plugins-main { flex-grow: 1; margin-right: 14px; }
 
-.plugins-hero { align-items: center; padding: 22px; margin-bottom: 14px; }
-.plugins-hero .h2 { margin-top: 10px; }
+.plugins-sidebar { width: 190px; flex-shrink: 0; margin-right: 14px; }
+.plugins-cat { justify-content: space-between; }
+.plugins-cat.on { border-color: var(--gold); background-color: rgba(255, 180, 80, 0.14); }
 
-.plugins-tiles { flex-direction: row; flex-wrap: wrap; }
-.plugins-tile { width: 228px; height: 120px; margin: 0 10px 10px 0; transition-property: scale, border-color, translate; transition-duration: 0.15s; }
+.plugins-tilegrid { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.plugins-tile { width: 150px; align-items: center; padding: 16px 10px; margin: 0 10px 10px 0; transition-property: scale, border-color, translate; transition-duration: 0.15s; }
 .plugins-tile:hover { scale: 1.03 1.03; border-color: var(--gold); translate: 0 -2px; }
-.plugins-tile:active { scale: 0.98 0.98; }
-.plugins-tile .b { margin-top: 6px; font-size: 14.5px; }
-.plugins-tile .s { color: var(--gold); -unity-font-style: bold; }
-
-.plugins-spotlight { width: 300px; align-items: center; flex-shrink: 0; }
-.plugins-spotlight .b { margin-top: 8px; font-size: 15px; }
-.plugins-spotlight .note { -unity-text-align: middle-center; margin: 4px 0 8px 0; }
+.plugins-tile.off { opacity: 0.65; }
+.plugins-tile .b { -unity-text-align: middle-center; margin-bottom: 6px; font-size: 13px; }
+.plugins-tile .tag { margin: 0 0 8px 0; }
+.plugins-tile > Button { width: 100%; justify-content: center; }
+.plugins-tile-icon { width: 46px; height: 46px; border-radius: 13px; border-width: 1px; align-items: center; justify-content: center; margin-bottom: 8px; }
 
 .plugins-nous { margin-bottom: 14px; }
 

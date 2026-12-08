@@ -1,6 +1,7 @@
-// World Map: the 12 pillars as floating islands around the avatar, drawn with Painter2D shapes + a tinted glow,
-// coloured per pillar, gently bobbing. Islands below 25% completeness are fogged. Right column: world-at-a-glance,
-// the full pillar progress list and the top active quests. Mockup: docs/design-refs/v1/home-world-map.jpg.
+// World Map: the 12 pillars as painted floating islands (Art.Island) around the avatar, on the bg-cloudsea backdrop,
+// gently bobbing (ambient motion only, no parallax). A fogged/locked pillar (below 25%) dims and shows a cloud badge.
+// Right column: world-at-a-glance, the full pillar progress list. A full-width Active Quests row sits below.
+// Mockup: docs/design-refs/v1/home-world-map.jpg.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,9 +14,8 @@ namespace Monosapiens
     public class WorldMapPage : Page
     {
         static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
-        static readonly string[] PCOLOR = { "#c9b3ff", "#7bdff2", "#ff6a8a", "#6a8cff", "#ff9ec7", "#43c6ac", "#ffb347", "#d07cff", "#4ade80", "#ffd27a", "#8fe0b0", "#b9a9b4" };
 
-        VisualElement stage, right;
+        VisualElement stage, right, questsRow;
         int peopleCount;
         List<JObject> projects = new();
 
@@ -27,6 +27,8 @@ namespace Monosapiens
             right = Ui.Col("wm-right stack");
             cols.Add(stage); cols.Add(right);
             Root.Add(cols);
+            questsRow = Ui.Col("wm-quests-wrap");
+            Root.Add(questsRow);
             Root.Add(Pages.Loading());
             _ = Load();
         }
@@ -50,7 +52,10 @@ namespace Monosapiens
             stage.Clear(); right.Clear();
 
             var pillars = LifeState.Pillars.OfType<JObject>().ToList();
-            if (pillars.Count == 0) { stage.Add(Ui.Empty("The world hasn't loaded yet", "Give Monosapiens a moment and your pillars will appear.", "compass")); return; }
+            if (pillars.Count == 0) { stage.Add(Ui.Empty("The world hasn't loaded yet", "Give Monosapiens a moment and your pillars will appear.", "compass")); questsRow.Clear(); return; }
+
+            var bg = Art.Scene("bg-cloudsea");
+            if (bg != null) { stage.style.backgroundImage = new StyleBackground(bg); stage.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Cover)); }
 
             var glow = Ui.E("wm-core-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f)); stage.Add(glow);
             var avatar = Ui.Avatar(190); avatar.AddToClassList("wm-avatar");
@@ -65,21 +70,22 @@ namespace Monosapiens
                 float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
                 float x = 50 + 39 * Mathf.Cos(ang), y = 46 + 38 * Mathf.Sin(ang);
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
-                string title = (string)p["title"] ?? "", folder = (string)p["folder"];
-                var color = Gfx.Hex(PCOLOR[i % PCOLOR.Length]);
+                string title = (string)p["title"] ?? "", folder = (string)p["folder"], id = (string)p["id"] ?? folder;
                 bool fogged = pct < 25;
 
                 var holder = Ui.E("wm-island" + (fogged ? " fogged" : ""));
                 holder.style.left = Length.Percent(x); holder.style.top = Length.Percent(y);
                 var iglow = Ui.E("wm-iglow"); Gfx.Bg(iglow, Gfx.Glow(140, 1.8f));
-                iglow.style.unityBackgroundImageTintColor = new Color(color.r, color.g, color.b, fogged ? 0.22f : 0.55f);
+                iglow.style.unityBackgroundImageTintColor = new Color(1f, 0.85f, 0.6f, fogged ? 0.18f : 0.45f);
                 holder.Add(iglow);
-                holder.Add(new Island(color, fogged));
+                var img = Art.Img(Art.Island(id), "wm-island-img");
+                img.style.opacity = fogged ? 0.4f : 1f;
+                holder.Add(img);
                 var label = Ui.Col("wm-label",
-                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 15, "gold"), Ui.L(title.Split(' ')[0], "wm-name")),
+                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 14, "gold"), Ui.L(title.Split(' ')[0], "wm-name")),
                     Ui.L(fogged ? "Fogged" : $"Lv.{lv} · {pct}%", "s"));
                 holder.Add(label);
-                if (fogged) holder.Add(Ui.Ic("cloud", 18, "wm-fog-ic"));
+                if (fogged) holder.Add(Ui.E("wm-fog-badge", Ui.Ic("cloud", 14, "wm-fog-ic")));
                 var fdr = folder;
                 holder.AddToClassList("clickable"); holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + fdr); });
                 float ph = i * .6f;
@@ -88,9 +94,9 @@ namespace Monosapiens
             }
 
             float avgPct = pillars.Count > 0 ? (float)pillars.Average(p => (int?)p["pct"] ?? 0) : 0;
-            var glance = Ui.Card("wm-glance", Ui.Head("stack", "Your World at a Glance"));
+            var glance = Ui.Card("wm-glance", Ui.Head("stack", "Your World at a Glance", Ui.Tag($"Lv.{LifeState.Level}", "gold")));
             Ui.Put(glance, Ui.L($"{avgPct:0}%", "wm-pct"), Ui.L("Discovered", "s"), Ui.Bar(avgPct),
-                Ui.Row("wm-stats", Ui.Stat(null, "12", "Pillars"), Ui.Stat(null, pillars.Sum(p => (int?)p["notes"] ?? 0).ToString(), "Notes"), Ui.Stat(null, peopleCount.ToString(), "Connections")));
+                Ui.Row("wm-stats", Ui.Stat(null, "12", "Pillars"), Ui.Stat(null, pillars.Sum(p => (int?)p["notes"] ?? 0).ToString(), "Knowledge"), Ui.Stat(null, peopleCount.ToString(), "Connections")));
             right.Add(glance);
 
             var prog = Ui.Card("wm-prog fill", Ui.Head("trend", "Pillar Progress", Ui.Btn("View All →", () => Router.Go("lifeos"), "link")));
@@ -104,34 +110,46 @@ namespace Monosapiens
             }
             right.Add(prog);
 
-            var quests = Ui.Card("wm-quests", Ui.Head("target", "Active Quests", Ui.Btn("View All →", () => Router.Go("quests"), "link")));
-            foreach (var p in projects.Where(x => (string)x["status"] != "done").Take(3))
+            BuildQuests();
+        }
+
+        // Keyword → icon for a project card, from the project's own name (real data, no invented categories).
+        static string QuestIcon(string name)
+        {
+            var t = (name ?? "").ToLowerInvariant();
+            if (t.Contains("health") || t.Contains("fit") || t.Contains("sleep")) return "heart";
+            if (t.Contains("financ") || t.Contains("money") || t.Contains("retainer") || t.Contains("invest")) return "stack";
+            if (t.Contains("brand") || t.Contains("market") || t.Contains("design")) return "palette";
+            if (t.Contains("learn") || t.Contains("course") || t.Contains("skill")) return "bookopen";
+            if (t.Contains("people") || t.Contains("team") || t.Contains("hiring")) return "users";
+            if (t.Contains("tech") || t.Contains("build") || t.Contains("product") || t.Contains("ai")) return "cube";
+            return "target";
+        }
+
+        void BuildQuests()
+        {
+            questsRow.Clear();
+            var active = projects.Where(x => (string)x["status"] != "done").ToList();
+            var card = Ui.Card("wm-quests-row", Ui.Head("target", "Active Quests", Ui.Btn("View All →", () => Router.Go("quests"), "link"), $"({active.Count})"));
+            var row = Ui.Row("cols wm-quests-cards");
+            Ui.Put(card, row);
+            foreach (var p in active.Take(3))
             {
                 var tks = p["tasks"] as JArray ?? new JArray();
                 int total = tks.Count, done = tks.Count(t => (bool?)t["done"] == true);
                 int pct2 = total > 0 ? done * 100 / total : 0;
-                var row = Ui.Row("mrow click", Ui.L((string)p["name"], "grow"), Ui.Bar(pct2, 70));
-                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
-                Ui.Put(quests, row);
+                string name = (string)p["name"];
+                var notes = (p["notes"] as JArray)?.Select(x => (string)x).FirstOrDefault();
+                var qcard = Ui.Card("wm-quest-card",
+                    Ui.Row("", Ui.Ic(QuestIcon(name), 18, "gold"), Ui.L(name, "b grow")),
+                    Ui.L(!string.IsNullOrEmpty(notes) ? notes : "No description yet.", "s"),
+                    Ui.Bar(pct2),
+                    Ui.L(total > 0 ? $"{done} / {total}" : "No quests yet", "s"));
+                qcard.AddToClassList("clickable"); qcard.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
+                row.Add(qcard);
             }
-            if (projects.Count(x => (string)x["status"] != "done") == 0) Ui.Put(quests, Ui.Note("No active quests yet."));
-            right.Add(quests);
-        }
-
-        class Island : VisualElement
-        {
-            readonly Color color; readonly bool fogged;
-            public Island(Color c, bool fogged) { color = c; this.fogged = fogged; pickingMode = PickingMode.Ignore; AddToClassList("wm-island-shape"); generateVisualContent += Draw; }
-            void Draw(MeshGenerationContext mgc)
-            {
-                var r = contentRect; if (r.width <= 0) return;
-                var p = mgc.painter2D;
-                var c = r.center; float rx = r.width / 2 - 2, ry = r.height * 0.3f;
-                p.fillColor = new Color(color.r, color.g, color.b, fogged ? 0.12f : 0.32f);
-                p.BeginPath(); Svg.Ellipse(p, c, rx, ry); p.Fill();
-                p.strokeColor = new Color(color.r, color.g, color.b, fogged ? 0.35f : 0.9f); p.lineWidth = 2;
-                p.BeginPath(); Svg.Ellipse(p, c, rx, ry); p.Stroke();
-            }
+            if (active.Count == 0) Ui.Put(card, Ui.Note("No active quests yet. Start one from Campaigns."));
+            questsRow.Add(card);
         }
     }
 }

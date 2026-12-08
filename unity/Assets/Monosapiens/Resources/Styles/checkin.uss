@@ -13,7 +13,8 @@
 .ci-ritual { flex-grow: 1; margin: 0 6px; }
 .ci-ritual-head { margin-bottom: 10px; }
 .ci-ritual-row:hover { border-color: var(--gold); }
-.ci-hero-center { width: 170px; flex-shrink: 0; align-items: center; margin: 0 4px; }
+.ci-hero-center { position: relative; width: 170px; flex-shrink: 0; align-items: center; margin: 0 4px; }
+.ci-hero-glow { position: absolute; left: 50%; top: 50px; width: 200px; height: 200px; translate: -50% -50%; -unity-background-image-tint-color: rgba(255, 170, 70, 0.5); }
 .ci-hero-center > .avatar { margin-bottom: 10px; }
 .ci-today { align-items: center; padding: 10px 18px; }
 
@@ -42,12 +43,15 @@
 .ci-complete-btn { width: 320px; justify-content: center; }
 
 /* ---- side: streak / progress / reward ---- */
-.ci-streak { align-items: center; }
+.ci-streak { align-items: stretch; }
+.ci-streak-top { align-items: center; }
 .ci-streak-num { font-size: 44px; -unity-font-style: bold; color: var(--gold-hi); }
+.ci-streak-art { width: 72px; height: 72px; flex-shrink: 0; }
 .ci-streak-dots { margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 .ci-progress-row { margin-bottom: 10px; }
 .ci-progress-row .bar { margin-top: 4px; }
 .ci-reward .note { margin-bottom: 0; }
+.ci-reward-art { width: 100%; height: 110px; margin-bottom: 8px; transition-property: opacity; transition-duration: 0.3s; }
 
 /* every control on this page gets real hover/press feedback, even generic shared classes */
 .page-checkin .link:hover { border-color: var(--gold); scale: 1.02 1.02; }

@@ -1,5 +1,10 @@
 // Tasks: Today ring + counts on the left, tabs/search/add + filterable rows on the right. Same file
 // (00-core/tasks.md) and version/expect conflict handling as the v0 page (server/hud/pages/tasks.js).
+// Mockup fidelity pass: project tags now get a consistent colour per project (hashed, like the mockup's coloured
+// chips) instead of one flat tint. The mockup's "High/Medium/Low" counts and per-row due dates aren't backed by any
+// real field on a task (only a boolean star and free-text tags) — kept the real Starred/Other open/Done counts and
+// the real "Today" tag instead of inventing a priority or a due date. Tabs, tick/untick and the editor drawer are
+// unchanged (the self-test and other features depend on them).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +29,19 @@ namespace Monosapiens
         {
             ("open", "My Tasks"), ("today", "Today"), ("starred", "Starred"), ("done", "Done"), ("all", "All"),
         };
+
+        // a stable colour per project, like the mockup's coloured chips (SuperCane, Esperanza, Biohackk, AP…)
+        static readonly string[] PROJECT_HUES = { "#c9b3ff", "#ff8aa6", "#7bdff2", "#ffd166", "#8fe0b0", "#ffb0a8", "#9ec8ff", "#e0a9ff" };
+        static VisualElement ProjectTag(string project)
+        {
+            var hex = PROJECT_HUES[Math.Abs(project.GetHashCode()) % PROJECT_HUES.Length];
+            var c = Gfx.Hex(hex);
+            var tag = Ui.Tag(project);
+            tag.style.color = c;
+            tag.style.backgroundColor = new StyleColor(Gfx.Hex(hex, 0.18f));
+            tag.style.borderTopColor = tag.style.borderRightColor = tag.style.borderBottomColor = tag.style.borderLeftColor = new StyleColor(Gfx.Hex(hex, 0.45f));
+            return tag;
+        }
 
         public override void Mount()
         {
@@ -158,7 +176,7 @@ namespace Monosapiens
             textLbl.AddToClassList("clickable"); textLbl.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(t); });
 
             var row = Ui.Row("mrow tk-row click", box, textLbl);
-            if (!string.IsNullOrEmpty((string)t["project"])) row.Add(Ui.Tag((string)t["project"]));
+            if (!string.IsNullOrEmpty((string)t["project"])) row.Add(ProjectTag((string)t["project"]));
             foreach (var g in tagsArr.Where(g => !string.Equals(g, "today", StringComparison.OrdinalIgnoreCase)).Take(2))
                 row.Add(Ui.Tag("#" + g, "gold"));
             if (today) row.Add(Ui.L("Today", "s"));

@@ -203,7 +203,7 @@ namespace Monosapiens
             Tile("star", advisors, "Advisors", "advisors");
             Tile("heart", family, "Family & Close", "family");
             int health = people.Count > 0 ? Mathf.RoundToInt((float)people.Average(p => RelPct(p))) : 0;
-            var healthCard = Ui.Card("pp-uhealth click", Ui.L("Relationship Health", "s"), Ui.L($"{health}%", "h2"));
+            var healthCard = Ui.Card("pp-uhealth click", Ui.L("Relationship Health", "s"), Ui.L($"{health}%", "h2"), new HealthWave(health / 100f));
             healthCard.AddToClassList("clickable"); healthCard.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); universeTab = "insights"; Draw(); });
             statsRow.Add(healthCard);
             body.Add(statsRow);
@@ -220,34 +220,48 @@ namespace Monosapiens
                         bucketRow.Add(Ui.Pill($"{label} ({n})", universeFilter == kk, () => { Sfx.Play("tick"); universeFilter = kk; Draw(); }));
                     }
                     body.Add(bucketRow);
-                    BuildUniverseGrid(FilterBucket(list, universeFilter));
+                    body.Add(BuildUniverseGrid(FilterBucket(list, universeFilter)));
                     break;
                 }
                 case "interactions":
-                    BuildUniverseGrid(list.Where(p => !string.IsNullOrEmpty((string)p["last_met"])).OrderByDescending(p => (string)p["last_met"]).ToList());
+                    body.Add(BuildUniverseGrid(list.Where(p => !string.IsNullOrEmpty((string)p["last_met"])).OrderByDescending(p => (string)p["last_met"]).ToList()));
                     break;
                 case "followups":
-                    BuildUniverseGrid(list.Where(p => FollowUps(p) > 0).OrderByDescending(FollowUps).ToList());
+                    body.Add(BuildUniverseGrid(list.Where(p => FollowUps(p) > 0).OrderByDescending(FollowUps).ToList()));
                     break;
                 case "insights":
                     body.Add(BuildInsightsCard());
                     break;
                 default:
-                    body.Add(Ui.Row("cols pp-grid", BuildPartyCard(list), BuildInsightsCard()));
+                {
+                    // Party tab: the orbit + relationship insights beside the full "My People" grid, like the mockup.
+                    var leftCol = Ui.Col("pp-partycol stack", BuildPartyCard(list), BuildInsightsCard());
+                    var bucketRow = Ui.Row("pp-ubuckets");
+                    foreach (var (key, label, n) in new (string, string, int)[] { ("all", "All", people.Count), ("collaborators", "Collaborators", collab),
+                             ("team", "Team", team), ("advisors", "Advisors", advisors), ("family", "Family & Close", family) })
+                    {
+                        var kk = key;
+                        bucketRow.Add(Ui.Pill($"{label} ({n})", universeFilter == kk, () => { Sfx.Play("tick"); universeFilter = kk; Draw(); }));
+                    }
+                    var rightCol = Ui.Col("pp-peoplecol fill", Ui.Row("pp-myhead", Ui.L("My People", "h3"), Ui.Grow(), bucketRow), BuildUniverseGrid(FilterBucket(list, universeFilter)));
+                    body.Add(Ui.Row("cols pp-party-row fill", leftCol, rightCol));
                     break;
+                }
             }
         }
 
-        void BuildUniverseGrid(List<JObject> rows)
+        VisualElement BuildUniverseGrid(List<JObject> rows)
         {
             var card = Ui.Card("fill pp-ugridcard");
+            var scroll = Ui.Scroll();
             var grid = Ui.E("pp-ugrid");
+            scroll.Add(grid);
             if (rows.Count == 0)
                 grid.Add(Ui.Empty(people.Count > 0 ? "No one matches" : "No one yet", "Add someone, or tell Monosapiens about a person you met.",
                     "user", "Add", () => { Sfx.Play("tick"); Edit(null); }));
             else foreach (var p in rows) grid.Add(BuildUniverseCard(p));
-            Ui.Put(card, grid);
-            body.Add(card);
+            Ui.Put(card, scroll);
+            return card;
         }
 
         VisualElement BuildUniverseCard(JObject p)
@@ -272,6 +286,7 @@ namespace Monosapiens
             var positions = new (float x, float y)[] { (24, 14), (76, 14), (10, 50), (90, 50), (24, 86), (76, 86) };
             var partyCard = Ui.Card("fill pp-party", Ui.Head("users", "Your Party"));
             var ringArea = Ui.E("pp-ring");
+            ringArea.Add(Ui.E("pp-orbitring"));
             ringArea.Add(Ui.Col("pp-you", Ui.Avatar(84), Ui.L("You", "b center"), Ui.L($"Lv. {LifeState.Level}", "s center")));
             for (int i = 0; i < ring.Count; i++)
             {
@@ -374,6 +389,36 @@ namespace Monosapiens
             },
             onDelete: onDelete, deleteLabel: "Delete",
             deleteConfirm: p != null ? $"Remove {(string)p["name"]}? Their card moves to the vault's trash folder." : null);
+        }
+
+        /// <summary>A small drawn sparkline for the Relationship Health stat, coloured by the health band.</summary>
+        class HealthWave : VisualElement
+        {
+            readonly float health;
+            public HealthWave(float health01)
+            {
+                health = Mathf.Clamp01(health01);
+                AddToClassList("pp-healthwave");
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += Draw;
+            }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0) return;
+                var p = mgc.painter2D;
+                var col = Gfx.Hex(health >= 0.7f ? "#4cc77f" : health >= 0.4f ? "#f0b44e" : "#ef4d55");
+                p.strokeColor = new Color(col.r, col.g, col.b, 0.9f); p.lineWidth = 2.2f; p.lineJoin = LineJoin.Round; p.lineCap = LineCap.Round;
+                p.BeginPath();
+                const int n = 20;
+                for (int i = 0; i <= n; i++)
+                {
+                    float t = i / (float)n;
+                    float x = r.width * t;
+                    float y = r.height * 0.55f - Mathf.Sin(t * Mathf.PI * 2.4f + health * 3f) * r.height * 0.35f * (0.35f + health);
+                    if (i == 0) p.MoveTo(new Vector2(x, y)); else p.LineTo(new Vector2(x, y));
+                }
+                p.Stroke();
+            }
         }
     }
 }

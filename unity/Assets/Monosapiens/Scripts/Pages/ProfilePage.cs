@@ -1,5 +1,6 @@
-// Character Profile: avatar, name/title/level/streak/quests/achievements, the 12 pillars as a ring grid, top
-// strengths, current focus (active projects), biggest recent accomplishments and the evolving profile text.
+// Character Profile: avatar, name/title/level/streak/quests/achievements, the 12 pillars as a radial hub around a
+// Monosapiens core (lines approximated by concentric rings — see report), top strengths, current focus (active
+// projects), biggest recent accomplishments, the evolving profile text and the next level milestone.
 // Skills/Achievements/Chronicle tabs hand off to their own pages. Mockup: docs/design-refs/v1/character-profile.jpg.
 using System;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ namespace Monosapiens
     public class ProfilePage : Page
     {
         static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
+        static readonly int[] STEPS = { 5, 10, 20, 40, 60, 100 };
 
         string tab = "overview";
         string profileBody = "";
@@ -22,7 +24,8 @@ namespace Monosapiens
 
         public override void Mount()
         {
-            Root.Add(Pages.Title("user", "Character Profile", "Who you are becoming."));
+            var back = Ui.Btn("", () => { Sfx.Play("tick"); Router.Back(); }, "btn icon pf-back", "arrow");
+            Root.Add(Ui.Row("pf-header", back, Pages.Title("user", "Character Profile", "Who you are becoming.")));
             tabsHost = Ui.Row("pf-tabs-host");
             Root.Add(tabsHost);
             body = Ui.Col("pf-body fill");
@@ -34,6 +37,16 @@ namespace Monosapiens
         public override void Refresh() => _ = Load();
 
         static string TitleFor(int lv) => lv >= 100 ? "Ecosystem Architect" : lv >= 60 ? "Chief of Staff" : lv >= 40 ? "Strategist" : lv >= 20 ? "Operator" : lv >= 10 ? "Builder" : lv >= 5 ? "Explorer" : "Novice";
+        static (int lv, string title) NextEvolution(int lv) { foreach (var s in STEPS) if (lv < s) return (s, TitleFor(s)); return (lv + 50, "Beyond Mastery"); }
+        static string KindIcon(string kind)
+        {
+            var k = (kind ?? "").ToLowerInvariant();
+            if (k.Contains("task")) return "check";
+            if (k.Contains("meet")) return "users";
+            if (k.Contains("project") || k.Contains("milestone") || k.Contains("campaign")) return "trend";
+            if (k.Contains("checkin") || k.Contains("review")) return "star";
+            return "award";
+        }
 
         async System.Threading.Tasks.Task Load()
         {
@@ -82,25 +95,43 @@ namespace Monosapiens
             cols.Add(left);
 
             var right = Ui.Scroll("pf-right");
-            if (tab == "overview") BuildOverview(right, pillars);
+            if (tab == "overview") BuildOverview(right, pillars, lv);
             else BuildProgress(right, pillars);
             cols.Add(right);
             body.Add(cols);
         }
 
-        void BuildOverview(VisualElement right, List<JObject> pillars)
+        VisualElement PillarHub(List<JObject> pillars)
         {
-            var ring = Ui.Card("pf-pillars", Ui.Head("stack", "12 Pillars Progress", null, $"Overall {(pillars.Count > 0 ? pillars.Average(p => (int?)p["pct"] ?? 0) : 0):0}%"));
-            var grid = Ui.E("pf-grid"); Ui.Put(ring, grid);
+            var hub = Ui.E("pf-hub");
+            hub.Add(Ui.E("pf-hub-ring pf-hub-ring2"));
+            hub.Add(Ui.E("pf-hub-ring"));
+            hub.Add(Ui.Col("pf-hub-center", Ui.Ic("star", 20, "gold"), Ui.L("Monosapiens", "b")));
+            int n = Math.Max(1, pillars.Count);
             for (int i = 0; i < pillars.Count; i++)
             {
                 var p = pillars[i];
-                int pct = (int?)p["pct"] ?? 0;
-                var cell = Ui.Col("pf-cell", new Ring(60, pct), Ui.L((string)p["title"], "pf-cell-t"), Ui.L($"Lv.{(int?)p["level"] ?? 1}", "s"));
-                string folder = (string)p["folder"];
-                cell.AddToClassList("clickable"); cell.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
-                grid.Add(cell);
+                float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
+                float x = 50 + 41 * Mathf.Cos(ang), y = 50 + 42 * Mathf.Sin(ang);
+                int pct = (int?)p["pct"] ?? 0, lv2 = (int?)p["level"] ?? 1;
+                string title = (string)p["title"] ?? "", folder = (string)p["folder"];
+                var card = Ui.Col("pf-pcard",
+                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 14, "gold"), Ui.L($"{i + 1:00}", "s")),
+                    Ui.L(title, "pf-pcard-t"),
+                    Ui.L($"Lv.{lv2}", "s"),
+                    Ui.Bar(pct));
+                card.style.left = Length.Percent(x); card.style.top = Length.Percent(y);
+                card.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+                card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + folder); });
+                hub.Add(card);
             }
+            return hub;
+        }
+
+        void BuildOverview(VisualElement right, List<JObject> pillars, int lv)
+        {
+            var ring = Ui.Card("pf-pillars", Ui.Head("stack", "12 Pillars Progress", null, $"Overall {(pillars.Count > 0 ? pillars.Average(p => (int?)p["pct"] ?? 0) : 0):0}%"));
+            Ui.Put(ring, PillarHub(pillars));
 
             var strengths = Ui.Card("pf-strengths", Ui.Head("stack", "Strengths"));
             var srow = Ui.Col("pf-chip-col"); Ui.Put(strengths, srow);
@@ -124,13 +155,22 @@ namespace Monosapiens
             var acc = Ui.Card("pf-acc", Ui.Head("award", "Recent Accomplishments", Ui.Btn("View All →", () => Router.Go("chronicle"), "link")));
             var acts = (LifeState.Data?["activity"] as JArray)?.OfType<JObject>().OrderByDescending(e => (int?)e["xp"] ?? 0).Take(5) ?? Enumerable.Empty<JObject>();
             bool any = false;
-            foreach (var e in acts) { any = true; Ui.Put(acc, Ui.Row("mrow", Ui.L((string)e["note"] is string n && n != "" ? n : ((string)e["kind"] ?? "").Replace("_", " "), "grow"), Ui.Col("meta", Ui.L(Ui.When((string)e["ts"]), "s"), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain")))); }
+            foreach (var e in acts)
+            {
+                any = true;
+                Ui.Put(acc, Ui.Row("mrow", Ui.Ic(KindIcon((string)e["kind"]), 15, "gold"), Ui.L((string)e["note"] is string n && n != "" ? n : ((string)e["kind"] ?? "").Replace("_", " "), "grow"), Ui.Col("meta", Ui.L(Ui.When((string)e["ts"]), "s"), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain"))));
+            }
             if (!any) Ui.Put(acc, Ui.Note("Nothing logged yet. Tell Monosapiens about your day."));
             right.Add(Ui.Row("pf-row2", focus, acc));
 
-            var evo = Ui.Card("pf-evo-full", Ui.Head("brain", "Evolving Profile", null, "How Monosapiens understands you"));
+            var (nlv, ntitle) = NextEvolution(lv);
+            var evo = Ui.Card("pf-evo", Ui.Head("brain", "Evolving Profile", null, "How Monosapiens understands you"));
             Ui.Put(evo, string.IsNullOrWhiteSpace(profileBody) ? (VisualElement)Ui.Empty("Not written yet", "Tell Monosapiens about yourself and this builds over time.", "brain", "Tell Monosapiens about yourself", () => App.Ask("Here's a bit about me: ")) : Ui.L(profileBody.Trim(), "note"));
-            right.Add(evo);
+
+            var next = Ui.Card("pf-next", Ui.Head("trend", "Next Evolution"));
+            Ui.Put(next, Ui.L($"Lv.{nlv} — {ntitle}", "h3"), Ui.L("What it takes to reach it.", "s"),
+                Ui.Btn("", () => { Sfx.Play("tick"); App.Ask($"What should I focus on to reach Level {nlv} ({ntitle})?"); }, "btn icon gold", "arrow"));
+            right.Add(Ui.Row("pf-row3", evo, next));
         }
 
         void BuildProgress(VisualElement right, List<JObject> pillars)

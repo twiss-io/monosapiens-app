@@ -1,5 +1,6 @@
 /* Chat page: conversation list · thread · "Context for This Chat", or (ms.view.chat) a Hub view with an
-   avatar ring of topics, Quick Chat templates and a richer side panel — over the same real conversations. */
+   avatar ring of topics, Quick Chat templates and a richer side panel — over the same real conversations.
+   Mockups: docs/design-refs/v1/chat-hub(-b).jpg (Hub), chat-classic(-b).jpg (Classic). */
 
 .ch-mode { flex-direction: row; }
 .ch-mode > Button { margin-right: 6px; }
@@ -35,12 +36,24 @@
     transition-property: scale, border-color; transition-duration: 0.12s; }
 .ch-agent:hover { scale: 1.04 1.04; border-color: var(--gold); }
 
+/* "Context for This Chat" (Classic subsections) / "Context & Memory" (Hub chips) — one card, two renderings. */
+.ch-ctxcard { align-items: stretch; }
+.ch-subhead { font-size: 11px; color: var(--gold); letter-spacing: 1.5px; -unity-font-style: bold; margin: 8px 0 4px 0; }
+.ch-ctx-chips { flex-direction: row; flex-wrap: wrap; }
+.ch-chip { padding: 5px 10px; border-radius: 14px; border-width: 1px; border-color: var(--line); background-color: rgba(255, 220, 180, 0.05); margin: 0 6px 6px 0; }
+.ch-chip .ic { margin-right: 6px; }
+.ch-act-go { width: 28px; height: 28px; padding: 0; border-radius: 14px; margin-left: 8px; }
+
 /* hub */
-.ch-ringstage { position: relative; height: 210px; align-items: center; margin-bottom: 8px; }
-.ch-ringstage > .avatar { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
-.ch-ringlabel { position: absolute; left: 50%; top: 84%; translate: -50% 0; align-items: center; }
-.ch-ringmod { position: absolute; width: 110px; align-items: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.12s; }
-.ch-ringmod:hover { scale: 1.08 1.08; }
+.ch-ringstage { position: relative; height: 240px; margin-bottom: 8px; }
+.ch-ring-glow { position: absolute; left: 50%; top: 46%; width: 220px; height: 220px; translate: -50% -50%; -unity-background-image-tint-color: rgba(255, 170, 70, 0.55); }
+.ch-ringstage > .avatar { position: absolute; left: 50%; top: 46%; translate: -50% -50%; }
+.ch-ringlabel { position: absolute; left: 50%; top: 88%; translate: -50% 0; align-items: center; }
+.ch-ringmod { position: absolute; width: 142px; padding: 6px 10px; border-radius: 14px; border-width: 1px; border-color: var(--line);
+    background-color: rgba(255, 220, 180, 0.05); translate: -50% -50%; transition-property: scale, border-color; transition-duration: 0.12s; }
+.ch-ringmod:hover { scale: 1.05 1.05; border-color: var(--gold); }
+.ch-ringmod .ic { margin-right: 8px; }
+.ch-ringmod-title { font-size: 12.5px; -unity-font-style: bold; }
 
 .ch-quick { margin-bottom: 10px; }
 .ch-quickrow { flex-direction: row; flex-wrap: wrap; }

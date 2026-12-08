@@ -64,10 +64,18 @@
 
 .ca-focusring { align-items: center; justify-content: center; margin-right: 12px; }
 
+/* agenda tab (Classic + Hub) */
+.ca-agenda { flex-grow: 1; }
+.ca-agenda-day { font-size: 11px; letter-spacing: 1.5px; color: var(--gold); margin: 10px 0 4px 2px; -unity-font-style: bold; }
+
 /* hub */
+.ca-hubtabs { margin-bottom: 8px; }
+.ca-hubtabs > Button { margin-left: 6px; }
 .ca-ringstage { position: relative; height: 220px; align-items: center; }
 .ca-ringstage > .avatar { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
 .ca-ringlabel { position: absolute; left: 50%; top: 86%; translate: -50% 0; align-items: center; }
-.ca-ringmod { position: absolute; width: 120px; align-items: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.12s; }
+.ca-ringmod { position: absolute; width: 112px; align-items: center; translate: -50% -50%; transition-property: scale; transition-duration: 0.12s; }
 .ca-ringmod:hover { scale: 1.08 1.08; }
+.ca-ringicon { width: 54px; height: 54px; border-radius: 27px; border-width: 1.5px; border-color: rgba(255, 214, 150, 0.6);
+    background-color: rgba(70, 40, 90, 0.85); align-items: center; justify-content: center; margin-bottom: 6px; }
 .ca-hubday .time { width: 56px; }

@@ -1,0 +1,5 @@
+/* Home: the "Monosapiens" nudge card above AI Activity (mockup: levelup.jpg background, Command Deck). Prefix: hm-
+   (the rest of Home's look lives in Theme.uss's Home section, which this page may not edit). */
+.hm-suggest { flex-shrink: 0; margin-bottom: 12px; }
+.hm-suggest .avatar { margin-right: 10px; }
+.hm-suggest .primary { margin-top: 10px; align-self: flex-start; }

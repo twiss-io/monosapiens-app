@@ -108,7 +108,8 @@ namespace Monosapiens
         // ------------------------------------------------------------------------------------------- shared bits
         VisualElement ProjectListCard(List<JObject> P, bool withFilters)
         {
-            var card = Ui.Card("pj-list", Ui.Head("folder", $"My Projects ({projects.Count})"));
+            var head = Ui.Head("folder", $"My Projects ({projects.Count})", withFilters ? null : Ui.Btn("View All →", () => GoFilter("all"), "link"));
+            var card = Ui.Card("pj-list", head);
             if (withFilters)
             {
                 var filters = Ui.Row("pj-filters");
@@ -122,7 +123,9 @@ namespace Monosapiens
             {
                 var pp = p;
                 var row = Ui.Col("pj-item" + (((int)pp["id"]) == sel ? " on" : ""));
-                row.Add(Ui.Row("", Ui.Col("grow", Ui.L((string)pp["name"], "b"), Ui.L(STAGE.GetValueOrDefault((string)pp["status"], "Planning"), "s")), Ui.L($"{Prog(pp)}%", "pj-pct")));
+                var tag = (string)pp["tag"];
+                row.Add(Ui.Row("", Ui.Col("grow", Ui.L((string)pp["name"], "b"), Ui.L(STAGE.GetValueOrDefault((string)pp["status"], "Planning"), "s")),
+                    !string.IsNullOrEmpty(tag) ? Ui.Tag(tag, "gold") : null, Ui.L($"{Prog(pp)}%", "pj-pct")));
                 row.Add(Ui.Bar(Prog(pp)));
                 row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pp["id"]; Draw(); });
                 items.Add(row);
@@ -139,7 +142,7 @@ namespace Monosapiens
             int planning = projects.Count(p => (string)p["status"] == "todo");
             int done = projects.Count(p => (string)p["status"] == "done");
             VisualElement Tile(string icon, int n, string label, string go) { var t = Ui.Card("pj-ins clickable", Ui.Stat(icon, n.ToString(), label)); t.RegisterCallback<ClickEvent>(ev => GoFilter(go)); return t; }
-            return Ui.Card("", Ui.Head("trend", "Project Insights"), Ui.Row("pj-insrow", Tile("checksq", onTrack, "On Track", "doing"), Tile("bell", atRisk, "At Risk", "doing"), Tile("layers", planning, "Planning", "todo"), Tile("check", done, "Completed", "done")));
+            return Ui.Card("", Ui.Head("trend", "Project Insights", null, "This week"), Ui.Row("pj-insrow", Tile("checksq", onTrack, "On Track", "doing"), Tile("bell", atRisk, "At Risk", "doing"), Tile("layers", planning, "Planning", "todo"), Tile("check", done, "Completed", "done")));
         }
 
         // switches to Classic (where the status filter is visible) and applies it — used by Hub's insight tiles
@@ -187,7 +190,7 @@ namespace Monosapiens
                 Ui.Card("", Ui.Head("layers", "Dependencies"), Ui.Note("Link projects that depend on each other: coming with milestones.")));
 
             var mid = Ui.Col("pj-mid", graph, duo);
-            var detail = DetailCard(p, false);
+            var detail = DetailCard(p);
 
             body.Add(strip);
             body.Add(Ui.Row("pj-grid", list, mid, detail));
@@ -200,7 +203,7 @@ namespace Monosapiens
         }
         static Vector2 NodePos(int i, int count) { var (x, y) = NodePosPct(i, count); return new Vector2(x, y); }
 
-        VisualElement DetailCard(JObject p, bool hubStyle)
+        VisualElement DetailCard(JObject p)
         {
             var card = Ui.Card("pj-detail");
             if (p == null) { Ui.Put(card, Ui.Empty("Pick a project", "Select one from My Projects.", "clipboard")); return card; }
@@ -223,12 +226,6 @@ namespace Monosapiens
             Ui.Put(card, tlist);
             var notes = p["notes"] as JArray;
             if (notes != null && notes.Count > 0) Ui.Put(card, Ui.Head("book", "Project Update"), Ui.L((string)notes[0], "pj-note"));
-            if (hubStyle)
-            {
-                Ui.Put(card, Ui.Head("compass", "Milestones & Timeline"), Ui.Note("Milestones per project are coming. Until then, use notes on the project for phases."));
-                Ui.Put(card, Ui.Head("layers", "Dependencies"), Ui.Note("Link projects that depend on each other: coming with milestones."));
-                Ui.Put(card, Ui.Head("bell", "Risks & Actions"), Ui.Note("Flag risks in the project's notes; they show here once risk tracking lands."));
-            }
             var plan = Ui.Btn("Plan the next step with Monosapiens", () => { Sfx.Play("tick"); App.Ask($"Plan the next milestone for {(string)p["name"]}: "); }, "btn", "chat");
             plan.AddToClassList("pj-plan");
             Ui.Put(card, plan);
@@ -248,9 +245,12 @@ namespace Monosapiens
             for (int i = 0; i < n; i++)
             {
                 var pr = projects[i];
-                float deg = n == 1 ? -90 : -210 + i * 240f / (n - 1), a = deg * Mathf.Deg2Rad;
-                float x = 50 + 40 * Mathf.Cos(a), y = 44 + 36 * Mathf.Sin(a);
-                var orb = Ui.Card("pj-orb" + ((int)pr["id"] == sel ? " on" : ""), Ui.L((string)pr["name"], "b"), Ui.Bar(Prog(pr)), Ui.L($"{Prog(pr)}%", "s"));
+                float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
+                float x = 50 + 40 * Mathf.Cos(ang), y = 44 + 37 * Mathf.Sin(ang);
+                var tag = (string)pr["tag"];
+                var orb = Ui.Card("pj-orb" + ((int)pr["id"] == sel ? " on" : ""),
+                    !string.IsNullOrEmpty(tag) ? Ui.Tag(tag, "gold pj-orb-tag") : null,
+                    Ui.L((string)pr["name"], "b"), Ui.Bar(Prog(pr)), Ui.L($"{Prog(pr)}%", "s"));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
                 orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pr["id"]; Draw(); });
                 float ph = i * .6f;
@@ -258,6 +258,7 @@ namespace Monosapiens
                 stage.Add(orb);
             }
             stage.Add(Ui.Card("pj-label", Ui.L("Projects", "h3"), Ui.L("From Ideas to Impact", "s")));
+            if (n == 0) { var e = Ui.L("Add a project to see it here.", "pj-ring-empty"); stage.Add(e); }
 
             var planner = Ui.Card("pj-planner", Ui.Head("compass", "AI Project Planner", null, "Turn goals into execution plans, tasks and team actions."),
                 Ui.Row("pj-planner-btns",
@@ -265,8 +266,46 @@ namespace Monosapiens
                     PlannerBtn("Assign Owners", "users", "assign owners to tasks"), PlannerBtn("Simulate Risks", "bell", "list the risks"), PlannerBtn("Track Progress", "trend", "summarise progress")));
 
             var center = Ui.Col("pj-col pj-center", stage, planner);
-            var detail = DetailCard(Current, true);
-            body.Add(Ui.Row("cols pj-cols", left, center, detail));
+
+            var right = Ui.Scroll("pj-col pj-right");
+            var p = Current;
+            right.Add(DetailOverviewCard(p));
+            right.Add(HubSideCard("trend", "Milestones & Timeline", "View Gantt →", $"Show the milestone timeline for {(p != null ? (string)p["name"] : "my projects")}.",
+                "Milestones per project are coming. Until then, use notes on the project for phases."));
+            right.Add(HubSideCard("layers", "Dependencies", "View Map →", $"Map the dependencies for {(p != null ? (string)p["name"] : "my projects")}.",
+                "Link projects that depend on each other: coming with milestones."));
+            right.Add(HubSideCard("bell", "Risks & Actions", "View All →", $"List the risks and next actions for {(p != null ? (string)p["name"] : "my projects")}.",
+                "Flag risks in the project's notes; they show here once risk tracking lands."));
+
+            body.Add(Ui.Row("cols pj-cols", left, center, right));
+        }
+
+        // Hub right column: the selected project's header, ring and quick stats (Overview tab of the mockup).
+        VisualElement DetailOverviewCard(JObject p)
+        {
+            var card = Ui.Card("pj-dcard");
+            if (p == null) { Ui.Put(card, Ui.Empty("Pick a project", "Select one from My Projects.", "clipboard")); return card; }
+            var edit = Ui.Btn("Edit", () => { Sfx.Play("tick"); Edit(p); }, "link");
+            var tag = (string)p["tag"];
+            Ui.Put(card, Ui.Head("clipboard", (string)p["name"], edit, !string.IsNullOrEmpty(tag) ? tag : null));
+            var tasks = (p["tasks"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
+            var openT = tasks.Count(t => (bool?)t["done"] != true);
+            Ui.Put(card, Ui.Tag(STAGE.GetValueOrDefault((string)p["status"], "Planning"), (string)p["status"] == "done" ? "ok" : "gold"));
+            Ui.Put(card, Ui.Bar(Prog(p)), Ui.Row("", Ui.L($"{Prog(p)}% complete", "s"), Ui.Grow(), Ui.L($"{openT} open · {tasks.Count - openT} done", "s")));
+            var actions = Ui.Row("pj-detail-tabs",
+                Ui.Btn("Tasks", () => { Sfx.Play("tick"); App.Ask($"Show me the open tasks for {(string)p["name"]}."); }, "btn", "checksq"),
+                Ui.Btn("Team", () => { Sfx.Play("tick"); Router.Go("people"); }, "btn", "users"),
+                Ui.Btn("Ask", () => { Sfx.Play("tick"); App.Ask($"Give me a status update on {(string)p["name"]}."); }, "btn", "chat"));
+            Ui.Put(card, actions);
+            return card;
+        }
+
+        // Hub right column: one honest-empty-state card per section (Milestones, Dependencies, Risks), each with
+        // a real action — App.Ask, since there's no backend for these yet (porting guide: no dead buttons).
+        VisualElement HubSideCard(string icon, string title, string linkLabel, string prompt, string note)
+        {
+            var link = Ui.Btn(linkLabel, () => { Sfx.Play("tick"); App.Ask(prompt); }, "link");
+            return Ui.Card("", Ui.Head(icon, title, link), Ui.Note(note));
         }
 
         VisualElement PlannerBtn(string label, string icon, string verb)

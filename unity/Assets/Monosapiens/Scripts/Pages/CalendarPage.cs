@@ -18,7 +18,8 @@ namespace Monosapiens
         const int H0 = 8, H1 = 21, ROW = 36;
 
         string uiMode;              // "classic" | "hub" — PlayerPrefs "ms.view.calendar"
-        string view = "week";       // day | week | month (classic)
+        string view = "week";       // day | week | month | agenda (classic)
+        string hubView = "day";     // day | week | month | agenda (hub main panel)
         DateTime anchor = DateTime.Today;
         bool focusMode;
         List<JObject> events = new();
@@ -94,9 +95,15 @@ namespace Monosapiens
 
         (DateTime s, DateTime e) Range()
         {
-            if (uiMode == "hub") { var s0 = DateTime.Today; return (s0, s0.AddDays(14)); }
+            if (uiMode == "hub")
+            {
+                if (hubView == "week") { var s = Monday(DateTime.Today); return (s, s.AddDays(7)); }
+                if (hubView == "month") { var m0 = new DateTime(anchor.Year, anchor.Month, 1); var ms0 = Monday(m0); return (ms0, ms0.AddDays(42)); }
+                var s0 = DateTime.Today; return (s0, s0.AddDays(14)); // day & agenda: a 14-day lookahead
+            }
             if (view == "day") { var s = anchor.Date; return (s, s.AddDays(1)); }
             if (view == "week") { var s = Monday(anchor); return (s, s.AddDays(7)); }
+            if (view == "agenda") { var s = DateTime.Today; return (s, s.AddDays(14)); }
             var m = new DateTime(anchor.Year, anchor.Month, 1);
             var ms = Monday(m);
             return (ms, ms.AddDays(42));
@@ -145,7 +152,7 @@ namespace Monosapiens
 
             var mainCard = Ui.Card("fill ca-main");
             var viewTabsRow = Ui.Row("ca-viewtabs");
-            foreach (var (k, l) in new (string, string)[] { ("day", "Day"), ("week", "Week"), ("month", "Month") })
+            foreach (var (k, l) in new (string, string)[] { ("day", "Day"), ("week", "Week"), ("month", "Month"), ("agenda", "Agenda") })
             {
                 var kk = k;
                 viewTabsRow.Add(Ui.Pill(l, view == kk, () => { Sfx.Play("tick"); view = kk; _ = Load(); }));
@@ -153,12 +160,13 @@ namespace Monosapiens
             var prevBtn = Ui.Btn("‹", () => { Sfx.Play("tick"); Nav(-1); }, "btn icon");
             var nextBtn = Ui.Btn("›", () => { Sfx.Play("tick"); Nav(1); }, "btn icon");
             var (s, e) = Range();
-            var rangeLabel = Ui.L(view == "day" ? s.ToString("ddd, d MMM") : view == "week" ? $"{s.Day} – {e.AddDays(-1):d MMM yyyy}" : anchor.ToString("MMMM yyyy"), "b ca-range");
+            var rangeLabel = Ui.L(view == "day" ? s.ToString("ddd, d MMM") : view == "week" ? $"{s.Day} – {e.AddDays(-1):d MMM yyyy}" : view == "agenda" ? "Next 14 days" : anchor.ToString("MMMM yyyy"), "b ca-range");
             var navRow = Ui.Row("ca-nav", prevBtn, rangeLabel, nextBtn);
+            if (view == "agenda") { prevBtn.SetEnabled(false); nextBtn.SetEnabled(false); }
             var todayBtn = Ui.Btn("This Week", () => { Sfx.Play("tick"); anchor = DateTime.Today; view = "week"; _ = Load(); }, "btn");
             var caBar = Ui.Row("ca-bar", viewTabsRow, Ui.Grow(), navRow, Ui.Grow(), todayBtn);
             var viewArea = Ui.E("ca-view fill");
-            if (view == "month") BuildMonth(viewArea, s); else BuildWeekOrDay(viewArea, s, view == "day" ? 1 : 7);
+            if (view == "month") BuildMonth(viewArea, s); else if (view == "agenda") BuildAgenda(viewArea); else BuildWeekOrDay(viewArea, s, view == "day" ? 1 : 7);
             if (!connected) viewArea.Add(ConnectBanner());
             Ui.Put(mainCard, caBar, viewArea);
 
@@ -277,6 +285,25 @@ namespace Monosapiens
             viewArea.Add(month);
         }
 
+        // Agenda tab: every loaded event (the current Range()), chronological, grouped by day.
+        void BuildAgenda(VisualElement viewArea)
+        {
+            var list = Ui.Scroll("ca-agenda");
+            var items = events.OrderBy(EvStart).ToList();
+            string lastDay = null;
+            foreach (var ev in items)
+            {
+                var day = EvStart(ev).ToString("ddd, d MMM");
+                if (day != lastDay) { list.Add(Ui.L(day, "ca-agenda-day")); lastDay = day; }
+                var evv = ev;
+                var row = Ui.Row("mrow click", Ui.L((bool?)ev["all_day"] == true ? "All day" : EvStart(ev).ToString("HH:mm"), "time"), Ui.L((string)ev["title"], "grow"));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(e2 => { Sfx.Play("tick"); Edit(evv, null); });
+                list.Add(row);
+            }
+            if (items.Count == 0) list.Add(Ui.Note(connected ? "Nothing scheduled in this range." : "Connect Google to see your schedule here."));
+            viewArea.Add(list);
+        }
+
         void BuildLeftSide(VisualElement col)
         {
             var m = new DateTime(anchor.Year, anchor.Month, 1);
@@ -299,7 +326,7 @@ namespace Monosapiens
             Ui.Put(miniCard, mini);
             col.Add(miniCard);
 
-            var calCard = Ui.Card("", Ui.Head("layers", "My Calendars"));
+            var calCard = Ui.Card("", Ui.Head("layers", uiMode == "hub" ? "Calendar Accounts" : "My Calendars"));
             Ui.Put(calCard, Ui.Row("mrow", Ui.E("check on"), Ui.L("Google (primary)", "grow"), Ui.L(connected ? "Synced" : "Not linked", "s")));
             col.Add(calCard);
 
@@ -374,13 +401,21 @@ namespace Monosapiens
         // ---------------------------------------------------------------------------------------- hub
         void BuildHub()
         {
+            var tabsRow = Ui.Row("ca-hubtabs");
+            tabsRow.Add(Ui.Grow());
+            foreach (var (k, l) in new (string, string)[] { ("day", "Day"), ("week", "Week"), ("month", "Month"), ("agenda", "Agenda") })
+            {
+                var kk = k;
+                tabsRow.Add(Ui.Pill(l, hubView == kk, () => { Sfx.Play("tick"); hubView = kk; _ = Load(); }));
+            }
+            body.Add(tabsRow);
             body.Add(BuildCalendarRing());
 
             var mid = Ui.Row("cols ca-hubmid");
             var leftCol = Ui.Col("stack ca-left");
             BuildLeftSide(leftCol);
             var dayCard = Ui.Card("fill ca-hubday");
-            BuildHubDay(dayCard);
+            BuildHubMain(dayCard);
             var rightCol = Ui.Col("stack ca-right");
             BuildHubRight(rightCol);
             mid.Add(leftCol); mid.Add(dayCard); mid.Add(rightCol);
@@ -408,7 +443,8 @@ namespace Monosapiens
                 var (icon, label, act) = modules[i];
                 float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
                 float x = 50 + 42 * Mathf.Cos(ang), y = 50 + 42 * Mathf.Sin(ang);
-                var mod = Ui.Col("ca-ringmod click", Ui.Ic(icon, 20, "gold"), Ui.L(label, "s center"));
+                var bubble = Ui.E("ca-ringicon"); bubble.Add(Ui.Ic(icon, 20, "gold"));
+                var mod = Ui.Col("ca-ringmod click", bubble, Ui.L(label, "s center"));
                 mod.style.left = Length.Percent(x); mod.style.top = Length.Percent(y);
                 mod.AddToClassList("clickable"); mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); act(); });
                 stage.Add(mod);
@@ -416,14 +452,36 @@ namespace Monosapiens
             return stage;
         }
 
-        void BuildHubDay(VisualElement card)
+        // Hub's main panel switches between Day (timeline + Focus Mode), Week, Month and Agenda — same Range().
+        void BuildHubMain(VisualElement card)
         {
-            var toggleBtn = Ui.Pill(focusMode ? "Focus Mode: On" : "Focus Mode: Off", focusMode, () => { Sfx.Play("tick"); focusMode = !focusMode; Draw(); });
-            var head = Ui.Row("ca-bar", Ui.L($"Today, {DateTime.Today:ddd d MMM yyyy}", "b"), Ui.Grow(), toggleBtn);
-            var dayArea = Ui.E("ca-view fill");
-            BuildWeekOrDay(dayArea, DateTime.Today, 1, focusMode);
-            if (!connected) dayArea.Add(ConnectBanner());
-            Ui.Put(card, head, dayArea);
+            VisualElement head;
+            var area = Ui.E("ca-view fill");
+            if (hubView == "day")
+            {
+                var toggleBtn = Ui.Pill(focusMode ? "Focus Mode: On" : "Focus Mode: Off", focusMode, () => { Sfx.Play("tick"); focusMode = !focusMode; Draw(); });
+                head = Ui.Row("ca-bar", Ui.L($"Today, {DateTime.Today:ddd d MMM yyyy}", "b"), Ui.Grow(), toggleBtn);
+                BuildWeekOrDay(area, DateTime.Today, 1, focusMode);
+            }
+            else if (hubView == "week")
+            {
+                var (s, e) = Range();
+                head = Ui.Row("ca-bar", Ui.L($"{s.Day} – {e.AddDays(-1):d MMM yyyy}", "b"));
+                BuildWeekOrDay(area, s, 7);
+            }
+            else if (hubView == "month")
+            {
+                head = Ui.Row("ca-bar", Ui.L(anchor.ToString("MMMM yyyy"), "b"));
+                var (s, _) = Range();
+                BuildMonth(area, s);
+            }
+            else
+            {
+                head = Ui.Row("ca-bar", Ui.L("Agenda · Next 14 Days", "b"));
+                BuildAgenda(area);
+            }
+            if (!connected) area.Add(ConnectBanner());
+            Ui.Put(card, head, area);
         }
 
         void BuildHubRight(VisualElement col)
@@ -442,6 +500,18 @@ namespace Monosapiens
             }
             col.Add(upCard);
 
+            var aiCard = Ui.Card("", Ui.Head("star", "AI Rescheduling"));
+            foreach (var (t, sub, prompt) in new (string, string, string)[] {
+                     ("Create a 2h focus block", "this week, for deep work", "Find and book a 2-hour focus block this week"),
+                     ("Add travel buffers", "before and after trips", "Add 45-minute buffers around my travel this week"),
+                     ("Resolve conflicts", "fix overlapping meetings", "Resolve my scheduling conflicts this week and suggest fixes") })
+            {
+                var p = prompt;
+                var applyBtn = Ui.Btn("Apply", () => { Sfx.Play("tick"); App.Ask(p); }, "btn gold");
+                Ui.Put(aiCard, Ui.Row("mrow", Ui.Ic("calendar", 16, "gold"), Ui.Col("grow", Ui.L(t, "b"), Ui.L(sub, "s")), applyBtn));
+            }
+            col.Add(aiCard);
+
             var conflicts = FindConflicts();
             var confCard = Ui.Card("", Ui.Head("bell", "Scheduling Conflicts", null, conflicts.Count > 0 ? $"{conflicts.Count}" : null));
             if (conflicts.Count == 0) Ui.Put(confCard, Ui.Note("No clashes detected in the next two weeks."));
@@ -454,17 +524,17 @@ namespace Monosapiens
             }
             col.Add(confCard);
 
-            var aiCard = Ui.Card("", Ui.Head("star", "AI Rescheduling & Travel"));
-            foreach (var (t, sub, prompt) in new (string, string, string)[] {
-                     ("Create a 2h focus block", "this week, for deep work", "Find and book a 2-hour focus block this week"),
-                     ("Add travel buffers", "before and after trips", "Add 45-minute buffers around my travel this week"),
-                     ("Resolve conflicts", "fix overlapping meetings", "Resolve my scheduling conflicts this week and suggest fixes") })
+            // derived from real events: anything whose title reads like travel, so we can offer a real buffer action
+            var travel = events.Where(ev => { var t = ((string)ev["title"] ?? "").ToLowerInvariant(); return t.Contains("flight") || t.Contains("travel") || t.Contains("trip"); }).OrderBy(EvStart).ToList();
+            var travelCard = Ui.Card("", Ui.Head("compass", "Travel & Buffer", null, "Next 14 days"));
+            if (travel.Count == 0) Ui.Put(travelCard, Ui.Note("No travel detected in your events."));
+            else foreach (var ev in travel.Take(4))
             {
-                var p = prompt;
-                var applyBtn = Ui.Btn("Apply", () => { Sfx.Play("tick"); App.Ask(p); }, "btn gold");
-                Ui.Put(aiCard, Ui.Row("mrow", Ui.Ic("calendar", 16, "gold"), Ui.Col("grow", Ui.L(t, "b"), Ui.L(sub, "s")), applyBtn));
+                var evv = ev;
+                var applyBtn = Ui.Btn("Add buffer", () => { Sfx.Play("tick"); App.Ask($"Add 45-minute travel buffers around '{(string)evv["title"]}'."); }, "btn gold");
+                Ui.Put(travelCard, Ui.Row("mrow", Ui.Ic("compass", 16, "gold"), Ui.Col("grow", Ui.L((string)ev["title"], "b"), Ui.L(EvStart(ev).ToString("ddd d MMM · HH:mm"), "s")), applyBtn));
             }
-            col.Add(aiCard);
+            col.Add(travelCard);
         }
 
         // ---------------------------------------------------------------------------------------- edit

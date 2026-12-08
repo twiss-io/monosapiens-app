@@ -1,6 +1,9 @@
 // Automations: jobs Monosapiens runs on its own (Hermes's scheduler). Same data/actions as server/hud/pages/automations.js:
 // GET /api/automations, POST .../run, POST .../pause|resume, PATCH/POST for edit/new, DELETE for delete.
-// Each automation is a "clockwork" card: a slowly turning gear while it's on, a status glow (ok/bad/off).
+// Mockup fidelity pass: the default (Scheduled) view is now a "My Automations" stat card plus a compact toggle-row
+// list, matching the mockup, instead of a grid of big cards. Each row keeps a small spinning gear while it's on and
+// a status colour (ok/bad/off). "Time Saved" in the mockup isn't a server field — it's shown as a labelled estimate
+// derived from the real count of active automations, never presented as a measured number.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -98,19 +101,36 @@ namespace Monosapiens
         void DrawScheduled()
         {
             var list = Filtered();
-            if (list.Count == 0)
+            if (rows.Count == 0)
             {
-                body.Add(rows.Count > 0 ? Ui.Empty("Nothing matches")
-                    : Ui.Empty("No automations yet", "Set one up here, or just ask: \"every Sunday at 6pm, review my week with me\".", "clock",
-                        "New automation", () => { Sfx.Play("tick"); Edit(null); }));
+                body.Add(Ui.Empty("No automations yet", "Set one up here, or just ask: \"every Sunday at 6pm, review my week with me\".", "clock",
+                    "New automation", () => { Sfx.Play("tick"); Edit(null); }));
                 return;
             }
-            var scroll = Ui.Scroll();
-            var grid = Ui.E("automations-grid");
-            scroll.Add(grid);
-            int i = 0;
-            foreach (var a in list) { grid.Add(Card(a, i)); i++; }
-            body.Add(scroll);
+
+            int activeCount = rows.Count(a => (bool?)a["enabled"] == true);
+            int pausedCount = rows.Count - activeCount;
+            float estHours = activeCount * 0.3f; // a labelled estimate (no server field for this), never a measured number
+
+            var statsCard = Ui.Card("automations-stats", Ui.Head("sliders", "My Automations"));
+            Ui.Put(statsCard,
+                Ui.Row("automations-stat-row", Ui.L(activeCount.ToString(), "h1"), Ui.L("Active", "s automations-stat-label")),
+                Ui.Row("automations-stat-row", Ui.L(pausedCount.ToString(), "h1"), Ui.L("Paused", "s automations-stat-label")),
+                Ui.Row("automations-stat-row", Ui.L(rows.Count.ToString(), "h1"), Ui.L("Total", "s automations-stat-label")));
+            var savedCard = Ui.Col("automations-saved", Ui.Row("", Ui.Ic("zap", 16, "gold"), Ui.L("Time Saved", "s")),
+                Ui.L($"{estHours:0.#} hrs / week", "automations-saved-val"), Ui.L("Estimated, from active automations", "s"));
+            Ui.Put(statsCard, savedCard);
+
+            var listCol = Ui.Col("fill");
+            if (list.Count == 0) listCol.Add(Ui.Empty("Nothing matches"));
+            else
+            {
+                var scroll = Ui.Scroll();
+                foreach (var a in list) scroll.Add(Row(a));
+                listCol.Add(scroll);
+            }
+
+            body.Add(Ui.Row("automations-layout", statsCard, listCol));
         }
 
         string Status(JObject a)
@@ -122,19 +142,38 @@ namespace Monosapiens
             return "ok";
         }
 
-        VisualElement Card(JObject a, int index)
+        VisualElement Row(JObject a)
         {
             bool enabled = (bool?)a["enabled"] == true;
             string status = Status(a);
-            var glow = Ui.E("automations-glow " + status);
-            Gfx.Bg(glow, Gfx.Glow(150, 1.8f));
 
-            var gear = Ui.Ic("gear", 22, "gold automations-gear" + (enabled ? " spin" : ""));
+            var gear = Ui.Ic("gear", 17, "automations-gear" + (enabled ? " spin" : ""));
             if (enabled)
             {
                 float rot = 0;
                 gear.schedule.Execute(() => { rot += 0.6f; gear.style.rotate = new Rotate(rot); }).Every(33);
             }
+            var iconBox = Ui.E("automations-rowicon " + status, gear);
+
+            var promptText = (string)a["prompt"];
+            if (string.IsNullOrEmpty(promptText)) promptText = !string.IsNullOrEmpty((string)a["script"]) ? "Runs a built-in script" : "";
+            var metaParts = new List<string> { (string)a["schedule_words"], (string)a["deliver"] == "telegram" ? "📱 Telegram" : "🖥 HUD" };
+            if (enabled && !string.IsNullOrEmpty((string)a["next_run_at"])) metaParts.Add("Next: " + Ui.When((string)a["next_run_at"]));
+            if (status == "bad") metaParts.Add("Last run failed");
+            var nameCol = Ui.Col("grow", Ui.L(Nice((string)a["name"]), "b"), Ui.L(string.Join(" · ", metaParts.Where(x => !string.IsNullOrEmpty(x))), "s"));
+            nameCol.tooltip = promptText;
+
+            var runBtn = Ui.Btn("", null, "btn icon", "refresh"); runBtn.tooltip = "Run now";
+            runBtn.clicked += async () =>
+            {
+                Sfx.Play("tick"); runBtn.SetEnabled(false);
+                var r = await Api.Post($"/api/automations/{Api.Q((string)a["id"])}/run");
+                if (!Alive) return;
+                runBtn.SetEnabled(true);
+                Toasts.Show(r.ok ? $"{Nice((string)a["name"])} is running now" : r.message, !r.ok);
+                await Load();
+            };
+            var editBtn = Ui.Btn("", () => { Sfx.Play("tick"); Edit(a); }, "btn icon", "sliders"); editBtn.tooltip = "Edit";
 
             var sw = SwitchEl(enabled, async () =>
             {
@@ -145,35 +184,7 @@ namespace Monosapiens
                 await Load();
             });
 
-            var top = Ui.Row("automations-top", gear, Ui.L(Nice((string)a["name"]), "b grow"), sw);
-            var promptText = (string)a["prompt"];
-            if (string.IsNullOrEmpty(promptText)) promptText = !string.IsNullOrEmpty((string)a["script"]) ? "Runs a built-in script" : "";
-            var prompt = Ui.L(promptText, "note automations-prompt");
-
-            var meta = Ui.Row("automations-meta");
-            meta.Add(Ui.Tag((string)a["schedule_words"], "gold"));
-            meta.Add(Ui.Tag((string)a["deliver"] == "telegram" ? "📱 Telegram" : "🖥 HUD"));
-            if (enabled && !string.IsNullOrEmpty((string)a["next_run_at"])) meta.Add(Ui.Tag("Next: " + Ui.When((string)a["next_run_at"])));
-            var lastStatus = (string)a["last_status"];
-            if (!string.IsNullOrEmpty(lastStatus) && lastStatus != "ok" && lastStatus != "success") meta.Add(Ui.Tag("Last run failed", "bad"));
-
-            var runBtn = Ui.Btn("Run now", null, "btn");
-            runBtn.clicked += async () =>
-            {
-                Sfx.Play("tick"); runBtn.SetEnabled(false);
-                var r = await Api.Post($"/api/automations/{Api.Q((string)a["id"])}/run");
-                if (!Alive) return;
-                runBtn.SetEnabled(true);
-                Toasts.Show(r.ok ? $"{Nice((string)a["name"])} is running now" : r.message, !r.ok);
-                await Load();
-            };
-            var editBtn = Ui.Btn("Edit", () => { Sfx.Play("tick"); Edit(a); }, "btn");
-            var btns = Ui.Row("automations-btns", runBtn, editBtn);
-
-            var card = Ui.Card("automations-card" + (enabled ? "" : " off"), glow, top, prompt, meta, btns);
-            card.style.opacity = 0; card.style.translate = new Translate(0, 10);
-            card.schedule.Execute(() => { card.style.opacity = 1; card.style.translate = new Translate(0, 0); }).StartingIn(20 + index * 35);
-            return card;
+            return Ui.Row("mrow automations-row" + (enabled ? "" : " off"), iconBox, nameCol, runBtn, editBtn, sw);
         }
 
         VisualElement SwitchEl(bool on, Action onClick)

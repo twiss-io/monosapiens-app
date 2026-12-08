@@ -1,7 +1,7 @@
-// Skill Tree: route skills/<folder> (default the strongest pillar). Root node = the pillar; branches = its
-// onboarding questions — unlocked when answered, locked when not. Clicking a locked branch asks Monosapiens to
-// fill it in for real (App.Ask); the right panel shows the selected node with the same "Unlock now" action.
-// Connector lines are drawn with Painter2D. Mockup: docs/design-refs/v1/skill-tree.jpg.
+// Skill Tree: route skills/<folder> (default the strongest pillar). Root hexagon = the pillar; branch hexagons =
+// its onboarding questions — unlocked when answered, locked when not, joined by glowing connector lines (Painter2D).
+// Clicking a locked branch asks Monosapiens to fill it in for real (App.Ask); the right panel shows the selected
+// node with the same "Unlock now" action. Mockup: docs/design-refs/v1/skill-tree.jpg.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -85,8 +85,10 @@ namespace Monosapiens
             var lines = new TreeLines { xs = total > 0 ? Enumerable.Range(0, total).Select(i => (i + 0.5f) / total).ToList() : new List<float>() };
             stage.Add(lines);
 
-            var root = Ui.Card("sk-node sk-root" + (selected == -1 ? " sel" : ""), Ui.Ic("award", 26, "gold"), Ui.L(title, "b"), Ui.L($"Lv.{level}", "s"));
-            root.AddToClassList("clickable"); root.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); selected = -1; Render(); });
+            var glow = Ui.E("sk-root-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f));
+            stage.Add(glow);
+
+            var root = RootHex(title, level, selected == -1, () => { Sfx.Play("tick"); selected = -1; Render(); });
             stage.Add(Ui.Row("sk-root-row", root));
 
             var branches = Ui.Row("sk-branches");
@@ -95,8 +97,7 @@ namespace Monosapiens
                 var q = onboarding[i];
                 bool unlocked = !string.IsNullOrWhiteSpace((string)q["a"]);
                 int idx = i;
-                var node = Ui.Card("sk-node" + (unlocked ? " unlocked" : " locked") + (selected == idx ? " sel" : ""),
-                    Ui.Ic(unlocked ? "star" : "cloud", 20, "gold"), Ui.L(Trim((string)q["q"], 46), "sk-node-t"), Ui.Tag(unlocked ? "Unlocked" : "Locked", unlocked ? "ok" : null));
+                var node = BranchHex(Trim((string)q["q"], 22), unlocked, selected == idx);
                 node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev =>
                 {
                     Sfx.Play("tick"); selected = idx;
@@ -131,6 +132,21 @@ namespace Monosapiens
             rightHost.Add(info);
         }
 
+        static VisualElement RootHex(string title, int level, bool selected, Action onClick)
+        {
+            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 36, "gold"));
+            var node = Ui.Col("sk-node sk-root" + (selected ? " sel" : ""), hex, Ui.L(title.Split(' ')[0], "b"), Ui.L($"Lv.{level}", "s"));
+            node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => onClick());
+            return node;
+        }
+
+        static VisualElement BranchHex(string label, bool unlocked, bool selected)
+        {
+            var hex = Ui.E("sk-hex sk-hex-branch" + (unlocked ? " unlocked" : " locked") + (selected ? " sel" : ""), Ui.Ic(unlocked ? "star" : "cloud", 18, "gold"));
+            var node = Ui.Col("sk-node" + (selected ? " sel" : ""), hex, Ui.L(label, "sk-node-t"), Ui.Tag(unlocked ? "Unlocked" : "Locked", unlocked ? "ok" : null));
+            return node;
+        }
+
         static string Trim(string s, int n) => string.IsNullOrEmpty(s) || s.Length <= n ? s ?? "" : s.Substring(0, n - 1) + "…";
 
         class TreeLines : VisualElement
@@ -141,19 +157,21 @@ namespace Monosapiens
             {
                 var r = contentRect; if (r.width <= 0 || r.height <= 0) return;
                 var p = mgc.painter2D;
-                p.strokeColor = new Color(1f, .82f, .54f, .4f); p.lineWidth = 2; p.lineCap = LineCap.Round;
                 var root = new Vector2(r.width / 2, r.height * 0.16f);
-                foreach (var fx in xs)
+                void Line(Color glow, Color core, float wGlow, float wCore)
                 {
-                    var leaf = new Vector2(r.width * fx, r.height * 0.82f);
-                    var mid = r.height * 0.5f;
-                    p.BeginPath();
-                    p.MoveTo(root);
-                    p.LineTo(new Vector2(root.x, mid));
-                    p.LineTo(new Vector2(leaf.x, mid));
-                    p.LineTo(leaf);
-                    p.Stroke();
+                    foreach (var fx in xs)
+                    {
+                        var leaf = new Vector2(r.width * fx, r.height * 0.82f);
+                        var mid = r.height * 0.5f;
+                        p.lineWidth = wGlow; p.strokeColor = glow;
+                        p.BeginPath(); p.MoveTo(root); p.LineTo(new Vector2(root.x, mid)); p.LineTo(new Vector2(leaf.x, mid)); p.LineTo(leaf); p.Stroke();
+                        p.lineWidth = wCore; p.strokeColor = core;
+                        p.BeginPath(); p.MoveTo(root); p.LineTo(new Vector2(root.x, mid)); p.LineTo(new Vector2(leaf.x, mid)); p.LineTo(leaf); p.Stroke();
+                    }
                 }
+                p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+                Line(new Color(1f, .82f, .54f, .18f), new Color(1f, .9f, .68f, .8f), 7, 2);
             }
         }
     }

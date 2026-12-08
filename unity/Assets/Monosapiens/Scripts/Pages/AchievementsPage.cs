@@ -63,11 +63,10 @@ namespace Monosapiens
             if (arr.Count == 0) { inner.Add(Ui.Empty("Nothing here", "Nothing matches this filter yet.", "award")); grid.Add(inner); return; }
             foreach (var a in arr)
             {
-                var badge = Ui.E("av-hex r-" + a.rarity, Ui.Ic(a.icon, 30, "gold"));
+                var icon = Ui.E("av-icon r-" + a.rarity, Ui.Ic(a.icon, 22, "gold"));
                 var card = Ui.Card("av-card" + (a.got ? "" : " locked"),
-                    badge,
-                    Ui.L(a.rarity.ToUpperInvariant(), "rarity r-" + a.rarity),
-                    Ui.L(a.name, "h3"), Ui.L(a.sub, "s"),
+                    Ui.Row("av-card-top", icon, Ui.Grow(), Ui.Tag(a.rarity.ToUpperInvariant(), "r-" + a.rarity + " av-rarity")),
+                    Ui.L(a.name, "h3 av-name"), Ui.L(a.sub, "s av-sub"),
                     Ui.Tag(a.got ? "Earned" : "Locked", a.got ? "ok" : "bad"));
                 card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev =>
                 {

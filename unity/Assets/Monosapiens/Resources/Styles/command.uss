@@ -2,35 +2,55 @@
 
 .command-content { flex-grow: 1; }
 
-.command-stats { margin-bottom: 10px; }
+/* hero banner: avatar + holo-globe art, stat chips overlap its bottom edge */
+.command-hero { height: 150px; border-radius: 18px; border-width: 1px; border-color: var(--rim); padding: 20px 26px; overflow: hidden; flex-shrink: 0; justify-content: center; }
+.command-hero-globe { position: absolute; right: -40px; top: -30px; width: 820px; height: 210px; opacity: 0.8; }
+.command-hero-row { align-items: center; }
+.command-hero-avatarwrap { width: 120px; height: 120px; align-items: center; justify-content: center; margin-right: 18px; flex-shrink: 0; }
+.command-hero-aglow { position: absolute; width: 190px; height: 190px; }
+.command-hero-text { max-width: 640px; }
+.command-hero-kicker { margin-bottom: 4px; }
+.command-hero-kicker .s { letter-spacing: 1.5px; color: var(--gold); }
+.command-hero-text .h1 { font-size: 34px; margin: 2px 0; }
+.command-hero-text .sub { color: #e8dccf; }
+
+.command-stats-wrap { margin: -24px 18px 10px 18px; }
+.command-stats { }
 .command-stat { flex-direction: row; align-items: center; flex-grow: 1; margin-right: 10px; padding: 12px 16px; }
-.command-stat .ic { margin-right: 10px; }
 .command-stat .h2 { font-size: 24px; }
 .command-stat .s { color: var(--dim); }
+
+.command-ibox { width: 32px; height: 32px; border-radius: 10px; border-width: 1px; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0; }
 
 .command-main { flex-grow: 1; align-items: stretch; margin-bottom: 10px; }
 .command-cols { flex-grow: 1; align-items: stretch; margin-right: 10px; }
 .command-col { flex-grow: 1; flex-basis: 0; margin-right: 10px; }
 .command-feed { width: 300px; flex-shrink: 0; }
+.command-live { flex-shrink: 0; }
+.command-live .live-dot { margin-right: 6px; }
 
-.command-approval { padding: 9px 12px; margin-bottom: 8px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.035); border-width: 1px; border-color: rgba(255, 214, 150, 0.14); }
+.command-approval { align-items: flex-start; padding: 9px 12px; margin-bottom: 8px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.035); border-width: 1px; border-color: rgba(255, 214, 150, 0.14); }
 .command-approval .s { margin: 3px 0 8px 0; }
-.command-approval > .row { justify-content: flex-end; }
-.command-approval > .row > Button { margin-left: 8px; }
+.command-approval .row { justify-content: flex-end; }
+.command-approval .row > Button { margin-left: 8px; }
 
 .command-fail { padding: 9px 12px; margin-bottom: 8px; border-radius: 12px; background-color: rgba(239, 77, 85, 0.08); border-width: 1px; border-color: rgba(239, 77, 85, 0.28); }
 .command-fail .s { color: #ffb0a8; margin: 3px 0 8px 0; }
 
 .command-strip { flex-direction: row; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
 .command-strip > .b { margin-right: 14px; }
-.command-agent-chip { padding: 5px 10px; margin: 2px 8px 2px 0; border-radius: 12px; border-width: 1px; border-color: rgba(255, 214, 150, 0.25); background-color: rgba(255, 255, 255, 0.03); transition-property: border-color, scale; transition-duration: 0.15s; }
+.command-agent-chip { flex-direction: row; align-items: center; padding: 5px 12px 5px 5px; margin: 2px 8px 2px 0; border-radius: 22px; border-width: 1px; border-color: rgba(255, 214, 150, 0.25); background-color: rgba(255, 255, 255, 0.03); transition-property: border-color, scale; transition-duration: 0.15s; }
 .command-agent-chip:hover { border-color: var(--gold); scale: 1.04 1.04; }
+.command-agent-portrait { width: 30px; height: 30px; border-radius: 15px; overflow: hidden; margin-right: 8px; align-items: center; justify-content: center; }
+.command-agent-img { width: 100%; height: 100%; }
+.command-agent-sub { font-size: 10.5px; color: var(--dim); }
 
 .command-grid { flex-direction: row; flex-wrap: wrap; }
 .command-agent-card { width: 210px; align-items: center; margin: 0 10px 10px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
 .command-agent-card:hover { scale: 1.02 1.02; border-color: var(--gold); }
 .command-agent-card.off { opacity: 0.55; }
 .command-agent-card .b { margin: 6px 0 4px 0; }
+.command-agent-card-portrait { width: 64px; height: 64px; border-radius: 32px; overflow: hidden; align-items: center; justify-content: center; margin-bottom: 6px; }
 
 .command-workflow { width: 420px; margin: 0 10px 10px 0; }
 .command-workflow .note { margin: 4px 0 8px 0; }

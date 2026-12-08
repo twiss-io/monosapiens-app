@@ -41,6 +41,7 @@ namespace Monosapiens
             path = (path ?? "").Trim('/');
             var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
             var name = parts.Length > 0 ? parts[0] : "home";
+            if (SelfTest.Running) Debug.Log($"[Router] → {path}\n{Environment.StackTrace}");
             if (!routes.TryGetValue(name, out var make)) { Toasts.Show("That page is coming soon."); return; }
             if (remember && CurrentPath != "" && CurrentPath != path) back.Push(CurrentPath);
             try { Current?.Unmount(); } catch (Exception e) { Debug.LogException(e); }

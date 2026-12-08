@@ -20,6 +20,8 @@ namespace Monosapiens
         readonly List<string> report = new();
         int step;
 
+        public static bool Running;
+
         public static void MaybeStart(GameObject host)
         {
             var args = Environment.GetCommandLineArgs();
@@ -29,7 +31,7 @@ namespace Monosapiens
             t.dir = i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.temporaryCachePath, "selftest");
         }
 
-        void Start() { Directory.CreateDirectory(dir); StartCoroutine(Run()); }
+        void Start() { Running = true; Directory.CreateDirectory(dir); StartCoroutine(Run()); }
 
         void Log(bool ok, string what) { var l = $"{(ok ? "PASS" : "FAIL")}  {what}"; report.Add(l); Debug.Log("[SELFTEST] " + l); }
 
@@ -65,9 +67,21 @@ namespace Monosapiens
             el.SendEvent(e);
         }
 
+        /// <summary>Wait until the condition holds (pages load at different speeds), at most `seconds`.</summary>
+        static IEnumerator Until(Func<bool> ok, float seconds)
+        {
+            for (float t = 0; t < seconds; t += 0.5f)
+            {
+                bool done; try { done = ok(); } catch { done = false; }
+                if (done) { yield return new WaitForSeconds(1); yield break; }
+                yield return new WaitForSeconds(0.5f);
+            }
+        }
+
         IEnumerator BoardDrag()
         {
-            Router.Go("projects/board"); yield return new WaitForSeconds(3.5f);
+            Router.Go("projects/board");
+            yield return Until(() => Router.Current?.Root.Q(className: "pj-kbcard") != null, 20);
             var cards = Router.Current.Root.Query(className: "pj-kbcard").ToList();
             var cols = Router.Current.Root.Query(className: "pj-kbcol").ToList();
             Log(cards.Count > 0 && cols.Count >= 3, $"Board: {cards.Count} cards in {cols.Count} columns");
@@ -149,7 +163,8 @@ namespace Monosapiens
         IEnumerator HermesPhase()
         {
             // skill switch
-            Router.Go("plugins/skills"); yield return new WaitForSeconds(4);
+            Router.Go("plugins/skills");
+            yield return Until(() => Router.Current?.Root.Query<Button>(className: "plugins-switch").ToList().Any(b => b.ClassListContains("on")) == true, 30);
             var sw = Router.Current.Root.Query<Button>(className: "plugins-switch").ToList().FirstOrDefault(b => b.ClassListContains("on"));
             Log(sw != null, "Plugins: a skill switch is present");
             if (sw != null)
@@ -167,7 +182,8 @@ namespace Monosapiens
             }
 
             // automation pause / resume
-            Router.Go("automations"); yield return new WaitForSeconds(4);
+            Router.Go("automations");
+            yield return Until(() => Router.Current?.Root.Query<Button>(className: "automations-switch").ToList().Any(b => b.ClassListContains("on")) == true, 30);
             var asw = Router.Current.Root.Query<Button>(className: "automations-switch").ToList().FirstOrDefault(b => b.ClassListContains("on"));
             Log(asw != null, "Automations: an active automation switch is present");
             if (asw != null)

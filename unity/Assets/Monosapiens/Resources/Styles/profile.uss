@@ -1,4 +1,8 @@
 /* Character Profile. Prefix: pf- */
+.pf-header { align-items: center; margin-bottom: 0; }
+.pf-header > .title-row { flex-grow: 1; margin-left: 10px; margin-bottom: 10px; }
+.pf-back { width: 40px; height: 40px; padding: 0; border-radius: 20px; }
+.pf-back .ic { rotate: 180deg; margin-right: 0; }
 .pf-tabs-host { margin-bottom: 10px; }
 .pf-cols { align-items: stretch; min-height: 0; }
 .pf-left { width: 320px; flex-shrink: 0; }
@@ -9,21 +13,33 @@
 .pf-mini-stats { margin-top: 14px; justify-content: space-between; width: 100%; }
 .pf-right { flex-grow: 1; min-width: 0; }
 
-/* row 1: pillar ring (grow) + strengths (narrow) */
+/* row 1: 12-pillar radial hub (grow) + strengths (narrow) */
 .pf-row1 { flex-direction: row; align-items: stretch; margin-bottom: 12px; }
 .pf-row1 > .pf-pillars { flex-grow: 1; margin-right: 12px; min-width: 0; }
 .pf-row1 > .pf-strengths { width: 260px; flex-shrink: 0; }
-.pf-grid { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
-.pf-cell { width: 130px; align-items: center; margin: 0 8px 10px 0; transition-property: scale; transition-duration: 0.15s; }
-.pf-cell:hover { scale: 1.05 1.05; }
-.pf-cell-t { font-size: 11.5px; -unity-text-align: middle-center; margin-top: 4px; white-space: normal; }
 .pf-chip-col { flex-direction: column; }
 .pf-chip-col > Button { justify-content: flex-start; width: 100%; margin: 0 0 6px 0; }
+
+/* the hub: a Monosapiens core with concentric rings and 12 pillar cards placed radially (% of the stage) */
+.pf-hub { position: relative; height: 430px; }
+.pf-hub-ring { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; border-radius: 85px; border-width: 1.5px; border-color: rgba(120, 170, 255, 0.4); translate: -50% -50%; }
+.pf-hub-ring2 { width: 250px; height: 250px; border-radius: 125px; border-color: rgba(201, 179, 255, 0.22); }
+.pf-hub-center { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 108px; height: 108px; border-radius: 54px; align-items: center; justify-content: center; border-width: 2px; border-color: rgba(140, 180, 255, 0.65); background-color: rgba(18, 16, 36, 0.75); }
+.pf-hub-center > .b { font-size: 13px; margin-top: 4px; -unity-text-align: middle-center; }
+.pf-pcard { position: absolute; width: 150px; align-items: center; padding: 6px 10px; background-color: rgba(18, 10, 24, 0.68); border-radius: 10px; border-width: 1px; border-color: rgba(255, 214, 150, 0.25); transition-property: scale, border-color; transition-duration: 0.15s; }
+.pf-pcard:hover { scale: 1.05 1.05; border-color: rgba(255, 209, 138, 0.75); }
+.pf-pcard .bar { width: 100%; margin-top: 4px; }
+.pf-pcard-t { font-size: 11.5px; -unity-font-style: bold; -unity-text-align: middle-center; white-space: normal; margin-top: 2px; }
 
 /* row 2: current focus + recent accomplishments, side by side */
 .pf-row2 { flex-direction: row; align-items: stretch; margin-bottom: 12px; }
 .pf-row2 > .pf-focus { flex-grow: 1; margin-right: 12px; min-width: 0; }
 .pf-row2 > .pf-acc { flex-grow: 1; min-width: 0; }
 
-.pf-evo-full { flex-shrink: 0; margin-bottom: 12px; }
+/* row 3: evolving profile (grow) + next evolution (narrow) */
+.pf-row3 { flex-direction: row; align-items: stretch; margin-bottom: 12px; }
+.pf-row3 > .pf-evo { flex-grow: 1; margin-right: 12px; min-width: 0; }
+.pf-row3 > .pf-next { width: 300px; flex-shrink: 0; }
+.pf-next .h3 { margin-top: 2px; }
+.pf-next .btn.icon { margin-top: 8px; }
 .pf-progress-list { flex-shrink: 0; }

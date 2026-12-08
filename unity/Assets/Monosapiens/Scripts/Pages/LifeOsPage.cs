@@ -148,7 +148,7 @@ namespace Monosapiens
             BuildFocus(left, tasks);
             BuildGoals(left, goals);
 
-            var center = BuildCenter(life, goals);
+            var center = BuildCenter(life, goals, PctOf("04"));
 
             var right = Ui.Scroll("lo-col lo-col-right");
             BuildCheckinCard(right);
@@ -203,7 +203,7 @@ namespace Monosapiens
             col.Add(card);
         }
 
-        VisualElement BuildCenter(JObject life, List<(bool done, string text)> goals)
+        VisualElement BuildCenter(JObject life, List<(bool done, string text)> goals, int energyPct)
         {
             var col = Ui.Col("lo-center");
             var ring = Ui.E("lo-ring");
@@ -212,9 +212,12 @@ namespace Monosapiens
             {
                 var p = pillars[i];
                 var folder = (string)p["folder"];
+                var pid = (string)p["id"] ?? folder;
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
+                var pillarTex = Art.PillarIcon(pid);
+                VisualElement icon = pillarTex != null ? Art.Img(pillarTex, "lo-orb-icon") : Ui.Ic(PICON[i % PICON.Length], 18, "gold"); // layout holds either way
                 var orb = Ui.Card("lo-orb",
-                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 14, "gold"), Ui.L(((string)p["title"] ?? "").Split(' ')[0], "lo-orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "lo-orb-lv")),
+                    Ui.Row("", icon, Ui.L(((string)p["title"] ?? "").Split(' ')[0], "lo-orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "lo-orb-lv")),
                     Ui.Bar(pct), Ui.L($"{pct}% known", "lo-orb-pct"));
                 orb.style.left = Length.Percent(RING_POS[i].x);
                 orb.style.top = Length.Percent(RING_POS[i].y);
@@ -224,6 +227,7 @@ namespace Monosapiens
                 orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
                 ring.Add(orb);
             }
+            var ringGlow = Ui.E("lo-ring-glow"); Gfx.Bg(ringGlow, Gfx.Glow(300, 1.7f)); ring.Add(ringGlow);
             ring.Add(Ui.E("lo-ring-core", Ui.Avatar(118)));
             int ovLv = (int?)life?["overall"]?["level"] ?? 1, into = (int?)life?["overall"]?["into"] ?? 0, need = (int?)life?["overall"]?["need"] ?? 0;
             ring.Add(Ui.Card("lo-ring-label",
@@ -231,13 +235,30 @@ namespace Monosapiens
                 Ui.Row("", Ui.L($"Lv.{ovLv}", "b"), Ui.Bar((float)into * 100 / Math.Max(1, need), 130), Ui.L($"{into} / {need} XP", "s"))));
             col.Add(ring);
 
-            var bottom = Ui.Row("lo-bottom",
-                Ui.Card("lo-energy", Ui.Head("heartpulse", "Energy & Recovery"),
-                    Ui.Note("Connect a health source (Apple Health, Oura, Whoop) to see energy, sleep and recovery here.")),
-                BuildThisWeek(life, goals));
+            var bottom = Ui.Row("lo-bottom", BuildEnergyCard(energyPct), BuildThisWeek(life, goals));
             col.Add(bottom);
             return col;
         }
+
+        VisualElement BuildEnergyCard(int energyPct)
+        {
+            var card = Ui.Card("lo-energy", Ui.Head("heartpulse", "Energy & Recovery", Demo.On ? Ui.Tag("Demo", "gold") : null));
+            if (!Demo.On)
+            {
+                Ui.Put(card, Ui.Note("Connect a health source (Apple Health, Oura, Whoop) to see energy, sleep and recovery here."));
+                return card;
+            }
+            // Demo.On: the ring is a real number (today's Energy pillar %); the sub-metrics have no backend yet,
+            // so they're tasteful demo values, clearly marked, rather than a blank panel (brief rule 4).
+            var row = Ui.Row("lo-energy-row",
+                Ui.Col("lo-energy-ring", new Ring(84, energyPct, Gfx.Gold), Ui.L($"{energyPct}%", "lo-energy-pct"), Ui.L("Energy", "s")),
+                Ui.Col("grow", EnergyBar("Focus", 92), EnergyBar("Stamina", 86), EnergyBar("Recovery", 83), EnergyBar("Sleep", 78)));
+            Ui.Put(card, row, Ui.Note("Demo — connect Apple Health, Oura or Whoop for your real numbers."));
+            return card;
+        }
+
+        static VisualElement EnergyBar(string label, int pct) =>
+            Ui.Col("lo-energy-sub", Ui.Row("", Ui.L(label, "grow s"), Ui.L($"{pct}%", "s")), Ui.Bar(pct));
 
         VisualElement BuildThisWeek(JObject life, List<(bool done, string text)> goals)
         {
@@ -247,11 +268,16 @@ namespace Monosapiens
             int xpSum = wk.Sum(e => (int?)e["xp"] ?? 0);
             int goalsDone = goals.Count(g => g.done);
             var card = Ui.Card("lo-week", Ui.Head("star", "This Week", Ui.Tag($"+{xpSum} XP", "gold")));
+            int goalsTotal = Math.Max(goals.Count, 1);
             Ui.Put(card,
-                Ui.Row("mrow", Ui.L("Things logged", "grow"), Ui.L(wk.Count.ToString(), "b")),
-                Ui.Row("mrow", Ui.L("Goals done", "grow"), Ui.L($"{goalsDone} / {goals.Count}", "b")));
+                WeekRow("Things logged", wk.Count, Math.Max(wk.Count, 1)),
+                WeekRow("Goals done", goalsDone, goalsTotal));
+            if (Demo.On) Ui.Put(card, WeekRow("Habits (demo)", 5, 7), WeekRow("Focus hours (demo)", 18, 24));
             return card;
         }
+
+        static VisualElement WeekRow(string label, int n, int total) =>
+            Ui.Col("lo-week-row", Ui.Row("", Ui.L(label, "grow s"), Ui.L($"{n} / {total}", "s")), Ui.Bar(total > 0 ? n * 100f / total : 0));
 
         void BuildCheckinCard(VisualElement col)
         {
@@ -302,11 +328,36 @@ namespace Monosapiens
         void BuildHabits(VisualElement col, JObject life)
         {
             int days = (int?)life?["streak"]?["days"] ?? 0;
-            var card = Ui.Card("lo-habits", Ui.Head("calendar", "Habits & Streaks"));
-            Ui.Put(card,
-                Ui.Note("No habits yet. Tell Monosapiens one to track (\"I want to work out 4 times a week\") and it shows here."),
-                Ui.Row("mrow", Ui.Ic("zap", 16, "flame"), Ui.L("Check-in streak", "grow"), Ui.L($"{days}d", "b")));
+            var card = Ui.Card("lo-habits", Ui.Head("calendar", "Habits & Streaks", Demo.On ? Ui.Tag("Demo", "gold") : null));
+            Ui.Put(card, Ui.Row("mrow", Ui.Ic("zap", 16, "flame"), Ui.L("Check-in streak", "grow"), Ui.L($"{days}d", "b")));
+            if (Demo.On)
+            {
+                // No habit tracker on the backend yet: tasteful demo rows (brief rule 4) rather than a blank card.
+                foreach (var (icon, name, streakDays, dots) in new (string, string, int, int)[] {
+                         ("heartpulse", "Workout / Move", 28, 5), ("leaf", "Healthy Eating", 21, 4), ("clock", "Sleep ≥ 7h", 19, 4),
+                         ("wave", "Hydration ≥ 2L", 30, 6), ("bookopen", "Read / Learn", 12, 2) })
+                    Ui.Put(card, HabitRow(icon, name, streakDays, dots));
+            }
+            else Ui.Put(card, Ui.Note("No habits yet. Tell Monosapiens one to track (\"I want to work out 4 times a week\") and it shows here."));
             col.Add(card);
+        }
+
+        static VisualElement HabitRow(string icon, string name, int days, int filledDots)
+        {
+            var dots = Ui.Row("lo-habit-dots");
+            for (int i = 0; i < 6; i++) dots.Add(Ui.E("sdot" + (i < filledDots ? " on" : "")));
+            return Ui.Row("mrow", Ui.Ic(icon, 16, "gold"), Ui.L(name, "grow"), dots, Ui.L($"{days}d", "s"));
+        }
+
+        static string RoutineIcon(string name)
+        {
+            var s = (name ?? "").ToLowerInvariant();
+            if (s.Contains("morning")) return "sun";
+            if (s.Contains("deep work") || s.Contains("focus") || s.Contains("work")) return "brain";
+            if (s.Contains("wellness") || s.Contains("break") || s.Contains("meal") || s.Contains("lunch") || s.Contains("eat")) return "fork";
+            if (s.Contains("movement") || s.Contains("workout") || s.Contains("exercise") || s.Contains("gym")) return "zap";
+            if (s.Contains("wind down") || s.Contains("sleep") || s.Contains("evening") || s.Contains("night")) return "bed";
+            return "clock";
         }
 
         void BuildRoutines(VisualElement col, List<JObject> routines)
@@ -319,7 +370,7 @@ namespace Monosapiens
                     string name = Regex.Replace((string)r["name"] ?? "", "^ms-", "").Replace("-", " ");
                     string sched = Regex.Replace((string)r["schedule_words"] ?? "", "^Every day at |^Weekdays at ", "");
                     bool enabled = (bool?)r["enabled"] == true;
-                    var row = Ui.Row("mrow", Ui.Ic("sun", 16, "gold"), Ui.L(name, "grow"), Ui.L(sched, "s"));
+                    var row = Ui.Row("mrow", Ui.Ic(RoutineIcon(name), 16, "gold"), Ui.L(name, "grow"), Ui.L(sched, "s"));
                     row.style.opacity = enabled ? 1f : 0.55f;
                     Ui.Put(card, row);
                 }

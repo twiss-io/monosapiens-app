@@ -1,7 +1,8 @@
-// Campaigns: projects shown as long journeys. Covers are drawn (gradient + icon, no images) by matching the
-// project's name/notes against a small category keyword list. Tabs filter by status; the detail panel shows the
-// campaign's quests (its tasks, tickable for real) and a Next Action. New Campaign opens a Drawer that creates a
-// project the same way server/hud/pages/projects.js does. Mockup: docs/design-refs/v1/campaigns.jpg.
+// Campaigns: projects shown as long journeys. Covers use Art.Cover (matched to the project's name/notes against a
+// small category keyword list — tech, health, finance, brand, people, learning, travel, property, ops). Tabs filter
+// by status; the detail panel shows the campaign's quests (its tasks, tickable for real) and a Next Action. New
+// Campaign opens a Drawer that creates a project the same way server/hud/pages/projects.js does.
+// Mockup: docs/design-refs/v1/campaigns.jpg.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,29 +16,30 @@ namespace Monosapiens
     {
         const int TASK_XP = 10;
 
-        static readonly (string key, string icon, string a, string b, string[] words)[] CATS =
+        static readonly (string key, string icon, string[] words)[] CATS =
         {
-            ("tech", "cube", "#1f4a5a", "#5ad1ff", new[] { "tech", "technology", "software", "platform", "ai", "app", "sdk", "digital", "automation" }),
-            ("health", "heart", "#5a2a3a", "#ff6a8a", new[] { "health", "fitness", "wellness", "medical", "biohack" }),
-            ("finance", "stack", "#4a3a10", "#ffd27a", new[] { "finance", "financial", "money", "invest", "fund", "capital", "revenue", "retainer" }),
-            ("brand", "palette", "#3a1a5a", "#d07cff", new[] { "brand", "marketing", "pr", "content", "design" }),
-            ("people", "users", "#1a4a3a", "#4ade80", new[] { "people", "team", "hiring", "culture", "hr" }),
-            ("learning", "bookopen", "#1a3a5a", "#43c6ac", new[] { "learn", "course", "training", "education", "skill" }),
-            ("travel", "compass", "#13295a", "#6a8cff", new[] { "travel", "trip", "japan", "vacation" }),
-            ("property", "home", "#3a2a1a", "#d9a441", new[] { "property", "estate", "house", "renovation" }),
-            ("ops", "layers", "#2a2a3a", "#8fa8c8", new[] { "ops", "operations", "process", "logistics", "scale", "vending" }),
+            ("tech", "cube", new[] { "tech", "technology", "software", "platform", "ai", "app", "sdk", "digital", "automation" }),
+            ("health", "heart", new[] { "health", "fitness", "wellness", "medical", "biohack" }),
+            ("finance", "stack", new[] { "finance", "financial", "money", "invest", "fund", "capital", "revenue", "retainer" }),
+            ("brand", "palette", new[] { "brand", "marketing", "pr", "content", "design" }),
+            ("people", "users", new[] { "people", "team", "hiring", "culture", "hr" }),
+            ("learning", "bookopen", new[] { "learn", "course", "training", "education", "skill" }),
+            ("travel", "compass", new[] { "travel", "trip", "japan", "vacation" }),
+            ("property", "home", new[] { "property", "estate", "house", "renovation" }),
+            ("ops", "layers", new[] { "ops", "operations", "process", "logistics", "scale", "vending" }),
         };
-        static (string icon, string a, string b) Cover(string name, string notes)
+        static string IconFor(string name, string notes)
         {
             var t = ($"{name} {notes}").ToLowerInvariant();
-            foreach (var c in CATS) if (c.words.Any(w => t.Contains(w))) return (c.icon, c.a, c.b);
-            return ("pin", "#462f52", "#9c63d6");
+            foreach (var c in CATS) if (c.words.Any(w => t.Contains(w))) return c.icon;
+            return "pin";
         }
 
         JObject projData;
         string tab = "all";
         int sel = -1;
         VisualElement cols;
+        VisualElement tabsHost_, seasonHost;
 
         public override void Mount()
         {
@@ -53,8 +55,6 @@ namespace Monosapiens
             tabsHost_ = tabsHost;
             _ = Load();
         }
-
-        VisualElement tabsHost_, seasonHost;
 
         public override void Refresh() => _ = Load();
 
@@ -98,14 +98,18 @@ namespace Monosapiens
             {
                 int pid = (int)p["id"];
                 var notes = string.Join(" ", (p["notes"] as JArray)?.Select(x => (string)x) ?? Array.Empty<string>());
-                var (icon, a, b) = Cover((string)p["name"], notes);
-                var cover = Ui.E("cp-cover"); Gfx.Bg(cover, Gfx.Grad(Gfx.Hex(a), Gfx.Hex(b, .55f)));
+                var icon = IconFor((string)p["name"], notes);
+                var coverTex = Art.Cover((string)p["name"], notes);
+                var cover = Ui.E("cp-cover");
+                if (coverTex != null) cover.Add(Art.Img(coverTex, "cp-cover-img", ScaleMode.ScaleAndCrop));
+                var editBtn = Ui.Btn("", () => EditCampaign(p), "btn icon cp-edit", "sliders");
+                editBtn.RegisterCallback<ClickEvent>(ev => ev.StopPropagation());
+                cover.Add(editBtn);
                 var card = Ui.Card("cp-card" + (pid == sel ? " on" : ""),
                     cover,
                     Ui.Row("", Ui.Ic(icon, 20, "gold"), Ui.L((string)p["name"], "h3")),
                     Ui.Bar(PctOf(p)),
                     Ui.Row("", Ui.Ic("checksq", 14, "gold"), Ui.L($"{(p["tasks"] as JArray)?.Count(t => (bool?)t["done"] == true) ?? 0} / {(p["tasks"] as JArray)?.Count ?? 0} quests", "s"), Ui.Grow(), Ui.L($"{PctOf(p)}%", "b")));
-                cover.Add(Ui.Ic(icon, 44, "cp-cover-ic"));
                 card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = pid; Render(); });
                 grid.Add(card);
             }
@@ -132,12 +136,15 @@ namespace Monosapiens
             var notes = (p["notes"] as JArray)?.Select(x => (string)x).ToList() ?? new List<string>();
             var tasks = (p["tasks"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
             var open = tasks.Where(t => (bool?)t["done"] != true).ToList();
-            var (icon, a, b) = Cover((string)p["name"], string.Join(" ", notes));
-            var hero = Ui.E("cp-hero"); Gfx.Bg(hero, Gfx.Grad(Gfx.Hex(a), Gfx.Hex(b, .6f)));
+            var icon = IconFor((string)p["name"], string.Join(" ", notes));
+            var coverTex = Art.Cover((string)p["name"], string.Join(" ", notes));
+            var hero = Ui.E("cp-hero");
+            if (coverTex != null) hero.Add(Art.Img(coverTex, "cp-hero-img", ScaleMode.ScaleAndCrop));
             var card = Ui.Card("cp-detail-card",
                 hero,
                 Ui.Row("", Ui.Ic(icon, 22, "gold"), Ui.Col("grow", Ui.L((string)p["name"], "h2"), Ui.L(notes.Count > 0 ? notes[0] : "No description yet.", "sub")), Ui.Tag(StatusWord((string)p["status"]), "gold"), Ui.Btn("", () => EditCampaign(p), "btn icon", "sliders")),
-                Ui.Row("", Ui.L($"{PctOf(p)}%", "cp-pct"), Ui.Col("grow", Ui.Bar(PctOf(p)), Ui.L($"{tasks.Count - open.Count} / {tasks.Count} quests complete", "s"))));
+                Ui.Row("", Ui.L($"{PctOf(p)}%", "cp-pct"), Ui.Col("grow", Ui.Bar(PctOf(p)), Ui.L($"{tasks.Count - open.Count} / {tasks.Count} quests complete", "s"))),
+                Ui.Row("cp-stat-row", Ui.Stat("target", tasks.Count.ToString(), "Quests"), Ui.Stat("checkc", (tasks.Count - open.Count).ToString(), "Completed"), Ui.Stat("clock", open.Count.ToString(), "Remaining")));
             panel.Add(card);
 
             var qc = Ui.Card("cp-quests fill", Ui.Head("checksq", "Quests", null, $"({tasks.Count})"));

@@ -92,6 +92,7 @@ namespace Monosapiens
             int avg = Mathf.RoundToInt((float)pillars.Average(p => (int?)p["pct"] ?? 0));
             int well = pillars.Count(p => ((int?)p["pct"] ?? 0) >= 50);
             int needs = pillars.Count(p => ((int?)p["pct"] ?? 0) < 50);
+            int locked = pillars.Count(p => ((int?)p["pct"] ?? 0) < 25);
 
             var det = await Api.Get($"/api/vault/pillars/{Api.Q((string)gap["id"])}");
             if (!Alive) return;
@@ -103,7 +104,7 @@ namespace Monosapiens
             sw.Add(hubBtn); sw.Add(classicBtn);
 
             var left = Ui.Col("kn-fogleft", Ui.Row("kn-fogheadrow", Ui.L("Knowledge Map", "h3"), Ui.Grow(), sw),
-                view == "hub" ? FogHub() : FogClassic(sorted), CoverageCard(avg, well, needs));
+                view == "hub" ? FogHub() : FogClassic(sorted), CoverageCard(avg, well, needs, locked));
             var right = GapCard(gap, open);
             body.Add(Ui.Row("cols kn-foggrid", left, right));
         }
@@ -112,16 +113,16 @@ namespace Monosapiens
         {
             var stage = Ui.E("kn-map");
             var glow = Ui.E("kn-coreglow"); Gfx.Bg(glow, Gfx.Glow(220, 1.6f)); stage.Add(glow);
+            var lines = new FogLines(); stage.Add(lines);
             var avatar = Ui.Avatar(120); avatar.AddToClassList("kn-core"); stage.Add(avatar);
             stage.Add(Ui.Col("kn-corelabel", Ui.L("Monosapiens", "b"), Ui.L("Your Knowledge Core", "s")));
             for (int i = 0; i < pillars.Count && i < POS.Length; i++)
             {
                 var p = pillars[i]; int pct = (int?)p["pct"] ?? 0; bool known = pct >= 25;
                 var (x, y) = POS[i];
+                lines.Nodes.Add((x, y, known));
                 bool sel = gap != null && (string)gap["id"] == (string)p["id"];
-                VisualElement node = known
-                    ? Ui.Card("kn-isle" + (sel ? " sel" : ""), Ui.Ic(Icon(p), 18, "gold"), Ui.L(Name(p), "b"), Ui.L($"Lv.{LvOf((string)p["id"])}", "s"), Ui.Tag($"{pct}%", "ok"))
-                    : Ui.Card("kn-fog" + (sel ? " sel" : ""), Ui.Ic("stack", 16, "gold"), Ui.L(Name(p), "b"), Ui.L($"{pct}%", "s"));
+                VisualElement node = known ? KnownIsland(p, pct, sel) : FoggedCloud(p, pct, sel);
                 node.style.left = Length.Percent(x); node.style.top = Length.Percent(y);
                 var pp = p;
                 node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
@@ -130,26 +131,61 @@ namespace Monosapiens
             return stage;
         }
 
+        /// <summary>Known pillar: its painted island, a coverage % chip pinned to the corner, name and level.</summary>
+        VisualElement KnownIsland(JObject p, int pct, bool sel)
+        {
+            var wrap = Ui.Col("kn-isle" + (sel ? " sel" : ""));
+            var art = Ui.E("kn-isle-art");
+            art.Add(Art.Img(Art.Island((string)p["id"]), "kn-isle-img"));
+            var chip = Ui.Tag($"{pct}%", "ok"); chip.AddToClassList("kn-isle-chip");
+            art.Add(chip);
+            wrap.Add(art);
+            wrap.Add(Ui.Row("kn-isle-name", Ui.Ic(Icon(p), 13, "gold"), Ui.L(Name(p), "b")));
+            wrap.Add(Ui.L($"Lv.{LvOf((string)p["id"])}", "s"));
+            return wrap;
+        }
+
+        /// <summary>Little-known pillar: a fogged cloud with a drawn lock, name and %.</summary>
+        VisualElement FoggedCloud(JObject p, int pct, bool sel)
+        {
+            var wrap = Ui.Col("kn-fog" + (sel ? " sel" : ""));
+            var art = Ui.E("kn-fog-art");
+            art.Add(Ui.Ic("cloud", 54, "kn-fog-cloudic"));
+            art.Add(new LockIcon(16));
+            wrap.Add(art);
+            wrap.Add(Ui.L(Name(p), "b"));
+            wrap.Add(Ui.Tag($"{pct}%"));
+            return wrap;
+        }
+
         VisualElement FogClassic(List<JObject> sorted)
         {
             var card = Ui.Card("kn-foglist", Ui.Head("compass", "Pillars by coverage"));
             var list = Ui.Scroll();
-            foreach (var p in sorted)
+            void Group(string title, string icon, IEnumerable<JObject> items)
             {
-                int pct = (int?)p["pct"] ?? 0;
-                bool sel = gap != null && (string)gap["id"] == (string)p["id"];
-                var row = Ui.Row("mrow click" + (sel ? " on" : ""), Ui.Ic(Icon(p), 16, "gold"), Ui.Col("grow", Ui.L(Name(p), "b"), Ui.Bar(pct)), Ui.L($"{pct}%", "s"));
-                var pp = p;
-                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
-                list.Add(row);
+                var items2 = items.ToList();
+                if (items2.Count == 0) return;
+                list.Add(Ui.Row("kn-fogglabel", Ui.Ic(icon, 14, "gold"), Ui.L(title, "field-label")));
+                foreach (var p in items2)
+                {
+                    int pct = (int?)p["pct"] ?? 0;
+                    bool sel = gap != null && (string)gap["id"] == (string)p["id"];
+                    var row = Ui.Row("mrow click" + (sel ? " on" : ""), Ui.Ic(Icon(p), 16, "gold"), Ui.Col("grow", Ui.L(Name(p), "b"), Ui.Bar(pct)), Ui.L($"{pct}%", "s"));
+                    var pp = p;
+                    row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); gap = pp; _ = Fog(); });
+                    list.Add(row);
+                }
             }
+            Group("What Monosapiens knows well", "check", sorted.Where(p => ((int?)p["pct"] ?? 0) >= 50).OrderByDescending(p => (int?)p["pct"] ?? 0));
+            Group("Where it needs you", "bulb", sorted.Where(p => ((int?)p["pct"] ?? 0) < 50));
             Ui.Put(card, list);
             return card;
         }
 
-        VisualElement CoverageCard(int avg, int well, int needs) => Ui.Card("kn-cover",
+        VisualElement CoverageCard(int avg, int well, int needs, int locked) => Ui.Card("kn-cover",
             new Ring(90, avg), Ui.Col("kn-covertext grow", Ui.L("Overall Knowledge Coverage", "h3"), Ui.L($"{well} of {pillars.Count} areas are well understood.", "s")),
-            Ui.Stat("layers", well.ToString(), "Well Covered"), Ui.Stat("tree", needs.ToString(), "Needs Context"), Ui.Stat("book", notes.Count.ToString(), "Notes"));
+            Ui.Stat("layers", well.ToString(), "Well Covered"), Ui.Stat("tree", needs.ToString(), "Needs Context"), Ui.Stat("cloud", locked.ToString(), "Locked"), Ui.Stat("book", notes.Count.ToString(), "Notes"));
 
         VisualElement GapCard(JObject g, List<JObject> open)
         {
@@ -160,7 +196,7 @@ namespace Monosapiens
                 Ui.Note(pct < 25 ? $"My understanding of your {nm.ToLowerInvariant()} is still limited. Teach me more so I can give better recommendations." : "I have a good start here. A few more answers will sharpen my advice."));
             var why = Ui.Card("", Ui.Head("star", "What I'd like to know"));
             var whyList = Ui.Col("kn-why");
-            foreach (var qx in open.Take(5)) whyList.Add(Ui.Row("", Ui.L("●", "kn-dot"), Ui.L((string)qx["q"], "grow")));
+            foreach (var qx in open.Take(5)) whyList.Add(Ui.Row("", Ui.Ic("check", 14, "ok"), Ui.L((string)qx["q"], "grow")));
             if (open.Count == 0) whyList.Add(Ui.Note("All of this pillar's questions are answered. Notes and conversation keep adding to it."));
             Ui.Put(why, whyList);
             Ui.Put(card, why);
@@ -446,6 +482,49 @@ namespace Monosapiens
             }
             else Ui.Put(recent, Ui.Note("Your newest note shows here."));
             body.Add(Ui.Row("cols kn-ivgrid", hero, grid, recent));
+        }
+
+        // ------------------------------------------------------------------------------------------- drawn fog-map pieces
+        /// <summary>Small drawn padlock for fogged knowledge areas (there's no "lock" glyph in the v0 icon set).</summary>
+        class LockIcon : VisualElement
+        {
+            public LockIcon(float size = 16)
+            {
+                style.width = size; style.height = size;
+                AddToClassList("kn-lock");
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += Draw;
+            }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0) return;
+                var p = mgc.painter2D;
+                var c = new Color(1f, 0.87f, 0.68f, 0.95f);
+                p.strokeColor = c; p.fillColor = c; p.lineWidth = Mathf.Max(1f, r.width * 0.13f);
+                var shackle = new Vector2(r.center.x, r.y + r.height * 0.38f);
+                p.BeginPath(); Svg.Ellipse(p, shackle, r.width * 0.24f, r.height * 0.26f); p.Stroke();
+                var body = new Rect(r.x + r.width * 0.12f, r.y + r.height * 0.42f, r.width * 0.76f, r.height * 0.52f);
+                p.BeginPath(); Svg.RoundRect(p, body, r.width * 0.16f); p.Fill();
+            }
+        }
+
+        /// <summary>Faint lines from the avatar core to every island / fog node, so the map reads as one linked whole.</summary>
+        class FogLines : VisualElement
+        {
+            public List<(float x, float y, bool known)> Nodes = new();
+            public FogLines() { pickingMode = PickingMode.Ignore; AddToClassList("kn-fog-lines"); generateVisualContent += Draw; }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0) return;
+                var p = mgc.painter2D;
+                var center = new Vector2(r.width * 0.5f, r.height * 0.5f);
+                foreach (var n in Nodes)
+                {
+                    p.strokeColor = n.known ? new Color(1f, .82f, .56f, .4f) : new Color(.79f, .70f, 1f, .22f);
+                    p.lineWidth = 1.5f;
+                    p.BeginPath(); p.MoveTo(center); p.LineTo(new Vector2(r.width * n.x / 100f, r.height * n.y / 100f)); p.Stroke();
+                }
+            }
         }
     }
 }

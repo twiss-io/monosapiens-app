@@ -129,6 +129,7 @@ namespace Monosapiens
             stage.Add(lines);
 
             var person = NodeCircle("dc-node-person", name, "You ↔ " + name, Gfx.Hex("#ffd18a"), () => Router.Go("people/" + (string)featured["id"]));
+            Bob(person, 0);
             stage.Add(person);
 
             for (int i = 0; i < shown.Count; i++)
@@ -138,7 +139,14 @@ namespace Monosapiens
                 var color = m.kind == "venture" ? Gfx.Hex("#c9b3ff") : Gfx.Hex("#7bdff2");
                 var node = NodeCircle("dc-node-item", m.name, m.sub, color, m.open);
                 node.style.left = Length.Percent(fx * 100);
+                Bob(node, (i + 1) * 0.9f);
                 stage.Add(node);
+
+                // a small chip on the connecting line naming the relationship, like the mockup's edge labels
+                var edgeX = (50 + fx * 100) / 2f;
+                var chip = Ui.Tag(m.sub); chip.AddToClassList("dc-edgechip");
+                chip.style.left = Length.Percent(edgeX); chip.style.top = Length.Percent(50);
+                stage.Add(chip);
             }
             if (shown.Count == 0)
             {
@@ -148,6 +156,10 @@ namespace Monosapiens
             }
             Ui.Put(net, stage);
         }
+
+        /// <summary>Gentle ambient bob for a network node (no parallax, just a slow vertical drift).</summary>
+        static void Bob(VisualElement el, float phase) =>
+            el.schedule.Execute(() => el.style.translate = new Translate(Length.Percent(-50), Mathf.Sin(Time.time * .9f + phase) * 4)).Every(33);
 
         VisualElement NodeCircle(string cls, string title, string sub, Color color, Action onClick)
         {
@@ -211,7 +223,16 @@ namespace Monosapiens
 
         VisualElement RecentCard()
         {
-            var card = Ui.Card("dc-recent", Ui.Head("compass", "Recent Discoveries", Ui.Btn("Explore Full Graph →", () => Router.Go("people"), "link")));
+            int entities = 1 + matches.Count;
+            int opportunities = matches.Count(m => m.kind == "project" && m.src != null && ((m.src["tasks"] as JArray)?.Any(t => (bool?)t["done"] != true) ?? false));
+            var card = Ui.Card("dc-recent");
+            Ui.Put(card, Ui.Row("dc-detailsrow",
+                Ui.Ic("compass", 18, "gold"), Ui.L("Discovery Details", "b"), Ui.Grow(),
+                Ui.Stat(null, entities.ToString(), "Entities Connected"),
+                Ui.Stat(null, recent.Count.ToString(), "New Relationships"),
+                Ui.Stat(null, opportunities.ToString(), "Opportunities Identified"),
+                Ui.Primary("Explore Full Graph →", () => { Sfx.Play("tick"); Router.Go("people"); })));
+            Ui.Put(card, Ui.Head("clock", "Recent Discoveries"));
             var row = Ui.Row("dc-recent-row"); Ui.Put(card, row);
             foreach (var (p, m) in recent)
             {

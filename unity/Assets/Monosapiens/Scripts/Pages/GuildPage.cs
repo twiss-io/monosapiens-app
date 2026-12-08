@@ -1,6 +1,10 @@
 // AI Agent Guild (docs/design-refs/v1/agent-guild.jpg): Monosapiens's skills shown as a team of agents. Same data
 // as server/hud/pages/guild.js: an agent = one Hermes skill (GET /api/plugins). Level/XP come from "used N times"
 // in the skill's note (10 XP per use, 30 XP per level). Nothing here is made up.
+// Mockup fidelity pass: cards and the detail panel now carry a big painted Art.Agent portrait instead of the flat
+// line-icon orb (the user's standing complaint); tabs match the mockup's five (My Guild / Discover / Marketplace /
+// Training / Logs) — Discover and Marketplace both route into the real skill catalogue (search vs. browse), Training
+// is a real queue ordered by XP-to-next-level, derived from the same data as the card XP bars.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -47,6 +51,11 @@ namespace Monosapiens
             return Regex.Split(desc, @"(?<=[.;])\s+").Select(x => Regex.Replace(x, @"[.;:]$", "").Trim()).Where(x => x.Length > 3).Take(5).ToList();
         }
 
+        static readonly (string key, string label)[] TOP_TABS =
+        {
+            ("guild", "My Guild"), ("discover", "Discover"), ("marketplace", "Marketplace"), ("training", "Training"), ("logs", "Logs"),
+        };
+
         List<JObject> agents = new();
         List<JObject> schedules = new();
         string sel, tab = "guild";
@@ -55,7 +64,7 @@ namespace Monosapiens
         public override void Mount()
         {
             var discBtn = Ui.Primary("Discover Agents", () => { Sfx.Play("tick"); Router.Go("plugins/hub"); }, "plus");
-            Root.Add(Pages.Title("users", "AI Agent Guild", "Your specialist AI team. Each agent is a skill Monosapiens uses for you.", discBtn));
+            Root.Add(Pages.Title("users", "AI Agent Guild", "Your specialist AI team. Delegate, execute and scale with a guild of purpose-built agents.", discBtn));
             content = Ui.Col("fill guild-content");
             Root.Add(content);
             content.Add(Pages.Loading("Gathering your guild…"));
@@ -79,17 +88,24 @@ namespace Monosapiens
         {
             content.Clear();
             var on = agents.Where(a => (bool?)a["enabled"] == true).ToList();
-            int near = agents.Count(a => Stats(a).into >= 20);
+            int upgrades = agents.Count(a => Stats(a).into >= 25);
             content.Add(Ui.Card("guild-stats",
                 Ui.Row("", Ui.Stat("users", agents.Count.ToString(), "Agents"), Ui.Stat("refresh", on.Count.ToString(), "Active"),
-                    Ui.Stat("trend", near.ToString(), "Near level-up"), Ui.Stat("dot", (agents.Count - on.Count).ToString(), "Paused"))));
+                    Ui.Stat("trend", upgrades.ToString(), "Upgrades"), Ui.Stat("dot", (agents.Count - on.Count).ToString(), "Locked"))));
 
             var tabsRow = Ui.Row("tabs guild-tabs");
-            foreach (var (key, label) in new[] { ("guild", $"My Guild ({agents.Count})"), ("discover", "Discover"), ("logs", "Logs") })
+            foreach (var (key, label) in TOP_TABS)
             {
                 var k = key;
-                var pill = Ui.Pill(label, tab == key, null);
-                pill.clicked += () => { Sfx.Play("tick"); if (k == "discover") { Router.Go("plugins/hub"); return; } tab = k; Draw(); };
+                var text = key == "guild" ? $"My Guild ({agents.Count})" : label;
+                var pill = Ui.Pill(text, tab == key, null);
+                pill.clicked += () =>
+                {
+                    Sfx.Play("tick");
+                    if (k == "discover") { Router.Go("plugins/hub"); return; }
+                    if (k == "marketplace") { Router.Go("plugins"); return; }
+                    tab = k; Draw();
+                };
                 tabsRow.Add(pill);
             }
             content.Add(tabsRow);
@@ -98,6 +114,7 @@ namespace Monosapiens
             var cardsScroll = Ui.Scroll("guild-cards-scroll");
             var cards = Ui.E("guild-cards");
             if (tab == "logs") cards.Add(LogsCard());
+            else if (tab == "training") cards.Add(TrainingCard());
             else if (agents.Count == 0) cards.Add(Ui.Empty("No agents yet", "Install skills from the catalogue and they join your guild.", "users", "Discover agents", () => { Sfx.Play("tick"); Router.Go("plugins/hub"); }));
             else foreach (var a in agents) cards.Add(Card(a));
             cardsScroll.Add(cards);
@@ -120,6 +137,16 @@ namespace Monosapiens
             return orb;
         }
 
+        static VisualElement Portrait(string cls, string name, VisualElement badgeTopRight = null, VisualElement badgeBottomLeft = null)
+        {
+            var p = Ui.E(cls);
+            Gfx.Bg(p, Gfx.GemChip);
+            p.Add(Art.Img(Art.Agent(name), cls + "-img", ScaleMode.ScaleAndCrop));
+            if (badgeTopRight != null) p.Add(badgeTopRight);
+            if (badgeBottomLeft != null) p.Add(badgeBottomLeft);
+            return p;
+        }
+
         VisualElement Card(JObject a)
         {
             var id = (string)a["id"];
@@ -127,10 +154,14 @@ namespace Monosapiens
             var (icon, hex) = Look(id);
             var (_, level, into, need) = Stats(a);
             var caps = Caps(a);
+            var name = TitleOf(a);
+
+            var statusTag = Ui.L(enabled ? "Active" : "Paused", "guild-state" + (enabled ? " on" : ""));
+            var portrait = Portrait("guild-portrait", name, statusTag, Orb(icon, hex, "sm"));
+
             var card = Ui.Card("guild-card" + (id == sel ? " sel" : "") + (enabled ? "" : " off"),
-                Ui.L(enabled ? "● Active" : "Paused", "guild-state" + (enabled ? " on" : "")),
-                Ui.Col("guild-port", Orb(icon, hex)),
-                Ui.Row("guild-name", Ui.Ic(icon, 16, "gold"), Ui.L(TitleOf(a), "b"), Ui.Grow(), Ui.L($"Lv.{level}", "guild-lv")),
+                portrait,
+                Ui.Row("guild-name", Ui.L(name, "b"), Ui.Grow(), Ui.L($"Lv.{level}", "guild-lv")),
                 Ui.L(caps.Count > 0 ? caps[0] : (string)a["description"], "note"),
                 Ui.Row("guild-tags", Ui.Tag((string)a["group"]), Uses(a) > 0 ? Ui.Tag($"used {Uses(a)}×") : Ui.Tag("new")),
                 Ui.L($"{into} / {need} XP", "s"),
@@ -149,9 +180,10 @@ namespace Monosapiens
             var (icon, hex) = Look(id);
             var (_, level, into, need) = Stats(a);
             var caps = Caps(a);
+            var name = TitleOf(a);
 
-            aside.Add(Ui.Row("guild-dhead", Orb(icon, hex, "big"),
-                Ui.Col("", Ui.L(TitleOf(a), "h2"), Ui.Row("", Ui.L($"Lv.{level}", "guild-lv"), Ui.Tag((string)a["group"] == "monosapiens" ? "Core Agent" : (string)a["group"], "gold")))));
+            aside.Add(Portrait("guild-dportrait", name, null, Orb(icon, hex, "sm")));
+            aside.Add(Ui.Col("guild-dname", Ui.L(name, "h2"), Ui.Row("", Ui.L($"Lv.{level}", "guild-lv"), Ui.Tag((string)a["group"] == "monosapiens" ? "Core Agent" : (string)a["group"], "gold"))));
             aside.Add(Ui.L((string)a["description"], "note guild-desc"));
             aside.Add(Ui.Col("guild-xp", Ui.L($"{into} / {need} XP", "s"), Ui.Bar(into * 100f / need)));
 
@@ -165,7 +197,7 @@ namespace Monosapiens
             aside.Add(Ui.Card("guild-box", Ui.Head("target", $"Next Level (Lv. {level + 1})", Ui.L($"{toGo} XP to go", "s")),
                 Ui.Note($"Every time Monosapiens uses this agent it earns 10 XP. {usesNeeded} more {(usesNeeded == 1 ? "use" : "uses")} to level up.")));
 
-            aside.Add(Ui.Primary("▷ Assign Task", () => { Sfx.Play("tick"); App.Ask($"Use your {TitleOf(a)} skill ({(string)a["name"]}) to: "); }));
+            aside.Add(Ui.Primary("▷ Assign Task", () => { Sfx.Play("tick"); App.Ask($"Use your {name} skill ({(string)a["name"]}) to: "); }));
 
             var toggle = Ui.Btn(enabled ? "Pause this agent" : "Activate this agent", null, "btn");
             toggle.clicked += async () =>
@@ -175,7 +207,7 @@ namespace Monosapiens
                 toggle.SetEnabled(false); if (lbl != null) lbl.text = "Asking Hermes…";
                 var r = await Api.Post("/api/plugins/toggle", new JObject { ["kind"] = "skill", ["id"] = id, ["enabled"] = !enabled });
                 if (!Alive) return;
-                Toasts.Show(r.ok ? (enabled ? $"{TitleOf(a)} paused" : $"{TitleOf(a)} is active") : r.message, !r.ok);
+                Toasts.Show(r.ok ? (enabled ? $"{name} paused" : $"{name} is active") : r.message, !r.ok);
                 await Load();
             };
             aside.Add(toggle);
@@ -198,14 +230,33 @@ namespace Monosapiens
             return card;
         }
 
+        VisualElement TrainingCard()
+        {
+            var card = Ui.Card("guild-logscard", Ui.Head("target", "Training queue"), Ui.Note("Agents closest to their next level. Use one and it earns 10 XP; pick an agent to assign it a task."));
+            var list = Ui.Scroll();
+            var ordered = agents.OrderBy(a => Stats(a).need - Stats(a).into).ThenByDescending(Uses).ToList();
+            if (ordered.Count == 0) list.Add(Ui.Note("No agents yet."));
+            else foreach (var a in ordered)
+            {
+                var (_, level, into, need) = Stats(a);
+                var id = (string)a["id"];
+                var row = Ui.Row("mrow click", Ui.Col("grow", Ui.L($"{TitleOf(a)} · Lv.{level}", "b"), Ui.Bar(into * 100f / need, 160)), Ui.L($"{need - into} XP to go", "s"));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
+                list.Add(row);
+            }
+            Ui.Put(card, list);
+            return card;
+        }
+
         VisualElement Strip(List<JObject> on)
         {
             var strip = Ui.Card("guild-strip", Ui.L($"Active Agents ({on.Count})", "guild-strip-h"));
             foreach (var a in on.Take(4))
             {
                 var id = (string)a["id"];
-                var (icon, hex) = Look(id);
-                var mini = Ui.Row("guild-mini", Orb(icon, hex, "sm"), Ui.Col("", Ui.L(TitleOf(a), "b"), Ui.L("● Ready", "s")));
+                var name = TitleOf(a);
+                var portrait = Ui.E("guild-mini-portrait"); portrait.Add(Art.Img(Art.Agent(name), "guild-mini-img", ScaleMode.ScaleAndCrop));
+                var mini = Ui.Row("guild-mini", portrait, Ui.Col("", Ui.L(name, "b"), Ui.L("● Ready", "s")));
                 mini.AddToClassList("clickable"); mini.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = id; tab = "guild"; Draw(); });
                 Ui.Put(strip, mini);
             }

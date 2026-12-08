@@ -1,17 +1,34 @@
-/* Settings page. Prefix: settings-. */
+/* Settings page. Prefix: settings-. Overview = a General/Accounts/Keys/Usage/System sidebar beside a Profile card
+   and a Monosapiens Preferences card (mockup), plus a status-tile row and the vault/health cards below. */
 
 .settings-body { flex-grow: 1; }
 .settings-detail-body { flex-grow: 1; margin-top: 6px; }
 
-.settings-grid { flex-grow: 1; align-items: flex-start; }
-.settings-profile { width: 260px; align-items: center; margin-right: 12px; flex-shrink: 0; }
-.settings-profile .h2 { margin-top: 8px; }
-.settings-chips { flex-direction: row; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
+.settings-layout { flex-grow: 1; align-items: flex-start; }
+.settings-nav { width: 200px; flex-shrink: 0; margin-right: 14px; }
+.settings-navitem { justify-content: flex-start; }
+.settings-navitem.on { border-color: var(--gold); background-color: rgba(255, 180, 80, 0.14); }
+
+.settings-top { align-items: flex-start; margin-bottom: 10px; }
+.settings-profile2 { flex-grow: 1; flex-basis: 0; margin-right: 12px; }
+.settings-prefs2 { flex-grow: 1; flex-basis: 0; margin-right: 12px; }
+
+.settings-profile2 > Button { align-self: flex-start; margin-top: 6px; }
+.settings-profile2-row { margin-bottom: 8px; }
+.settings-profile2-row .avatar { margin-right: 14px; }
+.settings-chips { flex-direction: row; flex-wrap: wrap; margin: 6px 0 2px 0; }
 .settings-rows { width: 100%; margin: 10px 0; }
 .settings-row { flex-direction: row; justify-content: space-between; padding: 4px 0; border-bottom-width: 1px; border-color: rgba(255, 214, 150, 0.12); }
-.settings-profile > Button { width: 100%; margin-top: 6px; justify-content: center; }
 
-.settings-mid { flex-grow: 1; margin-right: 12px; }
+.settings-prefs2-row { align-items: flex-start; }
+.settings-prefs2-row > .grow { margin-right: 18px; }
+.settings-inforow { justify-content: space-between; }
+.settings-inforow .s { margin-bottom: 2px; }
+
+.settings-bottom { align-items: flex-start; }
+.settings-vault { flex-grow: 1; flex-basis: 0; margin-right: 12px; }
+.settings-health { flex-grow: 1; flex-basis: 0; margin-right: 12px; }
+
 .settings-tiles { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
 .settings-tile { width: 155px; margin: 0 8px 8px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
 .settings-tile:hover { scale: 1.03 1.03; border-color: var(--gold); }
@@ -31,7 +48,6 @@
 .settings-switch.on { background-color: rgba(76, 199, 127, 0.35); border-color: rgba(76, 199, 127, 0.65); justify-content: flex-end; }
 .settings-thumb { width: 18px; height: 18px; border-radius: 9px; background-color: #f5ebe1; margin: 2px; transition-property: translate; transition-duration: 0.18s; }
 
-.settings-health { width: 300px; flex-shrink: 0; }
 .settings-ring-row { margin-bottom: 10px; }
 .settings-ring-text { margin-left: 14px; }
 .settings-health-btns { margin: 8px 0; }

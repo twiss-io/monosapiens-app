@@ -1,13 +1,37 @@
 /* Weekly Boss. Prefix: by- */
 .by-tabs-host { margin-bottom: 10px; }
 .by-body { flex-grow: 1; }
+.by-week { flex-grow: 1; }
 .by-cols { align-items: stretch; flex-grow: 1; }
 .by-col { width: 1020px; flex-shrink: 0; }
 .by-right { width: 380px; flex-shrink: 0; }
-.by-hero { flex-grow: 1; }
-.by-obj-head { margin: 12px 0 6px 0; }
-.by-obj { margin-bottom: 14px; }
-.by-stage { margin-top: 6px; }
+
+.by-hero { flex-shrink: 0; }
+.by-hero-row { align-items: stretch; }
+.by-art { width: 360px; height: 340px; flex-shrink: 0; border-radius: 14px; overflow: hidden; margin-right: 16px; background-color: rgba(10, 6, 16, 0.5); border-width: 1px; border-color: var(--rim); }
+.by-art-img { width: 100%; height: 100%; }
+.by-badge { font-size: 11px; letter-spacing: 2px; margin-bottom: 10px; align-self: flex-start; }
+.by-title { margin: 2px 0 8px 0; }
+.by-desc { margin-bottom: 12px; }
+.by-meta { margin-bottom: 8px; }
+.by-meta .ic { margin-right: 8px; }
+
+.by-stage-card { margin-top: 12px; flex-shrink: 0; }
+.by-steps { margin-top: 14px; align-items: flex-start; }
+.by-step { align-items: center; width: 140px; }
+.by-step-dot { width: 26px; height: 26px; border-radius: 13px; border-width: 2px; border-color: rgba(255, 214, 150, 0.35); align-items: center; justify-content: center; margin-bottom: 6px; }
+.by-step.on .by-step-dot { border-color: var(--gold); background-color: rgba(255, 180, 80, 0.18); }
+.by-step-dot.now { border-color: #c9b3ff; background-color: rgba(201, 179, 255, 0.22); }
+.by-step-line { flex-grow: 1; height: 2px; margin-top: 13px; background-color: rgba(255, 214, 150, 0.2); }
+.by-step-line.on { background-color: var(--gold); }
+
+.by-actions { flex-grow: 1; }
 .by-rewards > Button { margin-top: 10px; }
+.by-rewards-row { align-items: center; }
+.by-chest { width: 90px; height: 90px; margin-left: 10px; flex-shrink: 0; }
+
+.by-impact { margin-top: 10px; height: 64px; flex-shrink: 0; }
+.by-impact .stat { padding: 0 14px; }
+
 .by-upcoming { margin-bottom: 10px; transition-property: scale, border-color; transition-duration: 0.15s; }
 .by-upcoming:hover { border-color: var(--gold); scale: 1.01 1.01; }

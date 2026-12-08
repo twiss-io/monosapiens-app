@@ -9,6 +9,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Monosapiens
@@ -278,6 +279,7 @@ namespace Monosapiens
             var statsCol = Ui.Col("cr-stats");
             foreach (var (icon, big, small) in stats) statsCol.Add(Ui.Row("cr-stat-row", Ui.Ic(icon, 18, "gold"), Ui.Col("", Ui.L(big, "b"), Ui.L(small, "s"))));
             Ui.Put(card, statsCol);
+            Ui.Put(card, Art.Img(Art.Scene("hero-hiker"), "cr-heroart", ScaleMode.ScaleAndCrop));
             return card;
         }
 
@@ -300,11 +302,15 @@ namespace Monosapiens
                 row.Add(Ui.E("cr-dot" + (first ? " now" : "")));
                 row.Add(Ui.E("cr-node", Ui.Ic(it.icon ?? "dot", 16, "gold")));
                 var card = Ui.Card("cr-card");
-                Ui.Put(card, Ui.L(it.when ?? "", "cr-when"), Ui.L(it.title, "b"));
-                if (!string.IsNullOrEmpty(it.desc)) Ui.Put(card, Ui.L(it.desc, "s"));
+                var textCol = Ui.Col("grow");
+                textCol.Add(Ui.L(it.when ?? "", "cr-when"));
+                textCol.Add(Ui.L(it.title, "b"));
+                if (!string.IsNullOrEmpty(it.desc)) textCol.Add(Ui.L(it.desc, "s"));
                 var tagsRow = Ui.Row("cr-tags");
                 foreach (var t in it.tags.Where(t => !string.IsNullOrEmpty(t))) tagsRow.Add(Ui.Tag(t));
-                Ui.Put(card, tagsRow);
+                textCol.Add(tagsRow);
+                var thumb = Art.Img(Art.Cover(it.title, it.icon), "cr-thumb", ScaleMode.ScaleAndCrop);
+                Ui.Put(card, Ui.Row("cr-cardrow", textCol, thumb));
                 row.Add(card);
                 if (it.go != null) { var go = it.go; row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(go); }); }
                 col.Add(row);

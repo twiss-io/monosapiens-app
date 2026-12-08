@@ -60,6 +60,7 @@ namespace Monosapiens
         void BuildLeft(JObject L)
         {
             left.Clear();
+            left.Add(Suggest(L));
             var feed = Ui.Card("fill", Ui.Head("zap", "AI Activity", Ui.Btn("View All →", () => Router.Go("chronicle"), "link"), "Recent"));
             var list = Ui.Scroll();
             foreach (JObject e in (L["activity"] as JArray ?? new JArray()).Take(12))
@@ -87,6 +88,20 @@ namespace Monosapiens
             }
             if ((L["ecosystem"] as JArray)?.Count == 0) Ui.Put(eco, Ui.Note("Add your ventures on the Business page."));
             left.Add(eco);
+        }
+
+        // The "Monosapiens" nudge card at the top of the left column (mockup: levelup.jpg background / Command Deck).
+        // Surfaces the top AI-noticed item (real data) with one real action: jump to Daily Missions.
+        VisualElement Suggest(JObject L)
+        {
+            var first = (L["noticed"]?["items"] as JArray)?.OfType<JObject>().FirstOrDefault();
+            string text = first != null ? (string)first["text"] : "Here's your Command Deck. Want me to open today's missions?";
+            var card = Ui.Card("hm-suggest", Ui.Row("", Ui.Avatar(44, null), Ui.Col("grow", Ui.L("Monosapiens", "b"), Ui.L(text, "s"))));
+            Ui.Put(card, Ui.Primary("Yes, let's do it", () =>
+            {
+                Sfx.Play("tick"); PlayerPrefs.SetString("ms.dash", "missions"); PlayerPrefs.Save(); Router.Go("home/missions", false);
+            }));
+            return card;
         }
 
         void BuildCenter(JObject L)

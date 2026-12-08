@@ -1,13 +1,36 @@
 /* Quest Board. Prefix: qb- */
+.qb-header { position: relative; height: 108px; margin-bottom: 10px; border-radius: 16px; overflow: hidden; border-width: 1px; border-color: var(--rim); padding: 0 16px; background-color: rgba(30, 18, 40, 0.6); }
+.qb-banner { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0.8; }
+.qb-scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.qb-header > .title-row { position: relative; height: 100%; border-bottom-width: 0; margin-bottom: 0; }
+
 .qb-tabs-host { margin-bottom: 10px; }
 .qb-cols { align-items: stretch; }
 .qb-left { width: 980px; flex-shrink: 0; }
 .qb-right { width: 420px; flex-shrink: 0; }
 .qb-section { margin: 10px 2px 8px 2px; }
 .qb-section .s { margin-left: 8px; }
+.qb-split { align-items: stretch; margin-bottom: 4px; }
+.qb-split > .grow { margin-right: 12px; }
+
 .qb-card { margin-bottom: 10px; flex-shrink: 0; transition-property: scale, border-color; transition-duration: 0.15s; }
 .qb-card:hover { border-color: var(--gold); scale: 1.01 1.01; }
+.qb-hero-top { align-items: flex-start; }
+.qb-hero-art { margin-right: 14px; }
+.qb-hero-title { margin: 4px 0 4px 0; }
+.qb-hero-desc { margin-bottom: 8px; }
+.qb-hero-reward { align-items: flex-end; margin-left: 14px; width: 110px; flex-shrink: 0; }
+.qb-hero-xp { font-size: 16px; margin-bottom: 6px; }
+.qb-hero-bottom { margin-top: 8px; }
+.qb-hero-bottom > .grow { margin-right: 14px; }
+.qb-hero-pct { font-size: 22px; -unity-font-style: bold; color: var(--gold-hi); }
+.qb-sec { width: 100%; margin-right: 0; }
+.qb-split > .qb-sec { margin-right: 12px; }
+
 .qb-reward { align-items: flex-end; margin-left: 14px; width: 110px; flex-shrink: 0; }
 .qb-task { justify-content: space-between; }
 .qb-side { flex-shrink: 0; }
 .qb-pct { font-size: 30px; -unity-font-style: bold; color: var(--gold-hi); }
+.qb-lvhex { width: 56px; height: 56px; border-radius: 14px; rotate: 45deg; border-width: 2px; border-color: var(--gold); background-color: rgba(90, 50, 110, 0.85); align-items: center; justify-content: center; margin-left: 14px; flex-shrink: 0; }
+.qb-lvhex-t { rotate: -45deg; font-size: 11px; -unity-font-style: bold; color: var(--gold-hi); white-space: nowrap; }
+.qb-camp-thumb { width: 38px; height: 38px; border-radius: 8px; margin-right: 10px; flex-shrink: 0; }

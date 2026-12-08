@@ -1,6 +1,6 @@
 // Weekly Boss: the starred project with the most open tasks (else Demo.Quests()["boss"]). Objectives are its open
-// tasks; ticking one completes it for real. Accept Challenge remembers the pick for this ISO week; finishing every
-// objective triggers a celebration and records the defeat. Mockup: docs/design-refs/v1/weekly-boss.jpg.
+// tasks; ticking one completes it for real ("Recommended Actions"). Accept Challenge remembers the pick for this
+// ISO week; finishing every objective triggers a celebration and records the defeat. Mockup: docs/design-refs/v1/weekly-boss.jpg.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,6 +14,7 @@ namespace Monosapiens
     public class BossPage : Page
     {
         const int TASK_XP = 10;
+        static readonly (string key, string label)[] STAGES = { ("scope", "Getting started"), ("draft", "Making progress"), ("review", "Nearly there"), ("done", "Complete") };
 
         JObject tasksData;
         List<JObject> projects = new();
@@ -89,7 +90,6 @@ namespace Monosapiens
             string desc = demo ? (string)demoBoss["text"] : $"Clear the open, starred work on \"{name}\" before it slips.";
 
             var tasks = demo ? null : boss["tasks"] as JArray;
-            int total, done;
             List<(string text, bool done, int id)> objectives = new();
             if (demo)
             {
@@ -101,23 +101,50 @@ namespace Monosapiens
                 foreach (JObject t in tasks ?? new JArray())
                     objectives.Add(((string)t["text"], (bool?)t["done"] == true, (int)t["id"]));
             }
-            total = objectives.Count; done = objectives.Count(o => o.done);
+            int total = objectives.Count, done = objectives.Count(o => o.done);
             int pct = total > 0 ? done * 100 / total : 0;
 
-            var hero = Ui.Card("by-hero",
-                Ui.Row("", Ui.Ic("zap", 30, "gold"), Ui.Col("grow", Ui.L(name, "h1"), Ui.L(desc, "sub"))),
-                Ui.L("Objectives", "h3 by-obj-head"),
-                Ui.Col("by-obj",
-                    objectives.Select(o =>
-                    {
-                        var row = Ui.Row("mrow", Ui.E("check" + (o.done ? " on" : "")), Ui.L(o.text, "grow" + (o.done ? " done" : "")));
-                        if (!demo && !o.done) row.RegisterCallback<ClickEvent>(ev => CompleteObjective(boss, o.id));
-                        else if (demo) row.RegisterCallback<ClickEvent>(ev => Toasts.Show("This is a demo boss — star a task on a real project to fight one for real."));
-                        return row;
-                    }).ToArray()),
-                Ui.Col("by-stage",
-                    Ui.Row("", Ui.L("Boss Progress", "h3"), Ui.Grow(), Ui.L($"{pct}%", "h3 gold")),
-                    Ui.Bar(pct)));
+            // ---- hero: boss-golem art + title/desc beside it -----------------------------------------------
+            var art = Art.Scene("boss-golem");
+            var artBox = Ui.E("by-art");
+            if (art != null) artBox.Add(Art.Img(art, "by-art-img", ScaleMode.ScaleAndCrop));
+            var badge = Ui.Tag("⚔ WEEKLY BOSS", "gold by-badge");
+            var textCol = Ui.Col("grow",
+                badge,
+                Ui.L(name, "h1 by-title"),
+                Ui.L(desc, "sub by-desc"),
+                Ui.Row("by-meta", Ui.Ic("target", 16, "gold"), Ui.L($"{done} / {total} objectives cleared", "grow")),
+                Ui.Row("by-meta", Ui.Ic("calendar", 16, "gold"), Ui.L($"Week {IsoWeek()}", "grow")));
+            var heroRow = Ui.Row("by-hero-row", artBox, textCol);
+
+            // ---- boss progress stepper ---------------------------------------------------------------------
+            int stage = total == 0 ? 0 : done == total ? 3 : done * 2 >= total ? 2 : done > 0 ? 1 : 0;
+            var stepRow = Ui.Row("by-steps");
+            for (int i = 0; i < STAGES.Length; i++)
+            {
+                bool on = i <= stage;
+                bool current = i == stage && stage < 3;
+                var dot = Ui.E("by-step-dot" + (on ? " on" : "") + (current ? " now" : ""), on ? Ui.Ic("check", 14) : null);
+                stepRow.Add(Ui.Col("by-step" + (on ? " on" : ""), dot, Ui.L(STAGES[i].label, "s")));
+                if (i < STAGES.Length - 1) stepRow.Add(Ui.E("by-step-line" + (i < stage ? " on" : "")));
+            }
+            var stageCard = Ui.Card("by-stage-card",
+                Ui.Row("", Ui.L("Boss Progress", "h3"), Ui.Grow(), Ui.L($"{pct}%", "h3 gold")),
+                Ui.Bar(pct), stepRow);
+
+            var heroCol = Ui.Col("by-col stack", Ui.Card("by-hero", heroRow), stageCard);
+
+            // ---- right: recommended actions + rewards --------------------------------------------------------
+            var actions = Ui.Card("by-actions fill", Ui.Head("bulb", "Recommended Actions (AI)"));
+            var actList = Ui.Scroll(); Ui.Put(actions, actList);
+            foreach (var o in objectives)
+            {
+                var row = Ui.Row("mrow", Ui.E("check" + (o.done ? " on" : "")), Ui.L(o.text, "grow" + (o.done ? " done" : "")));
+                if (!demo && !o.done) { row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => CompleteObjective(boss, o.id)); }
+                else if (demo) { row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => Toasts.Show("This is a demo boss — star a task on a real project to fight one for real.")); }
+                actList.Add(row);
+            }
+            if (objectives.Count == 0) Ui.Put(actions, Ui.Note("No objectives yet."));
 
             string accepted = PlayerPrefs.GetString($"ms.boss.accepted.{IsoWeek()}", "");
             bool isAccepted = accepted == bossKey;
@@ -130,14 +157,24 @@ namespace Monosapiens
 
             var rewards = Ui.Card("by-rewards", Ui.Head("gift", "Boss Rewards", null, "Upon Completion"));
             int xp = demo ? 0 : OpenCount(boss) * TASK_XP;
-            Ui.Put(rewards, Ui.Row("", Ui.Ic("star", 18, "gold"), Ui.L(demo ? string.Join(", ", (demoBoss["rewards"] as JArray)?.Select(x => (string)x) ?? Array.Empty<string>()) : $"+{xp} XP", "grow")),
-                Ui.Row("", Ui.Ic("award", 18, "gold"), Ui.L($"Boss badge: {name}", "grow")),
-                acceptBtn);
+            var chest = Art.Scene("chest-purple");
+            var rewardLines = Ui.Col("grow",
+                Ui.Row("", Ui.Ic("star", 18, "gold"), Ui.L(demo ? string.Join(", ", (demoBoss["rewards"] as JArray)?.Select(x => (string)x) ?? Array.Empty<string>()) : $"+{xp} XP", "grow")),
+                Ui.Row("", Ui.Ic("award", 18, "gold"), Ui.L($"Boss badge: {name}", "grow")));
+            Ui.Put(rewards, Ui.Row("by-rewards-row", rewardLines, chest != null ? Art.Img(chest, "by-chest") : null), acceptBtn);
 
-            var col = Ui.Col("by-col", hero);
-            var right = Ui.Col("by-right stack", rewards);
-            var cols = Ui.Row("cols by-cols", col, right);
-            return cols;
+            var right = Ui.Col("by-right stack", actions, rewards);
+            var cols = Ui.Row("cols by-cols", heroCol, right);
+
+            // ---- projected impact strip -----------------------------------------------------------------
+            var impact = Ui.Card("by-impact",
+                Ui.Row("", Ui.Ic("bars", 20, "gold"), Ui.Col("", Ui.L("Projected Impact", "b"), Ui.L("If completed this week", "s")),
+                    Ui.Grow(),
+                    Ui.Stat(null, total.ToString(), "Objectives"),
+                    Ui.Stat(null, (demo ? 0 : xp).ToString(), "XP On Offer"),
+                    Ui.Stat(null, isAccepted ? "Accepted" : "Open", "Status")));
+
+            return Ui.Col("by-week stack", cols, impact);
         }
 
         async void CompleteObjective(JObject boss, int taskId)

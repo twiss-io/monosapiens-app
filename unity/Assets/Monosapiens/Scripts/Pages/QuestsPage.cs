@@ -14,6 +14,7 @@ namespace Monosapiens
     public class QuestsPage : Page
     {
         const int TASK_XP = 10; // server/life.py XP_RULES["task_done"]
+        static readonly string[] PICON = { "compass", "eye", "heart", "clock", "users", "bookopen", "briefcase", "award", "trend", "stack", "leaf", "tree" };
 
         JObject tasksData, projData;
         string tab = "all";
@@ -21,7 +22,17 @@ namespace Monosapiens
 
         public override void Mount()
         {
-            Root.Add(Pages.Title("target", "Quest Board", "AI-generated missions from your goals, commitments and opportunities."));
+            var header = Ui.E("qb-header");
+            var bannerTex = Art.Scene("banner-castle");
+            if (bannerTex != null)
+            {
+                header.Add(Art.Img(bannerTex, "qb-banner", ScaleMode.ScaleAndCrop));
+                var scrim = Ui.E("qb-scrim"); Gfx.Bg(scrim, Gfx.Grad(Gfx.Hex("#140b1a", .92f), Gfx.Hex("#140b1a", 0f), false));
+                header.Add(scrim);
+            }
+            header.Add(Pages.Title("target", "Quest Board", "AI-generated missions from your goals, commitments and opportunities."));
+            Root.Add(header);
+
             tabsHost = Ui.Row("qb-tabs-host");
             Root.Add(tabsHost);
             var cols = Ui.Row("cols qb-cols");
@@ -48,6 +59,7 @@ namespace Monosapiens
 
         List<JObject> Tasks() => (tasksData?["tasks"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
         List<JObject> Projects() => (projData?["projects"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
+        static string IconFor(string text) => PICON[Math.Abs((text ?? "").GetHashCode()) % PICON.Length];
 
         void Render()
         {
@@ -73,62 +85,121 @@ namespace Monosapiens
             left.Clear();
             if (tab == "all" || tab == "main")
             {
-                left.Add(Section("award", "Main Quests", "High Impact · Strategic · Multi-step"));
+                left.Add(Section("award", "Main Quests", "High Impact · Strategic · Multi-step", () => { tab = "main"; Render(); }));
                 if (demoMain)
                 {
                     if (demoCampaigns == null || demoCampaigns.Count == 0) left.Add(Ui.Note("No active projects yet."));
-                    foreach (var c in (tab == "all" ? demoCampaigns.Take(3) : demoCampaigns))
-                        left.Add(QuestCard((string)c["title"], "DEMO", null, (int?)c["pct"] ?? 0,
-                            "", (string)c["ends"], () => Router.Go("campaigns")));
+                    else
+                    {
+                        var list = tab == "all" ? demoCampaigns.Take(3).ToList() : demoCampaigns;
+                        left.Add(HeroQuest(1, (string)list[0]["title"], true, (int?)list[0]["pct"] ?? 0, null, $"Ends {(string)list[0]["ends"]}", () => Router.Go("campaigns")));
+                        if (list.Count > 1)
+                        {
+                            var secRow = Ui.Row("qb-split");
+                            for (int i = 1; i < list.Count; i++)
+                            {
+                                var c = list[i];
+                                secRow.Add(SecondaryQuest(IconFor((string)c["title"]), i + 1, (string)c["title"], true, (int?)c["pct"] ?? 0, null, $"Ends {(string)c["ends"]}", () => Router.Go("campaigns")));
+                            }
+                            left.Add(secRow);
+                        }
+                    }
                 }
                 else
                 {
-                    var list = tab == "all" ? mainReal.Take(3) : mainReal;
-                    foreach (var p in list)
+                    var list = tab == "all" ? mainReal.Take(3).ToList() : mainReal;
+                    if (list.Count == 0) left.Add(Ui.Empty("No active quests", "Start a project and it becomes a Main Quest here.", "target", "Start a project", () => App.Ask("I'm starting a project: ")));
+                    else
                     {
-                        var tks = p["tasks"] as JArray ?? new JArray();
-                        int total = tks.Count, done = tks.Count(x => (bool?)x["done"] == true), openC = total - done;
-                        int pct = total > 0 ? done * 100 / total : 0;
-                        string pname = (string)p["name"];
-                        left.Add(QuestCard(pname, StatusLabel((string)p["status"]), "gold", pct,
-                            $"+{openC * TASK_XP} XP", $"{done}/{total} tasks", () => Router.Go("campaigns")));
+                        var p0 = list[0];
+                        var (pct0, done0, total0) = Progress(p0);
+                        var notes0 = (p0["notes"] as JArray)?.Select(x => (string)x).ToList() ?? new List<string>();
+                        left.Add(HeroQuest(1, (string)p0["name"], false, pct0, (total0 - done0) * TASK_XP, $"{done0}/{total0} tasks", () => Router.Go("campaigns"), notes0.Count > 0 ? notes0[0] : null, StatusLabel((string)p0["status"])));
+                        if (list.Count > 1)
+                        {
+                            var secRow = Ui.Row("qb-split");
+                            for (int i = 1; i < list.Count; i++)
+                            {
+                                var p = list[i];
+                                var (pct, done, total) = Progress(p);
+                                secRow.Add(SecondaryQuest(IconFor((string)p["name"]), i + 1, (string)p["name"], false, pct, (total - done) * TASK_XP, $"{done}/{total} tasks", () => Router.Go("campaigns"), StatusLabel((string)p["status"])));
+                            }
+                            left.Add(secRow);
+                        }
                     }
-                    if (mainReal.Count == 0) left.Add(Ui.Empty("No active quests", "Start a project and it becomes a Main Quest here.", "target", "Start a project", () => App.Ask("I'm starting a project: ")));
                 }
             }
-            if (tab == "all" || tab == "side")
+            if (tab == "all")
+            {
+                var split = Ui.Row("qb-split");
+                var sideCol = Ui.Col("grow");
+                sideCol.Add(Section("pin", "Side Quests", "Execution · Enablement · Ongoing", () => { tab = "side"; Render(); }));
+                foreach (var t in side.Take(3)) sideCol.Add(TaskRow(t));
+                if (side.Count == 0) sideCol.Add(Ui.Note("No tasks linked to a project right now."));
+                var quickCol = Ui.Col("grow");
+                quickCol.Add(Section("zap", "Quick Wins", "≤ a couple of days · High momentum", () => { tab = "quick"; Render(); }));
+                foreach (var t in quick.Take(3)) quickCol.Add(TaskRow(t));
+                if (quick.Count == 0) quickCol.Add(Ui.Note("No quick, project-free tasks waiting."));
+                split.Add(sideCol); split.Add(quickCol);
+                left.Add(split);
+            }
+            else if (tab == "side")
             {
                 left.Add(Section("pin", "Side Quests", "Execution · Enablement · Ongoing"));
-                var list = tab == "all" ? side.Take(3) : side;
-                foreach (var t in list) left.Add(TaskRow(t));
+                foreach (var t in side) left.Add(TaskRow(t));
                 if (side.Count == 0) left.Add(Ui.Note("No tasks linked to a project right now."));
             }
-            if (tab == "all" || tab == "quick")
+            else if (tab == "quick")
             {
                 left.Add(Section("zap", "Quick Wins", "≤ a couple of days · High momentum"));
-                var list = tab == "all" ? quick.Take(3) : quick;
-                foreach (var t in list) left.Add(TaskRow(t));
+                foreach (var t in quick) left.Add(TaskRow(t));
                 if (quick.Count == 0) left.Add(Ui.Note("No quick, project-free tasks waiting."));
             }
 
             BuildRight(mainReal, demoMain, demoCampaigns, side, quick);
         }
 
-        VisualElement Section(string icon, string title, string sub)
+        static (int pct, int done, int total) Progress(JObject p)
         {
-            var row = Ui.Row("qb-section", Ui.Ic(icon, 16, "gold"), Ui.L(title, "h3"), Ui.L(sub, "s"));
+            var tks = p["tasks"] as JArray ?? new JArray();
+            int total = tks.Count, done = tks.Count(x => (bool?)x["done"] == true);
+            return (total > 0 ? done * 100 / total : 0, done, total);
+        }
+
+        VisualElement Section(string icon, string title, string sub, Action viewAll = null)
+        {
+            var row = Ui.Row("qb-section", Ui.Ic(icon, 16, "gold"), Ui.L(title, "h3"), Ui.L(sub, "s"), Ui.Grow());
+            if (viewAll != null) row.Add(Ui.Btn("View All →", () => { Sfx.Play("tick"); viewAll(); }, "link"));
             return row;
         }
 
         static string StatusLabel(string status) => status switch { "doing" => "In progress", "done" => "Done", _ => "Planning" };
 
-        VisualElement QuestCard(string title, string tag, string tagCls, int pct, string rewardTop, string rewardBottom, Action onClick)
+        /// <summary>The large featured quest card: avatar portrait, tag, title, description, reward box, progress.</summary>
+        VisualElement HeroQuest(int index, string title, bool demo, int pct, int? xp, string footer, Action onClick, string desc = null, string status = null)
         {
-            var card = Ui.Card("qb-card",
-                Ui.Row("", Ui.Col("grow",
-                        Ui.Row("", Ui.L(title, "h3"), tag != null ? Ui.Tag(tag, tagCls) : null),
-                        Ui.Bar(pct)),
-                    Ui.Col("qb-reward", !string.IsNullOrEmpty(rewardTop) ? Ui.L(rewardTop, "xp-gain") : null, Ui.L(rewardBottom, "s"))));
+            var tagRow = Ui.Row("", Ui.Tag($"M{index} · {status ?? "Campaign"}", demo ? null : "gold"));
+            if (demo) tagRow.Add(Ui.Tag("DEMO"));
+            var reward = Ui.Col("qb-hero-reward", xp.HasValue ? Ui.L($"+{xp} XP", "xp-gain qb-hero-xp") : Ui.L("Tracked", "s"), Ui.Ic("gift", 20, "gold"));
+            var card = Ui.Card("qb-card qb-hero",
+                Ui.Row("qb-hero-top",
+                    Ui.E("qb-hero-art", Ui.Avatar(104)),
+                    Ui.Col("grow", tagRow, Ui.L(title, "h2 qb-hero-title"), Ui.L(desc ?? "Your top active quest right now.", "sub qb-hero-desc")),
+                    reward),
+                Ui.Row("qb-hero-bottom", Ui.Col("grow", Ui.Bar(pct), Ui.L(footer, "s")), Ui.L($"{pct}%", "qb-hero-pct")));
+            card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
+            return card;
+        }
+
+        /// <summary>A smaller secondary main quest card, shown beside the hero.</summary>
+        VisualElement SecondaryQuest(string icon, int index, string title, bool demo, int pct, int? xp, string footer, Action onClick, string status = null)
+        {
+            var tagRow = Ui.Row("", Ui.Tag($"M{index} · {status ?? "Campaign"}", demo ? null : "gold"));
+            if (demo) tagRow.Add(Ui.Tag("DEMO"));
+            var card = Ui.Card("qb-card qb-sec grow",
+                Ui.Row("", Ui.Ic(icon, 22, "gold"), Ui.Col("grow", tagRow, Ui.L(title, "h3")), xp.HasValue ? Ui.L($"+{xp} XP", "xp-gain") : null),
+                Ui.Bar(pct),
+                Ui.Row("", Ui.L(footer, "s"), Ui.Grow(), Ui.L($"{pct}%", "b")));
             card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); onClick(); });
             return card;
         }
@@ -178,8 +249,8 @@ namespace Monosapiens
                            + side.Count * TASK_XP + quick.Count * TASK_XP;
             var rewards = Ui.Card("qb-side", Ui.Head("gift", "Rewards & Level"));
             int into = (int?)LifeState.Data?["overall"]?["into"] ?? 0, need = Math.Max(1, (int?)LifeState.Data?["overall"]?["need"] ?? 1);
-            Ui.Put(rewards, Ui.Row("", Ui.Ic("star", 26, "gold"), Ui.Col("grow", Ui.L($"Lv. {LifeState.Level}", "b"), Ui.Bar(into * 100f / need))),
-                Ui.L($"+{projected} XP (projected this week)", "xp-gain"));
+            var lvHex = Ui.E("qb-lvhex", Ui.L($"Lv.{LifeState.Level}", "qb-lvhex-t"));
+            Ui.Put(rewards, Ui.Row("", Ui.Col("grow", Ui.Bar(into * 100f / need), Ui.L($"+{projected} XP (projected this week)", "xp-gain")), lvHex));
             right.Add(rewards);
 
             var camps = Ui.Card("qb-side", Ui.Head("pin", "Active Campaigns", Ui.Btn("View All →", () => Router.Go("campaigns"), "link")));
@@ -187,21 +258,22 @@ namespace Monosapiens
             foreach (var c in (campList ?? new List<JObject>()).Take(4))
             {
                 string name = demoMain ? (string)c["title"] : (string)c["name"];
-                int cpct = demoMain ? (int?)c["pct"] ?? 0 : PctOf(c);
-                var row = Ui.Row("mrow click", Ui.L(name, "grow"), Ui.L($"{cpct}%", "s"));
+                int cpct = demoMain ? (int?)c["pct"] ?? 0 : Progress(c).pct;
+                var thumb = Art.Img(Art.Cover(name), "qb-camp-thumb", ScaleMode.ScaleAndCrop);
+                var row = Ui.Row("mrow click", thumb, Ui.Col("grow", Ui.L(name, "b"), Ui.Bar(cpct)), Ui.L($"{cpct}%", "s"));
                 row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("campaigns"); });
                 Ui.Put(camps, row);
             }
             if ((campList?.Count ?? 0) == 0) Ui.Put(camps, Ui.Note("No campaigns yet."));
             right.Add(camps);
 
-            var insight = Ui.Card("qb-side fill", Ui.Head("star", "AI Insight"));
+            var insight = Ui.Card("qb-side fill", Ui.Head("bulb", "AI Insight"));
             string text; string prompt;
             if (!demoMain && mainReal.Count > 0)
             {
-                var focus = mainReal.OrderBy(PctOf).ThenByDescending(p => ((p["tasks"] as JArray)?.Count ?? 0)).First();
+                var focus = mainReal.OrderBy(p => Progress(p).pct).ThenByDescending(p => ((p["tasks"] as JArray)?.Count ?? 0)).First();
                 string fname = (string)focus["name"];
-                text = $"Focus on \"{fname}\" this week — it's your least-finished active quest ({PctOf(focus)}% done).";
+                text = $"Focus on \"{fname}\" this week — it's your least-finished active quest ({Progress(focus).pct}% done).";
                 prompt = $"Help me make progress on the project \"{fname}\": what's the single next action?";
             }
             else
@@ -211,13 +283,6 @@ namespace Monosapiens
             }
             Ui.Put(insight, Ui.L(text, "note"), Ui.Btn("Ask Monosapiens", () => App.Ask(prompt), "btn gold"));
             right.Add(insight);
-        }
-
-        static int PctOf(JObject p)
-        {
-            var tks = p["tasks"] as JArray ?? new JArray();
-            int total = tks.Count, done = tks.Count(x => (bool?)x["done"] == true);
-            return total > 0 ? done * 100 / total : 0;
         }
 
         static int WeekXp()

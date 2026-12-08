@@ -37,9 +37,11 @@
 .lo-orb:hover { border-color: var(--gold); scale: 1.04 1.04; }
 .lo-orb:active { scale: 0.98 0.98; }
 .lo-orb .bar { margin: 5px 0 3px 0; }
+.lo-orb-icon { width: 20px; height: 20px; margin-right: 5px; flex-shrink: 0; }
 .lo-orb-name { font-size: 12px; -unity-font-style: bold; margin-left: 5px; }
 .lo-orb-lv { font-size: 10.5px; color: var(--gold); }
 .lo-orb-pct { font-size: 10.5px; color: var(--dim); }
+.lo-ring-glow { position: absolute; left: 50%; top: 38%; width: 300px; height: 300px; translate: -50% -50%; -unity-background-image-tint-color: rgba(255, 170, 70, 0.55); }
 .lo-ring-core { position: absolute; left: 50%; top: 38%; translate: -50% -50%; }
 .lo-ring-core .avatar { border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
 .lo-ring-label { position: absolute; left: 50%; top: 58%; translate: -50% -50%; align-items: center; padding: 8px 16px; }
@@ -49,6 +51,14 @@
 .lo-bottom > .card { flex-grow: 1; margin: 0 6px; }
 .lo-energy { max-width: 48%; }
 .lo-week { max-width: 48%; }
+.lo-energy-row { align-items: center; }
+.lo-energy-ring { width: 90px; align-items: center; margin-right: 12px; flex-shrink: 0; }
+.lo-energy-pct { font-size: 16px; -unity-font-style: bold; color: var(--gold-hi); margin-top: 4px; }
+.lo-energy-sub { margin-bottom: 6px; }
+.lo-energy-sub .bar { margin-top: 3px; }
+.lo-week-row { margin-bottom: 8px; }
+.lo-week-row .bar { margin-top: 3px; }
+.lo-habit-dots { margin: 0 8px; }
 
 /* ---- right: daily check-in / habits / routines ---- */
 .lo-steps { justify-content: space-between; margin-bottom: 10px; }

@@ -1,13 +1,24 @@
 /* Inventory. Prefix: iv- */
+.iv-chest { width: 150px; height: 94px; }
 .iv-bar { height: 40px; margin-bottom: 8px; }
 .iv-bar > .pill { margin-left: 8px; }
+.iv-tag-host { margin-left: 10px; }
+.iv-tag-host > Button { margin-right: 6px; }
 .iv-tabs-host { margin-bottom: 10px; }
 .iv-cols { align-items: stretch; }
 .iv-grid-host { width: 1040px; flex-shrink: 0; }
 .iv-grid { flex-direction: row; flex-wrap: wrap; }
+.iv-list > .mrow { margin-bottom: 8px; }
 .iv-card { width: 330px; margin: 0 10px 10px 0; transition-property: scale, border-color; transition-duration: 0.15s; }
 .iv-card:hover { border-color: var(--gold); scale: 1.015 1.015; }
 .iv-sub { margin: 6px 0; white-space: normal; }
+.iv-icon-img { width: 22px; height: 22px; margin-right: 8px; flex-shrink: 0; }
 .iv-right { width: 360px; flex-shrink: 0; }
-.iv-lvl { font-size: 26px; -unity-font-style: bold; color: var(--gold-hi); margin-bottom: 4px; }
+.iv-lvhex { width: 52px; height: 52px; border-radius: 13px; rotate: 45deg; border-width: 2px; border-color: var(--gold); background-color: rgba(90, 50, 110, 0.85); align-items: center; justify-content: center; flex-shrink: 0; margin-right: 12px; }
+.iv-lvhex > .ic { rotate: -45deg; }
+.iv-lvl { font-size: 24px; -unity-font-style: bold; color: var(--gold-hi); }
+.iv-overview { flex-shrink: 0; }
+.iv-total { font-size: 30px; -unity-font-style: bold; color: var(--gold-hi); margin-bottom: -2px; }
+.iv-ov-row { margin: 6px 0; }
+.iv-ov-row > .bar { margin: 0 10px; }
 .iv-findings { flex-grow: 1; }

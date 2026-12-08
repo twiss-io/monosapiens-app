@@ -1,6 +1,13 @@
 // Plugins: everything Monosapiens can use. Same data/actions as server/hud/pages/plugins.js (+ the PP_TABS/cx*
 // functions in index.html): Connectors (via Nous Portal), Skills, Skill catalogue (hub), Tools, MCP servers,
-// Add-ons (plugins). Overview mirrors the Inventory mockup: a toolkit hero, 6 tiles with live counts, a spotlight.
+// Add-ons (plugins). Mockup fidelity pass: the overview is now the compact grid (docs/design-refs/v1 grid) — a
+// category sidebar and a grid of individual app/skill/tool tiles — instead of the 6-tile Inventory-style hero.
+// The sidebar categories are our real taxonomy (Skills/Tools/Connectors/Add-ons), not the mockup's invented
+// Productivity/Business/Finance groups: nothing in the API classifies a plugin that way, so inventing it would be
+// fabricated data. Every tile still does something real: connectors connect/manage inline, skills/tools/add-ons
+// toggle inline (same /api/plugins/toggle as the detail pages), and MCP servers (which don't fit a toggle tile)
+// get their own sidebar row straight to the existing MCP page. All detail pages (DrawList/DrawConnectors/DrawHub/
+// DrawMcp) are unchanged.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,21 +21,21 @@ namespace Monosapiens
 {
     public class PluginsPage : Page
     {
-        static readonly (string key, string label, string icon, string sub)[] TILES =
+        static readonly (string key, string label)[] CATEGORIES = { ("all", "All"), ("skills", "Skills"), ("tools", "Tools"), ("connector", "Connectors"), ("plugins", "Add-ons") };
+        // id/name keyword → (icon, colour) for the tile grid. Falls back to a colour per kind when nothing matches.
+        static readonly (string[] keys, string icon, string hex)[] TILE_LOOK =
         {
-            ("skills", "Skills", "zap", "What it knows how to do"),
-            ("hub", "Skill catalogue", "bookopen", "Find and install more"),
-            ("tools", "Tools", "tool", "What it can reach"),
-            ("connectors", "Connectors", "compass", "Your apps, via Nous Portal"),
-            ("mcp", "MCP servers", "layers", "Your own tool servers"),
-            ("plugins", "Add-ons", "cube", "Back-ends inside Hermes"),
+            (new[] { "notion" }, "bookopen", "#f5ebe1"), (new[] { "google" }, "mail", "#4ade80"), (new[] { "slack" }, "chat", "#ff7eb3"),
+            (new[] { "trading", "chart" }, "trend", "#5b9dff"), (new[] { "xero" }, "bars", "#38bdf8"), (new[] { "stripe" }, "card", "#c084fc"),
+            (new[] { "fomapay", "fomo", "pay" }, "card", "#ff6a8a"), (new[] { "openai", "gpt" }, "zap", "#34d399"),
+            (new[] { "github" }, "cube", "#b9a9b4"), (new[] { "gmail", "mail" }, "mail", "#4ade80"), (new[] { "calendar" }, "calendar", "#5b8cff"),
         };
-        static readonly (string key, string label)[] FILTERS = { ("all", "All"), ("skills", "Skills"), ("tools", "Tools"), ("connections", "Connections"), ("addons", "Add-ons") };
-        static readonly Dictionary<string, string[]> GROUPS = new()
+        static (string icon, string hex) TileLook(string kind, string idOrName)
         {
-            ["all"] = null, ["skills"] = new[] { "skills", "hub" }, ["tools"] = new[] { "tools", "mcp" },
-            ["connections"] = new[] { "connectors" }, ["addons"] = new[] { "plugins" },
-        };
+            var s = (idOrName ?? "").ToLowerInvariant();
+            foreach (var l in TILE_LOOK) if (l.keys.Any(k => s.Contains(k))) return (l.icon, l.hex);
+            return kind switch { "connector" => ("compass", "#7bdff2"), "tools" => ("tool", "#ffb347"), "plugins" => ("cube", "#c9b3ff"), _ => ("zap", "#ffd166") };
+        }
         static readonly (string key, string label)[] TABS =
         {
             ("connectors", "Connectors"), ("skills", "Skills"), ("hub", "Skill catalogue"),
@@ -50,7 +57,9 @@ namespace Monosapiens
         }
 
         VisualElement body;
-        string filter = "all";
+        string topTab = "all";       // all | connected (Marketplace just navigates away)
+        string category = "all";     // sidebar: all | skills | tools | connector | plugins
+        string query = "";
 
         public override void Mount()
         {
@@ -63,25 +72,24 @@ namespace Monosapiens
         // ---------------------------------------------------------------------------------------- overview
         bool ovLoaded;
         JArray ovSkills, ovTools, ovAddons;
-        int ovConn, ovConnTotal, ovMcp;
-        bool ovOk;
-        JObject ovSpot;
-        Dictionary<string, Button> filterPills;
+        List<JObject> ovConnectors = new();
+        int ovMcp;
 
         async void BuildOverview()
         {
             Root.Clear();
-            filterPills = new Dictionary<string, Button>();
-            var filterRow = Ui.Row("plugins-filters");
-            foreach (var (key, label) in FILTERS)
+            var topTabsRow = Ui.Row("tabs plugins-toptabs");
+            foreach (var (key, label) in new (string, string)[] { ("all", "All Plugins"), ("connected", "Connected"), ("marketplace", "Marketplace") })
             {
                 var k = key;
-                var pill = Ui.Pill(label, filter == key, null);
-                pill.clicked += () => { Sfx.Play("tick"); filter = k; foreach (var kv in filterPills) Ui.SetOn(kv.Value, kv.Key == k); DrawOverview(); };
-                filterPills[key] = pill;
-                filterRow.Add(pill);
+                var pill = Ui.Pill(label, topTab == key, null);
+                pill.clicked += () => { Sfx.Play("tick"); if (k == "marketplace") { Router.Go("plugins/hub"); return; } topTab = k; DrawOverview(); };
+                topTabsRow.Add(pill);
             }
-            Root.Add(Pages.Title("cube", "Plugins", "Your skills, tools and connections.", filterRow));
+            var search = Ui.Field("", "Search plugins…", false, "plugins-search");
+            search.RegisterValueChangedCallback(e => { query = (e.newValue ?? "").Trim().ToLowerInvariant(); DrawOverview(); });
+            var addBtn = Ui.Btn("+ Add Plugin", () => { Sfx.Play("tick"); Router.Go("plugins/hub"); }, "btn gold");
+            Root.Add(Pages.Title("cube", "Plugins", "Extend Monosapiens with powerful integrations.", topTabsRow, search, addBtn));
             Root.Add(body);
             body.Add(Pages.Loading());
 
@@ -89,16 +97,32 @@ namespace Monosapiens
             await System.Threading.Tasks.Task.WhenAll(t);
             if (!Alive) return;
             var (pr, cr, mr) = (t[0].Result, t[1].Result, t[2].Result);
-            ovOk = pr.ok;
-            ovSkills = pr.ok ? pr["skills"] as JArray ?? new JArray() : null;
-            ovTools = pr.ok ? pr["tools"] as JArray ?? new JArray() : null;
-            ovAddons = pr.ok ? pr["plugins"] as JArray ?? new JArray() : null;
-            ovConn = cr.ok ? (cr["connectors"] as JArray)?.Count(c => (bool?)c["connected"] == true) ?? 0 : 0;
-            ovConnTotal = cr.ok ? (cr["connectors"] as JArray)?.Count ?? 0 : 0;
+            ovSkills = pr.ok ? pr["skills"] as JArray ?? new JArray() : new JArray();
+            ovTools = pr.ok ? pr["tools"] as JArray ?? new JArray() : new JArray();
+            ovAddons = pr.ok ? pr["plugins"] as JArray ?? new JArray() : new JArray();
+            ovConnectors = cr.ok ? (cr["connectors"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>() : new List<JObject>();
             ovMcp = mr.ok ? (mr["servers"] as JArray)?.Count ?? 0 : 0;
-            var mine = ovSkills?.OfType<JObject>().Where(s => (string)s["group"] == "monosapiens").ToList();
-            ovSpot = mine != null && mine.Count > 0 ? mine[DateTime.Today.Day % mine.Count] : null;
             ovLoaded = true;
+            DrawOverview();
+        }
+
+        // one row per connector/skill/tool/add-on, the unit the grid shows (matches the mockup's per-app tiles)
+        IEnumerable<(JObject row, string kind, string label, bool on)> Entries()
+        {
+            foreach (var c in ovConnectors) yield return (c, "connector", NiceId((string)c["id"]), (bool?)c["connected"] == true);
+            foreach (JObject s in ovSkills ?? new JArray()) yield return (s, "skills", (string)s["name"], (bool?)s["enabled"] == true);
+            foreach (JObject tl in ovTools ?? new JArray()) yield return (tl, "tools", (string)tl["name"], (bool?)tl["enabled"] == true);
+            foreach (JObject p in ovAddons ?? new JArray()) yield return (p, "plugins", (string)p["name"], (bool?)p["enabled"] == true);
+        }
+
+        async System.Threading.Tasks.Task RefreshOverviewData()
+        {
+            var t = new[] { Api.Get("/api/plugins"), Api.Get("/api/connectors") };
+            await System.Threading.Tasks.Task.WhenAll(t);
+            if (!Alive) return;
+            var (pr, cr) = (t[0].Result, t[1].Result);
+            if (pr.ok) { ovSkills = pr["skills"] as JArray ?? new JArray(); ovTools = pr["tools"] as JArray ?? new JArray(); ovAddons = pr["plugins"] as JArray ?? new JArray(); }
+            if (cr.ok) ovConnectors = (cr["connectors"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
             DrawOverview();
         }
 
@@ -107,44 +131,85 @@ namespace Monosapiens
             body.Clear();
             if (!ovLoaded) { body.Add(Pages.Loading()); return; }
 
-            string On(JArray arr) => arr == null ? "…" : $"{arr.Count(x => (bool?)x["enabled"] == true)} on";
-            var counts = new Dictionary<string, string>
-            {
-                ["skills"] = On(ovSkills), ["tools"] = On(ovTools), ["plugins"] = On(ovAddons),
-                ["hub"] = "Browse", ["connectors"] = ovConnTotal > 0 || ovConn > 0 ? $"{ovConn} of {ovConnTotal}" : "—", ["mcp"] = $"{ovMcp} added",
-            };
-            int total = (ovSkills?.Count(x => (bool?)x["enabled"] == true) ?? 0) + (ovTools?.Count(x => (bool?)x["enabled"] == true) ?? 0)
-                + (ovAddons?.Count(x => (bool?)x["enabled"] == true) ?? 0) + ovConn + ovMcp;
+            var all = Entries().ToList();
+            string LabelOf((JObject row, string kind, string label, bool on) e) => e.kind == "skills" ? Regex.Replace(e.label ?? "", "^ms-", "") : e.label;
 
-            var hero = Ui.Card("plugins-hero", Ui.Ic("cube", 40, "gold"), Ui.L("Monosapiens Toolkit", "h2"),
-                Ui.L(ovOk ? $"{total} switched on" : "Loading…", "s"),
-                Ui.Btn("Open →", () => { Sfx.Play("tick"); Router.Go("plugins/skills"); }, "btn gold"));
-
-            var tiles = Ui.E("plugins-tiles");
-            var show = GROUPS[filter];
-            foreach (var (key, label, icon, sub) in TILES)
+            var sidebar = Ui.Col("plugins-sidebar");
+            foreach (var (key, label) in CATEGORIES)
             {
-                if (show != null && !show.Contains(key)) continue;
+                int n = key == "all" ? all.Count : all.Count(e => e.kind == key);
+                var row = Ui.Row("mrow click plugins-cat" + (category == key ? " on" : ""), Ui.L(label, "grow"), Ui.L(n.ToString(), "s"));
                 var k = key;
-                var tile = Ui.Card("plugins-tile", Ui.Ic(icon, 22, "gold"), Ui.L(label, "b"), Ui.L(counts.TryGetValue(k, out var c) ? c : "…", "s"), Ui.L(sub, "note"));
-                tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("plugins/" + k); });
-                tiles.Add(tile);
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); category = k; DrawOverview(); });
+                sidebar.Add(row);
             }
+            var mcpRow = Ui.Row("mrow click plugins-cat", Ui.L("MCP servers", "grow"), Ui.L(ovMcp.ToString(), "s"));
+            mcpRow.AddToClassList("clickable"); mcpRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("plugins/mcp"); });
+            sidebar.Add(mcpRow);
 
-            VisualElement spotBody;
-            if (ovSpot != null)
+            var shown = all.Where(e => category == "all" || e.kind == category)
+                .Where(e => topTab != "connected" || e.on)
+                .Where(e => string.IsNullOrEmpty(query) || LabelOf(e).ToLowerInvariant().Contains(query))
+                .ToList();
+
+            var grid = Ui.E("plugins-tilegrid");
+            if (shown.Count == 0) grid.Add(Ui.Note(all.Count == 0 ? "Nothing here yet." : "Nothing matches."));
+            else foreach (var e in shown) grid.Add(Tile(e));
+
+            body.Add(Ui.Row("plugins-overview", sidebar, Ui.Col("grow", grid)));
+        }
+
+        VisualElement Tile((JObject row, string kind, string label, bool on) e)
+        {
+            var label = e.kind == "skills" ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Regex.Replace(e.label ?? "", "^ms-", "").Replace("-", " ").Replace("_", " ").ToLowerInvariant()) : e.label;
+            var (icon, hex) = TileLook(e.kind, (string)e.row["id"] ?? e.label);
+            var iconBox = Ui.E("plugins-tile-icon");
+            iconBox.style.backgroundColor = new StyleColor(Gfx.Hex(hex, 0.16f));
+            iconBox.style.borderTopColor = iconBox.style.borderRightColor = iconBox.style.borderBottomColor = iconBox.style.borderLeftColor = new StyleColor(Gfx.Hex(hex, 0.4f));
+            var ic = Ui.Ic(icon, 24); ic.tint = Gfx.Hex(hex);
+            iconBox.Add(ic);
+
+            var tile = Ui.Card("plugins-tile" + (e.on ? "" : " off"), iconBox, Ui.L(label, "b"));
+
+            if (e.kind == "connector")
             {
-                var name = Regex.Replace((string)ovSpot["name"] ?? "", "^ms-", "").Replace("-", " ");
-                name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name);
-                bool spotOn = (bool?)ovSpot["enabled"] == true;
-                spotBody = Ui.Col("", Ui.Ic("zap", 36, "gold"), Ui.L(name, "b"), Ui.L((string)ovSpot["description"], "note"),
-                    Ui.Tag(spotOn ? "Switched on" : "Switched off", spotOn ? "ok" : "bad"),
-                    Ui.Btn("View all skills →", () => { Sfx.Play("tick"); Router.Go("plugins/skills"); }, "btn"));
+                var id = (string)e.row["id"];
+                Ui.Put(tile, Ui.Tag(e.on ? "Connected" : "Not connected", e.on ? "ok" : null));
+                if (e.on)
+                {
+                    var manage = Ui.Btn("Manage", () => { Sfx.Play("tick"); Router.Go("plugins/connectors"); }, "btn");
+                    Ui.Put(tile, manage);
+                }
+                else
+                {
+                    var connect = Ui.Btn("Connect", null, "btn gold");
+                    connect.clicked += async () =>
+                    {
+                        Sfx.Play("tick");
+                        var res = await Api.Post($"/api/connectors/{Api.Q(id)}/connect", new JObject());
+                        if (!Alive) return;
+                        if (res.ok) Toasts.Show($"Sign in to {NiceId(id)} in the browser window that just opened. This page updates when you're done.");
+                        else Toasts.Show((string)res["needs"] == "nous" ? "Sign in to Nous Portal first (Plugins → Connectors)." : res.message, true);
+                    };
+                    Ui.Put(tile, connect);
+                }
             }
-            else spotBody = Ui.Note("One of Monosapiens's own skills shows here.");
-            var spotlight = Ui.Card("plugins-spotlight", Ui.Head("star", "Spotlight"), spotBody);
-
-            body.Add(Ui.Row("plugins-overview", Ui.Col("plugins-main grow", hero, tiles), spotlight));
+            else
+            {
+                Ui.Put(tile, Ui.Tag(e.on ? "On" : "Off", e.on ? "ok" : null));
+                var sw = new Button(null); Ui.Cls(sw, "plugins-switch" + (e.on ? " on" : "")); sw.Add(Ui.E("plugins-thumb"));
+                sw.clicked += async () =>
+                {
+                    Sfx.Play("tick"); sw.SetEnabled(false);
+                    var r = await Api.Post("/api/plugins/toggle", new JObject { ["kind"] = KIND[e.kind], ["id"] = (string)e.row["id"], ["enabled"] = !e.on });
+                    if (!Alive) return;
+                    if (!r.ok) { sw.SetEnabled(true); Toasts.Show(r.message ?? "Hermes didn't make that change.", true); return; }
+                    Toasts.Show($"{label} {(!e.on ? "on" : "off")}");
+                    await RefreshOverviewData();
+                };
+                Ui.Put(tile, sw);
+            }
+            return tile;
         }
 
         // ---------------------------------------------------------------------------------------- detail

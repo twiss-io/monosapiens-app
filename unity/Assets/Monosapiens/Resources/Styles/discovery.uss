@@ -16,10 +16,14 @@
 .dc-circle { width: 94px; height: 94px; }
 .dc-node-t { margin-top: 8px; -unity-text-align: middle-center; white-space: normal; }
 .dc-node-s { -unity-text-align: middle-center; white-space: normal; }
+.dc-edgechip { position: absolute; translate: -50% -50%; }
 .dc-right { width: 400px; flex-shrink: 0; }
 .dc-insight { flex-shrink: 0; }
 .dc-impact { flex-shrink: 0; }
 .dc-actions { flex-grow: 1; }
 .dc-recent { margin-top: 10px; flex-shrink: 0; }
+.dc-detailsrow { margin-bottom: 10px; }
+.dc-detailsrow > .stat { margin-right: 10px; padding: 0 6px; }
+.dc-detailsrow > .primary { margin-left: 10px; }
 .dc-recent-row { flex-direction: row; flex-wrap: wrap; }
 .dc-recent-chip { width: 320px; margin: 0 10px 8px 0; }

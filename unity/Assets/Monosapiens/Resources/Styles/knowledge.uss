@@ -11,20 +11,34 @@
 .kn-fogheadrow { margin-bottom: 6px; }
 .kn-fogsw > Button { margin-left: 6px; }
 .kn-map { position: relative; flex-grow: 1; min-height: 340px; border-radius: 20px; border-width: 1px; border-color: rgba(255, 214, 150, 0.2); background-color: rgba(30, 18, 40, 0.4); overflow: hidden; }
+.kn-fog-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .kn-coreglow { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; translate: -50% -50%; -unity-background-image-tint-color: rgba(150, 110, 220, 0.5); }
 .kn-core { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
 .kn-corelabel { position: absolute; left: 50%; top: 68%; translate: -50% 0; align-items: center; }
-.kn-isle, .kn-fog { position: absolute; translate: -50% -50%; width: 128px; padding: 8px 10px; align-items: center; text-align: center;
-  transition-property: scale, border-color; transition-duration: 0.15s; }
-.kn-isle:hover, .kn-fog:hover { border-color: var(--gold); scale: 1.06 1.06; }
+
+/* known pillar: its painted island, a coverage-% chip, name and level */
+.kn-isle, .kn-fog { position: absolute; translate: -50% -50%; width: 120px; align-items: center; text-align: center;
+  transition-property: scale; transition-duration: 0.15s; }
+.kn-isle:hover, .kn-fog:hover { scale: 1.07 1.07; }
 .kn-isle:active, .kn-fog:active { scale: 0.96 0.96; }
-.kn-isle.sel, .kn-fog.sel { border-color: var(--gold); background-color: rgba(255, 195, 107, 0.14); }
-.kn-fog { opacity: 0.6; }
-.kn-isle .b, .kn-fog .b { font-size: 12px; -unity-text-align: middle-center; margin: 2px 0; }
+.kn-isle-art { position: relative; width: 108px; height: 80px; align-items: center; justify-content: center; border-radius: 14px; }
+.kn-isle-img { width: 108px; height: 80px; }
+.kn-isle-chip { position: absolute; right: -8px; top: -8px; }
+.kn-isle.sel .kn-isle-art { background-color: rgba(255, 195, 107, 0.16); border-width: 1px; border-color: var(--gold); }
+.kn-isle-name { margin-top: 2px; }
+
+/* little-known pillar: a fogged cloud with a drawn lock */
+.kn-fog-art { position: relative; width: 72px; height: 72px; align-items: center; justify-content: center; border-radius: 36px; opacity: 0.75; }
+.kn-fog-cloudic { color: rgba(201, 179, 255, 0.75); }
+.kn-fog.sel .kn-fog-art { background-color: rgba(201, 179, 255, 0.14); border-width: 1px; border-color: rgba(201, 179, 255, 0.6); opacity: 1; }
+.kn-lock { position: absolute; right: 2px; top: 2px; }
+
+.kn-isle .b, .kn-fog .b { font-size: 12px; -unity-text-align: middle-center; margin: 4px 0 1px 0; }
 .kn-isle .s, .kn-fog .s { font-size: 10.5px; color: var(--dim); }
 
 .kn-foglist { flex-grow: 1; min-height: 340px; }
 .kn-foglist .mrow.on { border-color: var(--gold); background-color: rgba(255, 195, 107, 0.12); }
+.kn-fogglabel { margin: 4px 0 6px 2px; }
 
 .kn-cover { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; }
 .kn-cover > * { margin-right: 16px; }

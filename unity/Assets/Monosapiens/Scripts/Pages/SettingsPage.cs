@@ -1,6 +1,11 @@
 // Settings: profile, Control Panel (live connection LEDs), vault, System Health (overview, server/hud/pages/settings.js
 // overview()), plus detail tabs settings/<tab>: connections (models/voice/Google/Telegram, the cx* functions in
 // index.html), keys, profile, usage, system. Also: Sound effects (Sfx.Muted) and Demo data (Demo.On) toggles.
+// Mockup fidelity pass: the overview is now a General/Accounts & Integrations/API keys/Usage/System sidebar (our
+// five real tabs — the mockup's extra Workspace/Notifications/Privacy/Appearance/About sections have no page behind
+// them here, so adding them would be dead nav) beside a Profile card and a Monosapiens Preferences card, matching
+// the mockup's top two-card layout. All five detail tabs — including Risky actions / LoadRisk under Accounts &
+// Integrations, keys, profile, usage and system — are unchanged.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,13 +34,30 @@ namespace Monosapiens
             else BuildDetail(t);
         }
 
+        static readonly (string key, string label, string icon)[] NAV =
+        {
+            ("", "General", "gear"), ("connections", "Accounts & Integrations", "compass"),
+            ("keys", "API keys", "tool"), ("usage", "Usage", "bars"), ("system", "System", "heartpulse"),
+        };
+
         // ---------------------------------------------------------------------------------------- overview
         async void BuildOverview()
         {
             Root.Clear();
-            Root.Add(Pages.Title("gear", "Settings", "Your profile, connections and the engine room."));
-            body = Ui.Col("fill settings-body");
-            Root.Add(body);
+            Root.Add(Pages.Title("gear", "Settings", "Configure Monosapiens to fit your workflow."));
+            var layout = Ui.Row("fill settings-layout");
+            var nav = Ui.Col("settings-nav");
+            foreach (var (key, label, icon) in NAV)
+            {
+                var row = Ui.Row("mrow click settings-navitem" + (key == "" ? " on" : ""), Ui.Ic(icon, 16, "gold"), Ui.L(label, "grow"));
+                var k = key;
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); if (k != "") Router.Go("settings/" + k); });
+                nav.Add(row);
+            }
+            layout.Add(nav);
+            body = Ui.Col("grow settings-body");
+            layout.Add(body);
+            Root.Add(layout);
             body.Add(Ui.Note("Checking everything…"));
 
             var t = new[] { Api.Get("/api/vault/doc/profile"), Api.Get("/api/connections"), Api.Get("/api/system"), Api.Get("/api/settings/keys"), Api.Get("/api/usage") };
@@ -82,8 +104,13 @@ namespace Monosapiens
 
             body.Clear();
 
+            // ---- Profile card (mockup's "Profile": avatar, name, Edit) --------------------------------
+            var editBtn = Ui.Btn("✎ Edit", () => { Sfx.Play("tick"); Router.Go("settings/profile"); }, "btn");
+            var profileCard = Ui.Card("settings-profile2", Ui.Head("user", "Profile", editBtn));
+            Ui.Put(profileCard, Ui.Row("settings-profile2-row",
+                Ui.Avatar(64),
+                Ui.Col("grow", Ui.L(string.IsNullOrEmpty((string)meta["alias"]) ? "You" : (string)meta["alias"], "h2"), Ui.Tag($"Lv. {lv} · {levelTitle}", "gold"))));
             var focusList = ((string)meta["focus"] ?? "").Split(',').Select(x => x.Trim()).Where(x => x != "").ToList();
-            var profileCard = Ui.Card("settings-profile", Ui.Avatar(90), Ui.L(string.IsNullOrEmpty((string)meta["alias"]) ? "You" : (string)meta["alias"], "h2"), Ui.Tag($"Lv. {lv} · {levelTitle}", "gold"));
             var chips = Ui.Row("settings-chips");
             if (focusList.Count > 0) foreach (var f in focusList) chips.Add(Ui.Tag(f));
             else chips.Add(Ui.Note("No focus areas yet"));
@@ -92,30 +119,32 @@ namespace Monosapiens
                 SettingsRow("Initials", string.IsNullOrEmpty((string)meta["initials"]) ? "—" : (string)meta["initials"]),
                 SettingsRow("Time zone", string.IsNullOrEmpty((string)meta["timezone"]) ? TimeZoneInfo.Local.Id : (string)meta["timezone"]),
                 SettingsRow("With Monosapiens since", string.IsNullOrEmpty((string)meta["onboarded"]) ? "—" : Ui.When((string)meta["onboarded"]))));
-            Ui.Put(profileCard, Ui.Btn("Edit profile →", () => { Sfx.Play("tick"); Router.Go("settings/profile"); }, "btn gold"));
             Ui.Put(profileCard, Ui.Btn("Run onboarding again", () => { Sfx.Play("tick"); Moments.Onboarding(); }, "btn"));
 
-            var controlCard = Ui.Col("settings-mid");
-            controlCard.Add(Ui.Head("sliders", "Control Panel"));
+            // ---- Monosapiens Preferences card (mockup's "Jem OS Preferences": info left, toggles right) -----
+            var prefsCard = Ui.Card("settings-prefs2", Ui.Head("sliders", "Monosapiens Preferences"));
+            var prefsLeft = Ui.Col("grow",
+                InfoRow("Default AI model", model, () => { Sfx.Play("tick"); Router.Go("settings/connections"); }),
+                InfoRow("Voice", evName, () => { Sfx.Play("tick"); Router.Go("settings/connections"); }),
+                InfoRow("API keys", $"{keysSet} of {keys.Count} saved", () => { Sfx.Play("tick"); Router.Go("settings/keys"); }));
+            var prefsRight = Ui.Col("grow",
+                ToggleRow("Sound effects", !Sfx.Muted, v => Sfx.Muted = !v),
+                ToggleRow("Demo data", Demo.On, v => { Demo.On = v; Toasts.Show(v ? "Demo data fills the gaps until you connect the real thing." : "Demo data is off."); }));
+            Ui.Put(prefsCard, Ui.Row("settings-prefs2-row", prefsLeft, prefsRight));
+
+            // ---- secondary status row: the real tiles that don't fit the two cards above (Google/Telegram/Usage) ----
             var tilesGrid = Ui.E("settings-tiles");
-            foreach (var (icon, title, value, sub, go, on) in tiles)
+            foreach (var (icon, title, value, sub, go, on) in tiles.Where(x => x.title == "Google" || x.title == "Telegram" || x.title == "Usage"))
             {
                 var g = go;
                 var tile = Ui.Card("settings-tile" + (on ? " on" : ""), Ui.E("settings-led" + (on ? " on" : "")), Ui.Ic(icon, 20, "gold"), Ui.L(title, "b"), Ui.L(value, "settings-tile-val"), Ui.L(sub, "s"));
                 tile.AddToClassList("clickable"); tile.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/" + g); });
                 tilesGrid.Add(tile);
             }
-            controlCard.Add(tilesGrid);
 
             var vaultCard = Ui.Card("settings-vault", Ui.Head("folder", "Your vault", demoVault ? Ui.Tag("Demo data", "gold") : null));
             Ui.Put(vaultCard, Ui.L(S != null ? (string)S["vault"]?["path"] : "—", "settings-path"));
             Ui.Put(vaultCard, Ui.Note(demoVault ? "The HUD is showing the demo vault. To go back to yours, run install/demo-vault.sh off." : "Everything Monosapiens knows lives here as plain files you own."));
-            controlCard.Add(vaultCard);
-
-            var prefsCard = Ui.Card("settings-prefs", Ui.Head("sliders", "Sound & demo"));
-            Ui.Put(prefsCard, ToggleRow("Sound effects", !Sfx.Muted, v => Sfx.Muted = !v));
-            Ui.Put(prefsCard, ToggleRow("Demo data", Demo.On, v => { Demo.On = v; Toasts.Show(v ? "Demo data fills the gaps until you connect the real thing." : "Demo data is off."); }));
-            controlCard.Add(prefsCard);
 
             var ring = new Ring(96, pct, pct == 100 ? Gfx.Ok : Gfx.Gold);
             var healthCard = Ui.Card("settings-health", Ui.Head("heartpulse", "System Health"));
@@ -130,7 +159,16 @@ namespace Monosapiens
             warnRow.AddToClassList("clickable"); warnRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("settings/system"); });
             Ui.Put(healthCard, warnRow);
 
-            body.Add(Ui.Row("settings-grid", profileCard, controlCard, healthCard));
+            body.Add(Ui.Row("settings-top", profileCard, prefsCard));
+            body.Add(tilesGrid);
+            body.Add(Ui.Row("settings-bottom", vaultCard, healthCard));
+        }
+
+        static VisualElement InfoRow(string k, string v, Action onClick)
+        {
+            var row = Ui.Row("mrow click settings-inforow", Ui.Col("grow", Ui.L(k, "s"), Ui.L(v, "b")), Ui.Ic("arrow", 14, "gold"));
+            row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => onClick());
+            return row;
         }
 
         static VisualElement SettingsRow(string k, string v) => Ui.Col("settings-row", Ui.L(k, "s"), Ui.L(v, "b"));

@@ -2,7 +2,7 @@
 // (HUD + voice + Telegram) is pinned; other chats are separate Hermes sessions in this profile. The shared
 // chat bar sends into whichever chat is open while this page is mounted. (ms.view.chat) also offers a Hub
 // view: an avatar ringed by topic shortcuts, Quick Chat templates and a richer side panel, over the same
-// real conversations/messages/people/projects.
+// real conversations/messages/people/projects. Mockups: docs/design-refs/v1/chat-hub(-b).jpg, chat-classic(-b).jpg.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,10 +31,12 @@ namespace Monosapiens
 
         VisualElement body, listCard, threadCard, sideCol;
         VisualElement itemsScroll, crumbsRow, suggRow; ScrollView msgsScroll;
-        VisualElement workflowCard, intelCard, intelStatsRow, ctxList, memList;
+        VisualElement workflowCard, intelCard, intelStatsRow;
+        VisualElement ctxCard, ctxBody, ctxHeadRight;
+        VisualElement actsCard, agentsCard;
         TextField searchField;
-        Label chTitleLbl;
-        Icon chTopIc;
+        Label chTitleLbl, listHeadTitle, ctxHeadTitle;
+        Icon chTopIc, listHeadIcon, ctxHeadIcon;
         readonly Dictionary<string, Button> modeBtns = new(), filterBtns = new();
 
         public override void Mount()
@@ -87,8 +89,11 @@ namespace Monosapiens
         void BuildListCard()
         {
             listCard = Ui.Card("ch-list");
+            listHeadIcon = Ui.Ic("star", 18, "gold");
+            listHeadTitle = Ui.L("Chat", "h3");
             var newBtn = Ui.Btn("", () => { Sfx.Play("tick"); _ = NewChat(); }, "btn icon", "plus");
-            var listHead = Ui.Head("star", "Chat", newBtn);
+            var searchBtn = Ui.Btn("", () => { Sfx.Play("tick"); searchField.Focus(); }, "btn icon", "search");
+            var listHead = Ui.Row("head", listHeadIcon, listHeadTitle, Ui.Grow(), newBtn, searchBtn);
             searchField = Ui.Field("", "Search conversations…", false, "ch-search");
             searchField.RegisterValueChangedCallback(e => { q = (e.newValue ?? "").Trim().ToLowerInvariant(); RefreshListUI(); });
             var filterRow = Ui.Row("ch-filters");
@@ -123,24 +128,32 @@ namespace Monosapiens
         void BuildSideCard()
         {
             sideCol = Ui.Scroll("ch-side");
-            var ctxCard = Ui.Card("", Ui.Head("layers", "Context for This Chat"));
-            ctxList = Ui.Col(); Ui.Put(ctxCard, ctxList); sideCol.Add(ctxCard);
-            var memCard = Ui.Card("", Ui.Head("sun", "Memory & Knowledge"));
-            memList = Ui.Col(); Ui.Put(memCard, memList); sideCol.Add(memCard);
-            var actsCard = Ui.Card("", Ui.Head("zap", "Suggested Actions"));
+
+            // "Context & Memory" (Hub: pill chips, View All →) / "Context for This Chat" (Classic: Active
+            // Context + Memory & Knowledge subsections) — same underlying mentions, different mockup each mode.
+            ctxCard = Ui.Card("ch-ctxcard");
+            ctxHeadIcon = Ui.Ic("layers", 18, "gold");
+            ctxHeadTitle = Ui.L("Context for This Chat", "h3");
+            ctxHeadRight = Ui.E();
+            var ctxHead = Ui.Row("head", ctxHeadIcon, ctxHeadTitle, Ui.Grow(), ctxHeadRight);
+            ctxBody = Ui.Col();
+            Ui.Put(ctxCard, ctxHead, ctxBody);
+
+            actsCard = Ui.Card("", Ui.Head("zap", "Suggested Actions"));
             var actsList = Ui.Col();
             foreach (var (t, p) in new (string, string)[] {
-                     ("Turn this chat into tasks", "Create tasks from the action items in this conversation."),
-                     ("Add to a project", "Link this conversation's outcomes to the right project."),
-                     ("Draft a follow-up", "Draft a short follow-up message based on this conversation.") })
+                     ("Create follow-up tasks", "Create tasks from the action items in this conversation."),
+                     ("Update related projects", "Update the projects linked to this conversation with what we just covered."),
+                     ("Draft a follow-up email", "Draft a short follow-up email based on this conversation."),
+                     ("Add to a project", "Link this conversation's outcomes to the right project.") })
             {
                 var pp = p;
-                var row = Ui.Row("mrow click", Ui.Ic("checksq", 16, "gold"), Ui.L(t, "grow"));
-                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(pp); });
-                actsList.Add(row);
+                var go = Ui.Btn("", () => { Sfx.Play("tick"); App.Ask(pp); }, "btn icon ch-act-go", "plus");
+                actsList.Add(Ui.Row("mrow", Ui.Ic("checksq", 16, "gold"), Ui.L(t, "grow"), go));
             }
-            Ui.Put(actsCard, actsList); sideCol.Add(actsCard);
-            var agentsCard = Ui.Card("", Ui.Head("users", "Collaborate with Agents"));
+            Ui.Put(actsCard, actsList);
+
+            agentsCard = Ui.Card("", Ui.Head("users", "Collaborate with Agents"));
             var agentsGrid = Ui.Row("ch-agentgrid");
             foreach (var (icon, t) in new (string, string)[] { ("target", "Strategy"), ("cube", "Product"), ("tool", "Tech"), ("send", "Comms") })
             {
@@ -149,7 +162,7 @@ namespace Monosapiens
                 card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(prompt); });
                 agentsGrid.Add(card);
             }
-            Ui.Put(agentsCard, agentsGrid); sideCol.Add(agentsCard);
+            Ui.Put(agentsCard, agentsGrid);
         }
 
         void BuildExtraHubCards()
@@ -181,17 +194,20 @@ namespace Monosapiens
             {
                 body.Add(BuildChatRing());
                 body.Add(BuildQuickChatRow());
-                if (workflowCard.parent == null) sideCol.Insert(0, workflowCard);
-                if (intelCard.parent == null) sideCol.Insert(1, intelCard);
-            }
-            else
-            {
-                workflowCard.RemoveFromHierarchy();
-                intelCard.RemoveFromHierarchy();
             }
             var grid = Ui.Row("cols ch-grid");
             grid.Add(listCard); grid.Add(threadCard); grid.Add(sideCol);
             body.Add(grid);
+
+            listHeadTitle.text = uiMode == "hub" ? "Conversations" : "Chat";
+            listHeadIcon.Set(uiMode == "hub" ? "layers" : "star");
+
+            // side panel order per mockup: Hub = Context & Memory, Message Workflow, Suggested Actions,
+            // Conversation Intelligence. Classic = Context for This Chat, Suggested Actions, Collaborate with Agents.
+            sideCol.Clear();
+            sideCol.Add(ctxCard);
+            if (uiMode == "hub") { sideCol.Add(workflowCard); sideCol.Add(actsCard); sideCol.Add(intelCard); }
+            else { sideCol.Add(actsCard); sideCol.Add(agentsCard); }
 
             RefreshListUI();
             DrawMsgs(null);
@@ -202,25 +218,24 @@ namespace Monosapiens
         VisualElement BuildChatRing()
         {
             var stage = Ui.E("ch-ringstage");
-            stage.Add(Ui.Avatar(96));
+            var glow = Ui.E("ch-ring-glow"); Gfx.Bg(glow, Gfx.Glow(220, 1.7f)); stage.Add(glow);
+            stage.Add(Ui.Avatar(104));
             stage.Add(Ui.Col("ch-ringlabel", Ui.L("Chat", "h3 center"), Ui.L("Your AI Thought Partner", "s center")));
-            var modules = new (string icon, string label, string prompt)[]
+
+            // fixed halo arc (not a full circle) so the lower-centre stays clear for the avatar label, per mockup.
+            var modules = new (float x, float y, string icon, string title, string sub, string prompt)[]
             {
-                ("target", "Strategy", "Let's talk strategy. Here's what's on my mind: "),
-                ("user", "People", "Help me with people and relationships: "),
-                ("briefcase", "Business", "Help me with business and operations: "),
-                ("clipboard", "Projects", "Help me with my projects: "),
-                ("stack", "Finance", "Help me with finance and investments: "),
-                ("book", "Knowledge", "Help me find something in my knowledge base: "),
-                ("heart", "Personal", "Help me with my personal health and life: "),
+                (50, 4, "target", "Strategy", "Big Picture", "Let's talk strategy. Here's what's on my mind: "),
+                (20, 15, "user", "People", "Team & Talent", "Help me with people and relationships: "),
+                (80, 15, "briefcase", "Business", "Growth & Ops", "Help me with business and operations: "),
+                (6, 44, "clipboard", "Projects", "Execution", "Help me with my projects: "),
+                (94, 44, "stack", "Finance", "Investment & P&L", "Help me with finance and investments: "),
+                (22, 73, "book", "Knowledge", "Notes & Insights", "Help me find something in my knowledge base: "),
+                (78, 73, "heart", "Personal", "Health & Life", "Help me with my personal health and life: "),
             };
-            int n = modules.Length;
-            for (int i = 0; i < n; i++)
+            foreach (var (x, y, icon, title, sub, prompt) in modules)
             {
-                var (icon, label, prompt) = modules[i];
-                float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
-                float x = 50 + 42 * Mathf.Cos(ang), y = 50 + 42 * Mathf.Sin(ang);
-                var mod = Ui.Col("ch-ringmod click", Ui.Ic(icon, 20, "gold"), Ui.L(label, "s center"));
+                var mod = Ui.Row("ch-ringmod click", Ui.Ic(icon, 18, "gold"), Ui.Col("", Ui.L(title, "ch-ringmod-title"), Ui.L(sub, "s")));
                 mod.style.left = Length.Percent(x); mod.style.top = Length.Percent(y);
                 var p = prompt;
                 mod.AddToClassList("clickable"); mod.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask(p); });
@@ -429,23 +444,50 @@ namespace Monosapiens
             return row;
         }
 
+        VisualElement ChipItem(string icon, string label, Action go)
+        {
+            var c = Ui.Row("ch-chip click", Ui.Ic(icon, 14, "gold"), Ui.L(label, "s"));
+            c.AddToClassList("clickable"); c.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); go(); });
+            return c;
+        }
+
         void DrawSide()
         {
             var text = string.Join(" ", msgs.Select(m => (string)m["content"] ?? "")).ToLowerInvariant();
-            var hitsP = people.Where(p => { var nm = (string)p["name"]; return !string.IsNullOrEmpty(nm) && text.Contains(nm.ToLowerInvariant().Split(' ')[0]); }).Take(3).ToList();
-            var hitsJ = projects.Where(pj => { var nm = (string)pj["name"]; return !string.IsNullOrEmpty(nm) && text.Contains(nm.ToLowerInvariant()); }).Take(3).ToList();
-            ctxList.Clear();
-            if (hitsP.Count + hitsJ.Count > 0)
-            {
-                foreach (var pj in hitsJ) ctxList.Add(Ctx("clipboard", (string)pj["name"], "Project", "projects"));
-                foreach (var p in hitsP) ctxList.Add(Ctx("user", (string)p["name"], "Person", "people"));
-            }
-            else ctxList.Add(Ui.Note("People and projects you mention here show up as context."));
-
+            var hitsP = people.Where(p => { var nm = (string)p["name"]; return !string.IsNullOrEmpty(nm) && text.Contains(nm.ToLowerInvariant().Split(' ')[0]); }).Take(4).ToList();
+            var hitsJ = projects.Where(pj => { var nm = (string)pj["name"]; return !string.IsNullOrEmpty(nm) && text.Contains(nm.ToLowerInvariant()); }).Take(4).ToList();
             var hitsN = notes.Where(n => { var ti = (string)n["title"]; return !string.IsNullOrEmpty(ti) && text.Contains(ti.ToLowerInvariant().Substring(0, Math.Min(12, ti.Length))); }).Take(3).ToList();
-            memList.Clear();
-            if (hitsN.Count > 0) foreach (var n in hitsN) memList.Add(Ctx("book", (string)n["title"], null, "knowledge"));
-            else memList.Add(Ui.Note("Related notes from your vault appear here."));
+
+            ctxBody.Clear();
+            ctxHeadRight.Clear();
+            if (uiMode == "hub")
+            {
+                ctxHeadTitle.text = "Context & Memory";
+                ctxHeadIcon.Set("layers");
+                ctxHeadRight.Add(Ui.Btn("View All →", () => { Sfx.Play("tick"); Router.Go("knowledge"); }, "link"));
+                var chips = Ui.Row("ch-ctx-chips");
+                foreach (var pj in hitsJ) chips.Add(ChipItem("cube", (string)pj["name"], () => Router.Go("projects")));
+                foreach (var p in hitsP) chips.Add(ChipItem("user", (string)p["name"], () => Router.Go("people")));
+                foreach (var n in hitsN) chips.Add(ChipItem("book", (string)n["title"], () => Router.Go("knowledge")));
+                if (chips.childCount > 0) ctxBody.Add(chips);
+                else ctxBody.Add(Ui.Note("People, projects and notes you mention here show up as context chips."));
+            }
+            else
+            {
+                ctxHeadTitle.text = "Context for This Chat";
+                ctxHeadIcon.Set("layers");
+                ctxHeadRight.Add(Ui.Btn("", () => { Sfx.Play("tick"); _ = LoadAll(); }, "btn icon", "refresh"));
+                ctxBody.Add(Ui.L($"Active Context ({hitsP.Count + hitsJ.Count})", "ch-subhead"));
+                if (hitsP.Count + hitsJ.Count > 0)
+                {
+                    foreach (var pj in hitsJ) ctxBody.Add(Ctx("clipboard", (string)pj["name"], "Project", "projects"));
+                    foreach (var p in hitsP) ctxBody.Add(Ctx("user", (string)p["name"], "Person", "people"));
+                }
+                else ctxBody.Add(Ui.Note("People and projects you mention here show up as context."));
+                ctxBody.Add(Ui.L("Memory & Knowledge", "ch-subhead"));
+                if (hitsN.Count > 0) foreach (var n in hitsN) ctxBody.Add(Ctx("book", (string)n["title"], null, "knowledge"));
+                else ctxBody.Add(Ui.Note("Related notes from your vault appear here."));
+            }
         }
 
         void Manage()

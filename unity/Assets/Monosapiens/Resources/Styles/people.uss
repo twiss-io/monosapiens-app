@@ -12,6 +12,7 @@
 .pp-grid { flex-grow: 1; align-items: stretch; }
 .pp-party { flex-grow: 2; align-items: stretch; }
 .pp-ring { position: relative; height: 360px; flex-grow: 1; }
+.pp-orbitring { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; translate: -50% -50%; border-radius: 130px; border-width: 1px; border-color: rgba(201, 179, 255, 0.3); }
 .pp-you { position: absolute; left: 50%; top: 50%; translate: -50% -50%; align-items: center; }
 .pp-mate { position: absolute; width: 112px; align-items: center; transition-property: scale, translate; transition-duration: 0.15s; }
 .pp-mate:hover { scale: 1.05 1.05; }
@@ -36,10 +37,19 @@
 .pp-utile.on { border-color: var(--gold); background-color: rgba(255, 180, 80, 0.12); }
 .pp-uhealth { width: 170px; flex-shrink: 0; align-items: center; justify-content: center; transition-property: scale; transition-duration: 0.15s; }
 .pp-uhealth:hover { scale: 1.02 1.02; }
+.pp-healthwave { width: 120px; height: 28px; margin-top: 4px; }
 
-.pp-ugridcard { flex-grow: 1; }
+.pp-ugridcard { flex-grow: 1; min-height: 0; }
 .pp-ugrid { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 .pp-ucard { width: 280px; margin: 0 10px 10px 0; align-items: stretch; transition-property: scale, border-color; transition-duration: 0.15s; }
 .pp-ucard:hover { scale: 1.02 1.02; border-color: var(--gold); }
 .pp-uring { width: 44px; height: 44px; align-items: center; justify-content: center; margin-left: 8px; }
 .pp-uring Label { font-size: 10px; -unity-font-style: bold; }
+
+/* ---- universe: Party tab combines the orbit + insights with the full My People grid ---- */
+.pp-party-row { align-items: stretch; flex-grow: 1; min-height: 0; }
+.pp-partycol { width: 400px; flex-shrink: 0; }
+.pp-partycol > .pp-party { height: 330px; flex-grow: 0; flex-shrink: 0; margin-bottom: 12px; }
+.pp-partycol .pp-ring { height: 280px; }
+.pp-peoplecol { min-width: 0; min-height: 0; }
+.pp-myhead { margin-bottom: 8px; flex-shrink: 0; }

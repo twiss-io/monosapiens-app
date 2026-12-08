@@ -171,6 +171,43 @@ namespace Monosapiens
             return wrap;
         }
 
+        // Full-circle ring of venture nodes around the avatar: shared shape for Classic and Hub (mockups both
+        // ring the avatar with venture badges). nodeCls styles the badge, content builds what's inside it.
+        VisualElement VentureRing(string nodeCls, Func<JObject, VisualElement> content)
+        {
+            var stage = Ui.E("bz-ring");
+            for (int i = 0; i < 3; i++)
+            {
+                var ring = Ui.E("orbit orbit" + i);
+                float speed = i == 1 ? -0.12f : 0.18f + i * .05f, a0 = i * 40;
+                ring.schedule.Execute(() => { a0 += speed; ring.style.rotate = new Rotate(a0); }).Every(16);
+                stage.Add(ring);
+            }
+            var glow = Ui.E("bz-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
+            var avatar = Ui.Avatar(150); avatar.AddToClassList("bz-core"); stage.Add(avatar);
+            int n = ventures.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var v = ventures[i];
+                float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
+                float x = 50 + 40 * Mathf.Cos(ang), y = 44 + 37 * Mathf.Sin(ang);
+                var node = content(v);
+                node.AddToClassList(nodeCls);
+                node.style.left = Length.Percent(x); node.style.top = Length.Percent(y);
+                node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
+                float ph = i * .65f;
+                node.schedule.Execute(() => node.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.6f))).Every(33);
+                stage.Add(node);
+            }
+            if (n == 0)
+            {
+                var empty = Ui.Btn("No ventures yet — add your first →", () => { Sfx.Play("tick"); Edit(null); }, "link");
+                empty.AddToClassList("bz-ring-empty");
+                stage.Add(empty);
+            }
+            return stage;
+        }
+
         // ---- Classic: the original ring-around-the-avatar ecosystem view -------------------------------------
         void DrawClassic()
         {
@@ -180,31 +217,14 @@ namespace Monosapiens
                 PipelineCard(),
                 ActiveProjectsCard());
 
-            var stage = Ui.E("bz-ring");
-            var glow = Ui.E("bz-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
-            var avatar = Ui.Avatar(150); avatar.AddToClassList("bz-core"); stage.Add(avatar);
-            for (int i = 0; i < n; i++)
+            var stage = VentureRing("bz-orb", v =>
             {
-                var v = ventures[i];
-                float deg = n == 1 ? -90 : -210 + i * 240f / (n - 1), a = deg * Mathf.Deg2Rad;
-                float x = 50 + 40 * Mathf.Cos(a), y = 44 + 36 * Mathf.Sin(a);
                 var items = (v["items"] as JArray)?.Select(t => (string)t).ToList() ?? new List<string>();
-                var orb = Ui.Card("bz-orb", Ui.Avatar(42, Ui.Initials((string)v["name"])), Ui.L((string)v["name"], "b"),
+                return Ui.Card("", Ui.Avatar(42, Ui.Initials((string)v["name"])), Ui.L((string)v["name"], "b"),
                     Ui.L(items.Count > 0 ? string.Join(" · ", items.Take(3)) : (string)v["subtitle"] ?? "", "s"));
-                orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
-                orb.AddToClassList("clickable"); orb.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
-                float ph = i * .7f;
-                orb.schedule.Execute(() => orb.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
-                stage.Add(orb);
-            }
+            });
             var label = Ui.Card("bz-label", Ui.L("Business", "h3"), Ui.L("Ecosystem Command Centre", "s"));
             stage.Add(label);
-            if (n == 0)
-            {
-                var empty = Ui.Btn("No ventures yet — add your first →", () => { Sfx.Play("tick"); Edit(null); }, "link");
-                empty.AddToClassList("bz-ring-empty");
-                stage.Add(empty);
-            }
 
             var syn = Ui.Card("bz-syn", Ui.Head("layers", "Ecosystem Synergy"),
                 Ui.Row("bz-synrow",
@@ -227,8 +247,9 @@ namespace Monosapiens
                     BuildList(alerts.Take(4), al => { var row = Ui.Row("mrow click", Ui.L(al.sign), Ui.L(al.text, "grow"), Ui.Tag(al.badge)); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go(al.go); }); return row; },
                         "Nothing needs you right now.")),
                 Ui.Card("", Ui.Head("users", "Team & People", Ui.Btn("View All →", () => { Sfx.Play("tick"); Router.Go("people"); }, "link")),
-                    Ui.Row("", Ui.Col("", Ui.L(people.Count.ToString(), "stat-value"), Ui.L("People", "stat-label")),
-                        BuildList(circles, kv => Ui.Row("mrow", Ui.L(kv.Key, "grow"), Ui.L(kv.Value.ToString(), "b")), "Add people to see your team."))));
+                    Ui.Row("bz-teamrow", Ui.Col("stat", Ui.L(people.Count.ToString(), "stat-value"), Ui.L("Total Team", "stat-label")),
+                        BuildList(circles, kv => Ui.Col("", Ui.Row("mrow", Ui.L(kv.Key, "grow"), Ui.L(kv.Value.ToString(), "b")),
+                            Ui.Bar(people.Count > 0 ? 100f * kv.Value / people.Count : 0)), "Add people to see your team."))));
 
             body.Add(Ui.Row("cols bz-cols", left, center, right));
         }
@@ -262,39 +283,16 @@ namespace Monosapiens
         // ---- Hub: avatar ringed by venture badges, agenda, priorities, insights, workflows -------------------
         void DrawHub()
         {
-            var left = Ui.Col("bz-col bz-left stack", HealthCard(), Ui.Card("", Ui.Head("stack", "Portfolio & Units", Ui.Btn("Ecosystem Map →", () => SetView("classic"), "link")), VentureTiles("bz-tiles")));
+            var left = Ui.Col("bz-col bz-left stack", HealthCard(), UnitsOverviewCard(),
+                Ui.Card("", Ui.Head("stack", "Portfolio & Units", Ui.Btn("Ecosystem Map →", () => SetView("classic"), "link")), VentureTiles("bz-tiles")));
 
-            var stage = Ui.E("bz-ring bz-hubring");
-            for (int i = 0; i < 3; i++)
+            var stage = VentureRing("bz-skill", v =>
             {
-                var ring = Ui.E("orbit orbit" + i);
-                float speed = i == 1 ? -0.12f : 0.18f + i * .05f, a0 = i * 40;
-                ring.schedule.Execute(() => { a0 += speed; ring.style.rotate = new Rotate(a0); }).Every(16);
-                stage.Add(ring);
-            }
-            var glow = Ui.E("bz-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
-            var avatar = Ui.Avatar(150); avatar.AddToClassList("bz-core"); stage.Add(avatar);
-            int n = ventures.Count;
-            for (int i = 0; i < n; i++)
-            {
-                var v = ventures[i];
                 var (pct, count) = VentureStats(v);
-                float deg = n == 1 ? -90 : -210 + i * 240f / (n - 1), a = deg * Mathf.Deg2Rad;
-                float x = 50 + 40 * Mathf.Cos(a), y = 44 + 36 * Mathf.Sin(a);
-                var badge = Ui.Card("bz-skill", Ui.L((string)v["name"], "b"), Ui.L(count > 0 ? $"{pct}% · {count} proj" : "No projects yet", "s"));
-                badge.style.left = Length.Percent(x); badge.style.top = Length.Percent(y);
-                badge.AddToClassList("clickable"); badge.RegisterCallback<ClickEvent>(ev => OpenVenture(v));
-                float ph = i * .6f;
-                badge.schedule.Execute(() => badge.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 2.4f))).Every(33);
-                stage.Add(badge);
-            }
+                return Ui.Card("", Ui.L((string)v["name"], "b"), Ui.L(count > 0 ? $"{pct}% · {count} proj" : "No projects yet", "s"));
+            });
+            stage.AddToClassList("bz-hubring");
             stage.Add(Ui.Card("bz-label", Ui.L("Business", "h3"), Ui.L("Grow · Operate · Build · Invest", "s")));
-            if (n == 0)
-            {
-                var empty = Ui.Btn("No ventures yet — add your first →", () => { Sfx.Play("tick"); Edit(null); }, "link");
-                empty.AddToClassList("bz-ring-empty");
-                stage.Add(empty);
-            }
 
             var workflows = Ui.Card("bz-workflows", Ui.Head("zap", "AI Business Workflows", null, "Multi-agent execution across strategy, sales, operations and finance"),
                 Ui.Row("bz-workflow-btns",
@@ -303,11 +301,43 @@ namespace Monosapiens
                     WorkflowBtn("Plan", "compass", "Help me plan the next 90 days across my business ecosystem."),
                     WorkflowBtn("Execute", "checksq", "What's the single highest-leverage thing I should execute on right now across my ventures?")));
 
-            var center = Ui.Col("bz-col bz-center", stage, workflows);
+            var center = Ui.Col("bz-col bz-center", stage, KpiStrip(), workflows);
 
             var right = Ui.Col("bz-col bz-right stack", AgendaCard(), PriorityCard(), InsightsCard());
 
             body.Add(Ui.Row("cols bz-cols", left, center, right));
+        }
+
+        // one row per venture, real progress/project count — the "units overview" strip above Portfolio & Units
+        VisualElement UnitsOverviewCard()
+        {
+            var card = Ui.Card("", Ui.Head("layers", "Units Overview"));
+            var list = Ui.Col("bz-list");
+            foreach (var v in ventures)
+            {
+                var vv = v;
+                var (pct, count) = VentureStats(v);
+                var row = Ui.Row("mrow click", Ui.L((string)v["name"], "grow"), Ui.L(count > 0 ? $"{pct}%" : "—", "b"));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => OpenVenture(vv));
+                list.Add(row);
+            }
+            if (ventures.Count == 0) list.Add(Ui.Note("Add a venture to see it here."));
+            Ui.Put(card, list);
+            return card;
+        }
+
+        // real/derived KPI strip between the ring and the workflows bar
+        VisualElement KpiStrip()
+        {
+            int active = projects.Count(p => (string)p["status"] != "done");
+            int open = tasks.Count(t => (bool?)t["done"] != true);
+            int avgProg = projects.Count > 0 ? Mathf.RoundToInt((float)projects.Average(Prog)) : 0;
+            return Ui.Card("bz-kpis", Ui.Row("bz-kpirow",
+                Ui.Stat("layers", active.ToString(), "Active Projects"),
+                Ui.Stat("checksq", open.ToString(), "Open Tasks"),
+                Ui.Stat("users", people.Count.ToString(), "Team"),
+                Ui.Stat("trend", $"{avgProg}%", "Avg Progress"),
+                Ui.Stat("stack", ventures.Count.ToString(), "Ventures")));
         }
 
         string Names() => ventures.Count > 0 ? string.Join(", ", ventures.Select(v => (string)v["name"])) : "my ventures";

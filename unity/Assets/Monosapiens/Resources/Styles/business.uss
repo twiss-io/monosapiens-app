@@ -11,47 +11,53 @@
 
 /* ---- venture tiles (Hub: Portfolio & Units) ---- */
 .bz-tiles { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
-.bz-tile { width: 92px; height: 92px; margin: 4px; align-items: center; justify-content: center; padding: 8px 6px;
+.bz-tile { width: 73px; height: 73px; margin: 3px; align-items: center; justify-content: center; padding: 6px 4px;
   transition-property: scale, border-color; transition-duration: 0.15s; }
 .bz-tile:hover { border-color: var(--gold); scale: 1.05 1.05; }
 .bz-tile:active { scale: 0.96 0.96; }
-.bz-tile .avatar { margin-bottom: 6px; }
-.bz-tile .b { font-size: 11.5px; -unity-text-align: middle-center; white-space: normal; }
-.bz-tile .s { font-size: 10px; -unity-text-align: middle-center; white-space: normal; }
+.bz-tile .avatar { margin-bottom: 4px; }
+.bz-tile .b { font-size: 10.5px; -unity-text-align: middle-center; white-space: normal; }
+.bz-tile .s { font-size: 9px; -unity-text-align: middle-center; white-space: normal; }
 .bz-tile-add { border-style: dashed; }
 
-/* ---- the avatar ring (shared shape, Classic and Hub) ---- */
+/* ---- the avatar ring (shared shape, Classic and Hub): orbit rings + full-circle venture nodes ---- */
 .bz-ring { position: relative; flex-grow: 1; min-height: 360px; align-items: center; justify-content: center; }
-.bz-glow { position: absolute; left: 50%; top: 42%; width: 360px; height: 360px; translate: -50% -50%;
+.bz-glow { position: absolute; left: 50%; top: 44%; width: 360px; height: 360px; translate: -50% -50%;
   -unity-background-image-tint-color: rgba(255, 170, 70, 0.55); }
-.bz-core { position: absolute; left: 50%; top: 42%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
-.bz-ring-empty { position: absolute; left: 50%; bottom: 6%; translate: -50% 0; white-space: nowrap; }
+.bz-core { position: absolute; left: 50%; top: 44%; translate: -50% -50%; border-width: 3px; border-color: rgba(255, 210, 140, 0.85); }
+.bz-ring-empty { position: absolute; left: 50%; bottom: 4%; translate: -50% 0; white-space: nowrap; }
+.bz-ring .orbit { top: 44%; }
 
 /* Classic: venture orbs */
-.bz-orb { position: absolute; width: 150px; padding: 8px 10px; text-align: center; align-items: center;
+.bz-orb { position: absolute; width: 138px; padding: 7px 9px; text-align: center; align-items: center;
   transition-property: scale, border-color; transition-duration: 0.15s; }
 .bz-orb:hover { border-color: var(--gold); scale: 1.05 1.05; }
 .bz-orb:active { scale: 0.97 0.97; }
 .bz-orb .avatar { margin-bottom: 4px; }
-.bz-orb .b { font-size: 13px; -unity-text-align: middle-center; }
-.bz-orb .s { font-size: 10.5px; -unity-text-align: middle-center; white-space: normal; max-width: 134px; }
+.bz-orb .b { font-size: 12.5px; -unity-text-align: middle-center; }
+.bz-orb .s { font-size: 10px; -unity-text-align: middle-center; white-space: normal; max-width: 122px; }
 
 /* Hub: skill-style badges around the avatar */
-.bz-skill { position: absolute; width: 132px; padding: 8px 10px; align-items: center; text-align: center;
+.bz-skill { position: absolute; width: 122px; padding: 7px 9px; align-items: center; text-align: center;
   transition-property: scale, border-color; transition-duration: 0.15s; }
 .bz-skill:hover { border-color: var(--gold); scale: 1.06 1.06; }
 .bz-skill:active { scale: 0.97 0.97; }
-.bz-skill .b { font-size: 12.5px; -unity-text-align: middle-center; }
-.bz-skill .s { font-size: 10.5px; color: var(--gold); -unity-text-align: middle-center; }
+.bz-skill .b { font-size: 12px; -unity-text-align: middle-center; }
+.bz-skill .s { font-size: 10px; color: var(--gold); -unity-text-align: middle-center; }
 
 .bz-label { position: absolute; left: 50%; top: 80%; translate: -50% 0; align-items: center; padding: 8px 18px; }
 
 /* Classic: synergy stat row */
 .bz-syn { flex-shrink: 0; margin-top: 10px; }
 .bz-synrow { justify-content: space-around; }
+.bz-teamrow { align-items: stretch; }
+.bz-teamrow > .stat { flex-shrink: 0; margin-right: 10px; }
+.bz-teamrow > .bz-list { flex-grow: 1; }
 
-/* Hub: health stats, workflows bar */
+/* Hub: health stats, KPI strip, workflows bar */
 .bz-healthrow { justify-content: space-around; margin-bottom: 8px; }
+.bz-kpis { flex-shrink: 0; margin-top: 10px; padding: 10px 16px; }
+.bz-kpirow { justify-content: space-around; }
 .bz-workflows { flex-shrink: 0; margin-top: 10px; }
 .bz-workflow-btns { justify-content: center; margin-top: 8px; }
 .bz-workflow-btns > Button { margin: 0 5px; }

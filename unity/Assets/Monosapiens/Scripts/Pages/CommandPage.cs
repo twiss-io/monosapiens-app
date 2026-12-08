@@ -2,6 +2,10 @@
 // (GET /api/automations), Hermes skills (GET /api/plugins), LifeState activity + AI Noticed, chats (GET /api/chats).
 // Approvals: live approval_request events over the socket while mounted, plus Demo.Approvals() when there are none
 // live (demo decisions are never sent to the server). Anything without data gets an honest empty state.
+// Mockup fidelity pass: hero banner (avatar + holo-globe art + stat chips overlapping its bottom edge), coloured
+// icon badges per column/kind, agent portraits (Art.Agent) on the strip and the Agents tab, a "Real-time" live dot
+// on the feed header. The "All Agents / Today" dropdown chrome in the mockup has no real data to filter by (no
+// automation→agent link in the API), so it was left out rather than wired to a fake filter — see the report.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -35,6 +39,34 @@ namespace Monosapiens
             var n = Regex.Replace((string)s["name"] ?? "", "^ms-", "").Replace("-", " ").Replace("_", " ");
             return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(n.ToLowerInvariant());
         }
+        static string FirstCap(JObject s)
+        {
+            var desc = (string)s["description"] ?? "";
+            var first = Regex.Split(desc, @"(?<=[.;])\s+").FirstOrDefault();
+            return string.IsNullOrEmpty(first) ? "" : Regex.Replace(first, @"[.;:]$", "").Trim();
+        }
+        // kind → (icon, hex) for the Live Activity Feed's coloured badges
+        static (string icon, string hex) KindLook(string kind)
+        {
+            kind = (kind ?? "").ToLowerInvariant();
+            if (kind.Contains("level") || kind.Contains("achieve")) return ("award", "#ffb347");
+            if (kind.Contains("task") || kind.Contains("complete")) return ("check", "#4cc77f");
+            if (kind.Contains("report") || kind.Contains("insight")) return ("trend", "#5b9dff");
+            if (kind.Contains("approv")) return ("users", "#c084fc");
+            if (kind.Contains("workflow") || kind.Contains("automat")) return ("zap", "#ffd166");
+            return ("dot", "#ffd18a");
+        }
+        // approval tool → icon, so each row in "Awaiting Approval" gets a badge like the mockup
+        static string ToolIcon(JObject item)
+        {
+            var tool = ((string)item["tool"] ?? "").ToLowerInvariant();
+            var title = ((string)item["title"] ?? "").ToLowerInvariant();
+            if (tool.Contains("mail") || tool.Contains("gmail") || tool.Contains("telegram")) return "mail";
+            if (tool.Contains("calendar")) return "calendar";
+            if (title.Contains("design") || title.Contains("artwork") || title.Contains("image")) return "image";
+            if (tool.Contains("finance") || tool.Contains("invoice") || tool.Contains("payment")) return "card";
+            return "clipboard";
+        }
 
         List<JObject> automations = new();
         List<JObject> chats = new();
@@ -42,12 +74,14 @@ namespace Monosapiens
         readonly List<JObject> approvals = new();          // live approval_request events
         readonly HashSet<string> dismissedDemo = new();
         string tab = "operations";
-        VisualElement content;
+        VisualElement content, statsWrap;
         Action<JObject> onLive;
 
         public override void Mount()
         {
-            Root.Add(Pages.Title("sliders", "Command Centre", "Your AI operations hub — plan, execute and keep everything moving."));
+            Root.Add(Hero());
+            statsWrap = Ui.E("command-stats-wrap");
+            Root.Add(statsWrap);
             Root.Add(Pages.Tabs(TABS, tab, k => { tab = k; Draw(); }, out _));
             content = Ui.Col("fill command-content");
             Root.Add(content);
@@ -61,6 +95,29 @@ namespace Monosapiens
         }
 
         public override void Unmount() => Live.Message -= onLive;
+
+        // ---------------------------------------------------------------------------------------- hero
+        VisualElement Hero()
+        {
+            var hero = Ui.E("command-hero");
+            Gfx.Bg(hero, Gfx.Panel);
+
+            var globe = Art.Img(Art.Scene("holo-globe"), "command-hero-globe", ScaleMode.ScaleAndCrop);
+            hero.Add(globe);
+
+            var aglow = Ui.E("command-hero-aglow");
+            Gfx.Bg(aglow, Gfx.Glow(190, 1.6f));
+            aglow.style.unityBackgroundImageTintColor = new StyleColor(Gfx.Hex("#ffb94d", 0.55f));
+            var avatarWrap = Ui.E("command-hero-avatarwrap", aglow, Ui.Avatar(104));
+
+            var textCol = Ui.Col("command-hero-text",
+                Ui.Row("command-hero-kicker", Ui.Ic("zap", 13, "gold"), Ui.L("Monosapiens", "s")),
+                Ui.L("Command Centre", "h1"),
+                Ui.L("Your AI operations hub — plan, execute and keep everything moving.", "sub"));
+
+            hero.Add(Ui.Row("command-hero-row", avatarWrap, textCol));
+            return hero;
+        }
 
         async Task Load()
         {
@@ -101,8 +158,9 @@ namespace Monosapiens
 
         void Draw()
         {
+            statsWrap.Clear();
+            statsWrap.Add(StatsRow());
             content.Clear();
-            content.Add(StatsRow());
             content.Add(tab switch
             {
                 "agents" => AgentsTab(),
@@ -114,6 +172,16 @@ namespace Monosapiens
             });
         }
 
+        static VisualElement Ibox(string icon, string hex)
+        {
+            var box = Ui.E("command-ibox");
+            box.style.backgroundColor = new StyleColor(Gfx.Hex(hex, 0.18f));
+            box.style.borderTopColor = box.style.borderRightColor = box.style.borderBottomColor = box.style.borderLeftColor = new StyleColor(Gfx.Hex(hex, 0.5f));
+            var ic = Ui.Ic(icon, 15); ic.tint = Gfx.Hex(hex);
+            box.Add(ic);
+            return box;
+        }
+
         VisualElement StatsRow()
         {
             int agentsActive = skills?.OfType<JObject>().Count(s => (bool?)s["enabled"] == true) ?? 0;
@@ -123,10 +191,10 @@ namespace Monosapiens
             int okCount = withStatus.Count(a => IsOk((string)a["last_status"]));
             string rate = withStatus.Count > 0 ? $"{Mathf.RoundToInt(okCount * 100f / withStatus.Count)}%" : "—";
             return Ui.Row("command-stats",
-                Ui.Card("command-stat", Ui.Ic("wave", 20, "gold"), Ui.Col("", Ui.L(agentsActive.ToString(), "h2"), Ui.L("Agents Active", "s"))),
-                Ui.Card("command-stat", Ui.Ic("refresh", 20, "gold"), Ui.Col("", Ui.L(running.ToString(), "h2"), Ui.L("Tasks Running", "s"))),
-                Ui.Card("command-stat", Ui.Ic("bell", 20, "gold"), Ui.Col("", Ui.L(awaiting.ToString(), "h2"), Ui.L("Awaiting Approval", "s"))),
-                Ui.Card("command-stat", Ui.Ic("zap", 20, "gold"), Ui.Col("", Ui.L(rate, "h2"), Ui.L("Success Rate", "s"))));
+                Ui.Card("command-stat", Ibox("wave", "#5b9dff"), Ui.Col("", Ui.L(agentsActive.ToString(), "h2"), Ui.L("Agents Active", "s"))),
+                Ui.Card("command-stat", Ibox("refresh", "#4cc77f"), Ui.Col("", Ui.L(running.ToString(), "h2"), Ui.L("Tasks Running", "s"))),
+                Ui.Card("command-stat", Ibox("bell", "#ffd166"), Ui.Col("", Ui.L(awaiting.ToString(), "h2"), Ui.L("Awaiting Approval", "s"))),
+                Ui.Card("command-stat", Ibox("zap", "#ffb347"), Ui.Col("", Ui.L(rate, "h2"), Ui.L("Success Rate", "s"))));
         }
 
         // ---------------------------------------------------------------------------------------- operations
@@ -140,7 +208,7 @@ namespace Monosapiens
             var inCol = Ui.Card("command-col", Ui.Head("refresh", $"In Progress ({inProgress.Count})"));
             var inList = Ui.Scroll(); Ui.Put(inCol, inList);
             if (inProgress.Count == 0) inList.Add(Ui.Note("Nothing running right now."));
-            else foreach (var a in inProgress) inList.Add(GoRow(Ui.Ic("refresh", 14, "gold"), AutoName(a), (string)a["schedule_words"], "automations"));
+            else foreach (var a in inProgress) inList.Add(GoRow(Ibox("refresh", "#5b9dff"), AutoName(a), (string)a["schedule_words"], "automations"));
 
             var apCol = Ui.Card("command-col", Ui.Head("bell", $"Awaiting Approval ({shownApprovals.Count})"));
             var apList = Ui.Scroll(); Ui.Put(apCol, apList);
@@ -148,18 +216,21 @@ namespace Monosapiens
             else foreach (var item in shownApprovals)
             {
                 var it = item;
-                var card = Ui.Col("command-approval");
-                card.Add(Ui.L((string)it["title"] ?? (string)it["tool"] ?? "An action", "b"));
+                var card = Ui.Row("command-approval");
+                card.Add(Ibox(ToolIcon(it), "#ffd166"));
+                var col = Ui.Col("grow");
+                col.Add(Ui.L((string)it["title"] ?? (string)it["tool"] ?? "An action", "b"));
                 var preview = (string)it["preview"] ?? (string)it["description"];
-                if (!string.IsNullOrEmpty(preview)) card.Add(Ui.L(preview, "s"));
-                card.Add(Ui.Row("", Ui.Btn("Reject", () => Decide(it, "deny"), "btn danger"), Ui.Primary("Approve", () => Decide(it, "allow"))));
+                if (!string.IsNullOrEmpty(preview)) col.Add(Ui.L(preview, "s"));
+                col.Add(Ui.Row("", Ui.Btn("Reject", () => Decide(it, "deny"), "btn danger"), Ui.Primary("Approve", () => Decide(it, "allow"))));
+                card.Add(col);
                 apList.Add(card);
             }
 
             var doneCol = Ui.Card("command-col", Ui.Head("check", $"Completed Today ({completedToday.Count})"));
             var doneList = Ui.Scroll(); Ui.Put(doneCol, doneList);
             if (completedToday.Count == 0) doneList.Add(Ui.Note("Nothing completed yet today."));
-            else foreach (var a in completedToday) doneList.Add(GoRow(Ui.Ic("check", 14, "ok"), AutoName(a), Ui.When((string)a["last_run_at"]), "automations"));
+            else foreach (var a in completedToday) doneList.Add(GoRow(Ibox("check", "#4cc77f"), AutoName(a), Ui.When((string)a["last_run_at"]), "automations"));
 
             var failCol = Ui.Card("command-col", Ui.Head("bell", $"Failed ({failed.Count})"));
             var failList = Ui.Scroll(); Ui.Put(failCol, failList);
@@ -169,7 +240,7 @@ namespace Monosapiens
                 var aa = a;
                 var err = (string)aa["last_error"];
                 var row = Ui.Col("command-fail");
-                row.Add(Ui.L(AutoName(aa), "b"));
+                row.Add(Ui.Row("", Ibox("bell", "#ef4d55"), Ui.L(AutoName(aa), "b grow")));
                 if (!string.IsNullOrEmpty(err)) row.Add(Ui.L(err.Split('\n')[0], "s"));
                 var retry = Ui.Btn("Retry", null, "btn");
                 retry.clicked += async () =>
@@ -187,14 +258,17 @@ namespace Monosapiens
 
             var columns = Ui.Row("command-cols", inCol, apCol, doneCol, failCol);
 
-            var feedCard = Ui.Card("command-feed", Ui.Head("zap", "Live Activity Feed"));
+            var liveDot = Ui.Row("command-live", Ui.E("live-dot on"), Ui.L("Real-time", "s"));
+            var feedCard = Ui.Card("command-feed", Ui.Head("zap", "Live Activity Feed", liveDot));
             var feedList = Ui.Scroll(); Ui.Put(feedCard, feedList);
             var activity = (LifeState.Data?["activity"] as JArray)?.OfType<JObject>().Take(10).ToList() ?? new List<JObject>();
             if (activity.Count == 0) feedList.Add(Ui.Note("Nothing yet."));
             else foreach (var e in activity)
             {
-                var note = (string)e["note"]; if (string.IsNullOrEmpty(note)) note = ((string)e["kind"] ?? "").Replace("_", " ");
-                feedList.Add(Ui.Row("mrow", Ui.Ic("check", 14, "gold"), Ui.Col("grow", Ui.L(note, "b"), Ui.L(Ui.When((string)e["ts"]), "s")), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain")));
+                var note = (string)e["note"]; var kind = (string)e["kind"] ?? "";
+                if (string.IsNullOrEmpty(note)) note = kind.Replace("_", " ");
+                var (icon, hex) = KindLook(kind);
+                feedList.Add(Ui.Row("mrow", Ibox(icon, hex), Ui.Col("grow", Ui.L(note, "b"), Ui.L(Ui.When((string)e["ts"]), "s")), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain")));
             }
             Ui.Put(feedCard, Ui.Btn("View Full Activity Log →", () => { Sfx.Play("tick"); Router.Go("chronicle"); }, "btn"));
 
@@ -215,7 +289,11 @@ namespace Monosapiens
             if (active.Count == 0) Ui.Put(strip, Ui.Note("No agents switched on yet."));
             else foreach (var s in active.Take(8))
             {
-                var chip = Ui.Row("command-agent-chip", Ui.Ic("zap", 14, "gold"), Ui.L(NiceSkill(s), "s"));
+                var name = NiceSkill(s);
+                var portrait = Ui.E("command-agent-portrait"); Gfx.Bg(portrait, Gfx.GemChip);
+                portrait.Add(Art.Img(Art.Agent(name), "command-agent-img"));
+                var sub = FirstCap(s); if (string.IsNullOrEmpty(sub)) sub = (string)s["group"];
+                var chip = Ui.Row("command-agent-chip", portrait, Ui.Col("", Ui.L(name, "s b"), Ui.L(sub, "command-agent-sub")));
                 chip.AddToClassList("clickable"); chip.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
                 Ui.Put(strip, chip);
             }
@@ -237,7 +315,10 @@ namespace Monosapiens
             {
                 bool enabled = (bool?)s["enabled"] == true;
                 int uses = UsesOf(s);
-                var card = Ui.Card("command-agent-card" + (enabled ? "" : " off"), Ui.Ic("zap", 22, "gold"), Ui.L(NiceSkill(s), "b"),
+                var name = NiceSkill(s);
+                var portrait = Ui.E("command-agent-card-portrait"); Gfx.Bg(portrait, Gfx.GemChip);
+                portrait.Add(Art.Img(Art.Agent(name), "command-agent-img"));
+                var card = Ui.Card("command-agent-card" + (enabled ? "" : " off"), portrait, Ui.L(name, "b"),
                     Ui.Tag(enabled ? "Active" : "Paused", enabled ? "ok" : "bad"), Ui.L(uses > 0 ? $"used {uses}×" : "new", "s"));
                 card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("guild"); });
                 grid.Add(card);
@@ -278,7 +359,7 @@ namespace Monosapiens
             if (scheduled.Count == 0) { col.Add(Ui.Note("Nothing scheduled.")); return col; }
             var scroll = Ui.Scroll();
             foreach (var a in scheduled)
-                scroll.Add(GoRow(Ui.Ic("clock", 16, "gold"), AutoName(a), "Next: " + Ui.When((string)a["next_run_at"]), "automations"));
+                scroll.Add(GoRow(Ibox("clock", "#ffd166"), AutoName(a), "Next: " + Ui.When((string)a["next_run_at"]), "automations"));
             col.Add(scroll);
             return col;
         }
@@ -291,11 +372,11 @@ namespace Monosapiens
                 if (DateTime.TryParse((string)a["last_run_at"], out var t))
                 {
                     bool ok = IsOk((string)a["last_status"]);
-                    items.Add((t, GoRow(Ui.Ic(ok ? "check" : "bell", 14, ok ? "ok" : "bad"), AutoName(a), "Automation · " + Ui.When((string)a["last_run_at"]), "automations")));
+                    items.Add((t, GoRow(Ibox(ok ? "check" : "bell", ok ? "#4cc77f" : "#ef4d55"), AutoName(a), "Automation · " + Ui.When((string)a["last_run_at"]), "automations")));
                 }
             foreach (var c in chats)
                 if (DateTime.TryParse((string)c["updated"], out var t))
-                    items.Add((t, GoRow(Ui.Ic("chat", 14, "gold"), (string)c["title"], "Chat · " + Ui.When((string)c["updated"]), "chat")));
+                    items.Add((t, GoRow(Ibox("chat", "#5b9dff"), (string)c["title"], "Chat · " + Ui.When((string)c["updated"]), "chat")));
 
             var scroll = Ui.Scroll();
             if (items.Count == 0) scroll.Add(Ui.Note("Nothing logged yet."));
