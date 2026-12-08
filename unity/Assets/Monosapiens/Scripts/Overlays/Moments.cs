@@ -127,24 +127,43 @@ namespace Monosapiens
         public static async void Summon(JObject e)
         {
             string media = (string)e["media"] ?? "iframe", src = (string)e["src"] ?? "", title = (string)e["title"] ?? "Incoming feed";
-            if (string.IsNullOrEmpty(src)) return;
+            if (!SafeUrl(src, out var uri)) { Toasts.Show("Ignored a panel with an unsafe link.", true); return; }
             Sfx.Play("connect"); World.Pulse(0.8f, "#7bdff2");
             var stage = Stage("summon", out var close);
             var card = Ui.Card("summon-card", Ui.Head("image", title, Ui.Btn("Close", close, "btn")));
             stage.Add(card);
-            if (media == "image" && (src.StartsWith("https://") || src.StartsWith("http://")))
+            if (media == "image" && PublicHost(uri))
             {
-                using var req = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(src);
+                using var req = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(uri.AbsoluteUri);
+                req.timeout = 15;
                 var op = req.SendWebRequest();
                 while (!op.isDone) await Task.Yield();
                 if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
                 {
-                    var tex = UnityEngine.Networking.DownloadHandlerTexture.GetContent(req);
-                    Ui.Put(card, Art.Img(tex, "summon-img"));
+                    Ui.Put(card, Art.Img(UnityEngine.Networking.DownloadHandlerTexture.GetContent(req), "summon-img"));
                     return;
                 }
             }
-            Ui.Put(card, Ui.Note(src), Ui.Primary("Open", () => { Application.OpenURL(src); close(); }));
+            Ui.Put(card, Ui.Note($"Opens {uri.Host} in your browser."), Ui.Primary("Open", () => { Application.OpenURL(uri.AbsoluteUri); close(); }));
+        }
+
+        /// <summary>Only absolute https links (no file:, javascript:, smb:, custom schemes, credentials in the URL).</summary>
+        static bool SafeUrl(string src, out Uri uri)
+            => Uri.TryCreate(src, UriKind.Absolute, out uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo) && !string.IsNullOrEmpty(uri.Host);
+
+        /// <summary>Never auto-fetch from this machine or a private network (loopback, link-local, RFC1918, .local).</summary>
+        static bool PublicHost(Uri uri)
+        {
+            var h = uri.Host.ToLowerInvariant();
+            if (h == "localhost" || h.EndsWith(".local") || h.EndsWith(".localhost") || h.EndsWith(".internal")) return false;
+            if (System.Net.IPAddress.TryParse(h.Trim('[', ']'), out var ip))
+            {
+                if (System.Net.IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal) return false;
+                var b = ip.GetAddressBytes();
+                if (b.Length == 4 && (b[0] == 10 || b[0] == 127 || b[0] == 0 || (b[0] == 169 && b[1] == 254) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127))) return false;
+                if (b.Length == 16 && (b[0] & 0xfe) == 0xfc) return false;   // fc00::/7 unique-local
+            }
+            return true;
         }
 
         static VisualElement Stage(string cls, out Action close)
