@@ -49,6 +49,34 @@
       "no_agent": true
     },
     {
+      "id": "5e3e9d000001",
+      "name": "ms-nightly-sweep",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "repeat": {
+        "completed": 0,
+        "times": null
+      },
+      "skills": [
+        "ms-vault",
+        "ms-capture",
+        "ms-sweep"
+      ],
+      "script": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 2 * * *",
+        "display": "30 2 * * *"
+      },
+      "schedule_display": "30 2 * * *",
+      "model": null,
+      "deliver": null,
+      "prompt": "Run the nightly sweep (ms-sweep skill).",
+      "no_agent": false
+    },
+    {
       "id": "b71ef0000001",
       "name": "ms-morning-brief",
       "enabled": false,

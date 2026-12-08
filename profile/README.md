@@ -6,11 +6,11 @@ XP and streaks, and the 3D HUD in `server/hud/`.
 | Part | Where |
 |---|---|
 | Personality | `SOUL.md` |
-| Skills (8) | `skills/monosapiens/` |
+| Skills (9) | `skills/monosapiens/` |
 | Tools: `hud_open`, `hud_close`, `hud_display`, `hud_dismiss`, `log_event`, `life_status` | `plugins/monosapiens/` |
 | Vault template (12 pillars) | `vault-template/` |
 | Scripts: init vault, calendar sync, nightly "noticed" | `scripts/` |
-| Cron: calendar every 15 min, noticed nightly; brief + check-in ship paused | `cron/jobs.json` |
+| Cron: calendar every 15 min, sweep 02:30 (memory + chats → vault), noticed 03:15; brief + check-in ship paused | `cron/jobs.json` |
 
 `plugins/monosapiens/life.py` is a copy of `server/life.py` (the source). After changing
 the server copy run: `cp server/life.py profile/plugins/monosapiens/life.py`.
@@ -19,7 +19,7 @@ the server copy run: `cp server/life.py profile/plugins/monosapiens/life.py`.
 ```
 hermes profile install ./profile --name monosapiens -y
 hermes -p monosapiens plugins enable monosapiens               # user plugins install disabled
-hermes -p monosapiens cron resume ca1e5c000001 && hermes -p monosapiens cron resume 0b5e7ed00001   # cron installs paused
+hermes -p monosapiens cron resume ca1e5c000001 && hermes -p monosapiens cron resume 0b5e7ed00001 && hermes -p monosapiens cron resume 5e3e9d000001   # cron installs paused
 python3 ~/.hermes/profiles/monosapiens/scripts/ms_init_vault.py   # creates ~/monosapiens if missing
 ```
 Then set `monosapiens.vault` in `server/config/server.yaml` and restart the voice server.
