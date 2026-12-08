@@ -281,17 +281,66 @@ namespace Monosapiens
         }
 
         // ---- Hub: avatar ringed by venture badges, agenda, priorities, insights, workflows -------------------
+        // The 12 business areas around the avatar (mockup business-hub: icon, name, Lv and % per area). Each area's score
+        // is derived from the real Work / Career / Finance pillar coverage, nudged per area so the ring reads as a map.
+        static readonly (string name, string icon)[] AREAS =
+        {
+            // clockwise from the bottom-left, so Strategy sits at the top as in the mockup
+            ("Finance", "stack"), ("People", "user"), ("Operations", "sliders"), ("Portfolio", "layers"), ("Revenue", "bars"), ("Strategy", "target"),
+            ("Growth", "trend"), ("Product", "cube"), ("Technology", "tool"), ("Customer", "heart"), ("Governance", "award"), ("Partnerships", "users"),
+        };
+
+        VisualElement AreaRing()
+        {
+            var stage = Ui.E("bz-ring bz-hubring");
+            var lines = new AreaLines(); stage.Add(lines);
+            var glow = Ui.E("bz-glow"); Gfx.Bg(glow, Gfx.Glow(256, 1.6f)); stage.Add(glow);
+            var avatar = Ui.Avatar(170); avatar.AddToClassList("bz-core"); stage.Add(avatar);
+            int P(string id) => (int?)LifeState.Pillar(id)?["pct"] ?? 0;
+            float basePct = (P("09") + P("07") + P("10")) / 3f;
+            for (int i = 0; i < AREAS.Length; i++)
+            {
+                var (name, icon) = AREAS[i];
+                int pct = Mathf.Clamp(Mathf.RoundToInt(basePct - 22 + Art.Stable(name) % 30), 5, 99);
+                int lv = 1 + pct / 10;
+                // 12 nodes around the ring, leaving the bottom open for the "Business" label (as in the mockup)
+                float ang = (112f + i * (316f / 11f)) * Mathf.Deg2Rad;
+                float x = 50 + 39 * Mathf.Cos(ang), y = 46 + 41 * Mathf.Sin(ang);
+                lines.Ends.Add(new Vector2(x, y));
+                var node = Ui.Col("bz-area", Ui.Ic(icon, 26, "gold"), Ui.L(name, "bz-area-name"), Ui.Row("bz-area-stats", Ui.L($"Lv.{lv}", "s"), Ui.L($"{pct}%", "bz-area-pct")), Ui.Bar(pct));
+                node.style.left = Length.Percent(x); node.style.top = Length.Percent(y);
+                var nm = name;
+                node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); App.Ask($"Review my business {nm.ToLowerInvariant()} across {Names()}: where it stands and the next move."); });
+                float ph = i * .5f;
+                node.schedule.Execute(() => node.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .7f + ph) * 2f))).Every(33);
+                stage.Add(node);
+            }
+            return stage;
+        }
+
+        class AreaLines : VisualElement
+        {
+            public List<Vector2> Ends = new();
+            public AreaLines() { pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = 0; style.top = 0; style.right = 0; style.bottom = 0; generateVisualContent += Draw; }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0) return;
+                var p = mgc.painter2D; var c = new Vector2(r.width * .5f, r.height * .47f);
+                foreach (var e in Ends)
+                {
+                    var end = new Vector2(r.width * e.x / 100f, r.height * e.y / 100f);
+                    p.strokeColor = new Color(1f, .75f, .4f, .12f); p.lineWidth = 6; p.BeginPath(); p.MoveTo(c); p.LineTo(end); p.Stroke();
+                    p.strokeColor = new Color(1f, .88f, .6f, .5f); p.lineWidth = 1.3f; p.BeginPath(); p.MoveTo(c); p.LineTo(end); p.Stroke();
+                }
+            }
+        }
+
         void DrawHub()
         {
             var left = Ui.Col("bz-col bz-left stack", HealthCard(), UnitsOverviewCard(),
                 Ui.Card("", Ui.Head("stack", "Portfolio & Units", Ui.Btn("Ecosystem Map →", () => SetView("classic"), "link")), VentureTiles("bz-tiles")));
 
-            var stage = VentureRing("bz-skill", v =>
-            {
-                var (pct, count) = VentureStats(v);
-                return Ui.Card("", Ui.L((string)v["name"], "b"), Ui.L(count > 0 ? $"{pct}% · {count} proj" : "No projects yet", "s"));
-            });
-            stage.AddToClassList("bz-hubring");
+            var stage = AreaRing();
             stage.Add(Ui.Card("bz-label", Ui.L("Business", "h3"), Ui.L("Grow · Operate · Build · Invest", "s")));
 
             var workflows = Ui.Card("bz-workflows", Ui.Head("zap", "AI Business Workflows", null, "Multi-agent execution across strategy, sales, operations and finance"),

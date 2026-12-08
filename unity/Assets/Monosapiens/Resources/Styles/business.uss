@@ -79,3 +79,15 @@
 
 .bz-dcard { flex-grow: 1; min-height: 0; }
 .bz-dlist { flex-grow: 1; }
+
+/* hub: the 12 business areas (mockup business-hub) */
+.bz-area { position: absolute; width: 124px; padding: 7px 8px 8px 8px; align-items: center; border-radius: 14px; background-color: rgba(30, 18, 44, 0.9); border-width: 1px; border-color: rgba(255, 205, 130, 0.5); transition-property: scale, border-color; transition-duration: 0.15s; }
+.bz-area:hover { scale: 1.06 1.06; border-color: #ffd27a; }
+.bz-area-name { font-size: 13.5px; white-space: nowrap; -unity-font-style: bold; color: #fff2de; margin-top: 3px; }
+.bz-area-stats { width: 100%; justify-content: space-between; margin-top: 1px; }
+.bz-area-pct { font-size: 11px; color: #fff2de; -unity-font-style: bold; }
+.bz-area .bar { width: 100%; margin-top: 4px; }
+.bz-hubring .bz-core { position: absolute; left: 50%; top: 47%; translate: -50% -50%; border-width: 3px; border-color: #ffd27a; }
+.bz-hubring .bz-glow { top: 47%; }
+.bz-hubring { min-height: 430px; }
+.bz-hubring .bz-label { position: absolute; left: 50%; top: 46%; translate: -50% 96px; }
