@@ -182,6 +182,14 @@ namespace Monosapiens
             return !ip.Equals(System.Net.IPAddress.Any) && !ip.Equals(System.Net.IPAddress.IPv6Any);
         }
 
+        /// <summary>Sprite-kit ribbon banner with its title on the face (LEVEL UP!, QUEST COMPLETE, …).</summary>
+        public static VisualElement Ribbon(string text, string colour)
+        {
+            var r = Ui.E("ribbon", Art.Img(Art.Ribbon(colour), "ribbon-img"), Ui.L(text, "ribbon-t"));
+            r.schedule.Execute(() => { float k = 1 + Mathf.Sin(Time.time * 2.2f) * .025f; r.style.scale = new Scale(new Vector3(k, k, 1)); }).Every(33);
+            return r;
+        }
+
         static VisualElement Stage(string cls, out Action close)
         {
             var veil = Ui.E("moment " + cls);
@@ -212,7 +220,7 @@ namespace Monosapiens
             Sfx.Play("levelup");
             var stage = Stage("levelup", out var close);
             var acts = (LifeState.Data?["activity"] as JArray)?.OfType<JObject>().Where(e => overall || ((e["pillars"] as JArray)?.Any(x => (string)x == ((string)p["id"])?.Substring(0, 2)) ?? false)).Take(4).ToList() ?? new();
-            var hero = Ui.Col("lvl-hero", Rays(), Ui.Avatar(190), Ui.L(overall ? "LEVEL UP!" : "SKILL LEVEL UP!", "lvl-kicker"), Ui.L($"Level {lv}", "lvl-big"), Ui.L(overall ? "All 12 pillars" : (string)p["title"], "lvl-what"));
+            var hero = Ui.Col("lvl-hero", Rays(), Ui.Avatar(190), Ribbon(overall ? "LEVEL UP!" : "SKILL LEVEL UP!", "gold"), Ui.L($"Level {lv}", "lvl-big"), Ui.L(overall ? "All 12 pillars" : (string)p["title"], "lvl-what"));
             var log = Ui.Card("lvl-log", Ui.Head("trend", "What earned it"));
             foreach (var e in acts) Ui.Put(log, Ui.Row("mrow", Ui.E("dot on"), Ui.L((string)e["note"] ?? (string)e["kind"], "grow"), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain")));
             if (acts.Count == 0) Ui.Put(log, Ui.Note("Keep logging your day to see what moves you up."));
@@ -244,7 +252,7 @@ static readonly Dictionary<string, string> PAINTED = new()
         {
             Sfx.Play("achievement"); World.Pulse(1.6f, "#ffb347");
             var stage = Stage("achievement", out var close);
-            stage.Add(Ui.Row("ach-head", Ui.Ic("award", 40, "gold"), Ui.Col("", Ui.L("Achievement Unlocked!", "h1"), Ui.L("A milestone in your journey", "sub"))));
+            stage.Add(Ui.Col("ach-head", Ribbon("ACHIEVEMENT UNLOCKED!", "violet"), Ui.L("A milestone in your journey", "sub")));
             var badge = Ui.E("ach-badge r-" + a.rarity, Rays(), Medal(a, 230));
             stage.Add(Ui.Row("ach-main", badge, Ui.Card("ach-text", Ui.L(a.rarity.ToUpperInvariant(), "rarity r-" + a.rarity), Ui.L(a.name, "h2"), Ui.L(a.sub, "sub"), Ui.Tag("Unlocked", "gold"))));
             var row = Ui.Row("ach-row");

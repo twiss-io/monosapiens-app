@@ -135,7 +135,7 @@ namespace Monosapiens
             for (int i = 0; i < n; i++)
             {
                 var p = pillars[i];
-                float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
+                float ang = (-90 + (i + .5f) * 360f / n) * Mathf.Deg2Rad;   // half-step offset: nothing sits behind the core label
                 float x = 50 + 38 * Mathf.Cos(ang), y = 45 + 38 * Mathf.Sin(ang);
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
                 var title = (string)p["title"] ?? "";

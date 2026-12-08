@@ -29,7 +29,7 @@ namespace Monosapiens
 
         public override void Mount()
         {
-            uiMode = PlayerPrefs.GetString("ms.view.people", "classic");
+            uiMode = PlayerPrefs.GetString("ms.view.people", "universe");   // the mockup view is the default
 
             var modeRow = Ui.Row("pp-mode");
             foreach (var (key, label) in new (string, string)[] { ("universe", "Universe"), ("classic", "Classic") })
@@ -235,7 +235,7 @@ namespace Monosapiens
                 default:
                 {
                     // Party tab: the orbit + relationship insights beside the full "My People" grid, like the mockup.
-                    var leftCol = Ui.Col("pp-partycol stack", BuildPartyCard(list), BuildInsightsCard());
+                    var leftCol = Ui.Scroll("pp-partycol stack"); leftCol.Add(BuildPartyCard(list)); leftCol.Add(BuildInsightsCard());
                     var bucketRow = Ui.Row("pp-ubuckets");
                     foreach (var (key, label, n) in new (string, string, int)[] { ("all", "All", people.Count), ("collaborators", "Collaborators", collab),
                              ("team", "Team", team), ("advisors", "Advisors", advisors), ("family", "Family & Close", family) })
@@ -264,6 +264,18 @@ namespace Monosapiens
             return card;
         }
 
+        /// <summary>A party member as a game medallion: initials disc inside a rank frame (frame tier = relationship
+        /// strength), with a soft glow. Mockup: people-universe / game-moments "Party".</summary>
+        static VisualElement Medallion(string name, int pct, float size)
+        {
+            var m = Ui.E("pp-medal"); m.style.width = size; m.style.height = size;
+            var glow = Ui.E("pp-medal-glow"); Gfx.Bg(glow, Gfx.Glow(96, 1.4f)); m.Add(glow);
+            var av = Ui.Avatar(size * .7f, Ui.Initials(name)); av.AddToClassList("pp-medal-av"); m.Add(av);
+            var tier = pct >= 85 ? 60 : pct >= 70 ? 30 : pct >= 40 ? 12 : 1;   // RankFrame tiers by level number
+            m.Add(Art.Img(Art.RankFrame(tier), "pp-medal-frame"));
+            return m;
+        }
+
         VisualElement BuildUniverseCard(JObject p)
         {
             var id = (string)p["id"]; var name = (string)p["name"];
@@ -272,7 +284,7 @@ namespace Monosapiens
             Ui.Cls(ring, "pp-uring");
             ring.Add(Ui.L($"{pct}%", "s"));
             var card = Ui.Card("pp-ucard click",
-                Ui.Row("", Ui.Avatar(40, Ui.Initials(name)), Ui.Col("grow", Ui.L(name, "b"), Ui.L((string)p["circle"] ?? "", "s")), ring),
+                Ui.Row("", Medallion(name, pct, 58), Ui.Col("grow pp-uname", Ui.L(name, "b"), Ui.L((string)p["circle"] ?? "", "s")), ring),
                 Ui.L(!string.IsNullOrEmpty((string)p["last_met"]) ? "Met " + Ui.When((string)p["last_met"]) : "Not met yet", "s"),
                 Ui.L(fu > 0 ? $"{fu} follow-up{(fu > 1 ? "s" : "")}" : "No follow-up", "s" + (fu > 0 ? " gold" : "")));
             card.AddToClassList("clickable"); card.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(id); });
@@ -283,15 +295,19 @@ namespace Monosapiens
         {
             var ring = list.Take(6).ToList();
             int more = Math.Max(0, list.Count - 6);
-            var positions = new (float x, float y)[] { (24, 14), (76, 14), (10, 50), (90, 50), (24, 86), (76, 86) };
+            var positions = Enumerable.Range(0, 6).Select(i => { float a = (-90 + 30 + i * 60) * Mathf.Deg2Rad; return (x: 50 + 36 * Mathf.Cos(a), y: 50 + 38 * Mathf.Sin(a)); }).ToArray();
             var partyCard = Ui.Card("fill pp-party", Ui.Head("users", "Your Party"));
             var ringArea = Ui.E("pp-ring");
             ringArea.Add(Ui.E("pp-orbitring"));
-            ringArea.Add(Ui.Col("pp-you", Ui.Avatar(84), Ui.L("You", "b center"), Ui.L($"Lv. {LifeState.Level}", "s center")));
+            var you = Ui.E("pp-medal pp-youmedal", Ui.Avatar(76), Art.Img(Art.RankFrame(LifeState.Level), "pp-medal-frame"));
+            ringArea.Add(Ui.Col("pp-you", you, Ui.L($"You · Lv.{LifeState.Level}", "pp-youlbl")));
             for (int i = 0; i < ring.Count; i++)
             {
                 var p = ring[i]; var pos = positions[i]; var pid = (string)p["id"];
-                var mate = Ui.Col("pp-mate click", Ui.Avatar(54, Ui.Initials((string)p["name"])), Ui.L((string)p["name"], "b"), Ui.L((string)p["circle"] ?? "", "s"));
+                var mate = Ui.Col("pp-mate click", Medallion((string)p["name"], RelPct(p), 62), Ui.L(((string)p["name"] ?? "").Split(' ')[0], "pp-matename"));
+                mate.tooltip = $"{(string)p["name"]} · {(string)p["circle"]}";
+                float ph = i * .8f; var mm = mate;
+                mate.schedule.Execute(() => { float k = 1 + Mathf.Sin(Time.time * 1.2f + ph) * .04f; mm.style.scale = new Scale(new Vector3(k, k, 1)); }).Every(33);
                 mate.style.left = Length.Percent(pos.x); mate.style.top = Length.Percent(pos.y);
                 mate.AddToClassList("clickable"); mate.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Open(pid); });
                 ringArea.Add(mate);

@@ -16,7 +16,8 @@ namespace Monosapiens
         public static App I;
         public static VisualElement Frame;
         VisualElement header, sidebar, host, chatRow, dock;
-        Label greet, dateLbl, lvLbl, xpLbl, streakLbl, badge;
+        Label greet, dateLbl, lvLbl, xpLbl, streakLbl, badge, hexNum;
+        Image hexImg, rankImg;
         VisualElement xpBar, streakDots;
         TextField chatInput;
         Button modelBtn;
@@ -100,16 +101,21 @@ namespace Monosapiens
             demoTag.schedule.Execute(() => demoTag.style.display = Demo.On ? DisplayStyle.Flex : DisplayStyle.None).Every(1000);
             var g = Ui.Col("greeting", Ui.Row("", dateLbl, demoTag), greet);
             lvLbl = Ui.L("Lv. 1", "xp-lv"); xpLbl = Ui.L("", "xp-num"); xpBar = Ui.Bar(0, -1, "xp-bar");
-            var xp = Ui.Card("xp-pill", Ui.Row("", Ui.Ic("star", 26, "gold"), Ui.Col("grow", Ui.Row("", lvLbl, Ui.Grow(), xpLbl), xpBar)));
+            // sprite kit: hexagon level badge (tier by level) with the number on it
+            hexImg = Art.Img(Art.LevelBadge(1), "hdr-hex-img"); hexNum = Ui.L("1", "hdr-hex-num");
+            var hex = Ui.E("hdr-hex", hexImg, hexNum);
+            var xp = Ui.Card("xp-pill", Ui.Row("", hex, Ui.Col("grow", Ui.Row("", lvLbl, Ui.Grow(), xpLbl), xpBar)));
             xp.AddToClassList("clickable"); xp.RegisterCallback<ClickEvent>(_ => Router.Go("lifeos"));
             streakLbl = Ui.L("0 Day Streak", "streak-lbl"); streakDots = Ui.Row("streak-dots");
-            var streak = Ui.Card("streak-pill", Ui.Row("", Ui.Ic("zap", 24, "flame"), Ui.Col("", streakLbl, streakDots)));
+            var streak = Ui.Card("streak-pill", Ui.Row("", Art.Img(Art.Icon("streak"), "hdr-flame"), Ui.Col("", streakLbl, streakDots)));
             streak.AddToClassList("clickable"); streak.RegisterCallback<ClickEvent>(_ => Router.Go("checkin"));
             badge = Ui.L("", "bell-badge");
             var bell = Ui.E("bell", Ui.Ic("bell", 22), badge);
             bell.AddToClassList("clickable"); bell.RegisterCallback<ClickEvent>(_ => Router.Go("command"));
-            var me = Ui.Avatar(46, "MS"); me.AddToClassList("me");
-            me.AddToClassList("clickable"); me.RegisterCallback<ClickEvent>(_ => Router.Go("settings"));
+            // sprite kit: the avatar sits in a rank frame that upgrades with the overall level
+            rankImg = Art.Img(Art.RankFrame(1), "me-rank");
+            var me = Ui.E("me-wrap", Ui.Avatar(42), rankImg);
+            me.AddToClassList("clickable"); me.RegisterCallback<ClickEvent>(_ => Router.Go("profile"));
             header.Add(brand); header.Add(g); header.Add(Ui.Grow()); header.Add(xp); header.Add(streak); header.Add(bell); header.Add(me);
             Frame.Add(header);
 
@@ -161,6 +167,7 @@ namespace Monosapiens
             var L = LifeState.Data; if (L == null) return;
             var o = L["overall"];
             lvLbl.text = $"Lv. {(int?)o?["level"] ?? 1}";
+            { int lvNow = (int?)o?["level"] ?? 1; hexNum.text = lvNow.ToString(); hexImg.image = Art.LevelBadge(lvNow); rankImg.image = Art.RankFrame(lvNow); }
             int into = (int?)o?["into"] ?? 0, need = Math.Max(1, (int?)o?["need"] ?? 1);
             xpLbl.text = $"{into:N0} / {need:N0} XP";
             Ui.SetBar(xpBar, into * 100f / need);

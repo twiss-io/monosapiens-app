@@ -389,3 +389,17 @@ Button:active { scale: 0.96 0.96; }
 .tabs > .pill.on .btn-label { color: #2a170a; }
 /* toasts: dark glass with gold rim, like the sheet */
 .toast { background-color: rgba(22, 15, 32, 0.94); border-color: rgba(255, 214, 150, 0.45); border-radius: 12px; }
+
+/* ---- sprite kit in the shell ---- */
+.hdr-hex { width: 48px; height: 48px; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0; }
+.hdr-hex-img { position: absolute; left: 0; top: 0; width: 48px; height: 48px; }
+.hdr-hex-num { font-size: 15px; -unity-font-style: bold; color: #fff6e8; }
+.hdr-flame { width: 36px; height: 36px; margin-right: 8px; flex-shrink: 0; }
+.me-wrap { width: 62px; height: 62px; align-items: center; justify-content: center; flex-shrink: 0; transition-property: scale; transition-duration: .15s; }
+.me-wrap:hover { scale: 1.06 1.06; }
+.me-rank { position: absolute; left: 0; top: 0; width: 62px; height: 62px; }
+.ribbon { width: 560px; height: 150px; align-items: center; justify-content: center; align-self: center; }
+.ribbon-img { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.ribbon-t { font-size: 34px; -unity-font-style: bold; color: #fff6e0; letter-spacing: 1px; margin-top: -6px; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(60, 30, 5, 0.85); }
+.ach-head { align-items: center; }
+.orb2-plate .bar { height: 5px; width: 100%; margin-top: 1px; }

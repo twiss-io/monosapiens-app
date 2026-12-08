@@ -53,3 +53,21 @@
 .pp-partycol .pp-ring { height: 280px; }
 .pp-peoplecol { min-width: 0; min-height: 0; }
 .pp-myhead { margin-bottom: 8px; flex-shrink: 0; }
+
+/* ---- party as game medallions ---- */
+.pp-medal { align-items: center; justify-content: center; flex-shrink: 0; }
+.pp-medal-glow { position: absolute; left: -30%; top: -30%; right: -30%; bottom: -30%; -unity-background-image-tint-color: rgba(255, 190, 100, 0.45); }
+.pp-medal-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.pp-medal-av { border-width: 0; }
+.pp-youmedal { width: 120px; height: 120px; }
+.pp-youlbl { font-size: 13px; -unity-font-style: bold; color: #ffd27a; margin-top: 2px; -unity-text-align: middle-center; }
+.pp-mate { width: 90px; translate: -50% -50%; }
+.pp-matename { font-size: 12.5px; -unity-font-style: bold; color: #fff2de; margin-top: 2px; -unity-text-align: middle-center; }
+.pp-orbitring { width: 230px; height: 230px; border-radius: 115px; border-color: rgba(255, 205, 130, 0.35); }
+.pp-partycol { width: 430px; }
+.pp-partycol > .pp-party, .pp-partycol .pp-party { height: 340px; }
+.pp-partycol .pp-ring { height: 290px; }
+.pp-uname { margin-left: 10px; }
+.pp-party-row > .pp-partycol { flex-grow: 0; flex-shrink: 0; width: 440px; max-width: 440px; }
+.pp-party-row > .pp-peoplecol { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.pp-myhead { flex-wrap: wrap; }
