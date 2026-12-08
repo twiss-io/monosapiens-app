@@ -88,7 +88,9 @@ Label { white-space: normal; padding: 0; margin: 0; }
 .dock-sub { font-size: 11px; color: var(--dim); }
 
 /* ---------- the game panel ---------- */
-.card { border-width: 1px; border-color: var(--rim); border-radius: 16px; padding: 14px 16px; overflow: visible; }
+.card { border-width: 1px; border-color: rgba(196, 160, 255, 0.16); border-radius: 16px; padding: 14px 16px; overflow: visible; }
+/* v1 mockups: soft glass panels, no corner brackets */
+.card > .corner { display: none; }
 .card-top { position: absolute; left: 18%; right: 18%; top: -1px; height: 1px; }
 .corner { position: absolute; width: 24px; height: 24px; }
 .corner0 { left: -3px; top: -3px; } .corner1 { right: -3px; top: -3px; } .corner2 { left: -3px; bottom: -3px; } .corner3 { right: -3px; bottom: -3px; }
@@ -332,3 +334,12 @@ Button:active { scale: 0.96 0.96; }
 .clickable { transition-property: scale, translate, border-color, background-color; transition-duration: 0.14s; }
 .clickable:hover { border-color: rgba(255, 209, 138, 0.75); translate: 0 -2px; }
 .clickable:active { scale: 0.97 0.97; translate: 0 0; }
+
+/* painted medals (Moments.Medal) */
+.medal { align-items: center; justify-content: center; flex-shrink: 0; }
+.medal-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.medal-emblem { margin-top: -4%; }
+.ach-mini { opacity: 0.6; }
+.ach-mini.now .medal { scale: 1.12 1.12; }
+/* gold buttons always carry dark, bold text (readable on the gold fill) */
+.btn.gold .btn-label, .btn.gold .ic { color: #2a170a; -unity-font-style: bold; }

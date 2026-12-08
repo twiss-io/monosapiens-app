@@ -71,7 +71,7 @@ namespace Monosapiens
         public static readonly Color Bad = Hex("#ef4d55");
         public static readonly Color Lav = Hex("#c9b3ff");
 
-        public static Texture2D Panel => Grad(Hex("#462f52", .82f), Hex("#1e1426", .92f), true, Hex("#281b32", .86f), .55f);
+        public static Texture2D Panel => Grad(Hex("#33224a", .74f), Hex("#1b1228", .86f), true, Hex("#24183a", .80f), .5f);   // glassy plum, as in the v1 mockups
         public static Texture2D GoldBtn => Grad(Hex("#ffe6ad"), Hex("#d98a35"), true, Hex("#f2b35e"), .55f);
         public static Texture2D GemChip => Grad(new Color(1f, .9f, .75f, .10f), new Color(1f, .9f, .75f, .02f));
         public static Texture2D XpFill => Grad(Hex("#c9772c"), Hex("#fff0c8"), false, Hex("#ffc768"), .55f);

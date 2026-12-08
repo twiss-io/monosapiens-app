@@ -30,3 +30,24 @@
 .ms-pct { font-size: 26px; -unity-font-style: bold; color: var(--gold-hi); }
 .ms-sched { flex-shrink: 0; }
 .ms-goals { flex-shrink: 0; }
+
+/* ---- v1 mockup look ---- */
+.ms-hero { height: 180px; background-color: rgba(30, 18, 40, 0.9); border-color: rgba(255, 214, 150, 0.3); }
+.ms-hero-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.ms-hero-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(22, 12, 32, 0.45); }
+.ms-hero-title { font-size: 36px; color: #ffe2b0; }
+.ms-hero-text .sub { font-size: 15px; color: rgba(255, 240, 225, 0.92); }
+.ms-hero-avatar { border-width: 4px; border-color: #ffd27a; }
+.ms-quote { background-color: rgba(30, 18, 44, 0.7); }
+.ms-motto-text { font-size: 18px; color: #fff0d8; }
+.ms-mission-row { height: 74px; flex-shrink: 0; padding: 0 14px; margin-bottom: 8px; border-radius: 14px; border-width: 1px; border-color: rgba(196, 160, 255, 0.16); background-color: rgba(40, 26, 58, 0.7); }
+.ms-mission-row:hover { border-color: rgba(255, 209, 138, 0.6); background-color: rgba(60, 38, 70, 0.8); }
+.ms-mission-row .b { font-size: 16px; color: #fff4e6; -unity-font-style: bold; }
+.ms-mission-row.done .b { color: rgba(255, 244, 230, 0.6); }
+.ms-mission-ic { width: 54px; height: 54px; background-color: rgba(0, 0, 0, 0); border-width: 0; margin-right: 14px; }
+.ms-mission-ic.done { background-color: rgba(0, 0, 0, 0); }
+.ms-paint { width: 54px; height: 54px; }
+.ms-xp { align-items: center; margin-bottom: 5px; }
+.ms-xp .xp-gain { font-size: 15px; -unity-font-style: bold; color: #ffd27a; margin-left: 4px; }
+.ms-ritual-art { height: 120px; margin: 10px -16px 0 -16px; flex-grow: 1; min-height: 90px; }
+.ms-ritual .primary { margin-top: -60px; align-self: center; }

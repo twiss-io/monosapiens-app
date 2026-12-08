@@ -1,7 +1,7 @@
 /* Projects page. Overview has two layouts (Hub / Classic) plus a Board tab (drag & drop). Prefixed .pj- per page. */
 
 .pj-viewsw > Button { margin-left: 6px; }
-.pj-search { width: 200px; }
+.pj-search { width: 170px; }
 .pj-body { flex-grow: 1; min-height: 0; }
 .pj-cols { align-items: stretch; }
 .pj-col { flex-grow: 1; min-width: 0; }
@@ -105,3 +105,12 @@
 /* board columns line up at the top and keep their own scroll */
 .pj-kb { align-items: flex-start; }
 .pj-kbcol { align-self: flex-start; }
+
+/* My Projects rows (mockup projects-portfolio): icon, name + stage, short venture chip, %, bar */
+.pj-itop { align-items: center; }
+.pj-itop > .ic { margin-right: 8px; flex-shrink: 0; }
+.pj-iname { flex-grow: 1; flex-shrink: 1; min-width: 80px; overflow: hidden; }
+.pj-iname .b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-itag { flex-shrink: 0; max-width: 84px; padding: 2px 8px; margin: 0 6px; border-radius: 8px; font-size: 11px; -unity-font-style: bold; color: #e8dcff; background-color: rgba(150, 110, 220, 0.35); border-width: 1px; border-color: rgba(190, 150, 255, 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-pct { flex-shrink: 0; width: 40px; -unity-text-align: middle-right; }
+.pj-item.on { border-color: var(--gold); background-color: rgba(255, 195, 107, 0.08); }

@@ -61,10 +61,12 @@ namespace Monosapiens
         VisualElement BuildHero()
         {
             var hero = Ui.E("ms-hero");
+            hero.Add(Art.Img(Art.Scene("ritual-sunrise"), "ms-hero-bg", ScaleMode.ScaleAndCrop));
+            hero.Add(Ui.E("ms-hero-shade"));
             var glow = Ui.E("ms-hero-glow"); Gfx.Bg(glow, Gfx.Glow(420, 1.5f)); hero.Add(glow);
             hero.Add(Ui.Col("ms-hero-text", Ui.Row("", Ui.Ic("target", 26, "gold"), Ui.L("Daily Missions", "ms-hero-title")),
                 Ui.L("Focus on what matters today.", "sub"), Ui.L("Make progress across your life, work and goals.", "sub")));
-            var avatar = Ui.Avatar(120); avatar.AddToClassList("ms-hero-avatar");
+            var avatar = Ui.Avatar(150); avatar.AddToClassList("ms-hero-avatar");
             avatar.AddToClassList("clickable"); avatar.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Voice.Toggle(); });
             avatar.schedule.Execute(() => { float s = 1 + Mathf.Sin(Time.time * 1.1f) * .02f; avatar.style.scale = new Scale(new Vector3(s, s, 1)); glow.style.opacity = .6f + Mathf.Sin(Time.time * 1.2f) * .08f; }).Every(33);
             hero.Add(avatar);
@@ -106,6 +108,7 @@ namespace Monosapiens
                 });
                 Ui.Put(card, row);
             }
+            Ui.Put(card, Art.Img(Art.Scene("ritual-sunrise"), "ms-ritual-art", ScaleMode.ScaleAndCrop));
             Ui.Put(card, Ui.Primary("Start Ritual", () =>
             {
                 SaveRitual(new HashSet<int>()); Sfx.Play("tick"); World.Pulse(0.6f);
@@ -116,6 +119,8 @@ namespace Monosapiens
         }
 
         // Keyword → icon tile for a mission, from its own project/tag (real data, no invented categories).
+        static string Painted(string icon) => icon switch { "heart" => "health", "stack" => "finance", "bookopen" => "learning", "leaf" => "lifestyle", "briefcase" => "career", _ => "skill" };
+
         static string MissionIcon(JObject t)
         {
             var s = (((string)t["project"] ?? "") + " " + ((string)t["tag"] ?? "")).ToLowerInvariant();
@@ -135,10 +140,10 @@ namespace Monosapiens
             foreach (var t in todayTasks)
             {
                 bool done = (bool?)t["done"] == true;
-                var tile = Ui.E("ms-mission-ic" + (done ? " done" : ""), Ui.Ic(MissionIcon(t), 20, "gold"));
-                var tagsRow = Ui.Row("", !string.IsNullOrEmpty((string)t["project"]) ? Ui.Tag((string)t["project"]) : null, !string.IsNullOrEmpty((string)t["tag"]) ? Ui.Tag((string)t["tag"]) : Ui.Tag("Today"));
+                var tile = Ui.E("ms-mission-ic" + (done ? " done" : ""), Art.Img(Art.Icon(Painted(MissionIcon(t))), "ms-paint"));
+                var tagsRow = Ui.Row("", !string.IsNullOrEmpty((string)t["project"]) ? Ui.Tag(((string)t["project"]).Split('-')[0]) : null, !string.IsNullOrEmpty((string)t["tag"]) ? Ui.Tag((string)t["tag"]) : Ui.Tag("Today"));
                 var right = done ? (VisualElement)Ui.Tag("Completed", "ok") : Ui.Tag("0 / 1");
-                var row = Ui.Row("mrow ms-mission-row" + (done ? " done" : ""), tile, Ui.Col("grow", Ui.L((string)t["text"], "b" + (done ? " done" : "")), tagsRow), Ui.Col("ms-meta", Ui.L($"+{TASK_XP} XP", "xp-gain"), right));
+                var row = Ui.Row("mrow ms-mission-row" + (done ? " done" : ""), tile, Ui.Col("grow", Ui.L((string)t["text"], "b" + (done ? " done" : "")), tagsRow), Ui.Col("ms-meta", Ui.Row("ms-xp", Ui.Ic("star", 13, "gold"), Ui.L($"+{TASK_XP} XP", "xp-gain")), right));
                 row.AddToClassList("clickable");
                 if (!done) row.RegisterCallback<ClickEvent>(ev => CompleteTask(t));
                 else row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("tasks"); });
@@ -148,8 +153,8 @@ namespace Monosapiens
             foreach (var e in events)
             {
                 bool past = DateTime.TryParse((string)e["end"] ?? (string)e["start"], out var end) && end < now;
-                var tile = Ui.E("ms-mission-ic" + (past ? " done" : ""), Ui.Ic("calendar", 20, "gold"));
-                var row = Ui.Row("mrow ms-mission-row" + (past ? " done" : ""), tile, Ui.Col("grow", Ui.L((string)e["title"], "b" + (past ? " done" : "")), Ui.L(Ui.When((string)e["start"]), "s")), Ui.Col("ms-meta", Ui.L($"+{MEETING_XP} XP", "xp-gain"), past ? (VisualElement)Ui.Tag("Completed", "ok") : Ui.Tag("0 / 1")));
+                var tile = Ui.E("ms-mission-ic" + (past ? " done" : ""), Art.Img(Art.Icon("time"), "ms-paint"));
+                var row = Ui.Row("mrow ms-mission-row" + (past ? " done" : ""), tile, Ui.Col("grow", Ui.L((string)e["title"], "b" + (past ? " done" : "")), Ui.L(Ui.When((string)e["start"]), "s")), Ui.Col("ms-meta", Ui.Row("ms-xp", Ui.Ic("star", 13, "gold"), Ui.L($"+{MEETING_XP} XP", "xp-gain")), past ? (VisualElement)Ui.Tag("Completed", "ok") : Ui.Tag("0 / 1")));
                 row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
                 list.Add(row);
             }

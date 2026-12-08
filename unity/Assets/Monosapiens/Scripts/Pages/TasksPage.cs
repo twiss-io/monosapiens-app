@@ -32,14 +32,15 @@ namespace Monosapiens
 
         // a stable colour per project, like the mockup's coloured chips (SuperCane, Esperanza, Biohackk, AP…)
         static readonly string[] PROJECT_HUES = { "#c9b3ff", "#ff8aa6", "#7bdff2", "#ffd166", "#8fe0b0", "#ffb0a8", "#9ec8ff", "#e0a9ff" };
+        /// <summary>Solid pastel pill with the venture's short name (mockup: "SuperCane", "Esperanza", "Biohackk").</summary>
         static VisualElement ProjectTag(string project)
         {
             var hex = PROJECT_HUES[Math.Abs(project.GetHashCode()) % PROJECT_HUES.Length];
-            var c = Gfx.Hex(hex);
-            var tag = Ui.Tag(project);
-            tag.style.color = c;
-            tag.style.backgroundColor = new StyleColor(Gfx.Hex(hex, 0.18f));
-            tag.style.borderTopColor = tag.style.borderRightColor = tag.style.borderBottomColor = tag.style.borderLeftColor = new StyleColor(Gfx.Hex(hex, 0.45f));
+            var c = Color.Lerp(Gfx.Hex(hex), Color.white, 0.45f);
+            var shortName = project.Split('-', ' ')[0];
+            var tag = Ui.L(shortName, "tk-pill");
+            tag.style.backgroundColor = c;
+            tag.tooltip = project;
             return tag;
         }
 
@@ -111,10 +112,10 @@ namespace Monosapiens
 
             int star = open.Count(t => (bool?)t["star"] == true);
             foreach (var (color, label, n, filterTab) in new (string, string, int, string)[]
-                     { ("#ef4d55", "Starred", star, "starred"), ("#f0b44e", "Other open", open.Count - star, "open"), ("#4cc77f", "Done", tasks.Count - open.Count, "done") })
+                     { ("#ef4d55", "High priority", star, "starred"), ("#f0b44e", "Open", open.Count - star, "open"), ("#4cc77f", "Done", tasks.Count - open.Count, "done") })
             {
                 var dot = Ui.E("tk-dot"); dot.style.backgroundColor = Gfx.Hex(color);
-                var countRow = Ui.Row("mrow click", dot, Ui.L(label, "grow"), Ui.L(n.ToString(), "b"));
+                var countRow = Ui.Row("tk-count click", dot, Ui.L(label, "grow"), Ui.L(n.ToString(), "b"));
                 var ft = filterTab;
                 countRow.AddToClassList("clickable"); countRow.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); tab = ft; Draw(); });
                 todayInner.Add(countRow);
@@ -175,11 +176,12 @@ namespace Monosapiens
             var textLbl = Ui.L((string)t["text"] ?? "", "grow" + (done ? " done" : ""));
             textLbl.AddToClassList("clickable"); textLbl.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Edit(t); });
 
-            var row = Ui.Row("mrow tk-row click", box, textLbl);
+            var row = Ui.Row("tk-row click", box, textLbl);
+            var firstTag = tagsArr.FirstOrDefault(g => !string.Equals(g, "today", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty((string)t["project"])) row.Add(ProjectTag((string)t["project"]));
-            foreach (var g in tagsArr.Where(g => !string.Equals(g, "today", StringComparison.OrdinalIgnoreCase)).Take(2))
-                row.Add(Ui.Tag("#" + g, "gold"));
-            if (today) row.Add(Ui.L("Today", "s"));
+            else if (firstTag != null) row.Add(ProjectTag(firstTag));
+            else row.Add(Ui.E("tk-pill-gap"));
+            row.Add(Ui.L(done ? "Done" : today ? "Today" : "", "tk-due"));
 
             var starBtn = Ui.Btn("", null, "btn icon tk-star" + (star ? " on" : ""), "star");
             starBtn.clicked += () => { Sfx.Play("tick"); _ = Patch(t, star: !star); };

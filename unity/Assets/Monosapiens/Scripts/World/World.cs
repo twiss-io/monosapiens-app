@@ -58,7 +58,7 @@ namespace Monosapiens
             if (cam != null)
             {
                 cam.transform.position = new Vector3(0, 0, 32); cam.transform.LookAt(new Vector3(0, 0, -20));
-                cam.backgroundColor = Gfx.Hex("#1c1322"); cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = 58;
+                cam.backgroundColor = Gfx.Hex("#150e1c"); cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = 58;
             }
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.009f; RenderSettings.fogColor = Gfx.Hex("#1c1322");
 
@@ -67,21 +67,21 @@ namespace Monosapiens
 
             // nebula clouds far back
             var np = new[] { new Vector3(-40, 12, -140), new Vector3(6, 0, -140), new Vector3(34, 18, -140), new Vector3(-24, -24, -140), new Vector3(40, -20, -140) };
-            float[] no = { .45f, .30f, .30f, .22f, .35f };
+            float[] no = { .22f, .14f, .14f, .10f, .16f };   // a soft haze, like the mockups' dark plum sky
             for (int i = 0; i < 5; i++) nebula.Add(Quad("nebula" + i, np[i], 150, cur[i], no[i]).GetComponent<Renderer>());
 
             // bokeh lights
             string[] bc = { "#ffb347", "#ff8f5a", "#ffe0a8", "#b38cff", "#ff7aa0" };
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < 28; i++)
             {
                 var pos = new Vector3(Random.Range(-80f, 80f), Random.Range(-40f, 40f), -25 - Random.Range(0f, 100f));
-                var q = Quad("bokeh", pos, Random.Range(3f, 19f), Gfx.Hex(bc[i % 5]), Random.Range(.08f, .28f));
+                var q = Quad("bokeh", pos, Random.Range(2f, 9f), Gfx.Hex(bc[i % 5]), Random.Range(.05f, .16f));
                 bokeh.Add((q.transform, Random.Range(0f, 6.28f), Random.Range(.06f, .26f), pos));
             }
 
             // floating crystals
             var cp = new[] { new Vector4(-58, 16, -70, 5), new Vector4(60, -12, -80, 6), new Vector4(-46, -24, -95, 4), new Vector4(52, 24, -110, 7), new Vector4(-8, 30, -120, 5), new Vector4(20, -30, -100, 4) };
-            for (int i = 0; i < cp.Length; i++) crystals.Add(Crystal(i, cp[i]));
+            // (mockups have no floating crystals: the scene is a quiet night sky)
 
             Dust();
         }

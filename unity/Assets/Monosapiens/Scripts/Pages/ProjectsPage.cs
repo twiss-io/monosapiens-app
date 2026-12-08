@@ -47,7 +47,7 @@ namespace Monosapiens
             sw.Add(hubBtn); sw.Add(classicBtn);
             search = Ui.Field("", "Search projects…", false, "pj-search");
             search.RegisterValueChangedCallback(e => { q = e.newValue.Trim().ToLowerInvariant(); Draw(); });
-            var add = Ui.Primary("New Project", () => { Sfx.Play("tick"); Edit(null); }, "plus");
+            var add = Ui.Btn("New Project", () => { Sfx.Play("tick"); Edit(null); }, "btn gold", "plus");
 
             Root.Add(Pages.Title("folder", "Projects", "Plan · Execute · Deliver · Scale", tabsRow, sw, search, add));
             body = Ui.Col("pj-body fill");
@@ -124,8 +124,12 @@ namespace Monosapiens
                 var pp = p;
                 var row = Ui.Col("pj-item" + (((int)pp["id"]) == sel ? " on" : ""));
                 var tag = (string)pp["tag"];
-                row.Add(Ui.Row("", Ui.Col("grow", Ui.L((string)pp["name"], "b"), Ui.L(STAGE.GetValueOrDefault((string)pp["status"], "Planning"), "s")),
-                    !string.IsNullOrEmpty(tag) ? Ui.Tag(tag, "gold") : null, Ui.L($"{Prog(pp)}%", "pj-pct")));
+                var shortTag = string.IsNullOrEmpty(tag) ? null : tag.Split('-', ' ')[0];
+                var tagEl = shortTag != null ? Ui.L(shortTag, "pj-itag") : null;
+                if (tagEl != null) tagEl.tooltip = tag;
+                row.Add(Ui.Row("pj-itop", Ui.Ic((string)pp["status"] == "doing" ? "star" : "folder", 16, "gold"),
+                    Ui.Col("pj-iname", Ui.L((string)pp["name"], "b"), Ui.L(STAGE.GetValueOrDefault((string)pp["status"], "Planning"), "s")),
+                    tagEl, Ui.L($"{Prog(pp)}%", "pj-pct")));
                 row.Add(Ui.Bar(Prog(pp)));
                 row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); sel = (int)pp["id"]; Draw(); });
                 items.Add(row);

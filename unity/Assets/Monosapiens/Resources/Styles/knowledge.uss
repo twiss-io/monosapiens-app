@@ -82,3 +82,35 @@
 .kn-ivrecent { width: 300px; flex-shrink: 0; align-items: center; justify-content: center; text-align: center; }
 .kn-ivrecent > .b { margin-top: 8px; -unity-text-align: middle-center; }
 .kn-ivrecent > Button { margin-top: 8px; }
+
+/* ---- Knowledge Fog v2 (mockup knowledge-fog.jpg) ---- */
+.kn2 { overflow: hidden; background-color: rgba(20, 12, 30, 0.9); }
+.kn2-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0.9; }
+.kn2-vignette { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(18, 10, 28, 0.25); }
+.kn2 .kn-core { border-width: 3px; border-color: rgba(255, 205, 130, 0.95); }
+.kn2-corelabel { position: absolute; left: 50%; top: 50%; translate: -50% 62px; align-items: center; padding: 4px 16px; border-radius: 14px; background-color: rgba(28, 16, 40, 0.85); border-width: 1px; border-color: rgba(255, 205, 130, 0.4); }
+.kn2-corelabel .b { font-size: 16px; -unity-font-style: bold; color: #fff3df; }
+.kn2-corelabel .s { font-size: 11px; color: rgba(255, 240, 220, 0.75); }
+.kn2-isle { position: absolute; width: 132px; height: 132px; translate: -50% -50%; align-items: center; transition-property: scale; transition-duration: 0.18s; }
+.kn2-isle:hover { scale: 1.08 1.08; }
+.kn2-isle-img { width: 132px; height: 110px; }
+.kn2-pill { position: absolute; left: 14px; right: 14px; bottom: 6px; align-items: center; padding: 4px 6px 4px 12px; border-radius: 16px; background-color: rgba(24, 14, 36, 0.92); border-width: 1px; border-color: rgba(255, 205, 130, 0.55); }
+.kn2-isle.sel .kn2-pill { border-color: #ffd27a; background-color: rgba(70, 44, 24, 0.95); }
+.kn2-pill .b { font-size: 13px; -unity-font-style: bold; color: #fff3df; }
+.kn2-pill .s { font-size: 10px; color: rgba(255, 230, 200, 0.7); }
+.kn2-pill > .kn2-chip { position: absolute; right: -6px; top: -10px; }
+.kn2-chip { font-size: 10.5px; -unity-font-style: bold; padding: 1px 7px; border-radius: 9px; border-width: 1px; }
+.kn2-chip.ok { color: #9ff0c4; background-color: rgba(20, 70, 50, 0.9); border-color: rgba(120, 230, 170, 0.6); }
+.kn2-chip.bad { color: #ffb3c8; background-color: rgba(80, 24, 48, 0.85); border-color: rgba(255, 140, 180, 0.55); margin-top: 3px; }
+.kn2-fog { position: absolute; width: 170px; height: 120px; translate: -50% -50%; align-items: center; justify-content: center; transition-property: scale; transition-duration: 0.18s; }
+.kn2-fog:hover { scale: 1.06 1.06; }
+.kn2-puff { position: absolute; -unity-background-image-tint-color: rgba(150, 110, 210, 0.42); }
+.kn2-fog.sel .kn2-puff { -unity-background-image-tint-color: rgba(190, 150, 255, 0.6); }
+.kn2-fogtext { align-items: center; }
+.kn2-fogtext .b { font-size: 14px; color: rgba(240, 230, 255, 0.9); margin-top: 3px; }
+.kn2-know { align-items: flex-end; margin: 6px 0 8px 0; }
+.kn2-know-t { font-size: 20px; color: #f3e9ff; margin-bottom: 4px; }
+.kn2-know-n { font-size: 40px; -unity-font-style: bold; color: #5ee0c0; margin: 0 8px; }
+.kn2-fogtext .kn-lock { position: relative; left: 0; top: 0; right: auto; bottom: auto; margin-bottom: 2px; }
+.kn2-ringwrap { width: 90px; height: 90px; align-items: center; justify-content: center; margin-right: 14px; }
+.kn2-ringpct { position: absolute; font-size: 22px; -unity-font-style: bold; color: #fff3df; }

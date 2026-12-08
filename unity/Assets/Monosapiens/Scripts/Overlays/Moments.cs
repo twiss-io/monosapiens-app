@@ -128,15 +128,29 @@ namespace Monosapiens
 
         static string Unlock(int lv) => lv switch { <= 2 => "Daily rituals", <= 4 => "Weekly Boss", <= 6 => "Campaigns", <= 9 => "Agent Guild perks", _ => "Legendary badges" };
 
+static readonly Dictionary<string, string> PAINTED = new()
+        { ["star"] = "xp", ["zap"] = "skill", ["cube"] = "resource", ["compass"] = "learning", ["bulb"] = "identity", ["heart"] = "streak", ["award"] = "credential", ["trophy"] = "work" };
+
+        /// <summary>A painted medal: the gold laurel hexagon with the achievement's painted emblem; dimmed while locked.</summary>
+        public static VisualElement Medal(Achievement a, float size, bool lit = true)
+        {
+            var m = Ui.E("medal"); m.style.width = size; m.style.height = size;
+            var frame = Art.Img(Art.Icon("badge"), "medal-frame"); var emblem = Art.Img(Art.Icon(PAINTED.TryGetValue(a.icon ?? "", out var k) ? k : "xp"), "medal-emblem");
+            emblem.style.width = size * .46f; emblem.style.height = size * .46f;
+            if (!lit) { frame.tintColor = new Color(.45f, .42f, .5f, .8f); emblem.tintColor = new Color(.4f, .38f, .45f, .7f); }
+            m.Add(frame); m.Add(emblem);
+            return m;
+        }
+
         public static void ShowAchievement(Achievement a, List<Achievement> all)
         {
             Sfx.Play("achievement"); World.Pulse(1.6f, "#ffb347");
             var stage = Stage("achievement", out var close);
             stage.Add(Ui.Row("ach-head", Ui.Ic("award", 40, "gold"), Ui.Col("", Ui.L("Achievement Unlocked!", "h1"), Ui.L("A milestone in your journey", "sub"))));
-            var badge = Ui.E("ach-badge r-" + a.rarity, Rays(), Ui.E("ach-hex", Ui.Ic(a.icon, 64, "gold")));
+            var badge = Ui.E("ach-badge r-" + a.rarity, Rays(), Medal(a, 230));
             stage.Add(Ui.Row("ach-main", badge, Ui.Card("ach-text", Ui.L(a.rarity.ToUpperInvariant(), "rarity r-" + a.rarity), Ui.L(a.name, "h2"), Ui.L(a.sub, "sub"), Ui.Tag("Unlocked", "gold"))));
             var row = Ui.Row("ach-row");
-            foreach (var x in all) row.Add(Ui.Col("ach-mini" + (x.got ? " got" : "") + (x.id == a.id ? " now" : "") + " r-" + x.rarity, Ui.E("hex", Ui.Ic(x.icon, 24)), Ui.L(x.name, "b"), Ui.L(x.sub, "s")));
+            foreach (var x in all) row.Add(Ui.Col("ach-mini" + (x.got ? " got" : "") + (x.id == a.id ? " now" : "") + " r-" + x.rarity, Medal(x, 74, x.got), Ui.L(x.name, "b"), Ui.L(x.sub, "s")));
             stage.Add(Ui.Card("ach-all", Ui.Head("award", "Your Achievements", Ui.Btn("View All →", () => { close(); Router.Go("lifeos/quests"); }, "link")), row));
             stage.Add(Ui.Primary("Continue →", close));
         }
