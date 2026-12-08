@@ -266,6 +266,15 @@ namespace Monosapiens
             Ui.Put(modelsCard, Ui.Btn("Add a subscription", () => { Sfx.Play("tick"); OpenSetup("models"); }, "btn"));
             scroll.Add(modelsCard);
 
+            // Risky actions: how Hermes treats commands that could change or delete things (Hermes approvals.mode)
+            var riskCard = Ui.Card("settings-cx-card", Ui.Head("sliders", "Risky actions"));
+            var riskNote = Ui.Note("");
+            var riskRow = Ui.Row("");
+            Ui.Put(riskCard, riskRow);
+            Ui.Put(riskCard, riskNote);
+            scroll.Add(riskCard);
+            _ = LoadRisk(riskRow, riskNote);
+
             bool evOn = (bool?)E["key"] == true && !string.IsNullOrEmpty((string)E["voice_id"]);
             var voiceCard = Ui.Card("settings-cx-card", Ui.Head("mic", "Spoken replies (ElevenLabs)", Ui.Tag(evOn ? "On" : "Off", evOn ? "ok" : null)));
             Ui.Put(voiceCard, Ui.Note(evOn ? $"Voice: {(string)E["voice_name"] ?? (string)E["voice_id"]}" : "Monosapiens hears you; add a key so it can talk back."));
@@ -305,6 +314,37 @@ namespace Monosapiens
             scroll.Add(tgCard);
 
             scroll.Add(Ui.Note((bool?)c["setup_app"] == true ? "Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself." : "Open Monosapiens Setup once from Finder so this page can open it for you."));
+        }
+
+static readonly (string mode, string label, string note)[] RiskModes =
+        {
+            ("manual", "Ask me first", "Monosapiens stops and asks you before any risky command. You approve or reject it in the app."),
+            ("smart", "Smart", "An AI reviewer lets low-risk commands through and asks you about the rest."),
+            ("off", "Let it run", "Risky commands run without asking. Fastest, but nothing stops a mistake."),
+        };
+
+        async Task LoadRisk(VisualElement row, Label note)
+        {
+            var r = await Api.Get("/api/settings/approvals");
+            if (!Alive) return;
+            row.Clear();
+            var current = r.ok ? (string)r["mode"] ?? "smart" : "smart";
+            foreach (var (mode, label, text) in RiskModes)
+            {
+                var m = mode;
+                row.Add(Ui.Pill(label, m == current, async () =>
+                {
+                    Sfx.Play("tick");
+                    note.text = "Saving…";
+                    var w = await Api.Put("/api/settings/approvals", new JObject { ["mode"] = m });
+                    if (!Alive) return;
+                    if (!w.ok) { Toasts.Show(w.message ?? "Couldn't change that.", true); }
+                    else Toasts.Show($"Risky actions: {RiskModes.First(x => x.mode == m).label}");
+                    await LoadRisk(row, note);
+                }));
+            }
+            note.text = RiskModes.FirstOrDefault(x => x.mode == current).note ?? "";
+            if (!r.ok) note.text = "Couldn't read the setting from Hermes.";
         }
 
         async Task KeysTab()
