@@ -50,15 +50,16 @@ namespace Monosapiens
         /// <summary>A row of gem tabs; returns the container. onPick gets the key.</summary>
         public static VisualElement Tabs(IList<(string key, string label)> tabs, string current, Action<string> onPick, out Action<string> select)
         {
-            var row = Ui.Row("tabs");
+            var row = Ui.Row("tabs");   // gold-glass sheet: one dark glass track, champagne active segment
             var btns = new Dictionary<string, Button>();
-            void Sel(string k) { foreach (var kv in btns) Ui.SetOn(kv.Value, kv.Key == k); }
+            void Sel(string k) { foreach (var kv in btns) { kv.Value.EnableInClassList("on", kv.Key == k); Gfx.Bg(kv.Value, kv.Key == k ? Gfx.GoldBtn : Gfx.Clear); } }
             foreach (var (key, label) in tabs)
             {
                 var k = key;
                 var b = Ui.Pill(label, key == current, () => { Sel(k); Sfx.Play("tick"); onPick(k); });
                 btns[key] = b; row.Add(b);
             }
+            Sel(current);
             select = Sel;
             return row;
         }

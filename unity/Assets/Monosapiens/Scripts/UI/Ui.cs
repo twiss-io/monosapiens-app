@@ -73,6 +73,9 @@ namespace Monosapiens
 
         public static Texture2D Panel => Grad(Hex("#33224a", .74f), Hex("#1b1228", .86f), true, Hex("#24183a", .80f), .5f);   // glassy plum, as in the v1 mockups
         public static Texture2D GoldBtn => Grad(Hex("#ffe6ad"), Hex("#d98a35"), true, Hex("#f2b35e"), .55f);
+        /// <summary>Gold-glass sheet: the active sidebar item is translucent bronze-gold (not a solid gold block).</summary>
+        public static Texture2D NavOn => Grad(Hex("#8c6a3c", .62f), Hex("#4a3420", .58f), false);
+        public static Texture2D Clear => Grad(Color.clear, Color.clear);
         public static Texture2D GemChip => Grad(new Color(1f, .9f, .75f, .10f), new Color(1f, .9f, .75f, .02f));
         public static Texture2D XpFill => Grad(Hex("#c9772c"), Hex("#fff0c8"), false, Hex("#ffc768"), .55f);
         public static Texture2D Track => Grad(new Color(0, 0, 0, .45f), new Color(1, 1, 1, .06f));
@@ -122,6 +125,12 @@ namespace Monosapiens
             // floating: a soft shadow beneath and a slow, per-panel bob, so panels hover over the scene like game HUD pieces
             // (children paint over their parent, so the panel fill is its own layer above the shadow)
             var shadow = E("card-shadow"); Gfx.Bg(shadow, Gfx.Glow(96, 1.2f)); c.Add(shadow);
+            // only top-level panels cast a shadow: a nested card's shadow would darken its parent's contents
+            c.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                for (var a = c.parent; a != null; a = a.parent)
+                    if (a.ClassListContains("card")) { shadow.style.display = DisplayStyle.None; c.userData = "nofloat"; break; }
+            });
             var fill = E("card-bg"); Gfx.Bg(fill, Gfx.Panel); c.Add(fill);
             Float(c);
             var top = E("card-top"); Gfx.Bg(top, Gfx.TopLine); c.Add(top);

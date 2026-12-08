@@ -37,7 +37,7 @@ namespace Monosapiens
             Root.Add(tabsHost);
             var cols = Ui.Row("cols qb-cols");
             left = Ui.Scroll("qb-left");
-            right = Ui.Col("qb-right stack");
+            right = Ui.Scroll("qb-right stack");   // scrolls inside its column instead of running under the chat bar
             cols.Add(left); cols.Add(right);
             Root.Add(cols);
             Root.Add(Pages.Loading());

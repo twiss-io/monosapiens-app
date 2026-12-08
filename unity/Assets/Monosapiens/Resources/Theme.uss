@@ -58,7 +58,8 @@ Label { white-space: normal; padding: 0; margin: 0; }
 .nav .ic { color: var(--gold); margin-right: 10px; }
 .nav .btn-label { font-size: 14px; color: var(--txt); }
 .nav:hover { background-color: rgba(255, 220, 180, 0.08); translate: 3px 0; }
-.nav.on .ic, .nav.on .btn-label { color: #2a170a; -unity-font-style: bold; }
+.nav.on .ic, .nav.on .btn-label { color: #fff3dc; -unity-font-style: bold; }
+.nav.on { border-width: 1px; border-color: rgba(255, 214, 150, 0.75); }
 .nav-badge { margin-left: auto; background-color: var(--bad); color: white; font-size: 11px; -unity-font-style: bold; border-radius: 9px; padding: 0 6px; }
 .sidebar-foot { padding: 8px; }
 .foot-1 { font-size: 18px; -unity-font-style: bold; color: var(--txt); }
@@ -345,7 +346,7 @@ Button:active { scale: 0.96 0.96; }
 .btn.gold .btn-label, .btn.gold .ic { color: #2a170a; -unity-font-style: bold; }
 
 /* floating panels: shadow beneath every card */
-.card-shadow { position: absolute; left: -16px; right: -16px; top: 10px; bottom: -26px; -unity-background-image-tint-color: rgba(4, 2, 10, 0.75); }
+.card-shadow { position: absolute; left: 6px; right: 6px; top: 22px; bottom: -16px; -unity-background-image-tint-color: rgba(4, 2, 10, 0.5); }
 .card-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 15px; }
 
 /* Home ring: emblem nodes (sprite sheet look) */
@@ -380,3 +381,11 @@ Button:active { scale: 0.96 0.96; }
 .summon-img { width: 720px; height: 440px; margin-top: 8px; }
 .pp-stat .s, .pp-big { white-space: nowrap; }
 .pp-card .note { white-space: normal; }
+
+/* gold-glass sheet: segmented tabs in one track */
+.tabs { background-color: rgba(18, 12, 28, 0.72); border-radius: 22px; border-width: 1px; border-color: rgba(255, 214, 150, 0.28); padding: 3px; align-self: flex-start; }
+.tabs > .pill { border-width: 0; margin: 0 1px; border-radius: 19px; }
+.tabs > .pill .btn-label { color: rgba(244, 234, 255, 0.8); }
+.tabs > .pill.on .btn-label { color: #2a170a; }
+/* toasts: dark glass with gold rim, like the sheet */
+.toast { background-color: rgba(22, 15, 32, 0.94); border-color: rgba(255, 214, 150, 0.45); border-radius: 12px; }

@@ -34,3 +34,4 @@
 .qb-lvhex { width: 56px; height: 56px; border-radius: 14px; rotate: 45deg; border-width: 2px; border-color: var(--gold); background-color: rgba(90, 50, 110, 0.85); align-items: center; justify-content: center; margin-left: 14px; flex-shrink: 0; }
 .qb-lvhex-t { rotate: -45deg; font-size: 11px; -unity-font-style: bold; color: var(--gold-hi); white-space: nowrap; }
 .qb-camp-thumb { width: 38px; height: 38px; border-radius: 8px; margin-right: 10px; flex-shrink: 0; }
+.qb-right { min-height: 0; }

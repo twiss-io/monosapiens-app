@@ -211,7 +211,7 @@ namespace Monosapiens
         void OnNavigated(string name)
         {
             PlayerPrefs.SetString("ms.route", Router.CurrentPath); PlayerPrefs.Save();
-            foreach (var kv in nav) { kv.Value.EnableInClassList("on", kv.Key == name); Gfx.Bg(kv.Value, kv.Key == name ? Gfx.GoldBtn : Gfx.Grad(Color.clear, Color.clear)); }
+            foreach (var kv in nav) { kv.Value.EnableInClassList("on", kv.Key == name); Gfx.Bg(kv.Value, kv.Key == name ? Gfx.NavOn : Gfx.Grad(Color.clear, Color.clear)); }
             World.SetRealm(name);
         }
 
