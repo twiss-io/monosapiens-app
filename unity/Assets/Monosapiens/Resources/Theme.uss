@@ -403,3 +403,4 @@ Button:active { scale: 0.96 0.96; }
 .ribbon-t { font-size: 34px; -unity-font-style: bold; color: #fff6e0; letter-spacing: 1px; margin-top: -6px; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(60, 30, 5, 0.85); }
 .ach-head { align-items: center; }
 .orb2-plate .bar { height: 5px; width: 100%; margin-top: 1px; }
+.moment { background-color: rgba(10, 6, 18, 0.82); }

@@ -185,7 +185,8 @@ namespace Monosapiens
         /// <summary>Sprite-kit ribbon banner with its title on the face (LEVEL UP!, QUEST COMPLETE, …).</summary>
         public static VisualElement Ribbon(string text, string colour)
         {
-            var r = Ui.E("ribbon", Art.Img(Art.Ribbon(colour), "ribbon-img"), Ui.L(text, "ribbon-t"));
+            var t = Ui.L(text, "ribbon-t"); if (text.Length > 12) t.style.fontSize = 34f * 12f / text.Length + 4f;   // long titles stay on the ribbon face
+            var r = Ui.E("ribbon", Art.Img(Art.Ribbon(colour), "ribbon-img"), t);
             r.schedule.Execute(() => { float k = 1 + Mathf.Sin(Time.time * 2.2f) * .025f; r.style.scale = new Scale(new Vector3(k, k, 1)); }).Every(33);
             return r;
         }
