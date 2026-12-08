@@ -132,10 +132,10 @@ namespace Monosapiens
             var stage = Stage("summon", out var close);
             var card = Ui.Card("summon-card", Ui.Head("image", title, Ui.Btn("Close", close, "btn")));
             stage.Add(card);
-            if (media == "image" && PublicHost(uri))
+            if (media == "image" && PublicHost(uri) && await ResolvesPublic(uri.Host))
             {
                 using var req = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(uri.AbsoluteUri);
-                req.timeout = 15;
+                req.timeout = 15; req.redirectLimit = 0;   // a redirect could hop to a private address: don't follow any
                 var op = req.SendWebRequest();
                 while (!op.isDone) await Task.Yield();
                 if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
@@ -151,19 +151,35 @@ namespace Monosapiens
         static bool SafeUrl(string src, out Uri uri)
             => Uri.TryCreate(src, UriKind.Absolute, out uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo) && !string.IsNullOrEmpty(uri.Host);
 
+        /// <summary>Resolve the host and require every address to be public (a public name can point at a private IP).</summary>
+        static async Task<bool> ResolvesPublic(string host)
+        {
+            try
+            {
+                var addrs = await System.Net.Dns.GetHostAddressesAsync(host);
+                return addrs.Length > 0 && addrs.All(a => PublicIp(a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a));
+            }
+            catch { return false; }
+        }
+
         /// <summary>Never auto-fetch from this machine or a private network (loopback, link-local, RFC1918, .local).</summary>
         static bool PublicHost(Uri uri)
         {
             var h = uri.Host.ToLowerInvariant();
             if (h == "localhost" || h.EndsWith(".local") || h.EndsWith(".localhost") || h.EndsWith(".internal")) return false;
-            if (System.Net.IPAddress.TryParse(h.Trim('[', ']'), out var ip))
+            if (System.Net.IPAddress.TryParse(h.Trim('[', ']'), out var ip0)) return PublicIp(ip0.IsIPv4MappedToIPv6 ? ip0.MapToIPv4() : ip0);
+            return true;
+        }
+
+        static bool PublicIp(System.Net.IPAddress ip)
+        {
             {
                 if (System.Net.IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal) return false;
                 var b = ip.GetAddressBytes();
                 if (b.Length == 4 && (b[0] == 10 || b[0] == 127 || b[0] == 0 || (b[0] == 169 && b[1] == 254) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127))) return false;
                 if (b.Length == 16 && (b[0] & 0xfe) == 0xfc) return false;   // fc00::/7 unique-local
             }
-            return true;
+            return !ip.Equals(System.Net.IPAddress.Any) && !ip.Equals(System.Net.IPAddress.IPv6Any);
         }
 
         static VisualElement Stage(string cls, out Action close)
