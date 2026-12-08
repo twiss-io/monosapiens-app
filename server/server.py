@@ -1165,6 +1165,24 @@ async def system_restart(request: Request) -> JSONResponse:
     return JSONResponse({"ok": False, "message": "Restart Hermes or the voice server."}, status_code=400)
 
 
+@app.get("/api/settings/approvals")
+async def approvals_get() -> JSONResponse:
+    """How Hermes treats risky commands: manual (ask me) | smart (reviewer decides, asks if unsure) | off (just run)."""
+    import approvals
+    return JSONResponse({"ok": True, "mode": approvals.read_mode(PROFILE_CONFIG), "modes": list(approvals.MODES)})
+
+
+@app.put("/api/settings/approvals")
+async def approvals_set(request: Request) -> JSONResponse:
+    import approvals
+    b = await request.json()
+    try:
+        approvals.write_mode(PROFILE_CONFIG, str(b.get("mode") or ""))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "message": str(exc)}, status_code=400)
+    return JSONResponse({"ok": True, "mode": approvals.read_mode(PROFILE_CONFIG)})
+
+
 @app.get("/api/settings/keys")
 async def keys_list() -> JSONResponse:
     text = connections._read(connections.PROFILE_ENV) + "\n" + connections._read(ENV_PATH)
