@@ -81,61 +81,96 @@ namespace Monosapiens
             string title = (string)pillarData["title"] ?? folder;
             int level = (int?)pillarData["level"] ?? 1;
 
+            int pct = (int?)pillarData["pct"] ?? 0;
+            var key = Art.PillarKeys[Math.Max(0, Math.Min(11, (int.TryParse((folder ?? "01").Substring(0, 2), out var pn) ? pn : 1) - 1))];
+            var tree = CATALOGUE.TryGetValue(key, out var t) ? t : CATALOGUE["career"];
+
+            // states: a skill unlocks as the pillar's real coverage % passes its threshold; the next one is in progress
+            string State(int b, int j) { int th = 14 + j * 20 + b * 4; return pct >= th ? "done" : pct >= th - 14 ? "prog" : "lock"; }
+            int unlockedN = 0, progN = 0, lockN = 0;
+            for (int b = 0; b < tree.Length; b++) for (int j = 0; j < tree[b].skills.Length; j++) { var st = State(b, j); if (st == "done") unlockedN++; else if (st == "prog") progN++; else lockN++; }
+
             var stage = Ui.Col("sk-stage");
-            var lines = new TreeLines { xs = total > 0 ? Enumerable.Range(0, total).Select(i => (i + 0.5f) / total).ToList() : new List<float>() };
+            var lines = new TreeLines { xs = Enumerable.Range(0, tree.Length).Select(i => (i + 0.5f) / tree.Length).ToList() };
             stage.Add(lines);
-
-            var glow = Ui.E("sk-root-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f));
-            stage.Add(glow);
-
-            var root = RootHex(title, level, selected == -1, () => { Sfx.Play("tick"); selected = -1; Render(); });
-            stage.Add(Ui.Row("sk-root-row", root));
+            var glow = Ui.E("sk-root-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f)); stage.Add(glow);
+            stage.Add(Ui.Row("sk-root-row", RootHex(title, level, selected == -1, () => { Sfx.Play("tick"); selected = -1; Render(); })));
 
             var branches = Ui.Row("sk-branches");
-            for (int i = 0; i < onboarding.Count; i++)
+            for (int b = 0; b < tree.Length; b++)
             {
-                var q = onboarding[i];
-                bool unlocked = !string.IsNullOrWhiteSpace((string)q["a"]);
-                int idx = i;
-                var node = BranchHex(Trim((string)q["q"], 22), unlocked, selected == idx);
-                node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev =>
+                var (bname, bicon, skills) = tree[b];
+                var q = b < onboarding.Count ? onboarding[b] : null;
+                bool needsAnswer = q != null && string.IsNullOrWhiteSpace((string)q["a"]);
+                int bUnlocked = Enumerable.Range(0, skills.Length).Count(j => State(b, j) == "done");
+                var col = Ui.Col("sk-branch");
+                var hex = Ui.E("sk-hex sk-hex-branch" + (bUnlocked > 0 ? " unlocked" : " locked") + (needsAnswer ? " alert" : ""), Ui.Ic(bicon, 26, "gold"));
+                col.Add(Ui.Col("sk-node", hex, Ui.L(bname, "sk-node-t"), Ui.L($"Lv.{level + bUnlocked}", "s")));
+                if (needsAnswer) col.Add(Ui.L("!", "sk-alert"));
+                for (int j = 0; j < skills.Length; j++)
                 {
-                    Sfx.Play("tick"); selected = idx;
-                    if (!unlocked) App.Ask($"For my {title} pillar: {(string)q["q"]}");
-                    Render();
-                });
-                branches.Add(node);
+                    var st = State(b, j); int bb = b, jj = j; string sname = skills[j];
+                    if (j > 0 || true) col.Add(Ui.E("sk-link" + (st == "lock" ? " off" : "")));
+                    var pill = Ui.Row("sk-skill " + st + (selected == b * 10 + j ? " sel" : ""),
+                        st == "done" ? (VisualElement)Ui.E("sk-dot done", Ui.Ic("check", 11)) : st == "prog" ? Ui.E("sk-dot prog") : Ui.Ic("cloud", 12, "sk-lock"),
+                        Ui.L(sname, "sk-skill-t"));
+                    pill.AddToClassList("clickable");
+                    pill.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); selected = bb * 10 + jj; Render(); });
+                    col.Add(pill);
+                }
+                branches.Add(col);
             }
-            if (onboarding.Count == 0) branches.Add(Ui.Note("This pillar has no onboarding questions yet."));
             stage.Add(branches);
             stageHost.Add(stage);
 
-            var info = Ui.Card("sk-info", Ui.Head("tree", title, null, $"Lv.{level} → Lv.{level + 1}"));
-            if (selected == -1)
+            // right: pillar summary (mockup left panel) + selected skill detail
+            var sum = Ui.Card("sk-sum", Ui.Row("", Ui.E("sk-sum-hex", Art.Img(Art.PillarIcon(folder), "sk-sum-img")), Ui.Col("", Ui.L(title, "h2"), Ui.L($"Lv. {level}", "s"))),
+                Ui.Row("", Ui.L($"{pct}% Mastery", "s"), Ui.Grow()), Ui.Bar(pct),
+                Ui.Row("sk-count", Ui.E("sk-dot done", Ui.Ic("check", 11)), Ui.L("Unlocked", "grow"), Ui.L($"{unlockedN} / {unlockedN + progN + lockN}", "b")),
+                Ui.Row("sk-count", Ui.E("sk-dot prog"), Ui.L("In Progress", "grow"), Ui.L(progN.ToString(), "b")),
+                Ui.Row("sk-count", Ui.Ic("cloud", 13, "sk-lock"), Ui.L("Locked", "grow"), Ui.L(lockN.ToString(), "b")));
+            rightHost.Add(sum);
+
+            var info = Ui.Card("sk-info");
+            if (selected < 0)
             {
-                Ui.Put(info, Ui.L((string)pillarData["why"] is string why && why != "" ? why : "Build this pillar by answering its questions below.", "sub"),
-                    Ui.Row("", Ui.L($"{answered} / {total} unlocked", "s"), Ui.Grow()), Ui.Bar(total > 0 ? answered * 100 / total : 0));
-                if (answered < total)
-                    Ui.Put(info, Ui.Primary("Unlock the next skill", () =>
-                    {
-                        var next = onboarding.FirstOrDefault(q => string.IsNullOrWhiteSpace((string)q["a"]));
-                        if (next != null) App.Ask($"For my {title} pillar: {(string)next["q"]}");
-                    }));
+                var next = onboarding.FirstOrDefault(x => string.IsNullOrWhiteSpace((string)x["a"]));
+                Ui.Put(info, Ui.Head("star", "Next unlock"), Ui.L(next != null ? (string)next["q"] : $"Keep adding notes and check-ins about {title.ToLowerInvariant()}: each one raises its mastery and unlocks the next skill.", "sub"));
+                Ui.Put(info, Ui.Primary("Unlock now", () => App.Ask(next != null ? $"For my {title} pillar: {(string)next["q"]}" : $"Help me level up my {title} pillar. What should I work on next?"), "star"));
             }
             else
             {
-                var q = onboarding[selected];
-                bool unlocked = !string.IsNullOrWhiteSpace((string)q["a"]);
-                Ui.Put(info, Ui.L((string)q["q"], "sub"), unlocked ? Ui.L((string)q["a"], "b") : Ui.Note("Not answered yet."), Ui.Tag(unlocked ? "Unlocked" : "Locked", unlocked ? "ok" : null));
-                if (!unlocked) Ui.Put(info, Ui.Primary("Unlock now", () => App.Ask($"For my {title} pillar: {(string)q["q"]}")));
+                int b = selected / 10, j = selected % 10; var st = State(b, j); var (bname, _, skills) = tree[b];
+                int th = 14 + j * 20 + b * 4;
+                Ui.Put(info, Ui.Head("tree", skills[j], null, bname), Ui.Tag(st == "done" ? "Unlocked" : st == "prog" ? "In progress" : "Locked", st == "done" ? "ok" : st == "prog" ? "gold" : null),
+                    Ui.L(st == "done" ? $"Unlocked at {th}% mastery of {title}." : $"Unlocks at {th}% mastery of {title} (now {pct}%).", "sub"));
+                if (st != "done") Ui.Put(info, Ui.Primary("Unlock now", () => App.Ask($"Help me build my {skills[j].ToLowerInvariant()} ({title} pillar, {bname.ToLowerInvariant()}). Ask me what you need to know."), "star"));
+                else Ui.Put(info, Ui.Btn("Practise this →", () => App.Ask($"Give me one practical way to use my {skills[j].ToLowerInvariant()} this week."), "btn"));
             }
             rightHost.Add(info);
         }
 
+        // A skill catalogue per pillar: 5 branches × 5 skills. Universal (same for everyone); progress comes from the vault.
+        static readonly Dictionary<string, (string name, string icon, string[] skills)[]> CATALOGUE = new()
+        {
+            ["faith"] = new[] { ("Values", "compass", new[] { "Core Values", "Principles", "Integrity", "Gratitude", "Service" }), ("Practice", "sun", new[] { "Daily Stillness", "Reflection", "Prayer / Meditation", "Sabbath", "Retreats" }), ("Purpose", "target", new[] { "Why Statement", "Calling", "Meaning at Work", "Contribution", "Legacy Link" }), ("Community", "users", new[] { "Belonging", "Mentors", "Fellowship", "Giving", "Hosting" }), ("Resilience", "heart", new[] { "Equanimity", "Hope", "Forgiveness", "Acceptance", "Courage" }) },
+            ["identity"] = new[] { ("Vision", "eye", new[] { "Life Vision", "10-Year Picture", "North Star", "Annual Theme", "Vision Board" }), ("Self", "user", new[] { "Strengths", "Blind Spots", "Personality", "Story", "Self-talk" }), ("Roles", "users", new[] { "Role Map", "Priorities", "Boundaries", "Seasons", "Trade-offs" }), ("Growth", "trend", new[] { "Feedback", "Habits", "Mindset", "Experiments", "Reinvention" }), ("Expression", "award", new[] { "Voice", "Style", "Taste", "Signature", "Presence" }) },
+            ["health"] = new[] { ("Movement", "zap", new[] { "Daily Steps", "Strength", "Mobility", "Cardio Base", "Sport" }), ("Nutrition", "leaf", new[] { "Hydration", "Protein", "Meal Rhythm", "Mindful Eating", "Fasting" }), ("Sleep", "sun", new[] { "Wind-down", "7h Floor", "Consistency", "Environment", "Naps" }), ("Mind", "heart", new[] { "Stress Tools", "Breathwork", "Mood Tracking", "Therapy", "Joy" }), ("Longevity", "trend", new[] { "Checkups", "Biomarkers", "Recovery", "Supplements", "Protocols" }) },
+            ["time"] = new[] { ("Planning", "calendar", new[] { "Weekly Review", "Time Blocks", "Priorities", "Quarter Plan", "Year Map" }), ("Focus", "target", new[] { "Deep Work", "No-Meeting Zones", "Single-tasking", "Flow", "Sprints" }), ("Energy", "zap", new[] { "Peak Hours", "Breaks", "Recovery", "Energy Audit", "Rhythm" }), ("Boundaries", "award", new[] { "Saying No", "Delegation", "Inbox Rules", "Offline Time", "Buffers" }), ("Systems", "sliders", new[] { "Capture", "Checklists", "Automation", "Templates", "Rituals" }) },
+            ["people"] = new[] { ("Family", "heart", new[] { "Quality Time", "Rituals", "Listening", "Support", "Celebration" }), ("Friends", "users", new[] { "Check-ins", "Hosting", "Loyalty", "Fun", "Depth" }), ("Network", "compass", new[] { "Mapping", "Introductions", "Follow-ups", "Generosity", "Reputation" }), ("Team", "user", new[] { "1:1s", "Feedback", "Trust", "Hiring", "Coaching" }), ("Communication", "chat", new[] { "Clarity", "Empathy", "Conflict", "Storytelling", "Persuasion" }) },
+            ["learning"] = new[] { ("Reading", "bookopen", new[] { "Daily Pages", "Notes", "Book List", "Synthesis", "Teaching Back" }), ("Skills", "tool", new[] { "Skill Map", "Practice", "Projects", "Feedback Loops", "Mastery" }), ("Mentors", "users", new[] { "Finding Mentors", "Questions", "Peer Groups", "Courses", "Coaching" }), ("Thinking", "bulb", new[] { "Mental Models", "First Principles", "Writing", "Debate", "Decision Journal" }), ("Tech & AI", "cube", new[] { "Tool Stack", "Prompting", "Automation", "Data", "Building" }) },
+            ["career"] = new[] { ("Leadership", "users", new[] { "Team Management", "People Development", "Organisational Design", "Culture & Engagement", "Change Leadership" }), ("Strategy", "target", new[] { "Business Strategy", "Growth & Scaling", "Operating Model", "Market Analysis", "M&A & Partnerships" }), ("Negotiation", "award", new[] { "Deal Structuring", "Stakeholder Management", "Commercial Negotiation", "Influence & Persuasion", "Conflict Resolution" }), ("Technology", "cube", new[] { "Technology Strategy", "Digital Transformation", "AI & Automation", "Solution Architecture", "Enterprise Integration" }), ("Execution", "zap", new[] { "Project Leadership", "Process Optimisation", "KPI & Performance", "Operating Excellence", "Global Delivery" }) },
+            ["brand"] = new[] { ("Story", "bookopen", new[] { "Origin Story", "Positioning", "Messaging", "Narrative", "Manifesto" }), ("Content", "chat", new[] { "Posting Rhythm", "Formats", "Hooks", "Long-form", "Video" }), ("Audience", "users", new[] { "Ideal Audience", "Community", "Engagement", "Newsletter", "Events" }), ("Authority", "award", new[] { "Expertise", "Speaking", "Press", "Awards", "Books" }), ("Visual", "eye", new[] { "Identity", "Photography", "Design System", "Consistency", "Signature Look" }) },
+            ["work"] = new[] { ("Opportunity", "compass", new[] { "Pipeline", "Scouting", "Qualification", "Timing", "Bets" }), ("Delivery", "zap", new[] { "Scoping", "Milestones", "Quality", "Handover", "Retros" }), ("Clients", "users", new[] { "Discovery", "Proposals", "Onboarding", "Retention", "Referrals" }), ("Operations", "sliders", new[] { "Processes", "Tools", "Reporting", "Hiring", "Scaling" }), ("Ventures", "trend", new[] { "Ideas", "Validation", "Launch", "Growth", "Exit" }) },
+            ["finance"] = new[] { ("Cashflow", "stack", new[] { "Budget", "Tracking", "Buffers", "Bills on Autopilot", "Monthly Close" }), ("Investing", "trend", new[] { "Allocation", "Index Core", "Rebalancing", "Alternatives", "Private Deals" }), ("Income", "zap", new[] { "Pricing", "Raises", "New Streams", "Equity", "Royalties" }), ("Protection", "award", new[] { "Insurance", "Emergency Fund", "Wills", "Tax Planning", "Structures" }), ("Wealth", "target", new[] { "Net Worth", "Goals", "Freedom Number", "Generosity", "Family Office" }) },
+            ["lifestyle"] = new[] { ("Home", "leaf", new[] { "Space", "Order", "Comfort", "Rituals", "Hosting" }), ("Adventure", "compass", new[] { "Travel", "Outdoors", "New Places", "Challenges", "Expeditions" }), ("Play", "heart", new[] { "Hobbies", "Games", "Music", "Art", "Sport" }), ("Rest", "sun", new[] { "Weekends", "Holidays", "Slow Days", "Nature", "Digital Detox" }), ("Taste", "eye", new[] { "Food", "Style", "Culture", "Craft", "Experiences" }) },
+            ["legacy"] = new[] { ("Family", "heart", new[] { "Values Passed On", "Traditions", "Stories", "Education", "Inheritance" }), ("Impact", "target", new[] { "Causes", "Giving", "Volunteering", "Foundations", "Measurement" }), ("Mentoring", "users", new[] { "Mentees", "Teaching", "Writing", "Programmes", "Successors" }), ("Building", "cube", new[] { "Institutions", "Ventures", "Communities", "Assets", "Systems" }), ("Stewardship", "award", new[] { "Governance", "Ethics", "Sustainability", "Trust", "Long View" }) },
+        };
+
         static VisualElement RootHex(string title, int level, bool selected, Action onClick)
         {
-            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 36, "gold"));
-            var node = Ui.Col("sk-node sk-root" + (selected ? " sel" : ""), hex, Ui.L(title.Split(' ')[0], "b"), Ui.L($"Lv.{level}", "s"));
+            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 30, "gold"), Ui.L(title.Split(' ')[0], "sk-root-t"), Ui.L($"Lv.{level}", "sk-root-lv"));
+            var node = Ui.Col("sk-node sk-root" + (selected ? " sel" : ""), hex);
             node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => onClick());
             return node;
         }
@@ -157,13 +192,13 @@ namespace Monosapiens
             {
                 var r = contentRect; if (r.width <= 0 || r.height <= 0) return;
                 var p = mgc.painter2D;
-                var root = new Vector2(r.width / 2, r.height * 0.16f);
+                var root = new Vector2(r.width / 2, 120f);   // root hex bottom
                 void Line(Color glow, Color core, float wGlow, float wCore)
                 {
                     foreach (var fx in xs)
                     {
-                        var leaf = new Vector2(r.width * fx, r.height * 0.82f);
-                        var mid = r.height * 0.5f;
+                        var leaf = new Vector2(r.width * fx, 176f);   // branch hex top
+                        var mid = 150f;
                         p.lineWidth = wGlow; p.strokeColor = glow;
                         p.BeginPath(); p.MoveTo(root); p.LineTo(new Vector2(root.x, mid)); p.LineTo(new Vector2(leaf.x, mid)); p.LineTo(leaf); p.Stroke();
                         p.lineWidth = wCore; p.strokeColor = core;

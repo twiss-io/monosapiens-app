@@ -23,3 +23,38 @@
 .sk-hex-branch.unlocked { border-color: #5ad1ff; }
 .sk-hex-branch.locked { border-color: rgba(255, 209, 138, 0.3); }
 .sk-info { flex-shrink: 0; }
+
+/* ---- mockup skill-tree: root hex, 5 branch hexes, chains of skill pills ---- */
+.sk-stage { padding-top: 8px; }
+.sk-lines { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.sk-root-row { height: 128px; margin-bottom: 46px; align-items: center; }
+.sk-hex > * { rotate: -45deg; }
+.sk-hex-root { width: 104px; height: 104px; border-radius: 26px; background-color: rgba(80, 46, 30, 0.95); border-color: #ffd27a; }
+.sk-root-t { font-size: 15px; -unity-font-style: bold; color: #fff2de; position: absolute; top: 54px; }
+.sk-root-lv { font-size: 11px; color: #ffd27a; position: absolute; top: 74px; }
+.sk-hex-root > .ic { position: absolute; top: 12px; }
+.sk-branches { flex-wrap: nowrap; justify-content: space-around; align-items: flex-start; }
+.sk-branch { width: 19%; align-items: center; position: relative; }
+.sk-hex-branch { width: 64px; height: 64px; border-radius: 16px; background-color: rgba(50, 30, 80, 0.95); border-color: #5ad1ff; }
+.sk-hex-branch.locked { border-color: rgba(201, 179, 255, 0.5); }
+.sk-node-t { font-size: 14px; -unity-font-style: bold; color: #fff2de; margin-top: 12px; }
+.sk-alert { position: absolute; top: -4px; right: 22%; width: 22px; height: 22px; border-radius: 11px; background-color: #f0b44e; color: #2a170a; -unity-font-style: bold; -unity-text-align: middle-center; font-size: 13px; }
+.sk-link { width: 2px; height: 10px; background-color: rgba(120, 220, 255, 0.7); }
+.sk-link.off { background-color: rgba(201, 179, 255, 0.25); }
+.sk-skill { width: 100%; height: 34px; align-items: center; padding: 0 8px; border-radius: 17px; border-width: 1px; border-color: rgba(120, 220, 255, 0.45); background-color: rgba(30, 24, 56, 0.9); transition-property: scale, border-color; transition-duration: 0.15s; }
+.sk-skill:hover { scale: 1.04 1.04; }
+.sk-skill.prog { border-color: rgba(255, 209, 138, 0.7); }
+.sk-skill.lock { border-color: rgba(201, 179, 255, 0.22); background-color: rgba(26, 18, 40, 0.75); }
+.sk-skill.sel { border-color: #ffd27a; border-width: 2px; background-color: rgba(70, 44, 24, 0.9); }
+.sk-skill-t { font-size: 11.5px; color: #f4eaff; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.sk-skill.lock .sk-skill-t { color: rgba(244, 234, 255, 0.55); }
+.sk-dot { width: 16px; height: 16px; border-radius: 8px; align-items: center; justify-content: center; flex-shrink: 0; }
+.sk-dot.done { background-color: #3fbf6f; }
+.sk-dot.done .ic { color: #ffffff; }
+.sk-dot.prog { border-width: 2px; border-color: #ffd27a; }
+.sk-lock { color: rgba(201, 179, 255, 0.6); flex-shrink: 0; }
+.sk-sum-hex { width: 64px; height: 64px; margin-right: 12px; }
+.sk-sum-img { width: 64px; height: 64px; }
+.sk-count { height: 34px; align-items: center; border-top-width: 1px; border-color: rgba(255, 255, 255, 0.07); }
+.sk-count .grow { margin-left: 10px; }
+.sk-right { width: 340px; }
