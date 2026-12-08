@@ -136,7 +136,7 @@ namespace Monosapiens
             {
                 var p = pillars[i];
                 float ang = (-90 + (i + .5f) * 360f / n) * Mathf.Deg2Rad;   // half-step offset: nothing sits behind the core label
-                float x = 50 + 38 * Mathf.Cos(ang), y = 45 + 38 * Mathf.Sin(ang);
+                float x = 50 + 39 * Mathf.Cos(ang), y = 42 + 33 * Mathf.Sin(ang);   // flatter ring keeps the bottom clear for the core label
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
                 var title = (string)p["title"] ?? "";
                 // game emblem node (sprite sheet): coloured hex emblem, name, Lv and % plate, progress bar
