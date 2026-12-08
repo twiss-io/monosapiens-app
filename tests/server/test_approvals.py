@@ -35,3 +35,9 @@ def test_write_mode_rejects_unknown(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         approvals.write_mode(tmp_path / "c.yaml", "yolo")
+
+
+def test_written_config_is_private(tmp_path):
+    f = tmp_path / "config.yaml"
+    approvals.write_mode(f, "manual")
+    assert f.stat().st_mode & 0o777 == 0o600

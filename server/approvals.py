@@ -8,6 +8,7 @@ Edits only the `mode:` line of the top-level `approvals:` block, so comments and
 Hermes reads its config live, so a change applies to the next command."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -45,7 +46,10 @@ def write_mode(path: Path, mode: str) -> None:
         else:
             lines[hit] = value
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if path.exists():
-        tmp.chmod(path.stat().st_mode & 0o777)     # keep the config private (it is 0600)
-    tmp.replace(path)
+    tmp.unlink(missing_ok=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # private from the first byte
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
