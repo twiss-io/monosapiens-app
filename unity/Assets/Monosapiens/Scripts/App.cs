@@ -39,6 +39,7 @@ namespace Monosapiens
             new GameObject("Voice").AddComponent<Voice>();
             Sfx.Init(gameObject);
             SelfTest.MaybeStart(gameObject);   // only with -selftest <dir>
+            DemoTour.MaybeStart(gameObject);   // only with -demotour (records the product video)
         }
 
         void Start()
@@ -66,7 +67,7 @@ namespace Monosapiens
             Live.Message += OnLive;
             Live.ConnectedChanged += _ => RefreshDock();
             LifeState.Changed += RenderLife;
-            LifeState.LeveledUp += p => Moments.LevelUp(p);
+            LifeState.LeveledUp += p => { if (!DemoTour.Active) Moments.LevelUp(p); };
 
             if (string.IsNullOrEmpty(Api.Token)) SignIn.Show(Boot);
             else { Live.Start(); Boot(); }

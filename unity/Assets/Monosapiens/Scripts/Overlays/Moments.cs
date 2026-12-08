@@ -58,6 +58,7 @@ namespace Monosapiens
 
         static async Task Check()
         {
+            if (DemoTour.Active) return;   // the recorded tour shows moments on cue only
             if (Busy) return;
             var pr = await Api.Get("/api/vault/people");
             if (pr.ok && pr["people"] is JArray people)

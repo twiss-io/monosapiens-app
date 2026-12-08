@@ -26,3 +26,4 @@ nohup.out
 .playwright-mcp/
 recordings/*.mp4
 dist/
+docs/demo/*.mp4
