@@ -57,18 +57,21 @@ namespace Monosapiens
             var bg = Art.Scene("bg-cloudsea");
             if (bg != null) { stage.style.backgroundImage = new StyleBackground(bg); stage.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Cover)); }
 
+            var rays = new Rays(); stage.Add(rays);
             var glow = Ui.E("wm-core-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f)); stage.Add(glow);
             var avatar = Ui.Avatar(190); avatar.AddToClassList("wm-avatar");
             avatar.AddToClassList("clickable"); avatar.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("profile"); });
             stage.Add(avatar);
-            stage.Add(Ui.Col("wm-core-label", Ui.L("Your World", "b"), Ui.L($"Lv.{LifeState.Level}", "s")));
+            var coreLabel = Ui.Col("wm-core-label", Ui.L("Monosapiens", "wm-core-name"), Ui.L("Your life, gamified.", "s"), Ui.L($"Lv. {LifeState.Level}", "wm-core-lv"));
 
             int n = pillars.Count;
+            var cards = new List<VisualElement>();   // added after every island so no island covers a card
             for (int i = 0; i < n; i++)
             {
                 var p = pillars[i];
                 float ang = (-90 + i * 360f / n) * Mathf.Deg2Rad;
-                float x = 50 + 39 * Mathf.Cos(ang), y = 46 + 38 * Mathf.Sin(ang);
+                float x = 50 + 34 * Mathf.Cos(ang), y = 50 + 33 * Mathf.Sin(ang);
+                rays.Ends.Add(new Vector2(x, y));
                 int pct = (int?)p["pct"] ?? 0, lv = (int?)p["level"] ?? 1;
                 string title = (string)p["title"] ?? "", folder = (string)p["folder"], id = (string)p["id"] ?? folder;
                 bool fogged = pct < 25;
@@ -81,10 +84,18 @@ namespace Monosapiens
                 var img = Art.Img(Art.Island(id), "wm-island-img");
                 img.style.opacity = fogged ? 0.4f : 1f;
                 holder.Add(img);
-                var label = Ui.Col("wm-label",
-                    Ui.Row("", Ui.Ic(PICON[i % PICON.Length], 14, "gold"), Ui.L(title.Split(' ')[0], "wm-name")),
-                    Ui.L(fogged ? "Fogged" : $"Lv.{lv} · {pct}%", "s"));
-                holder.Add(label);
+                // label card beside the island, on the outer side (mockup: icon | "Career & / Profession" | Lv. 32   88%)
+                bool rightSide = x >= 50;
+                var label = Ui.Row("wm-card " + (rightSide ? "r" : "l"),
+                    Ui.Ic(PICON[i % PICON.Length], 22, "gold"),
+                    Ui.Col("wm-card-text", Ui.L(title.Replace(" & ", " &\n"), "wm-name"),
+                        Ui.Row("wm-card-stats", Ui.L(fogged ? "Fogged" : $"Lv. {lv}", "wm-lv"), Ui.L(fogged ? "" : $"{pct}%", "wm-pc"))));
+                label.style.left = Length.Percent(x); label.style.top = Length.Percent(y);
+                label.style.translate = rightSide ? new Translate(new Length(30), new Length(10)) : new Translate(Length.Percent(-100), new Length(10));
+                label.style.translate = new Translate(rightSide ? new Length(30) : new Length(-30), new Length(10));
+                if (!rightSide) label.AddToClassList("wm-card-left");
+                label.AddToClassList("clickable"); var fd0 = folder; label.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + fd0); });
+                cards.Add(label);
                 if (fogged) holder.Add(Ui.E("wm-fog-badge", Ui.Ic("cloud", 14, "wm-fog-ic")));
                 var fdr = folder;
                 holder.AddToClassList("clickable"); holder.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + fdr); });
@@ -92,6 +103,8 @@ namespace Monosapiens
                 holder.schedule.Execute(() => holder.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50 + Mathf.Sin(Time.time * .8f + ph) * 3))).Every(33);
                 stage.Add(holder);
             }
+            foreach (var c in cards) stage.Add(c);
+            stage.Add(coreLabel);
 
             float avgPct = pillars.Count > 0 ? (float)pillars.Average(p => (int?)p["pct"] ?? 0) : 0;
             var glance = Ui.Card("wm-glance", Ui.Head("stack", "Your World at a Glance", Ui.Tag($"Lv.{LifeState.Level}", "gold")));
@@ -151,5 +164,23 @@ namespace Monosapiens
             if (active.Count == 0) Ui.Put(card, Ui.Note("No active quests yet. Start one from Campaigns."));
             questsRow.Add(card);
         }
-    }
+    
+        /// <summary>Soft gold rays from the avatar to every island (mockup: the radiating light lines).</summary>
+        class Rays : VisualElement
+        {
+            public List<Vector2> Ends = new();
+            public Rays() { pickingMode = PickingMode.Ignore; AddToClassList("wm-rays"); generateVisualContent += Draw; }
+            void Draw(MeshGenerationContext mgc)
+            {
+                var r = contentRect; if (r.width <= 0) return;
+                var p = mgc.painter2D; var c = new Vector2(r.width * .5f, r.height * .47f);
+                foreach (var e in Ends)
+                {
+                    var end = new Vector2(r.width * e.x / 100f, r.height * e.y / 100f);
+                    p.strokeColor = new Color(1f, .75f, .4f, .10f); p.lineWidth = 7; p.BeginPath(); p.MoveTo(c); p.LineTo(end); p.Stroke();
+                    p.strokeColor = new Color(1f, .88f, .6f, .45f); p.lineWidth = 1.4f; p.BeginPath(); p.MoveTo(c); p.LineTo(end); p.Stroke();
+                }
+            }
+        }
+}
 }

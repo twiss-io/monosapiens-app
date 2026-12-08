@@ -17,3 +17,5 @@
 .tag.r-rare { background-color: rgba(91, 157, 255, 0.18); color: #5b9dff; border-color: rgba(91, 157, 255, 0.45); }
 .tag.r-epic { background-color: rgba(180, 124, 255, 0.18); color: #b47cff; border-color: rgba(180, 124, 255, 0.45); }
 .tag.r-legendary { background-color: rgba(255, 179, 71, 0.2); color: #ffb347; border-color: rgba(255, 179, 71, 0.5); }
+/* painted medal in place of the flat icon tile (mockup game-moments Achievement Vault) */
+.av-icon, .av-icon.r-rare, .av-icon.r-epic, .av-icon.r-legendary { width: 76px; height: 76px; border-width: 0; background-color: rgba(0, 0, 0, 0); border-radius: 0; }

@@ -22,3 +22,24 @@
 .wm-quests-row { flex-shrink: 0; }
 .wm-quests-cards { align-items: stretch; }
 .wm-quest-card { flex-grow: 1; min-width: 0; }
+
+/* ---- mockup home-world-map: big islands with label cards beside them, gold rays ---- */
+.wm-rays { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.wm-island { width: 180px; height: 170px; overflow: visible; }
+.wm-iglow { left: 10px; top: 0; width: 160px; height: 160px; }
+.wm-island-img { width: 170px; height: 160px; }
+.wm-card { position: absolute; align-items: center; padding: 6px 10px; border-radius: 12px; background-color: rgba(22, 13, 34, 0.9); border-width: 1px; border-color: rgba(255, 205, 130, 0.55); }
+.wm-card > .ic { margin-right: 8px; }
+.wm-card-text { }
+.wm-name { font-size: 13px; -unity-font-style: bold; color: #fff2de; white-space: nowrap; margin-left: 0; }
+.wm-card-stats { margin-top: 2px; }
+.wm-lv { font-size: 12.5px; color: #ffd27a; margin-right: 14px; }
+.wm-pc { font-size: 12.5px; color: #fff2de; -unity-font-style: bold; }
+.wm-island:hover .wm-card { border-color: #ffd27a; }
+/* cards on the stage layer: left-side cards are right-aligned to their anchor via a fixed width */
+.wm-card { width: 150px; }
+.wm-card-left { margin-left: -150px; }
+.wm-core-label { top: 50%; translate: -50% 62px; padding: 4px 18px; border-radius: 14px; background-color: rgba(22, 13, 34, 0.85); border-width: 1px; border-color: rgba(255, 205, 130, 0.5); }
+.wm-core-name { font-size: 18px; -unity-font-style: bold; color: #fff2de; }
+.wm-core-lv { font-size: 15px; -unity-font-style: bold; color: #ffd27a; margin-top: 2px; }
+.wm-avatar, .wm-core-glow { top: 50%; }

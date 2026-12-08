@@ -63,7 +63,7 @@ namespace Monosapiens
             if (arr.Count == 0) { inner.Add(Ui.Empty("Nothing here", "Nothing matches this filter yet.", "award")); grid.Add(inner); return; }
             foreach (var a in arr)
             {
-                var icon = Ui.E("av-icon r-" + a.rarity, Ui.Ic(a.icon, 22, "gold"));
+                var icon = Ui.E("av-icon r-" + a.rarity, Moments.Medal(a, 76, a.got));
                 var card = Ui.Card("av-card" + (a.got ? "" : " locked"),
                     Ui.Row("av-card-top", icon, Ui.Grow(), Ui.Tag(a.rarity.ToUpperInvariant(), "r-" + a.rarity + " av-rarity")),
                     Ui.L(a.name, "h3 av-name"), Ui.L(a.sub, "s av-sub"),

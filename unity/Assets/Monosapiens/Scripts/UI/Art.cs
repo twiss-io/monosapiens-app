@@ -41,7 +41,7 @@ namespace Monosapiens
             if (s.Contains("relationship") || s.Contains("social") || s.Contains("family")) return 4;
             if (s.Contains("money") || s.Contains("wealth")) return 9;
             if (s.Contains("environment") || s.Contains("balance")) return 10;
-            return Math.Abs(s.GetHashCode()) % 12;
+            return Stable(s) % 12;
         }
 
         public static Texture2D Island(string pillarIdOrName)
@@ -74,18 +74,24 @@ namespace Monosapiens
         {
             var s = (name ?? "").ToLowerInvariant();
             foreach (var (keys, file) in AgentMap) if (keys.Any(k => s.Contains(k))) return Scene(file);
-            return Scene(AgentMap[Math.Abs(s.GetHashCode()) % AgentMap.Length].file);
+            return Scene(AgentMap[Stable(s) % AgentMap.Length].file);
         }
 
+        static readonly string[] Covers = { "cover-city", "cover-summit", "cover-tower", "cover-runner", "banner-castle", "hero-hiker", "holo-globe", "ritual-sunrise" };
+
+        /// <summary>A scene for a campaign / chronicle entry: health → runner, otherwise a stable pick per title so
+        /// neighbouring cards differ (the same title always gets the same scene).</summary>
         public static Texture2D Cover(string title, string hint = null)
         {
             var s = ((hint ?? "") + " " + (title ?? "")).ToLowerInvariant();
-            if (s.Contains("health") || s.Contains("fit") || s.Contains("run")) return Scene("cover-runner");
-            if (s.Contains("brand") || s.Contains("personal") || s.Contains("summit") || s.Contains("goal")) return Scene("cover-summit");
-            if (s.Contains("tech") || s.Contains("practice") || s.Contains("build") || s.Contains("capab")) return Scene("cover-tower");
-            if (s.Contains("scale") || s.Contains("growth") || s.Contains("business") || s.Contains("sales")) return Scene("cover-city");
-            var all = new[] { "cover-city", "cover-summit", "cover-runner", "cover-tower" };
-            return Scene(all[Math.Abs(s.GetHashCode()) % all.Length]);
+            if (s.Contains("health") || s.Contains("fitness") || s.Contains("wellness") || s.Contains("run")) return Scene("cover-runner");
+            return Scene(Covers[Stable(title ?? s) % Covers.Length]);
+        }
+
+        /// <summary>Deterministic string hash (string.GetHashCode is randomised per process in .NET).</summary>
+        public static int Stable(string s)
+        {
+            unchecked { int h = 23; foreach (var ch in s ?? "") h = h * 31 + ch; return h & 0x7fffffff; }
         }
 
         /// <summary>An element showing the texture, scaled to fit (keeps aspect). Empty if the art is missing.</summary>
