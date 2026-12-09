@@ -203,6 +203,14 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         idx = await run(ents.Index, vault_dir())
         return ok(**idx.measures(today()))
 
+    @r.get("/api/pillars/{pid}")
+    @guarded
+    async def pillar_page(pid: str):
+        if not re.fullmatch(r"0[1-9]|1[0-2]", pid):
+            raise KeyError(pid)
+        idx = await run(ents.Index, vault_dir())
+        return ok(**idx.pillar_page(pid, today()))
+
     @r.get("/api/pillars/{pid}/entities")
     @guarded
     async def pillar_entities(pid: str):

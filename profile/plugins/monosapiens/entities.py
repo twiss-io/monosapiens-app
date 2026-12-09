@@ -337,6 +337,34 @@ class Index:
                 "people_overdue": overdue, "money_per_month": flow,
                 "count_by_pillar": {pid: len(self.pillar(pid)) for pid in self.schema["pillars"]}}
 
+    def pillar_page(self, pid: str, today: date | None = None) -> dict:
+        """Everything a pillar's page shows: the model (purpose, gives/receives, domains, what it keeps, measures,
+        questions), the entries in it with why, the other pillars it reaches through real entries, and its measures."""
+        ids = sorted(self.schema["pillars"])
+        i = ids.index(pid)
+        up, dn = ids[(i - 1) % 12], ids[(i + 1) % 12]
+        model = self.schema.get("pillar_model", {})
+        here = self.pillar(pid)
+        shared: dict[str, list[str]] = {}
+        for e in self.entities:
+            ps = [p["id"] for p in e["pillars"]]
+            if pid in ps:
+                for o in ps:
+                    if o != pid:
+                        shared.setdefault(o, []).append(e["name"])
+        m = self.measures(today)
+        return {"id": pid, "name": self.schema["pillars"][pid], **model.get(pid, {}),
+                "receives": {"from": up, "name": self.schema["pillars"][up], "gives": model.get(up, {}).get("gives", "")},
+                "gives_to": {"to": dn, "name": self.schema["pillars"][dn]},
+                "domains": [{"id": d, "name": v[1], "skills": v[2]} for d, v in self.schema["domains"].items() if v[0] == pid],
+                "entities": here,
+                "links": [{"pillar": o, "name": self.schema["pillars"][o], "via": sorted(set(v))}
+                          for o, v in sorted(shared.items(), key=lambda x: -len(set(x[1])))],
+                "measures": {"hours_this_week": m["hours_by_pillar"].get(pid, 0),
+                             **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
+                             **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
+                             **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}}
+
     def summary(self) -> dict:
         return {"entities": [{**self.brief(e), "why": {p["id"]: p["why"] for p in e["pillars"]},
                               "links": [{"field": f, "type": t[0], "id": t[1]} for f, t in self.links.get(self.key(e), [])]}

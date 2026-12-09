@@ -156,13 +156,25 @@ def _streak(v: Path, events: list[dict], today: dt.date) -> dict:
     return {"days": run, "last9": last9, "checked_in_today": today.isoformat() in days}
 
 
-def _completeness(folder: Path, today: dt.date) -> dict:
+PLACEHOLDER = re.compile(r"\((?:[^)]*\b)?(?:mock|inferred)\b[^)]*\)", re.I)
+
+
+def _real(text) -> bool:
+    """A filled answer or field that isn't a placeholder: '(mock)' or '(inferred)' marks one."""
+    t = str(text or "").strip()
+    return bool(t) and not PLACEHOLDER.search(t)
+
+
+def _completeness(folder: Path, today: dt.date, entries: int = 0) -> dict:
+    """% known: real onboarding answers (40), real card fields (25), notes plus entries in this pillar (20),
+    freshness (15). Placeholders marked (mock) or (inferred) count as not known."""
     meta, body = _front(_read(folder / "README.md"))
     ob = _read(folder / "onboarding.md")
     qs = re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", ob, flags=re.M)
     total = len(qs)
-    answered = sum(1 for a in qs if a and a.strip())
-    card = sum(1 for f in CARD_FIELDS if str(meta.get(f, "")).strip()) / len(CARD_FIELDS)
+    answered = sum(1 for a in qs if _real(a))
+    placeholders = sum(1 for a in qs if a and a.strip() and not _real(a))
+    card = sum(1 for f in CARD_FIELDS if _real(meta.get(f, ""))) / len(CARD_FIELDS)
     notes = [f for f in folder.rglob("*.md")
              if f.name not in ("README.md", "onboarding.md") and not f.name.startswith("_")] if folder.exists() else []
     updated = _date(meta.get("updated", ""))
@@ -170,12 +182,32 @@ def _completeness(folder: Path, today: dt.date) -> dict:
     parts = {
         "onboarding": round(W_ONBOARD * (answered / total if total else 0)),
         "card": round(W_CARD * card),
-        "notes": round(W_NOTES * min(len(notes), NOTES_FULL) / NOTES_FULL),
+        "notes": round(W_NOTES * min(len(notes) + entries, NOTES_FULL) / NOTES_FULL),
         "fresh": W_FRESH if fresh else 0,
     }
     return {"pct": min(100, sum(parts.values())), "parts": parts, "answered": answered, "total": total,
-            "notes": len(notes), "updated": updated.isoformat() if updated else None,
+            "placeholders": placeholders, "entries": entries, "notes": len(notes), "updated": updated.isoformat() if updated else None,
             "onboarded": bool(total and answered == total), "meta": meta}
+
+
+def _entry_counts(v: Path) -> dict:
+    """Entries (server/entities.py) that land in each pillar, not counting files inside the pillar's own folder
+    (those are already counted as notes)."""
+    try:
+        import entities
+    except ImportError:
+        return {}
+    try:
+        idx = entities.Index(v)
+    except Exception:   # never let the entity layer break the HUD's main numbers
+        return {}
+    folders = {pid: folder for pid, folder, *_ in PILLARS}
+    out: dict = {}
+    for e in idx.entities:
+        for p in e["pillars"]:
+            if not e["path"].startswith(folders[p["id"]] + "/"):
+                out[p["id"]] = out.get(p["id"], 0) + 1
+    return out
 
 
 def _tasks(v: Path) -> list[dict]:
@@ -229,12 +261,14 @@ def snapshot(vault: str | Path | None = None, today: dt.date | None = None) -> d
         return {"ok": False, "error": f"No Monosapiens vault at {v}", "vault": str(v)}
     events = _ledger(v)
     xp, priced = _price(events)
+    counts = _entry_counts(v)
     pillars = []
     for pid, folder, title, gives in PILLARS:
-        c = _completeness(v / folder, today)
+        c = _completeness(v / folder, today, counts.get(pid, 0))
         lv = level_for(xp[pid])
         pillars.append({"id": pid, "folder": folder, "title": title, "gives": gives,
                         "pct": c["pct"], "parts": c["parts"], "answered": c["answered"], "total": c["total"],
+                        "placeholders": c["placeholders"], "entries": c["entries"],
                         "notes": c["notes"], "updated": c["updated"], "onboarded": c["onboarded"],
                         "xp": xp[pid], **lv})
     total_xp = sum(xp.values())

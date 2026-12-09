@@ -122,3 +122,14 @@ def test_schema_refuses_unknown_domains_missing_dates_and_bad_dates(vault):
         E.upsert(vault, "event", "Lunch", {"kind": "social"})
     with pytest.raises(E.EntityError, match="YYYY-MM-DD"):
         E.upsert(vault, "event", "Lunch", {"kind": "social", "date": "next friday"})
+
+
+def test_pillar_page_has_model_entries_links_and_measures(vault):
+    E.upsert(vault, "org", "Twiss", {"kind": "employer"}, today=D)
+    E.link(vault, "Renae", "orgs", "Twiss")
+    pg = E.Index(vault).pillar_page("07", today=D)
+    assert pg["title"] == "Professional & Career Architecture" and pg["gives"] == "credibility"
+    assert pg["receives"] == {"from": "06", "name": "Learning", "gives": "skill"} and pg["gives_to"]["name"] == "Brand"
+    assert len(pg["domains"]) == 5 and {e["id"] for e in pg["entities"]} == {"twiss", "renae"}
+    assert {l["name"]: l["via"] for l in pg["links"]} == {"Work": ["Renae", "Twiss"], "People": ["Renae"]}
+    assert pg["measures"]["hours_this_week"] == 0

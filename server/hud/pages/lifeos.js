@@ -89,24 +89,60 @@
       }
 
       async function pillar(id) {
-        const r = await MS.api("GET", `/api/vault/pillars/${encodeURIComponent(id)}`);
+        // A pillar is a lens over the vault's entries (server/entities.py): the model says what it is and keeps,
+        // the index says which entries land in it and why, and what it reaches. The card and questions stay editable.
+        const pid = String(id).slice(0, 2);
+        const [r, mr] = await Promise.all([MS.api("GET", `/api/vault/pillars/${encodeURIComponent(id)}`), MS.api("GET", `/api/pillars/${pid}`)]);
         if (!r.ok) { openPillar = null; return overview(); }
-        const p = r.data;
+        const p = r.data, m = mr.ok ? mr.data : null, meas = m ? m.measures : {};
+        const TL = { person: "People", org: "Organisations", role: "Roles", value: "Values", assessment: "Assessments", chapter: "Life story",
+          goal: "Goals", project: "Projects", opportunity: "Opportunities", habit: "Habits", event: "Events", time_budget: "Time budgets",
+          metric: "Numbers", condition: "Health conditions", skill: "Skills", credential: "Credentials", resource: "Books & courses", content: "Content", money: "Money" };
+        const groups = m ? Object.keys(TL).map(t => [t, m.entities.filter(e => e.type === t)]).filter(([, l]) => l.length) : [];
+        const whyTag = w => `<span class="mTag" style="font-size:11px;padding:1px 7px;${w.startsWith("via") ? "color:var(--lav)" : ""}">${esc(w)}</span>`;
+        const entRow = e => `<div class="mRow" data-ent="${esc(e.type)}:${esc(e.id)}" style="cursor:pointer;flex-wrap:wrap;gap:6px"><span class="grow">${esc(e.name)}</span>${(e.why || []).map(whyTag).join("")}</div>`;
+        const measCard = () => {
+          if (!m) return "";
+          let h = `<div class="mRow"><span class="grow">Hours this week</span><b>${+meas.hours_this_week || 0} h</b></div>`;
+          if (pid === "04") h += meas.budget ? `<div class="pgField"><span>${esc(meas.budget.name)}: actual vs budget per week</span></div>` +
+            Object.entries(meas.budget.hours).map(([c, b]) => { const a = (meas.hours_by_category || {})[c] || 0; return `<div class="mRow"><span style="width:9em">${esc(c.replace(/_/g, " "))}</span><span class="mBar grow"><i style="width:${Math.min(100, b ? a / b * 100 : 0)}%"></i></span><small>${a} / ${b} h</small></div>`; }).join("")
+            : `<p class="mEmpty">No 168-hour budget yet. Ask Monosapiens to build one with you.</p>`;
+          if (pid === "05") h += (meas.people_overdue || []).length ? `<div class="pgField"><span>Overdue for a catch-up</span></div>` + meas.people_overdue.map(o => `<div class="mRow"><span class="grow">${esc(o.name)}</span><small>${esc(o.cadence)}${o.days != null ? ` · ${o.days} days` : " · never"}</small></div>`).join("")
+            : `<p class="mEmpty">Nobody overdue (set a catch-up rhythm on people to track this).</p>`;
+          if (pid === "10") { const f = meas.money_per_month || {}; h += Object.keys(f).length ? Object.entries(f).map(([k, v]) => `<div class="mRow"><span class="grow">${esc(k)} per month</span><b>${Math.round(v).toLocaleString()}</b></div>`).join("") : `<p class="mEmpty">No regular income or costs recorded yet.</p>`; }
+          return h + `<div class="pgField" style="margin-top:8px"><span>What this pillar measures</span></div>${(m.measures || []).map(x => `<div class="mRow">${ic("check")}<span class="grow">${esc(x)}</span></div>`).join("")}`;
+        };
         body.innerHTML = `<div class="loPillar"><button class="mPill" data-back>← All pillars</button>
-          <div class="loHead"><h3>${esc(p.title)}</h3>${p.gives ? `<span class="mTag">gives ${esc(p.gives)}</span>` : ""}${p.updated ? `<small>Updated ${esc(MS.when(p.updated))}</small>` : ""}
+          <div class="loHead"><h3>${esc(m ? m.title : p.title)}</h3>
+            ${m ? `<span class="mTag">receives ${esc(m.receives.gives)} from ${esc(m.receives.name)}</span><span class="mTag gold">gives ${esc(m.gives)} to ${esc(m.gives_to.name)}</span>` : (p.gives ? `<span class="mTag">gives ${esc(p.gives)}</span>` : "")}
             <span class="loPStat"><b>Lv.${+p.level || 1}</b><span class="mBar" style="width:120px"><i style="width:${p.need ? Math.round(p.into / p.need * 100) : 0}%"></i></span><small>${+p.into || 0} / ${+p.need || 0} XP</small><span class="mTag gold">${+p.pct || 0}% known</span></span></div>
-          <div class="loCols"><div class="mCard">
+          ${m ? `<p style="color:var(--dim);margin:6px 0 12px;max-width:80ch">${esc(m.purpose)}</p>
+          <div class="loCols"><div class="mCard"><div class="mHead">${ic("compass")}<h3>Its five domains</h3></div>
+              ${m.domains.map(d => `<div class="mRow" style="flex-wrap:wrap;gap:6px"><b style="width:7em">${esc(d.name)}</b>${d.skills.map(k => `<span class="mTag" style="font-size:11px;padding:1px 7px">${esc(k)}</span>`).join("")}</div>`).join("")}
+            </div><div class="mCard"><div class="mHead">${ic("trend")}<h3>Measures</h3></div>${measCard()}</div></div>
+          <div class="loCols"><div class="mCard"><div class="mHead">${ic("cube")}<h3>In this pillar (${m.entities.length})</h3></div>
+              ${groups.length ? groups.map(([t, l]) => `<div class="pgField"><span>${esc(TL[t])}</span></div>${l.map(entRow).join("")}`).join("") : `<p class="mEmpty">Nothing here yet. It fills as you tell Monosapiens about ${esc(m.name.toLowerCase())}: start with the questions below.</p>`}
+              <p style="color:var(--dim);font-size:12px;margin-top:8px">Tags say why each entry is here: its type, its domain, a time or cost, or <span style="color:var(--lav)">via</span> something it links to.</p>
+            </div><div class="mCard"><div class="mHead">${ic("users")}<h3>Connected pillars (${m.links.length} of 11)</h3></div>
+              ${m.links.length ? m.links.map(l => `<div class="mRow" data-pl="${esc(l.pillar)}" style="cursor:pointer;flex-wrap:wrap;gap:6px"><b style="width:6.5em">${esc(l.name)}</b><small class="grow" style="color:var(--dim)">${l.via.slice(0, 5).map(esc).join(" · ")}${l.via.length > 5 ? ` · +${l.via.length - 5}` : ""}</small></div>`).join("")
+                : `<p class="mEmpty">Not connected yet. By design it reaches every other pillar: the first real entry links it.</p>`}
+            </div></div>` : ""}
+          <div class="loCols"><div class="mCard"><div class="mHead">${ic("edit")}<h3>The pillar's card</h3></div>
             <label class="pgField"><span>Why it matters to you</span><input id="lo_why" value="${esc(p.why)}" placeholder="In your own words"></label>
             <label class="pgField"><span>Goals</span><input id="lo_goals" value="${esc(p.goals)}" placeholder="Separate with ; e.g. Sleep 7h; Run a 10k"></label>
             <label class="pgField"><span>Where you are now</span><input id="lo_state" value="${esc(p.current_state)}" placeholder="An honest snapshot"></label>
             ${p.notes.length ? `<div class="pgField"><span>Notes in this pillar</span>${p.notes.map(n => `<div class="mRow" data-note="${esc(n.id)}" style="cursor:pointer">${ic("book")}<span class="grow">${esc(n.title)}</span></div>`).join("")}</div>` : ""}
           </div><div class="mCard"><div class="pgField"><span>Getting to know you (${p.onboarding.filter(q => q.a).length}/${p.onboarding.length} answered)</span></div>
-            ${p.onboarding.map((q, i) => `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer"></label>`).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}
+            ${p.onboarding.map((q, i) => { const mq = m && m.questions ? (m.questions.find(x => x[0] === q.q) || m.questions[i]) : null;
+              return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer"></label>`; }).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}
           </div></div>
           <div class="loSave"><button class="mPill" data-ask>${ic("chat")}Talk it through with Monosapiens</button><button class="onbBtn" data-save>Save</button></div></div>`;
         body.querySelector("[data-back]").onclick = () => { openPillar = null; history.replaceState(null, "", "#/lifeos"); overview(); };
-        body.querySelector("[data-ask]").onclick = () => MS.ask(`Coach me on my ${p.title} pillar`);
+        body.querySelector("[data-ask]").onclick = () => MS.ask(`Coach me on my ${m ? m.title : p.title} pillar`);
         body.querySelectorAll("[data-note]").forEach(n => (n.onclick = () => MS.go(`/knowledge/note/${n.dataset.note}`)));
+        body.querySelectorAll("[data-pl]").forEach(n => (n.onclick = () => { const f = Object.keys(NAMES).includes(n.dataset.pl) ? n.dataset.pl : null; if (f) { const folder = ((L() || {}).pillars || []).find(x => x.id === f); MS.go(`/lifeos/${folder ? folder.folder : f}`); } }));
+        body.querySelectorAll("[data-ent]").forEach(n => (n.onclick = () => { const [t, eid] = n.dataset.ent.split(":");
+          if (t === "person") MS.go(`/people/${eid}`); else MS.ask(`What do you know about ${n.querySelector(".grow").textContent}, and how does it connect to the rest of my life?`); }));
         body.querySelector("[data-save]").onclick = async () => {
           const answers = p.onboarding.map((_, i) => body.querySelector(`[data-q="${i}"]`).value);
           const res = await MS.api("PUT", `/api/vault/pillars/${encodeURIComponent(id)}`, { why: body.querySelector("#lo_why").value, goals: body.querySelector("#lo_goals").value,
