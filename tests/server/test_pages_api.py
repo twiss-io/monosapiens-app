@@ -588,3 +588,32 @@ def test_entities_routes_and_people_save_keeps_orgs(client, vault):
     assert {p["id"] for p in c["pillars"]} == {"05", "07", "09"} and c["links"][0]["id"] == "twiss"
     assert {e["id"] for e in client.get("/api/pillars/07/entities").json()["entities"]} == {"twiss", "clarissa"}
     assert client.get("/api/entities/nobody").status_code == 404
+
+
+def test_ai_provider_routes(vault):
+    from fastapi import FastAPI
+
+    class FakeProviders:
+        calls = []
+        def list(self):
+            return {"ok": True, "providers": [{"id": "anthropic", "name": "Anthropic"}], "accounts": {}, "typing": {}, "fallbacks": []}
+        def add_key(self, p, k, label=""):
+            self.calls.append(("key", p, k, label)); return {"ok": True}
+        def remove(self, p, t):
+            self.calls.append(("rm", p, t)); return {"ok": p == "anthropic", "message": "no such account"}
+        def set_fallbacks(self, chain):
+            self.calls.append(("fb", chain)); return {"ok": True}
+
+    fp = FakeProviders()
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, providers=fp))
+    c = TestClient(app)
+    assert c.get("/api/providers").json()["providers"][0]["name"] == "Anthropic"
+    assert c.post("/api/providers/deepseek/key", json={"key": "sk-abc123", "label": "work"}).status_code == 200
+    assert fp.calls[-1] == ("key", "deepseek", "sk-abc123", "work")
+    assert c.post("/api/providers/deepseek/key", json={"key": "two words"}).status_code == 400
+    assert c.post("/api/providers/Bad!/key", json={"key": "sk"}).status_code == 400
+    assert c.delete("/api/providers/anthropic/accounts/2").status_code == 200
+    assert c.delete("/api/providers/xai/accounts/1").json()["message"] == "no such account"
+    assert c.put("/api/providers/fallbacks", json={"chain": [{"provider": "openrouter", "model": "x"}]}).status_code == 200
+    assert c.put("/api/providers/fallbacks", json={"chain": [{}] * 7}).status_code == 400

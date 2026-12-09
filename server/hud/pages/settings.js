@@ -18,6 +18,7 @@
     const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n || 0);
     const google = c.google && c.google.state, gOn = google && !["new", "none", "missing"].includes(google);
     const tiles = [
+      ["cube", "AI providers", "Claude, Gemini, OpenRouter…", "Accounts, keys, fallbacks", "providers", true],
       ["brain", "AI model", model, c.models && c.models.voice && c.models.voice.model ? `Voice: ${c.models.voice.model}` : "Typing and voice", "connections", !!(c.models && c.models.typing && c.models.typing.model)],
       ["mic", "Voice", c.elevenlabs && c.elevenlabs.key ? (c.elevenlabs.voice_name || "ElevenLabs") : "Not set", "Spoken replies", "connections", !!(c.elevenlabs && c.elevenlabs.key)],
       ["mail", "Google", gOn ? "Connected" : "Not linked", "Calendar, Gmail, Drive", "connections", gOn],
@@ -56,16 +57,74 @@
 
   MS.route("settings", {
     mount(el, params) {
-      if (!["connections", "keys", "profile", "usage", "system"].includes(params[0])) return overview(el);
+      if (!["providers", "connections", "keys", "profile", "usage", "system"].includes(params[0])) return overview(el);
       const pg = MS.page(el, {
         title: "Settings", subtitle: "Models, voice, connections, keys and system", icon: "gear",
-        tabs: [{ id: "connections", label: "Models & connections" }, { id: "keys", label: "API keys" }, { id: "profile", label: "Profile" },
+        tabs: [{ id: "providers", label: "AI providers" }, { id: "connections", label: "Models & connections" }, { id: "keys", label: "API keys" }, { id: "profile", label: "Profile" },
                { id: "usage", label: "Usage" }, { id: "system", label: "System" }],
       });
 
       function connectionsTab() {
         pg.body.innerHTML = `<div class="cx" id="cx"><div class="empty">Checking your connections…</div></div>`;
         cxLoad(false);
+      }
+
+      /* AI providers: Hermes's catalog (~50), the accounts signed in per provider, and the fallback chain.
+         Subscriptions (Claude, ChatGPT, Nous…) sign in through the Setup app; others take an API key here. */
+      async function providersTab(filter = "") {
+        pg.body.innerHTML = `<div class="cx"><div class="empty">Asking Hermes…</div></div>`;
+        const r = await MS.api("GET", "/api/providers");
+        if (!r.ok) { pg.body.innerHTML = MS.empty({ title: "Couldn't read your AI providers", text: r.message }); return; }
+        const d = r.data, acc = d.accounts || {}, P = d.providers || [], byId = Object.fromEntries(P.map(p => [p.id, p]));
+        const signed = Object.keys(acc).filter(k => acc[k].length);
+        const kind = p => p.local ? "On this Mac" : p.oauth ? `Sign in · ${p.oauth}` : "API key";
+        const card = p => { const a = acc[p.id] || [];
+          return `<div class="cxCard" data-pc="${esc(p.id)}"><div class="cxTop"><div><b>${esc(p.name)}</b><br><small style="color:var(--dim)">${esc(kind(p))}</small></div>
+            <span class="cxState ${a.length ? "on" : ""}">${a.length ? `${a.length} account${a.length > 1 ? "s" : ""}` : "Not connected"}</span></div>
+            <div class="pvMore" hidden style="margin-top:8px">
+              ${p.oauth ? `<p class="ckNote">Uses your ${esc(p.oauth)} subscription: no key needed.</p><button class="btn gold" data-signin="${esc(p.id)}">Sign in with ${esc(p.name)}</button>` : ""}
+              ${!p.oauth || p.id === "anthropic" ? `<p class="ckNote">${p.local ? `Runs on this Mac at ${esc(p.base_url)}. Start it first; a key is only needed if you set one.` : `Paste an API key${p.key_env ? ` (the one usually called ${esc(p.key_env)})` : ""}. It's stored by Hermes on this Mac and never shown again.`}</p>
+              <div class="knBar" style="margin:6px 0 0"><input type="password" class="pgSearch" style="margin:0;flex:2" data-key="${esc(p.id)}" placeholder="API key" autocomplete="off">
+              <input class="pgSearch" style="margin:0;flex:1" data-label="${esc(p.id)}" placeholder="Label (optional)"><button class="btn gold" data-savekey="${esc(p.id)}">Add</button></div>` : ""}
+            </div></div>`; };
+        const shown = P.filter(p => !filter || (p.name + " " + p.id).toLowerCase().includes(filter.toLowerCase()));
+        pg.body.innerHTML = `<div class="cx">
+          <div class="cxCard"><div class="cxTop"><div><b>Thinking with</b><br><small style="color:var(--dim)">Typing: ${esc((d.typing || {}).provider || "—")} · ${esc((d.typing || {}).model || "—")}</small></div>
+            <button class="mPill" data-go="/settings/connections">Change model →</button></div></div>
+          <div class="ppGroup" style="margin-top:14px">Your accounts</div>
+          ${signed.length ? signed.map(pid => `<div class="cxCard"><div class="cxTop"><b>${esc((byId[pid] || {}).name || pid)}</b></div>
+            ${acc[pid].map(a => `<div class="pgRow"><span class="pgRowT">${esc(a.label)} <small style="color:var(--dim)">${esc(a.type)}${a.active ? " · in use" : ""}${a.priority ? ` · backup ${a.priority}` : ""}</small></span>
+              <button class="mPill" data-rm="${esc(pid)}/${esc(a.id)}">Remove</button></div>`).join("")}</div>`).join("") : `<p class="ckNote">No accounts yet. Add one below.</p>`}
+          <div class="ppGroup" style="margin-top:14px">If the main model fails, try these in order</div>
+          <div class="cxCard" id="fb">${(d.fallbacks || []).map((f, i) => `<div class="pgRow"><span class="pgRowT">${i + 1}. ${esc((byId[f.provider] || {}).name || f.provider)} · ${esc(f.model)}</span>
+              <button class="mPill" data-fbup="${i}" ${i ? "" : "disabled"}>↑</button><button class="mPill" data-fbrm="${i}">Remove</button></div>`).join("") || `<p class="ckNote">No fallbacks. Add one so a provider outage doesn't stop Monosapiens.</p>`}
+            <div class="knBar" style="margin-top:8px"><select class="pgSearch" style="margin:0;flex:1" id="fbP">${signed.map(pid => `<option value="${esc(pid)}">${esc((byId[pid] || {}).name || pid)}</option>`).join("") || `<option value="">Connect a provider first</option>`}</select>
+              <input class="pgSearch" style="margin:0;flex:2" id="fbM" placeholder="Model, e.g. claude-sonnet-5-5"><button class="btn" id="fbAdd" ${signed.length ? "" : "disabled"}>Add fallback</button></div></div>
+          <div class="ppGroup" style="margin-top:14px">Add a provider (${P.length} available through Hermes)</div>
+          <input class="pgSearch" id="pvQ" placeholder="Search: Claude, Gemini, DeepSeek, OpenRouter, LM Studio…" value="${esc(filter)}">
+          ${shown.map(card).join("") || `<p class="ckNote">No provider matches “${esc(filter)}”.</p>`}</div>`;
+        const save = async chain => { const res = await MS.api("PUT", "/api/providers/fallbacks", { chain }); MS.toast(res.ok ? res.data.message : res.message, !res.ok); providersTab(filter); };
+        const fbs = d.fallbacks || [];
+        pg.body.querySelector("[data-go]").onclick = () => MS.go("/settings/connections");
+        const q = pg.body.querySelector("#pvQ"); q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(() => providersTab(q.value), 250); };
+        if (filter) { q.focus(); q.setSelectionRange(filter.length, filter.length); }
+        pg.body.querySelectorAll("[data-pc] .cxTop").forEach(t => (t.style.cursor = "pointer", t.onclick = () => { const m = t.parentElement.querySelector(".pvMore"); m.hidden = !m.hidden; }));
+        pg.body.querySelectorAll("[data-signin]").forEach(b => (b.onclick = async () => {
+          const res = await MS.api("POST", "/api/connections/open-setup", { screen: "models" });
+          MS.toast(res.ok && res.data.ok !== false ? "The Setup app is open: finish signing in there, then come back." : (res.data && res.data.message) || res.message, !(res.ok && res.data.ok !== false)); }));
+        pg.body.querySelectorAll("[data-savekey]").forEach(b => (b.onclick = async () => { const id = b.dataset.savekey;
+          const k = pg.body.querySelector(`[data-key="${id}"]`), l = pg.body.querySelector(`[data-label="${id}"]`);
+          if (!k.value.trim()) return MS.toast("Paste the API key first.", true);
+          b.disabled = true; const res = await MS.api("POST", `/api/providers/${id}/key`, { key: k.value.trim(), label: l.value.trim() });
+          k.value = ""; MS.toast(res.ok ? res.data.message : res.message, !res.ok); providersTab(filter); }));
+        pg.body.querySelectorAll("[data-rm]").forEach(b => (b.onclick = async () => { const [pid, id] = b.dataset.rm.split("/");
+          if (!await MS.confirm(`Remove this ${(byId[pid] || {}).name || pid} account from Monosapiens?`)) return;
+          const res = await MS.api("DELETE", `/api/providers/${pid}/accounts/${encodeURIComponent(id)}`); MS.toast(res.ok ? res.data.message : res.message, !res.ok); providersTab(filter); }));
+        pg.body.querySelectorAll("[data-fbup]").forEach(b => (b.onclick = () => { const i = +b.dataset.fbup, c = fbs.slice(); [c[i - 1], c[i]] = [c[i], c[i - 1]]; save(c); }));
+        pg.body.querySelectorAll("[data-fbrm]").forEach(b => (b.onclick = () => save(fbs.filter((_, i) => i !== +b.dataset.fbrm))));
+        const add = pg.body.querySelector("#fbAdd");
+        if (add) add.onclick = () => { const p = pg.body.querySelector("#fbP").value, m = pg.body.querySelector("#fbM").value.trim();
+          if (!p || !m) return MS.toast("Pick a provider and type a model.", true); save([...fbs, { provider: p, model: m }]); };
       }
 
       async function keysTab() {
@@ -135,7 +194,7 @@
         if (res.ok && what === "voice") setTimeout(() => location.reload(), 16000);
       }
 
-      const TABS = { connections: connectionsTab, keys: keysTab, profile: profileTab, usage: usageTab, system: systemTab };
+      const TABS = { providers: () => providersTab(), connections: connectionsTab, keys: keysTab, profile: profileTab, usage: usageTab, system: systemTab };
       pg.onTab(t => TABS[t]());
       pg.setTab(TABS[params[0]] ? params[0] : "connections");
       const back = document.createElement("button"); back.className = "mPill stBack"; back.textContent = "← Settings"; back.onclick = () => MS.go("/settings");

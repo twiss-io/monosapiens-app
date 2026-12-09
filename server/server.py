@@ -1038,6 +1038,29 @@ def _pillar_pct() -> dict:
 _PILLAR_PCT = Stale(_pillar_pct, ttl=5.0)
 
 
+class Providers:
+    """Settings → AI providers, through install/providers.sh (Hermes's own Python and CLI)."""
+    def _run(self, *args: str, stdin: str = "", timeout: int = 120) -> dict:
+        try:
+            out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "providers.sh"), *args], input=stdin,
+                                 capture_output=True, text=True, timeout=timeout)
+            return json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout.strip() else {"ok": False, "message": out.stderr[-200:]}
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            return {"ok": False, "message": f"Couldn't reach Hermes: {type(exc).__name__}"}
+
+    def list(self) -> dict:
+        return self._run("list")
+
+    def add_key(self, provider: str, key: str, label: str = "") -> dict:
+        return self._run("add-key", provider, *([label] if label else []), stdin=key)
+
+    def remove(self, provider: str, target: str) -> dict:
+        return self._run("remove", provider, target)
+
+    def set_fallbacks(self, chain: list) -> dict:
+        return self._run("fallbacks", stdin=json.dumps(chain))
+
+
 class HermesAdmin:
     """Plugins page extras (connectors, MCP servers, skill hub) through install/hermes-admin.sh."""
 
@@ -1099,7 +1122,7 @@ PAGES = pages_api.make_router(
     lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
     hidden_sessions=lambda: set(HERMES._load_state().values()),
     read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(),
-    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin())
+    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin(), providers=Providers())
 app.include_router(PAGES)
 
 

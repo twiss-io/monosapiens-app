@@ -117,7 +117,7 @@ def hermes_error(body, text: str) -> str:
 def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: Callable[[], date] = date.today,
                 chat_cfg=None, hidden_sessions: Callable[[], set] = set, read_thread: Callable[[], list] = list,
                 jobs=None, calendar=None, memory=None, pillar_pct: Callable[[], dict] = dict,
-                pillar_pct_invalidate: Callable[[], None] = lambda: None) -> APIRouter:
+                pillar_pct_invalidate: Callable[[], None] = lambda: None, providers=None) -> APIRouter:
     r = APIRouter()
 
     def tasks_file() -> Path:
@@ -832,6 +832,49 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     from swr import Stale
     conn_cache = Stale(lambda: admin.connectors(), ttl=120)   # the Hermes CLI takes ~8 s; serve the last answer
     r.warm = conn_cache.warm if admin is not None else (lambda: None)
+
+    # ---------------------------------------------------------- AI providers (Settings → AI providers)
+    PID = re.compile(r"[a-z0-9-]{2,40}")
+
+    def need_providers():
+        if providers is None:
+            raise HermesDown()
+        return providers
+
+    def provider_result(res: dict, done: str) -> JSONResponse:
+        return ok(message=done) if res.get("ok") else fail(400, res.get("message") or "Hermes refused it.")
+
+    @r.get("/api/providers")
+    @guarded
+    async def providers_list():
+        res = await run(need_providers().list)
+        if not res.get("ok"):
+            return fail(502, res.get("message") or "Couldn't read Hermes's providers.")
+        return ok(**{k: v for k, v in res.items() if k != "ok"})
+
+    @r.post("/api/providers/{pid}/key")
+    @guarded
+    async def provider_key(pid: str, request: Request):
+        b = await request.json()
+        key, label = str(b.get("key") or "").strip(), va.single_line(str(b.get("label") or "")).strip()[:40]
+        if not PID.fullmatch(pid) or not key or len(key) > 500 or any(c.isspace() for c in key):
+            return fail(400, "Paste one API key.")
+        return provider_result(await run(need_providers().add_key, pid, key, label), "Key saved. Monosapiens can use this provider now.")
+
+    @r.delete("/api/providers/{pid}/accounts/{target}")
+    @guarded
+    async def provider_remove(pid: str, target: str):
+        if not PID.fullmatch(pid) or not re.fullmatch(r"[\w.-]{1,60}", target):
+            raise KeyError(target)
+        return provider_result(await run(need_providers().remove, pid, target), "Removed.")
+
+    @r.put("/api/providers/fallbacks")
+    @guarded
+    async def provider_fallbacks(request: Request):
+        chain = (await request.json()).get("chain") or []
+        if not isinstance(chain, list) or len(chain) > 6:
+            return fail(400, "Up to six fallbacks.")
+        return provider_result(await run(need_providers().set_fallbacks, chain), "Fallback order saved.")
 
     @r.get("/api/connectors")
     @guarded
