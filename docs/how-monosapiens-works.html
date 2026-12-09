@@ -68,7 +68,7 @@ ol.steps li{margin-bottom:10px;max-width:74ch}
  </div>
 </header>
 
-<nav class="scroll" aria-label="Sections"><a href="#journey">One sentence</a><a href="#system">The system</a><a href="#pillars">12 pillars</a><a href="#data">How data is shaped</a><a href="#wiki">A wiki that maintains itself</a><a href="#day">While you're away</a><a href="#trust">Trust</a><a href="#status">Status</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#journey">One sentence</a><a href="#system">The system</a><a href="#pillars">12 pillars</a><a href="#data">How data is shaped</a><a href="#wiki">A wiki that maintains itself</a><a href="#day">While you're away</a><a href="#settings">Settings</a><a href="#trust">Trust</a><a href="#status">Status</a></nav>
 
 <section class="band" id="journey" style="padding-top:22px">
  <div class="wrap">
@@ -134,6 +134,15 @@ ol.steps li{margin-bottom:10px;max-width:74ch}
  </div>
 </section>
 
+<section class="band alt" id="settings">
+ <div class="wrap">
+  <h2>Everything is configurable, in three places</h2>
+  <p>Settings covers every option there is: all of Hermes's, plus the ones that belong to Monosapiens itself. Hermes's own pages are used as they are, so new Hermes settings appear without any change here.</p>
+  <div class="cols" id="setC"></div>
+  <p class="dim" style="font-size:14px;margin-top:14px">Hermes's dashboard runs on your Mac and opens through the HUD's secure proxy, which refuses anyone without your HUD code. The HUD code, Hermes's address and the ports can't be edited from the app, so a typo can't lock you out.</p>
+ </div>
+</section>
+
 <section class="band" id="trust">
  <div class="wrap">
   <h2>Why you can trust what it says</h2>
@@ -152,7 +161,7 @@ ol.steps li{margin-bottom:10px;max-width:74ch}
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const HUE={"01":"#ffd18a","02":"#f6b26b","03":"#6fdc9c","04":"#8fc7ff","05":"#ff8fa3","06":"#c9b3ff","07":"#e7a0ff","08":"#ffcf6e","09":"#ffa36e","10":"#7ee0d0","11":"#b8e07e","12":"#d9b38c"};
-document.getElementById("figs").innerHTML=[["12","pillars in one loop"],["19","kinds of entry"],["11","agent tools"],["100%","of your data on your Mac"]].map(([n,l])=>`<div class="fg"><b>${n}</b><span>${l}</span></div>`).join("");
+document.getElementById("figs").innerHTML=[["12","pillars in one loop"],["19","kinds of entry"],["50","AI providers to choose from"],["100%","of your data on your Mac"]].map(([n,l])=>`<div class="fg"><b>${n}</b><span>${l}</span></div>`).join("");
 const MK=id=>`<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ffd18a"/></marker></defs>`;
 const box=(x,y,w,h,col,title,lines,fs=13)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#21182a" stroke="${col}" stroke-width="1.6"/><text x="${x+16}" y="${y+28}" style="font-size:15.5px;font-weight:700;fill:${col}">${esc(title)}</text>`+lines.map((l,i)=>`<text x="${x+16}" y="${y+52+i*21}" style="font-size:${fs}px">${esc(l)}</text>`).join("");
 const arr=(x1,y1,x2,y2,id,label,lx,ly)=>`<path d="M${x1},${y1} L${x2},${y2}" stroke="#ffd18a" stroke-width="2" fill="none" marker-end="url(#${id})"/>`+(label?`<text x="${lx}" y="${ly}" text-anchor="middle" style="font-size:12.5px;fill:#ffd18a">${esc(label)}</text>`:"");
@@ -169,8 +178,8 @@ document.getElementById("jsvg").innerHTML=j;
 // system
 let s=MK("sa");
 s+=box(10,20,230,300,"#ffd18a","Screens",["Web HUD (any browser,","phone too)","Unity app","Telegram","Voice (push-to-talk)"]);
-s+=box(300,20,270,300,"#ffd18a","Voice server",["the only door for screens","speech-to-text, locally","pages API: tasks, people…","entity + pillar API","live push to every screen","keys never reach a browser"]);
-s+=box(630,20,270,300,"#c9b3ff","Hermes agent",["Monosapiens profile:","SOUL (who it is)","9 skills (how to work)","11 tools (what it can do)","memory + self-improvement","scheduled jobs"]);
+s+=box(300,20,270,300,"#ffd18a","Voice server",["the only door for screens","speech-to-text, locally","pages API: tasks, people…","entity + pillar API","live push to every screen","proxies Hermes's dashboard","keys never reach a browser"]);
+s+=box(630,20,270,300,"#c9b3ff","Hermes agent",["Monosapiens profile:","SOUL (who it is)","9 locked skills + ms-learned","11 tools (what it can do)","memory + self-improvement","scheduled jobs","settings dashboard"]);
 s+=box(960,20,230,140,"#b3a5ad","Outside",["your AI model (Claude…)","ElevenLabs voice","Google Calendar"]);
 s+=box(300,345,890,75,"#6fdc9c","Vault · ~/monosapiens",["raw sources · entries · pillar overviews · index · log · schema   (Markdown, opens in Obsidian, private git)"]);
 s+=arr(240,120,300,120,"sa","requests",270,112)+arr(570,120,630,120,"sa","chat",600,112)+arr(900,90,960,90,"sa","prompts",930,82);
@@ -201,12 +210,16 @@ document.getElementById("wsvg").innerHTML=w;
 const DAY=[["every message","Captures facts as entries with sources; reports the pillars they landed in","yes, in the reply"],["every ~10 messages","Hermes' own background review: saves lessons about working with you to ms-learned and memory","yes"],["every 15 min","Wiki pass: copies new chat to raw/, rebuilds index, pillar overviews and schema, lints into attention.md","no"],["every 15 min","Calendar sync from Google (once connected)","no"],["23:30","Nightly sweep: files anything missed from chat or memory, writes each pillar's “What we know”, flags contradictions","yes"],["23:50","Noticed card: the one thing to look at tomorrow","no"],["weekly","Hermes curator tidies the skills it wrote itself (Monosapiens' own skills are locked)","sometimes"],["07:30 / 21:30","Morning brief and evening check-in, off until you choose a time","yes"]];
 document.getElementById("dayT").innerHTML=DAY.map(([t,a,ai])=>`<tr><td class="t">${esc(t)}</td><td>${esc(a)}</td><td>${esc(ai)}</td></tr>`).join("");
 
+// settings
+const SETC=[["AI providers","Pick from 50 providers Hermes supports (Claude, ChatGPT, Gemini, xAI, DeepSeek, OpenRouter, LM Studio…): sign in with a subscription or add an API key, see and remove accounts, and set a fallback order for when one fails."],["Everything in Hermes","Hermes's own dashboard, 16 pages: models, keys and logins, MCP servers, channels (Telegram, WhatsApp, Slack, Discord…), pairing, webhooks, skills, plugins, all configuration, scheduled jobs, sessions, analytics, logs, system, profiles, files."],["Monosapiens","The app's own 17 settings: voice model and how it speaks, speech recognition and live captions, the ElevenLabs model, Telegram mirroring, cost estimates, allowed addresses, the vault folder and the fallback model."]];
+document.getElementById("setC").innerHTML=SETC.map(([h,p])=>`<div class="ab"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("");
+
 // trust
 const TR=[["Every fact has a source","Entries cite the raw words they came from, like [[raw/chat/2026-12-09]]. Nothing is filed from thin air."],["Guesses wait for you","Anything the AI inferred is marked unconfirmed and stays out of every number until you tap ✓."],["No placeholder data","Made-up answers are forbidden; empty means not known yet, and the scores say so."],["Structure is enforced","The server refuses bad fields and links to nothing, whatever the AI tries."],["Its rules can't drift","The Monosapiens skills are locked; the AI improves only in its own notes about working with you."],["Private by design","The vault lives on your Mac and in a private git repo; risky commands ask for approval first."]];
 document.getElementById("trustC").innerHTML=TR.map(([h,p])=>`<div class="ab"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("");
 
 // status
-const ST=[["Voice server, Hermes agent, all APIs","ok","Running; restarts are now reliable"],["12-pillar model, entries, measures","ok","Live; tested end to end"],["Web HUD pillar pages, habits, confirmations","ok","Live"],["Wiki layer: raw, index, overviews, lint","ok","Live; first nightly synthesis tonight"],["Google Calendar","no","Not connected yet (Settings → Connections)"],["Spoken replies (ElevenLabs)","no","No key yet; replies are text"],["Faith, Time, Finance, Legacy","no","Empty until real answers are given"],["Unity app","no","Not yet updated to the new model"]];
+const ST=[["Voice server, Hermes agent, all APIs","ok","Running; restarts are now reliable"],["Settings: AI providers, everything in Hermes, Monosapiens","ok","Live; every setting reachable"],["12-pillar model, entries, measures","ok","Live; tested end to end"],["Web HUD pillar pages, habits, confirmations","ok","Live"],["Wiki layer: raw, index, overviews, lint","ok","Live; first nightly synthesis tonight"],["Google Calendar","no","Not connected yet (Settings → Connections)"],["Spoken replies (ElevenLabs)","no","No key yet; replies are text"],["Faith, Time, Finance, Legacy","no","Empty until real answers are given"],["Notifications, quiet hours, vault export","no","Not built yet (no feature behind them)"],["Unity app","no","Not yet updated to the new model"]];
 document.getElementById("stT").innerHTML=ST.map(([p,s,n])=>`<tr><td>${esc(p)}</td><td><span class="${s}">${s==="ok"?"✓":"○"}</span> ${esc(n)}</td></tr>`).join("");
 }
 </script>
