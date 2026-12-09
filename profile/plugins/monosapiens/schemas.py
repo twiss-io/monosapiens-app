@@ -93,6 +93,16 @@ ALL = {
             "from_name": {"type": "string"}, "field": {"type": "string", "enum": LINK_FIELDS},
             "to_name": {"type": "string"}}, "required": ["from_name", "field", "to_name"]},
     },
+    "wiki_note": {
+        "name": "wiki_note",
+        "description": ("Write the part of the wiki that needs judgement: the 'What we know' synthesis on a pillar's overview "
+                        "(target '01'..'12'), or the contradictions list (target 'attention'). Markdown, a few bullets, each "
+                        "citing entries as [[id]] and raw sources as [[raw/chat/YYYY-MM-DD]]. Never state anything the entries "
+                        "and sources don't support. Mainly used by the nightly sweep."),
+        "parameters": {"type": "object", "properties": {
+            "target": {"type": "string", "description": "Pillar id 01-12, or 'attention'."},
+            "text": {"type": "string"}}, "required": ["target", "text"]},
+    },
     "pillar_view": {
         "name": "pillar_view",
         "description": "Every entity in one pillar and why it is there, plus what the pillar measures (hours this week, the 168-hour budget, people overdue for a catch-up, monthly cash flow). Use when coaching a pillar or asked how it is going.",

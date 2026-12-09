@@ -410,6 +410,16 @@ def _check(schema: dict, idx: Index, tname: str, fields: dict) -> dict:
         elif kind == "pillars":
             ids = _pillar_ids(v)
             clean[k] = ids
+        elif kind == "sources":
+            refs = []
+            for x in (v if isinstance(v, list) else [v]):
+                ref = LINK.sub(lambda m: m.group(1), str(x)).strip().removesuffix(".md")
+                if not ref:
+                    continue
+                if not re.match(r"^(raw|inbox|journal)/", ref):
+                    raise EntityError(f"sources must point to raw/, inbox/ or journal/ files, e.g. [[raw/chat/2026-12-09]]; got {x}")
+                refs.append(as_link(ref))
+            clean[k] = refs
         elif kind == "domains":
             ds = [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x).strip()]
             bad = [d for d in ds if d not in schema["domains"]]

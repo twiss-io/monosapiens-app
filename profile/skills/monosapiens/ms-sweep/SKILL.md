@@ -48,6 +48,16 @@ with a pointer of at most one line, e.g. "Family details: 05-people/people/". Le
 and ways of working alone. Then keep one entry that starts `Season:` with the focus pillars from
 `00-core/current-season.md` and the first line of `00-core/north-star.md`; update it if they changed.
 
-## 6. Report
-End with at most five lines: what was filed where, XP logged, memory entries changed.
-If nothing was filed and no memory entry changed, reply with exactly `[SILENT]` and nothing else.
+## 6. Maintain the wiki (judgement the 15-minute pass can't do)
+- Read `attention.md` and each pillar's `_overview.md` whose entries changed today (`log.md` lists today's changes).
+- For each of those pillars, rewrite its "What we know" with `wiki_note` (target = pillar id): 3 to 6 bullets that
+  synthesise the entries, each citing them as [[id]] and their raw sources. Only what the entries and sources say.
+- Look for contradictions between pages (two different employers for the same role, a goal marked done that a later
+  chat says isn't, a person's details that disagree) and write them with `wiki_note` target `attention`, each with
+  both sources. Don't fix them yourself: the person decides.
+- Good answers from today's chats (an analysis, a comparison, a plan) that exist only in chat: file them as a note
+  in the right pillar folder with `sources`, so they compound.
+
+## 7. Report
+End with at most five lines: what was filed where, XP logged, memory entries changed, pages synthesised,
+contradictions found. If nothing was filed or changed, reply with exactly `[SILENT]` and nothing else.

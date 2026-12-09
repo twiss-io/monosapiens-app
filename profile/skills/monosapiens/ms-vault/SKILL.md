@@ -17,6 +17,16 @@ right before changing it, and never write back an older copy (you'd undo their e
 `$MONOSAPIENS_VAULT`, default `~/monosapiens`. If `vault.yaml` is missing, run
 `python3 $HERMES_HOME/scripts/ms_init_vault.py` (copies the template, never overwrites).
 
+## Three layers (an LLM-maintained wiki)
+- **raw/**: sources, never edited: `raw/chat/YYYY-MM-DD.md` (every exchange, copied every 15 minutes),
+  `raw/imports/` (CVs, recordings, documents), plus `inbox/files/` and `journal/`. Read them; never change them.
+- **The wiki**: entries and each pillar's `_overview.md`, `index.md` (every page), `log.md` (append-only),
+  `attention.md` (lint). index, overviews, SCHEMA.md and attention are generated: don't edit them, except the
+  AI sections through `wiki_note`.
+- **The schema**: `SCHEMA.md` (from schema.json).
+Every entry cites where it came from in `sources:` (`entity_upsert` adds today's chat by default; give the real
+source when it's an import or a file). To answer a question, read `index.md` first, then the pages it points to.
+
 ## Layout
 - `00-core/profile.md`: alias, initials, timezone, onboarding state.
 - `00-core/north-star.md`, `current-season.md`: direction and this season's focus.

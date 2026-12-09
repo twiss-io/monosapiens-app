@@ -1190,6 +1190,10 @@
   },
   "updated": {
    "kind": "date"
+  },
+  "sources": {
+   "kind": "sources",
+   "about": "Where it came from: raw files such as [[raw/chat/2026-12-09]], inbox/files/… or journal/…"
   }
  },
  "types": {

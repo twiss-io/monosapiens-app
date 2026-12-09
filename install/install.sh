@@ -181,7 +181,7 @@ stage_profile() {
   hermes -p "$PROFILE" config set tools.tool_search.enabled off >>"$LOG" 2>&1 || true
   # older installs used readable cron ids that Hermes's jobs API rejects; rename them (idempotent)
   python3 "$REPO/install/migrate_cron_ids.py" "$HOME/.hermes/profiles/$PROFILE/cron/jobs.json" >>"$LOG" 2>&1 || true
-  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
+  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001 3c1f0e000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
   # Google: Hermes's own google-workspace add-on, copied in on its own (the profile carries no
   # other bundled skills), plus its libraries. Optional: a problem here never stops the install.
   . "$REPO/install/hermes-python.sh"
@@ -193,7 +193,7 @@ stage_profile() {
   else
     log "  (Hermes's Google add-on not found; Connect Google won't be available)"
   fi
-  done_ "Profile '$PROFILE' installed: 9 skills, 10 tools, calendar, nightly sweep and noticed jobs on."
+  done_ "Profile '$PROFILE' installed: 9 skills, 11 tools, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes
