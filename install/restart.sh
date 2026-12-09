@@ -26,12 +26,22 @@ if [ "${1:-all}" != voice ]; then
   hermes_ok && echo "  Hermes is answering." || { echo "  Hermes didn't come back. See $LOG and ~/.hermes/logs/gateway.error.log"; exit 1; }
 fi
 
-launchctl kickstart -k "gui/$(id -u)/com.monosapiens.dashboard" >>"$LOG" 2>&1 || true   # Hermes's settings dashboard (if installed)
 echo "Restarting the voice server…"
 launchctl kickstart -k "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1 || launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$LABEL.plist" >>"$LOG" 2>&1
 for i in $(seq 1 60); do
-  voice_ok && { echo "  Voice server is answering: http://localhost:8765/hud/"; exit 0; }
+  voice_ok && { echo "  Voice server is answering: http://localhost:8765/hud/"; break; }
   [ "$i" = 20 ] && launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1
   sleep 2
 done
-echo "  The voice server didn't answer. See ~/Library/Logs/monosapiens-voice.log"; exit 1
+voice_ok || { echo "  The voice server didn't answer. See ~/Library/Logs/monosapiens-voice.log"; exit 1; }
+
+# Hermes's settings dashboard (Settings → Everything in Hermes). Restarting Hermes can stop it; start it again.
+if launchctl print "gui/$(id -u)/com.monosapiens.dashboard" >/dev/null 2>&1; then
+  echo "Checking Hermes's dashboard…"
+  for i in $(seq 1 45); do
+    [ "$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://127.0.0.1:9119/)" = 200 ] && { echo "  Dashboard is answering."; exit 0; }
+    [ "$i" = 1 ] || [ "$i" = 20 ] && launchctl kickstart "gui/$(id -u)/com.monosapiens.dashboard" >>"$LOG" 2>&1
+    sleep 2
+  done
+  echo "  The dashboard didn't answer. See ~/Library/Logs/monosapiens-dashboard.log"; exit 1
+fi

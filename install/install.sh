@@ -117,8 +117,9 @@ dashboard_start() { # Hermes's own web dashboard on 127.0.0.1:9119, every Hermes
   <key>Label</key><string>$DASH_LABEL</string>
   <key>ProgramArguments</key><array><string>$hermes_bin</string><string>-p</string><string>$PROFILE</string><string>dashboard</string><string>--no-open</string><string>--host</string><string>127.0.0.1</string><string>--port</string><string>9119</string></array>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ThrottleInterval</key><integer>30</integer>
+  <!-- \`hermes dashboard\` starts one machine-wide dashboard in the background and exits ("already running"
+       when it is), so launchd can't watch the process: re-run it every 5 minutes to restart it if it died. -->
+  <key>StartInterval</key><integer>300</integer>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.monosapiens/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
