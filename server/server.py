@@ -1040,7 +1040,14 @@ _PILLAR_PCT = Stale(_pillar_pct, ttl=5.0)
 
 
 class Providers:
-    """Settings → AI providers, through install/providers.sh (Hermes's own Python and CLI)."""
+    """Settings → AI providers, through install/providers.sh (Hermes's own Python and CLI). The list is cached
+    (stale-while-refresh, a minute) and dropped whenever an account or the fallback chain changes."""
+    def __init__(self):
+        self.cache = Stale(self.list, ttl=60.0, good=lambda d: isinstance(d, dict) and d.get("ok"))
+
+    async def cached(self) -> dict:
+        return await self.cache.get()
+
     def _run(self, *args: str, stdin: str = "", timeout: int = 120) -> dict:
         try:
             out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "providers.sh"), *args], input=stdin,
@@ -1053,12 +1060,15 @@ class Providers:
         return self._run("list")
 
     def add_key(self, provider: str, key: str, label: str = "") -> dict:
+        self.cache.invalidate()
         return self._run("add-key", provider, *([label] if label else []), stdin=key)
 
     def remove(self, provider: str, target: str) -> dict:
+        self.cache.invalidate()
         return self._run("remove", provider, target)
 
     def set_fallbacks(self, chain: list) -> dict:
+        self.cache.invalidate()
         return self._run("fallbacks", stdin=json.dumps(chain))
 
 
@@ -1123,14 +1133,14 @@ PAGES = pages_api.make_router(
     lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
     hidden_sessions=lambda: set(HERMES._load_state().values()),
     read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(),
-    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin(), providers=Providers())
+    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin(), providers=(PROVIDERS := Providers()))
 app.include_router(PAGES)
 
 
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); PROVIDERS.cache.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1530,14 +1540,18 @@ def _models_mod():
     return mod
 
 
-def _connections_status(refresh: bool) -> dict:
-    now = time.time()
-    if refresh or _CONN_CACHE["models"] is None or now - _CONN_CACHE["ts"] > 120:
-        _CONN_CACHE.update(ts=now, models=connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]))
-    google = connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40)
+# Hermes's model list and the Google status each take seconds (a Hermes CLI start), so they're served from a
+# stale-while-refresh cache: the page answers at once and a background refresh keeps them current.
+_MODELS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]), ttl=120.0,
+                good=lambda d: isinstance(d, dict) and d.get("ok") is not False)
+_GOOGLE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40),
+                ttl=30.0, good=lambda d: isinstance(d, dict))
+
+
+def _connections_status(models_data: dict, google: dict) -> dict:
     yaml_text = CONFIG_PATH.read_text(encoding="utf-8")
     h = CFG.get("hermes") or {}
-    models = dict(_CONN_CACHE["models"] or {})
+    models = dict(models_data or {})
     models["voice"] = {"provider": h.get("voice_provider") or "", "model": h.get("voice_model") or ""}
     return {
         "models": models,
@@ -1552,7 +1566,12 @@ def _connections_status(refresh: bool) -> dict:
 
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
-    return JSONResponse(await asyncio.to_thread(_connections_status, bool(refresh)))
+    if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
+        for c in (_MODELS, _GOOGLE):
+            if time.time() - c.ts > 20:
+                c.warm()
+    models, google = await _MODELS.get(), await _GOOGLE.get()
+    return JSONResponse(await asyncio.to_thread(_connections_status, models or {}, google or {}))
 
 
 @app.post("/api/connections/models")
@@ -1572,7 +1591,7 @@ async def connections_models(request: Request) -> JSONResponse:
         vp, vm = (v.get("provider") or ""), (v.get("model") or "") if v.get("provider") else ""
         CONFIG_PATH.write_text(_models_mod().set_voice(CONFIG_PATH.read_text(encoding="utf-8"), vp, vm), encoding="utf-8")
         CFG.setdefault("hermes", {}).update(voice_provider=vp, voice_model=vm)
-    _CONN_CACHE["models"] = None
+    _MODELS.invalidate()
     return JSONResponse({"ok": True})
 
 

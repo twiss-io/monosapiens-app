@@ -847,8 +847,10 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @r.get("/api/providers")
     @guarded
     async def providers_list():
-        res = await run(need_providers().list)
-        if not res.get("ok"):
+        pv = need_providers()
+        res = await (pv.cached() if hasattr(pv, "cached") else run(pv.list))
+        if not res or not res.get("ok"):
+            res = res or {}
             return fail(502, res.get("message") or "Couldn't read Hermes's providers.")
         return ok(**{k: v for k, v in res.items() if k != "ok"})
 
