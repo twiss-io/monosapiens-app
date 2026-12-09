@@ -28,7 +28,8 @@
       const L = () => (typeof LIFE !== "undefined" && LIFE && LIFE.ok) ? LIFE : null;
 
       async function overview() {
-        const [pl, tk, se, au] = await Promise.all([MS.api("GET", "/api/vault/pillars"), MS.api("GET", "/api/vault/tasks"), MS.api("GET", "/api/vault/doc/current-season"), MS.api("GET", "/api/automations")]);
+        const [pl, tk, se, au, en] = await Promise.all([MS.api("GET", "/api/vault/pillars"), MS.api("GET", "/api/vault/tasks"), MS.api("GET", "/api/vault/doc/current-season"), MS.api("GET", "/api/automations"), MS.api("GET", "/api/entities")]);
+        const habits = en.ok ? en.data.entities.filter(e => e.type === "habit") : [];
         const life = L() || {}, pillars = (life.pillars || []), byId = Object.fromEntries(pillars.map(p => [p.id, p]));
         const plist = pl.ok ? pl.data.pillars : [];
         const score = plist.length ? Math.round(plist.reduce((a, p) => a + (+p.pct || 0), 0) / plist.length) : 0;
@@ -68,7 +69,8 @@
               <div class="loMood">${[["😄", "Great"], ["🙂", "Good"], ["😐", "Okay"], ["😮‍💨", "Tired"], ["😣", "Stressed"]].map(([e, l]) => `<button data-mood="${l}"><span>${e}</span>${l}</button>`).join("")}</div>
               <button class="onbBtn" style="width:100%;justify-content:center;margin-top:10px" data-checkin>✓ Complete Check-in</button></div>
             <div class="mCard"><div class="mHead">${ic("calendar")}<h3>Habits &amp; Streaks</h3></div>
-              <p class="mEmpty">No habits yet. Tell Monosapiens one to track ("I want to work out 4 times a week") and it shows here.</p>
+              ${habits.length ? habits.map(h => `<div class="mRow"><span class="grow">${esc(h.name)}</span>${h.pillars.map(p => `<span class="mTag" style="font-size:11px;padding:1px 7px">${esc(NAMES[p] || p)}</span>`).join("")}</div>`).join("")
+                : `<p class="mEmpty">No habits yet. Tell Monosapiens one to track ("I want to work out 4 times a week") and it shows here.</p>`}
               <div class="mRow"><span class="grow">🔥 Check-in streak</span><b>${(life.streak || {}).days || 0}d</b></div></div>
             <div class="mCard"><div class="mHead">${ic("clock")}<h3>Routines</h3><span class="va" data-go="/automations">Manage →</span></div><div class="mList">
               ${routines.length ? routines.map(r => `<div class="mRow">${ic("sun")}<span class="grow">${esc(r.name.replace(/^ms-/, "").replace(/-/g, " "))}</span><small>${esc(r.schedule_words.replace(/^Every day at |^Weekdays at /, ""))}</small><span class="chPlay" style="opacity:${r.enabled ? 1 : .35}">▶</span></div>`).join("")

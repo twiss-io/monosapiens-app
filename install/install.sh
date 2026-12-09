@@ -99,6 +99,26 @@ token() { "$VENV/bin/python" -c "import secrets,sys;print(sys.argv[1]+secrets.to
 port_owner() { /usr/sbin/lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1; }
 
 # ------------------------------------------------------------------ stages
+# ---- service helpers: launchd won't always start what we ask, so check and nudge ----
+voice_start() { # (re)load the voice server's login service and make sure it actually runs
+  launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done   # bootout is asynchronous
+  launchctl bootstrap "gui/$(id -u)" "$PLIST" >>"$LOG" 2>&1 || return 1
+  launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1 || true    # a fresh bootstrap can stay loaded but never run
+}
+gateway_up() { # restart Hermes's gateway and wait until it answers for the profile ($1 = bearer key, $2 = url)
+  hermes gateway restart >>"$LOG" 2>&1 || true
+  local code=""
+  for i in $(seq 1 90); do
+    code="$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Authorization: Bearer $1" "$2/v1/capabilities")"
+    [ "$code" = 200 ] && return 0
+    # the gateway's KeepAlive only revives a crash, not a clean exit, so a restart can leave it stopped
+    if [ "$i" = 10 ] || [ "$i" = 40 ]; then pgrep -f "hermes.*gateway" >/dev/null 2>&1 || hermes gateway start >>"$LOG" 2>&1 || true; fi
+    sleep 1
+  done
+  echo "$code"; return 1
+}
+
 stage_preflight() {
   [ "$(uname -s)" = Darwin ] || { fail "This installer is for macOS."; return; }
   local major; major="$(sw_vers -productVersion | cut -d. -f1)"
@@ -253,15 +273,9 @@ stage_gateway() {
   envset "$SERVER/.env" MS_API_SERVER_KEY "$key"
   envhas "$SERVER/.env" JARVIS_HUD_TOKEN || envset "$SERVER/.env" JARVIS_HUD_TOKEN "$(token ms-)"
   hermes gateway install --if-missing --start-on-login --no-start-now >>"$LOG" 2>&1 || true
-  hermes gateway restart >>"$LOG" 2>&1 || hermes gateway start >>"$LOG" 2>&1 \
-    || { fail "Couldn't start the Hermes gateway. See $LOG."; return; }
   local code
-  for _ in $(seq 1 45); do
-    code="$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Authorization: Bearer $key" "$HERMES_URL/v1/capabilities")"
-    [ "$code" = 200 ] && { done_ "Monosapiens agent running at $HERMES_URL."; return; }
-    sleep 1
-  done
-  fail "Hermes is running but didn't answer for the monosapiens profile (HTTP $code). See $LOG."
+  if code="$(gateway_up "$key" "$HERMES_URL")"; then done_ "Monosapiens agent running at $HERMES_URL."; return; fi
+  fail "Hermes didn't answer for the monosapiens profile (HTTP ${code:-none}). See $LOG."
 }
 
 stage_config() {
@@ -372,14 +386,14 @@ stage_service() {
   </dict>
 </dict></plist>
 EOF
-  launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
-  launchctl bootstrap "gui/$(id -u)" "$PLIST" >>"$LOG" 2>&1 || { fail "Couldn't start the login service. See $LOG."; return; }
+  voice_start || { fail "Couldn't start the login service. See $LOG."; return; }
   done_ "Voice server starts at login (logs: ~/Library/Logs/monosapiens-voice.log)."
 }
 
 stage_verify() {
   local tok; tok="$(grep '^JARVIS_HUD_TOKEN=' "$SERVER/.env" 2>/dev/null | cut -d= -f2-)"
-  for _ in $(seq 1 90); do
+  for i in $(seq 1 90); do
+    [ "$i" = 15 ] && launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1   # still nothing after ~30 s: start it
     if /usr/bin/curl -fs --max-time 3 -H "X-Jarvis-Token: $tok" "http://127.0.0.1:$VOICE_PORT/api/life" | grep -q '"ok": *true'; then
       { done_ "All good. Open http://localhost:8765/hud/ and enter the HUD code (in server/.env as JARVIS_HUD_TOKEN)"; return; }
     fi

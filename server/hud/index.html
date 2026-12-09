@@ -1004,7 +1004,7 @@ function sheetHTML(o){
     const p=pInfo(o.id); const [,, ,icn,title,gives]=PILLAR_POS[o.id]||[]; if(!p)return `<div class="empty">No data for pillar ${esc(o.id)} yet.</div>`;
     const i=PIDS.indexOf(o.id), up=PIDS[(i+11)%12], down=PIDS[(i+1)%12];
     const parts=[["Onboarding answers",p.parts.onboarding,40,`${p.answered} of ${p.total}`],["Pillar card",p.parts.card,25,"why · goals · now"],
-                 ["Working notes",p.parts.notes,20,`${p.notes} notes`],["Fresh",p.parts.fresh,15,p.updated?`updated ${p.updated}`:"never updated"]];
+                 ["Notes & entries",p.parts.notes,20,`${p.notes} notes · ${p.entries||0} entries`],["Fresh",p.parts.fresh,15,p.updated?`updated ${p.updated}`:"never updated"]];
     const rec=(LIFE.activity||[]).filter(e=>e.pillars.includes(o.id)).slice(0,5);
     return `<div class="shHead"><span class="shIc">${ic(icn)}</span><div><small>Pillar ${o.id} · gives ${esc(gives)}</small><h2>${esc(title)}</h2></div><button class="shX" data-act="close" title="Close (Esc)">✕</button></div>
       <div class="shTop"><div class="ring" data-p="${p.pct}"><svg viewBox="0 0 120 120"><circle class="bg" r="52" cx="60" cy="60"/><circle class="fg" r="52" cx="60" cy="60"/></svg><b>${p.pct}%</b><small>known</small></div>
@@ -1014,7 +1014,8 @@ function sheetHTML(o){
         <div><h4>Flywheel</h4><div class="fly"><span>${up} ${esc(short(up))} gives ${esc(PILLAR_POS[up][5])}</span><span class="arr">↓</span><span class="me2">${o.id} ${esc(title)}</span><span class="arr">↓ gives ${esc(gives)}</span><span>${down} ${esc(short(down))}</span></div>
         <h4 style="margin-top:14px">Recent</h4>${rec.length?rec.map(e=>`<div class="rec"><span>${esc(e.note||KIND_LABEL[e.kind])}</span><b>+${e.xp}</b></div>`).join(""):`<div class="empty">Nothing logged yet.</div>`}</div></div>
       <div class="shBtns"><button class="btn gold" data-act="say" data-text="Coach me on my ${esc(title)} pillar">${ic("chat")}Coach me on this</button>
-        <button class="btn" data-act="say" data-text="Ask me the questions I haven't answered for ${esc(title)}">${ic("checksq")}Fill in what's missing</button></div>`;
+        <button class="btn" data-act="say" data-text="Ask me the questions I haven't answered for ${esc(title)}">${ic("checksq")}Fill in what's missing</button>
+        <button class="btn" data-act="go" data-path="/lifeos/${esc(p.folder||o.id)}">${ic("sun")}Open full pillar →</button></div>`;
   }
   if(o.view==="calendar"){ const ev=LIFE?.calendar?.events||[];
     return `<div class="shHead"><span class="shIc">${ic("calendar")}</span><div><small>${esc(LIFE?.today||"")}</small><h2>Today's calendar</h2></div><button class="shX" data-act="close">✕</button></div>
@@ -1239,7 +1240,7 @@ function openSheet(o,fromEl){
     s.querySelectorAll("[data-w]").forEach(el=>el.style.width=el.dataset.w+"%");
     s.querySelectorAll(".ring").forEach(rg=>rg.querySelector(".fg").style.strokeDashoffset=326.7*(1-rg.dataset.p/100));
   }));
-  s.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(b.dataset.act==="close")closeSheet(); else { closeSheet(); sendChat(b.dataset.text); } });
+  s.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(b.dataset.act==="close")closeSheet(); else if(b.dataset.act==="go"){ closeSheet(); MS.go(b.dataset.path); } else { closeSheet(); sendChat(b.dataset.text); } });
   window.hudBurst?.("#c9b3ff",.6);
 }
 function closeSheet(instant){
