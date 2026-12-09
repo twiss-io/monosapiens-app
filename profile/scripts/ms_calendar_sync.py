@@ -16,13 +16,17 @@ api = next((p for p in (home / _rel, Path.home() / ".hermes/hermes-agent" / _rel
 vault = Path(os.path.expanduser(os.environ.get("MONOSAPIENS_VAULT", "~/monosapiens")))
 out = vault / ".cache" / "calendar-today.json"
 if not api.exists():
-    sys.exit("google-workspace skill not installed; calendar not synced.")
+    print("Google isn't set up; calendar not synced.")
+    sys.exit(0)
 
 now = dt.datetime.now().astimezone()
 start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 res = subprocess.run([sys.executable, str(api), "calendar", "list", "--start", start.isoformat(),
                       "--end", (start + dt.timedelta(days=1)).isoformat()], capture_output=True, text=True, timeout=60)
 if res.returncode:
+    if "Not authenticated" in res.stderr or "setup" in res.stderr.lower():
+        print("Google isn't connected yet; calendar not synced. Connect it in Settings → Connections.")
+        sys.exit(0)        # not an error: nothing to sync until the person connects Google
     sys.exit(f"calendar list failed: {res.stderr.strip()[:200]}")
 try:
     raw = json.loads(res.stdout)

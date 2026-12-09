@@ -100,7 +100,8 @@
           metric: "Numbers", condition: "Health conditions", skill: "Skills", credential: "Credentials", resource: "Books & courses", content: "Content", money: "Money" };
         const groups = m ? Object.keys(TL).map(t => [t, m.entities.filter(e => e.type === t)]).filter(([, l]) => l.length) : [];
         const whyTag = w => `<span class="mTag" style="font-size:11px;padding:1px 7px;${w.startsWith("via") ? "color:var(--lav)" : ""}">${esc(w)}</span>`;
-        const entRow = e => `<div class="mRow" data-ent="${esc(e.type)}:${esc(e.id)}" style="cursor:pointer;flex-wrap:wrap;gap:6px"><span class="grow">${esc(e.name)}</span>${(e.why || []).map(whyTag).join("")}</div>`;
+        const entRow = e => `<div class="mRow" data-ent="${esc(e.type)}:${esc(e.id)}" style="cursor:pointer;flex-wrap:wrap;gap:6px"><span class="grow">${esc(e.name)}</span>${(e.why || []).map(whyTag).join("")}${e.unconfirmed
+          ? `<span class="mTag" style="font-size:11px;padding:1px 7px;color:var(--gold1)">Monosapiens' guess: is this right?</span><button class="mPill" data-ok="${esc(e.type)}/${esc(e.id)}" title="Yes, keep it">✓</button><button class="mPill" data-no="${esc(e.name)}" title="No, correct it">✗</button>` : ""}</div>`;
         const measCard = () => {
           if (!m) return "";
           let h = `<div class="mRow"><span class="grow">Hours this week</span><b>${+meas.hours_this_week || 0} h</b></div>`;
@@ -141,6 +142,9 @@
         body.querySelector("[data-ask]").onclick = () => MS.ask(`Coach me on my ${m ? m.title : p.title} pillar`);
         body.querySelectorAll("[data-note]").forEach(n => (n.onclick = () => MS.go(`/knowledge/note/${n.dataset.note}`)));
         body.querySelectorAll("[data-pl]").forEach(n => (n.onclick = () => { const f = Object.keys(NAMES).includes(n.dataset.pl) ? n.dataset.pl : null; if (f) { const folder = ((L() || {}).pillars || []).find(x => x.id === f); MS.go(`/lifeos/${folder ? folder.folder : f}`); } }));
+        body.querySelectorAll("[data-ok]").forEach(bn => (bn.onclick = async ev => { ev.stopPropagation();
+          const res = await MS.api("POST", `/api/entities/${bn.dataset.ok}/confirm`); if (res.ok) { MS.toast("Confirmed"); pillar(id); } else MS.toast(res.message || "Couldn't confirm", true); }));
+        body.querySelectorAll("[data-no]").forEach(bn => (bn.onclick = ev => { ev.stopPropagation(); MS.ask(`"${bn.dataset.no}" isn't right: `); }));
         body.querySelectorAll("[data-ent]").forEach(n => (n.onclick = () => { const [t, eid] = n.dataset.ent.split(":");
           if (t === "person") MS.go(`/people/${eid}`); else MS.ask(`What do you know about ${n.querySelector(".grow").textContent}, and how does it connect to the rest of my life?`); }));
         body.querySelector("[data-save]").onclick = async () => {

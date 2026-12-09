@@ -39,10 +39,10 @@
       "script": "ms_noticed.py",
       "schedule": {
         "kind": "cron",
-        "expr": "15 3 * * *",
-        "display": "15 3 * * *"
+        "expr": "50 23 * * *",
+        "display": "50 23 * * *"
       },
-      "schedule_display": "15 3 * * *",
+      "schedule_display": "50 23 * * *",
       "model": null,
       "deliver": null,
       "prompt": "",
@@ -67,10 +67,10 @@
       "script": null,
       "schedule": {
         "kind": "cron",
-        "expr": "30 2 * * *",
-        "display": "30 2 * * *"
+        "expr": "30 23 * * *",
+        "display": "30 23 * * *"
       },
-      "schedule_display": "30 2 * * *",
+      "schedule_display": "30 23 * * *",
       "model": null,
       "deliver": null,
       "prompt": "Run the nightly sweep (ms-sweep skill).",

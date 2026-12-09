@@ -133,3 +133,53 @@ def test_pillar_page_has_model_entries_links_and_measures(vault):
     assert len(pg["domains"]) == 5 and {e["id"] for e in pg["entities"]} == {"twiss", "renae"}
     assert {l["name"]: l["via"] for l in pg["links"]} == {"Work": ["Renae", "Twiss"], "People": ["Renae"]}
     assert pg["measures"]["hours_this_week"] == 0
+
+
+def test_ai_guesses_stay_out_of_the_numbers_until_confirmed(vault):
+    E.upsert(vault, "org", "Biohackk", {"kind": "client"}, source="ai", today=D)
+    i = E.Index(vault)
+    assert i.context("Biohackk")["unconfirmed"] is True and i.measures(today=D)["count_by_pillar"]["09"] == 0
+    assert [u["id"] for u in i.measures(today=D)["unconfirmed"]] == ["biohackk"]
+    E.confirm(vault, "org", "Biohackk", today=D)
+    i = E.Index(vault)
+    assert "unconfirmed" not in i.context("Biohackk") and i.measures(today=D)["count_by_pillar"]["09"] == 1
+    assert "confirmed: 2026-12-09" in (vault / "orgs" / "biohackk.md").read_text()
+
+
+def test_a_whole_life_fills_all_twelve_pillars_from_the_real_template(tmp_path):
+    """End to end on the shipped vault template: one realistic entry per kind fills every pillar, for the
+    reason the model gives, and % known (life.snapshot) counts the entries."""
+    import shutil
+    import life
+    v = tmp_path / "vault"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "profile" / "vault-template", v)
+    up = lambda t, n, f: E.upsert(v, t, n, f, source="you", today=D)
+    up("value", "Build things that help family", {"kind": "value"})
+    up("person", "Mei", {"circle": "family", "cadence": "weekly"})
+    up("org", "Acme", {"kind": "employer", "my_role": "Engineer"})
+    up("role", "Engineer", {"status": "current", "at": "Acme"})
+    up("goal", "I am healthy and strong", {"horizon": "life", "kind": "declaration", "statement": "I am healthy and strong"})
+    up("habit", "Running", {"domains": ["health.movement"], "per_week": 3})
+    up("time_budget", "This season", {"status": "active", "hours": {"sleep": 49, "family": 8, "work_delivery": 45}})
+    up("skill", "System design", {"level": 3, "domains": ["career.technology"], "role": "Engineer"})
+    up("content", "How I got into Acme", {"kind": "story", "org": "Acme"})
+    up("money", "Salary", {"kind": "income", "amount": 6000, "frequency": "monthly", "org": "Acme"})
+    up("goal", "Trip to Japan", {"kind": "want", "cost": 4000, "domains": ["lifestyle.adventure"]})
+    up("goal", "Education fund for Mei", {"horizon": "life", "for": ["Mei"], "domains": ["legacy.family"],
+                                          "serves": ["Build things that help family"]})
+    up("event", "Dinner with Mei", {"kind": "family", "date": "2026-12-08", "duration_min": 120, "with": ["Mei"],
+                                    "category": "family", "cost": 60})
+    i = E.Index(v)
+    assert i.problems == []
+    filled = {pid: [e["name"] for e in i.pillar(pid)] for pid in i.schema["pillars"]}
+    assert all(filled.values()), {k: v for k, v in filled.items() if not v}
+    why = lambda n, p: next(x["why"] for x in i.pillar(p) if x["name"] == n)
+    assert why("Education fund for Mei", "01") == ["via Build things that help family"]
+    assert why("Dinner with Mei", "04") == ["time: 120"] and why("Dinner with Mei", "10") == ["cost: 60"]
+    assert why("Salary", "07") == ["via Acme"] and "domain: Income" in why("Salary", "10")
+    m = i.measures(today=D)
+    assert m["hours_by_category"] == {"family": 2.0} and m["money_per_month"] == {"income": 6000.0}
+    assert m["people_overdue"] == []
+    snap = life.snapshot(v, today=D)
+    assert all(p["entries"] > 0 for p in snap["pillars"]) and all(p["placeholders"] == 0 for p in snap["pillars"])
+    assert [p["title"] for p in snap["pillars"]][6] == "Professional & Career Architecture"

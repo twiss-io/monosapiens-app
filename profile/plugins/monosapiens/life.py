@@ -17,17 +17,17 @@ from pathlib import Path
 
 PILLARS = [
     ("01", "01-faith", "Faith & Inner Compass", "direction"),
-    ("02", "02-identity", "Identity & Life Vision", "clarity"),
+    ("02", "02-identity", "Personal Identity & Life Vision", "clarity"),
     ("03", "03-health", "Health & Longevity", "capacity"),
-    ("04", "04-time", "Time & Energy", "allocation"),
-    ("05", "05-people", "People & Relationships", "access"),
-    ("06", "06-learning", "Learning & Development", "skill"),
-    ("07", "07-career", "Career & Profession", "credibility"),
-    ("08", "08-brand", "Branding & Authority", "visibility"),
-    ("09", "09-work", "Work & Opportunity", "opportunity"),
+    ("04", "04-time", "Time & Energy Mastery", "allocation"),
+    ("05", "05-people", "Family, People & Relationships", "access"),
+    ("06", "06-learning", "Personal Development & Capability Stack", "skill"),
+    ("07", "07-career", "Professional & Career Architecture", "credibility"),
+    ("08", "08-brand", "Personal Branding & Authority", "visibility"),
+    ("09", "09-work", "Work, Business & Opportunities", "opportunity"),
     ("10", "10-finance", "Finance & Wealth", "resources"),
-    ("11", "11-lifestyle", "Lifestyle & Fulfilment", "fulfilment"),
-    ("12", "12-legacy", "Legacy & Stewardship", "meaning"),
+    ("11", "11-lifestyle", "Lifestyle, Recreation & Material", "fulfilment"),
+    ("12", "12-legacy", "Legacy, Stewardship & Succession", "meaning"),
 ]
 
 # XP rules. The agent never invents XP: it logs an event kind, the server prices it.
@@ -204,6 +204,8 @@ def _entry_counts(v: Path) -> dict:
     folders = {pid: folder for pid, folder, *_ in PILLARS}
     out: dict = {}
     for e in idx.entities:
+        if e.get("unconfirmed"):        # AI guesses count once confirmed
+            continue
         for p in e["pillars"]:
             if not e["path"].startswith(folders[p["id"]] + "/"):
                 out[p["id"]] = out.get(p["id"], 0) + 1

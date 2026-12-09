@@ -194,6 +194,8 @@ class Index:
             self._resolve(e)
         for e in self.entities:
             e["pillars"] = self._pillars(e)
+            # an AI guess stays out of the numbers until the person confirms it
+            e["unconfirmed"] = e["fields"].get("source") == "ai" and not str(e["fields"].get("confirmed") or "").strip()
 
     @staticmethod
     def key(e: dict) -> tuple:
@@ -266,7 +268,8 @@ class Index:
 
     # -------- views
     def brief(self, e: dict) -> dict:
-        return {"type": e["type"], "id": e["id"], "name": e["name"], "pillars": [p["id"] for p in e["pillars"]]}
+        return {"type": e["type"], "id": e["id"], "name": e["name"], "pillars": [p["id"] for p in e["pillars"]],
+                **({"unconfirmed": True} if e.get("unconfirmed") else {})}
 
     def context(self, name: str, tname: str | None = None) -> dict | None:
         """An entity, its pillars (with reasons), what it links to and what links to it."""
@@ -335,7 +338,8 @@ class Index:
         return {"today": today.isoformat(), "hours_by_pillar": hours_by_pillar, "hours_by_category": hours_by_cat,
                 "budget": {"name": budget["name"], "hours": plan, "total": sum(plan.values())} if budget else None,
                 "people_overdue": overdue, "money_per_month": flow,
-                "count_by_pillar": {pid: len(self.pillar(pid)) for pid in self.schema["pillars"]}}
+                "count_by_pillar": {pid: sum(1 for x in self.pillar(pid) if not x.get("unconfirmed")) for pid in self.schema["pillars"]},
+                "unconfirmed": [self.brief(e) for e in self.entities if e.get("unconfirmed")]}
 
     def pillar_page(self, pid: str, today: date | None = None) -> dict:
         """Everything a pillar's page shows: the model (purpose, gives/receives, domains, what it keeps, measures,
@@ -534,6 +538,19 @@ def _upsert_project(vault: Path, tdef: dict, existing: dict | None, name: str, c
             end += 1
     _atomic_write(path, "\n".join(lines).rstrip("\n") + "\n")
     return {"id": existing["id"] if existing else slug(name), "type": "project", "created": not existing}
+
+
+def confirm(vault: str | Path, tname: str, name: str, *, today: date | None = None, schema: dict | None = None) -> dict:
+    """The person says an entry is right: stamp `confirmed:` so it counts. Projects (sections) are always theirs."""
+    vault, schema = Path(vault), schema or load_schema()
+    e = Index(vault, schema).find(name, tname)
+    if not e:
+        raise EntityError(f"no {tname} called '{name}'")
+    if schema["types"][tname].get("storage") == "section":
+        return {"id": e["id"], "type": tname, "created": False}
+    path = vault / e["path"]
+    _atomic_write(path, _merge_front(_read(path), {"confirmed": (today or date.today()).isoformat()}, False))
+    return {"id": e["id"], "type": tname, "created": False}
 
 
 def link(vault: str | Path, from_name: str, field: str, to_name: str, *, schema: dict | None = None) -> dict:

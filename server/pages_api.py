@@ -197,6 +197,18 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             raise KeyError(name)
         return ok(entity=c)
 
+    @r.post("/api/entities/{tname}/{eid}/confirm")
+    @guarded
+    async def entity_confirm(tname: str, eid: str):
+        if not re.fullmatch(r"[a-z_]{2,20}", tname) or not re.fullmatch(r"[a-z0-9-]{1,100}", eid):
+            raise KeyError(eid)
+        try:
+            await run(lambda: ents.confirm(vault_dir(), tname, eid, today=today()))
+        except ents.EntityError:
+            raise KeyError(eid)
+        pillar_pct_invalidate()
+        return ok()
+
     @r.get("/api/pillars/measures")
     @guarded
     async def pillar_measures():

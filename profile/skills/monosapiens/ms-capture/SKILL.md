@@ -35,7 +35,9 @@ your own suggestions they didn't accept.
      a degree, certificate, reference or testimonial → `credential`; a health condition → `condition` (private)
    - a part of their life story → `chapter` (period, orgs, people, skills, lesson)
    - a belief or line they won't cross → `value`; link goals, projects, habits and events to it with `serves`
-   Set `source: you` for what they said, `ai` for what you inferred. Links must name existing entities:
+   Set `source: you` for what they said, `ai` for what you inferred. An `ai` entry stays out of every number and
+   shows in the HUD as "is this right?" until confirmed; when they confirm it in chat, set `confirmed` to today.
+   Never invent example or placeholder data to fill a gap: leave it empty and ask. Links must name existing entities:
    create the target first. If the server refuses a write, fix it and retry.
    You don't choose pillars: type, domains and links place it. A reflection on something they did should be
    tagged widely through its links (with, skills, org, serves, domains) so it lands in every pillar it touches;
