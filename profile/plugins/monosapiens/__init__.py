@@ -9,11 +9,28 @@ log = logging.getLogger(__name__)
 SHARED = {"telegram", "api_server"}
 
 
+def _today_line() -> str:
+    """Today's date and the active habits, so 'this morning' gets the right date and a workout links to its habit."""
+    import datetime as dt
+    now = dt.datetime.now().astimezone()
+    line = f"[Now: {now:%A %Y-%m-%d %H:%M} ({now.tzname()}). 'Today', 'this morning' and 'tonight' mean {now:%Y-%m-%d}."
+    try:
+        from . import tools
+        habits = [e["name"] for e in tools.entities.Index(tools.life.vault_path()).entities
+                  if e["type"] == "habit" and e["fields"].get("status", "active") == "active"]
+        if habits:
+            line += " Active habits (link events to them with `habit`): " + ", ".join(habits[:20]) + "."
+    except Exception:
+        log.warning("monosapiens: couldn't list habits", exc_info=True)
+    return line + "]"
+
+
 def _before_answer(session_id="", platform="", turn_id="", user_message="", **_):
-    """Hand Monosapiens what was said in the other places, so it's one conversation. A phone
-    message is also put on the HUD right away, before the (sometimes slow) reply."""
+    """Hand Monosapiens today's date and active habits, and what was said in the other places, so it's one
+    conversation. A phone message is also put on the HUD right away, before the (sometimes slow) reply."""
+    today = _today_line()
     if platform not in SHARED:
-        return None
+        return {"context": today}
     if platform == "telegram" and turn_id:
         try:
             thread.append(thread.THREAD, "telegram", session_id, user_message, "", turn=turn_id)
@@ -23,8 +40,8 @@ def _before_answer(session_id="", platform="", turn_id="", user_message="", **_)
         ctx = thread.context_for(session_id, thread.read(thread.THREAD))
     except Exception:  # never block a reply over this
         log.warning("monosapiens: shared thread unreadable", exc_info=True)
-        return None
-    return {"context": ctx} if ctx else None
+        ctx = ""
+    return {"context": today + ("\n" + ctx if ctx else "")}
 
 
 def _after_answer(session_id="", platform="", turn_id="", user_message="", assistant_response="", **_):

@@ -5,8 +5,11 @@ kind:
 parent: 
 my_role: 
 since: 
-status: active
+status: 
+successor: 
+serves: []
 source: 
+confirmed: 
 updated: 
 ---
 # Name

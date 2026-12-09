@@ -29,14 +29,13 @@ right before changing it, and never write back an older copy (you'd undo their e
 - `NN-<pillar>/README.md`: frontmatter `why`, `goals`, `current_state`, `updated` (YYYY-MM-DD).
 - `NN-<pillar>/onboarding.md`: `- Q: ...` with an `  A: ...` line under each.
 - `NN-<pillar>/*.md`: working notes, one topic per file, with an `updated:` field.
-- Entities (schema: `schema.json` in the plugin): people, orgs, projects, money and goals, each stored once
-  and linked with `[[id]]`. Write them with `entity_upsert` / `entity_link`, read them with `entity_get`
-  and `pillar_view`. Pillars come from type and links; don't copy an entity into several pillars.
-  - `05-people/people/<name>.md`: person (`type, name, circle, orgs, role, last_met, updated`).
-  - `orgs/<name>.md`: org (`kind, parent, my_role, since, status`).
-  - `money/<name>.md`: money (`kind, amount, currency, frequency, org, person`).
-  - `goals/<name>.md`: goal (`target, deadline, status, pillars`).
-  - projects stay sections of `00-core/projects.md` with `- Org:`, `- People:`, `- Pillar:` lines.
+- Entities (schema: `schema.json` in the plugin, 19 types): stored once and linked with `[[id]]`. Write them with
+  `entity_upsert` / `entity_link`, read them with `entity_get` and `pillar_view`. Pillars come from type, domains and
+  links; don't copy an entity into several pillars. Folders:
+  `05-people/people/` person · `orgs/` · `roles/` · `values/` · `assessments/` · `history/` chapter · `goals/` ·
+  `opportunities/` · `habits/` · `events/YYYY/` · `time/` 168-hour budgets · `metrics/` · `health/` conditions ·
+  `skills/` · `credentials/` · `resources/` · `content/` · `money/`; projects stay sections of `00-core/projects.md`
+  with `- Org:`, `- People:`, `- Pillar:` lines.
   Every entity can carry `source` (you|ai|import) and `confirmed` (date). File names: lowercase, hyphens.
 - `inbox/*.md`: quick notes not yet filed; `inbox/files/`: files the person uploaded on the HUD.
 - `.trash/` and `05-people/people/.trash/`: things deleted on the HUD. Don't read or restore unless asked.

@@ -1,90 +1,2517 @@
 {
-  "version": 1,
-  "about": "Monosapiens entity schema. Entities are the nouns of a life, each stored once; pillars are views over them. An entity's pillars come from its type (default), from what it links to (one hop), and from an explicit `pillars` tag. Read by server/entities.py (copied into the Hermes plugin), the agent's entity tools and the HUD.",
+ "version": 3,
+ "about": "Monosapiens model of a life, after the 12-pillar flywheel. Three layers: the framework (pillars, domains, types), your context (history, north star declarations, current season, then pillar by pillar), and the AI that works on top. Entities are stored once and linked; pillars are views. An entity lands in a pillar through its type, its domains, a field rule (a duration puts an event in Time, a cost in Finance), a link that carries meaning (serves a value -> Faith, as a role -> Identity, with a person -> People), or a tag. Goals are outcomes, projects and milestones are outputs, habits and events are actions, and skills, people, money and time are inputs (Action, Input, Output, Outcome).",
+ "pillars": {
+  "01": "Faith",
+  "02": "Identity",
+  "03": "Health",
+  "04": "Time",
+  "05": "People",
+  "06": "Learning",
+  "07": "Career",
+  "08": "Brand",
+  "09": "Work",
+  "10": "Finance",
+  "11": "Lifestyle",
+  "12": "Legacy"
+ },
+ "pillar_model": {
+  "01": {
+   "title": "Faith & Inner Compass",
+   "gives": "direction",
+   "purpose": "What you believe and practise (faith, meditation, personal review), and the inner compass: tools such as metaphysics used for timing and risk, never as an anchor.",
+   "keeps": [
+    "value",
+    "habit",
+    "event",
+    "assessment",
+    "org"
+   ],
+   "reaches": "Every goal, project, habit, event and decision can link to the value it serves, so Faith connects to all eleven other pillars.",
+   "measures": [
+    "Values written down and confirmed",
+    "Practice habits kept (prayer, stillness, reflection)",
+    "Share of goals and projects that name a value they serve",
+    "Decisions logged against your values"
+   ],
+   "questions": [
+    [
+     "What do you believe in that guides your hardest decisions?",
+     "value"
+    ],
+    [
+     "Which practices keep you grounded (prayer, meditation, reflection)?",
+     "habit"
+    ],
+    [
+     "When did you last feel truly at peace, and why?",
+     "event"
+    ],
+    [
+     "What would you never compromise, even for money or success?",
+     "value"
+    ],
+    [
+     "Who or what holds you accountable to your values?",
+     "person/org"
+    ]
+   ]
+  },
+  "02": {
+   "title": "Personal Identity & Life Vision",
+   "gives": "clarity",
+   "purpose": "Who you are (self-awareness from assessments, your life story), the roles you hold, and your life vision written as declarations of who you will be.",
+   "keeps": [
+    "assessment",
+    "chapter",
+    "role",
+    "goal",
+    "value"
+   ],
+   "reaches": "Roles tie Identity to the orgs and people where you play them (Work, Career, People); life and decade goals tie it to every pillar they are for.",
+   "measures": [
+    "Assessments done and revisited",
+    "Life story chapters written, with what each taught you",
+    "Declarations for every pillar, read and recent",
+    "Roles mapped"
+   ],
+   "questions": [
+    [
+     "Write who you will be as 'I am…' declarations, one per area of life.",
+     "goal (horizon: life, statement)"
+    ],
+    [
+     "Which assessments describe you (MBTI, Enneagram, DISC)?",
+     "assessment"
+    ],
+    [
+     "Tell the chapters of your life so far: where you came from and what each taught you.",
+     "chapter"
+    ],
+    [
+     "What roles do you hold now, and which are you growing into?",
+     "role"
+    ],
+    [
+     "What chapter of life are you in right now?",
+     "role/chapter"
+    ]
+   ]
+  },
+  "03": {
+   "title": "Health & Longevity",
+   "gives": "capacity",
+   "purpose": "Movement, food, sleep, mind and the long game of staying well.",
+   "keeps": [
+    "habit",
+    "metric",
+    "event",
+    "condition",
+    "goal"
+   ],
+   "reaches": "Workouts with friends are People, a gym membership is Finance, every session is Time, and sport is often Lifestyle too.",
+   "measures": [
+    "Training sessions per week against your target",
+    "Sleep and other tracked numbers against target",
+    "Check-ups done on time"
+   ],
+   "questions": [
+    [
+     "How are your sleep, energy and training right now?",
+     "metric + habit"
+    ],
+    [
+     "Any conditions, injuries or medication to track?",
+     "condition"
+    ],
+    [
+     "What sport or training have you done in the past, and what now?",
+     "habit + chapter"
+    ],
+    [
+     "What does your ideal training week look like?",
+     "habit"
+    ],
+    [
+     "Which numbers do you want to improve (weight, blood pressure, VO2 max)?",
+     "metric + goal"
+    ]
+   ]
+  },
+  "04": {
+   "title": "Time & Energy Mastery",
+   "gives": "allocation",
+   "purpose": "Your 168 hours as a budget: what cannot be outsourced first, then the people you give time to, then admin and growth, and work last, split by the kind of work. Budgets change with the season; events show where time really went.",
+   "keeps": [
+    "time_budget",
+    "event",
+    "habit",
+    "metric"
+   ],
+   "reaches": "Time is not a bucket: every event with a duration lands here, so Time measures all eleven other pillars in hours.",
+   "measures": [
+    "Actual hours per category against this season's budget",
+    "Key dates for the year planned in advance",
+    "Hours in each pillar per week",
+    "Energy by time of day"
+   ],
+   "questions": [
+    [
+     "Of your 168 hours a week, how much goes to sleep and health that nobody else can do for you?",
+     "time_budget"
+    ],
+    [
+     "How many hours a week do you give to faith, partner, family and friends?",
+     "time_budget"
+    ],
+    [
+     "How much do commute, admin and personal development take?",
+     "time_budget"
+    ],
+    [
+     "How do your work hours split (deals, business development, systems, networking, people, ideas)?",
+     "time_budget"
+    ],
+    [
+     "Which key dates this year are already fixed (birthdays, holidays, commitments)?",
+     "event (planned)"
+    ]
+   ]
+  },
+  "05": {
+   "title": "Family, People & Relationships",
+   "gives": "access",
+   "purpose": "Family, friends, network and team: who they are, what you know about them (family, occupation, recreation, money, health, dreams), how often you catch up, and the opportunities between you.",
+   "keeps": [
+    "person",
+    "event",
+    "opportunity",
+    "org"
+   ],
+   "reaches": "Anything done with someone is People: training together is Health, a meeting is Work, a trip is Lifestyle, mentoring is Legacy.",
+   "measures": [
+    "Who is overdue for their catch-up rhythm",
+    "Birthdays and key dates coming up",
+    "How much you know about each person (family, occupation, recreation, money, health, dreams)",
+    "Time with family and friends against budget"
+   ],
+   "questions": [
+    [
+     "Who would be at your wedding, and who at your funeral?",
+     "person (circle)"
+    ],
+    [
+     "Who do you see weekly, monthly, a few times a year, once a year?",
+     "person (cadence)"
+    ],
+    [
+     "Whose birthdays and key dates matter to you?",
+     "person (birthday)"
+    ],
+    [
+     "Who are your mentors and who do you mentor?",
+     "person"
+    ],
+    [
+     "Which relationships give you energy, and which cost it?",
+     "person"
+    ]
+   ]
+  },
+  "06": {
+   "title": "Personal Development & Capability Stack",
+   "gives": "skill",
+   "purpose": "Your capability stack: education and credentials, skills and their level, your gifting (what comes easier to you than to others), stacking skills up and down the value chain, and what you read and learn from.",
+   "keeps": [
+    "skill",
+    "credential",
+    "resource",
+    "chapter",
+    "event"
+   ],
+   "reaches": "Skills feed Career and Brand, mentors are People, courses cost money and time.",
+   "measures": [
+    "Skills with level and evidence",
+    "Gifting identified and stacked",
+    "Credentials earned",
+    "Books and courses finished with takeaways"
+   ],
+   "questions": [
+    [
+     "What do you do faster or more easily than others (your gifting)?",
+     "skill (gifting)"
+    ],
+    [
+     "What education and certifications do you have?",
+     "credential"
+    ],
+    [
+     "Which skill should you pick up next, and what sits upstream or downstream of your main one?",
+     "skill (stack)"
+    ],
+    [
+     "What are you reading or studying now?",
+     "resource"
+    ],
+    [
+     "What did you learn the hard way this year?",
+     "value (principle)"
+    ]
+   ]
+  },
+  "07": {
+   "title": "Professional & Career Architecture",
+   "gives": "credibility",
+   "purpose": "How you present and grow professionally: your track record, references and testimonials, your professional introduction and positioning, and where to go next.",
+   "keeps": [
+    "role",
+    "credential",
+    "event",
+    "org",
+    "skill",
+    "goal"
+   ],
+   "reaches": "Roles join Career to Identity, employers to Work and Finance, results to Brand.",
+   "measures": [
+    "Track record of results",
+    "References and testimonials on file",
+    "Professional introduction up to date",
+    "Next role and the skills it needs"
+   ],
+   "questions": [
+    [
+     "What roles do you hold and what are you responsible for?",
+     "role"
+    ],
+    [
+     "Which results are you most proud of?",
+     "event (milestone)"
+    ],
+    [
+     "Who would give you a reference or testimonial?",
+     "credential (reference) + person"
+    ],
+    [
+     "How do you introduce yourself professionally?",
+     "content (intro)"
+    ],
+    [
+     "Where do you want your career to be in three years?",
+     "goal"
+    ]
+   ]
+  },
+  "08": {
+   "title": "Personal Branding & Authority",
+   "gives": "visibility",
+   "purpose": "Visibility: what the public knows about you, through which channels and content, and the stories you tell.",
+   "keeps": [
+    "content",
+    "metric",
+    "goal"
+   ],
+   "reaches": "Content is about your work, roles and skills, and grows the network in People.",
+   "measures": [
+    "Posts and talks per month",
+    "Audience size over time",
+    "Stories you can tell well"
+   ],
+   "questions": [
+    [
+     "What do you want to be the go-to person for?",
+     "role"
+    ],
+    [
+     "Where do you publish or speak today?",
+     "content"
+    ],
+    [
+     "Which stories do you tell most often?",
+     "content (story)"
+    ],
+    [
+     "Who is your audience?",
+     "goal"
+    ],
+    [
+     "What would you post about every week if time were free?",
+     "habit"
+    ]
+   ]
+  },
+  "09": {
+   "title": "Work, Business & Opportunities",
+   "gives": "opportunity",
+   "purpose": "Your work, businesses, projects and opportunities. Each opportunity is a card (context, budget, authority, needs, timeline) to decide: take it or not, how to structure it, and who to do it with.",
+   "keeps": [
+    "org",
+    "project",
+    "opportunity",
+    "event",
+    "money"
+   ],
+   "reaches": "Projects carry people, money, skills and the values they serve; income ties Work to Finance.",
+   "measures": [
+    "Active projects and their next step",
+    "Open opportunities and what each still needs",
+    "Income by source",
+    "Exposure turned into skills and brand"
+   ],
+   "questions": [
+    [
+     "Which businesses and projects are you running?",
+     "org + project"
+    ],
+    [
+     "Which opportunities are live, and who decides on each?",
+     "opportunity"
+    ],
+    [
+     "Where does your income come from?",
+     "money (income)"
+    ],
+    [
+     "Who brings you opportunities?",
+     "person"
+    ],
+    [
+     "What do you need from your next deal (cash first, equity, learning)?",
+     "value (principle)"
+    ]
+   ]
+  },
+  "10": {
+   "title": "Finance & Wealth",
+   "gives": "resources",
+   "purpose": "Net worth and how it is made up, cash flow, spending by tier (basic needs, commitments, lifestyle, investment), and the income you need worked backwards from it.",
+   "keeps": [
+    "money",
+    "metric",
+    "goal"
+   ],
+   "reaches": "Every cost of an event (a court booking, a course, a trip) and every income from an org lands here.",
+   "measures": [
+    "Monthly income against spending, by tier",
+    "Net worth over time",
+    "Base income needed to keep the lights on",
+    "Emergency fund against target"
+   ],
+   "questions": [
+    [
+     "What do basic needs cost you a month (tier 1)?",
+     "money (expense, tier: needs)"
+    ],
+    [
+     "What fixed commitments do you have (mortgage, insurance, loans)?",
+     "money (tier: commitments)"
+    ],
+    [
+     "What do lifestyle and holidays cost (tier 3)?",
+     "money (tier: lifestyle)"
+    ],
+    [
+     "What do you invest, and in what?",
+     "money (investment)"
+    ],
+    [
+     "What do you own and owe (net worth)?",
+     "money (asset/debt) + metric"
+    ]
+   ]
+  },
+  "11": {
+   "title": "Lifestyle, Recreation & Material",
+   "gives": "fulfilment",
+   "purpose": "Recreation, adventures and the material things you want, each with a cost, so the AI can say when you can have it on your current trajectory.",
+   "keeps": [
+    "habit",
+    "event",
+    "goal"
+   ],
+   "reaches": "Play is often Health and People too; trips cost money and time.",
+   "measures": [
+    "Hours of play and rest per week",
+    "Adventures this year",
+    "Hobbies kept alive"
+   ],
+   "questions": [
+    [
+     "What do you do purely for joy?",
+     "habit"
+    ],
+    [
+     "Where do you want to travel next?",
+     "goal (want)"
+    ],
+    [
+     "What do you want to own one day, and roughly what does it cost?",
+     "goal (want, cost)"
+    ],
+    [
+     "Which hobby have you dropped that you miss?",
+     "habit (paused)"
+    ],
+    [
+     "What would make this year feel fulfilling?",
+     "goal"
+    ]
+   ]
+  },
+  "12": {
+   "title": "Legacy, Stewardship & Succession",
+   "gives": "meaning",
+   "purpose": "What you leave behind and pass down, who you are building for, what you look after for others, and who will carry it on. It closes the loop back to Faith.",
+   "keeps": [
+    "goal",
+    "value",
+    "org",
+    "event",
+    "person"
+   ],
+   "reaches": "Legacy goals are for people, served by values, built through projects and funded by money.",
+   "measures": [
+    "Legacy goals and who they are for",
+    "Time and money given",
+    "People you mentor"
+   ],
+   "questions": [
+    [
+     "What do you want to leave behind?",
+     "goal (horizon: life)"
+    ],
+    [
+     "Who are you building for?",
+     "goal (for: people)"
+    ],
+    [
+     "What are you stewarding for others today, and who should carry it on?",
+     "project/org (successor)"
+    ],
+    [
+     "Which causes do you support or want to support?",
+     "org (cause) / money (giving)"
+    ],
+    [
+     "What would you want said about you at 80?",
+     "value"
+    ]
+   ]
+  }
+ },
+ "domains": {
+  "faith.values": [
+   "01",
+   "Values",
+   [
+    "Core Values",
+    "Principles",
+    "Integrity",
+    "Gratitude",
+    "Service"
+   ]
+  ],
+  "faith.practice": [
+   "01",
+   "Practice",
+   [
+    "Daily Stillness",
+    "Reflection",
+    "Prayer / Meditation",
+    "Sabbath",
+    "Retreats"
+   ]
+  ],
+  "faith.purpose": [
+   "01",
+   "Purpose",
+   [
+    "Why Statement",
+    "Calling",
+    "Meaning at Work",
+    "Contribution",
+    "Legacy Link"
+   ]
+  ],
+  "faith.community": [
+   "01",
+   "Community",
+   [
+    "Belonging",
+    "Mentors",
+    "Fellowship",
+    "Giving",
+    "Hosting"
+   ]
+  ],
+  "faith.resilience": [
+   "01",
+   "Resilience",
+   [
+    "Equanimity",
+    "Hope",
+    "Forgiveness",
+    "Acceptance",
+    "Courage"
+   ]
+  ],
+  "identity.vision": [
+   "02",
+   "Vision",
+   [
+    "Life Vision",
+    "10-Year Picture",
+    "North Star",
+    "Annual Theme",
+    "Vision Board"
+   ]
+  ],
+  "identity.self": [
+   "02",
+   "Self",
+   [
+    "Strengths",
+    "Blind Spots",
+    "Personality",
+    "Story",
+    "Self-talk"
+   ]
+  ],
+  "identity.roles": [
+   "02",
+   "Roles",
+   [
+    "Role Map",
+    "Priorities",
+    "Boundaries",
+    "Seasons",
+    "Trade-offs"
+   ]
+  ],
+  "identity.growth": [
+   "02",
+   "Growth",
+   [
+    "Feedback",
+    "Habits",
+    "Mindset",
+    "Experiments",
+    "Reinvention"
+   ]
+  ],
+  "identity.expression": [
+   "02",
+   "Expression",
+   [
+    "Voice",
+    "Style",
+    "Taste",
+    "Signature",
+    "Presence"
+   ]
+  ],
+  "health.movement": [
+   "03",
+   "Movement",
+   [
+    "Daily Steps",
+    "Strength",
+    "Mobility",
+    "Cardio Base",
+    "Sport"
+   ]
+  ],
+  "health.nutrition": [
+   "03",
+   "Nutrition",
+   [
+    "Hydration",
+    "Protein",
+    "Meal Rhythm",
+    "Mindful Eating",
+    "Fasting"
+   ]
+  ],
+  "health.sleep": [
+   "03",
+   "Sleep",
+   [
+    "Wind-down",
+    "7h Floor",
+    "Consistency",
+    "Environment",
+    "Naps"
+   ]
+  ],
+  "health.mind": [
+   "03",
+   "Mind",
+   [
+    "Stress Tools",
+    "Breathwork",
+    "Mood Tracking",
+    "Therapy",
+    "Joy"
+   ]
+  ],
+  "health.longevity": [
+   "03",
+   "Longevity",
+   [
+    "Checkups",
+    "Biomarkers",
+    "Recovery",
+    "Supplements",
+    "Protocols"
+   ]
+  ],
+  "time.planning": [
+   "04",
+   "Planning",
+   [
+    "Weekly Review",
+    "Time Blocks",
+    "Priorities",
+    "Quarter Plan",
+    "Year Map"
+   ]
+  ],
+  "time.focus": [
+   "04",
+   "Focus",
+   [
+    "Deep Work",
+    "No-Meeting Zones",
+    "Single-tasking",
+    "Flow",
+    "Sprints"
+   ]
+  ],
+  "time.energy": [
+   "04",
+   "Energy",
+   [
+    "Peak Hours",
+    "Breaks",
+    "Recovery",
+    "Energy Audit",
+    "Rhythm"
+   ]
+  ],
+  "time.boundaries": [
+   "04",
+   "Boundaries",
+   [
+    "Saying No",
+    "Delegation",
+    "Inbox Rules",
+    "Offline Time",
+    "Buffers"
+   ]
+  ],
+  "time.systems": [
+   "04",
+   "Systems",
+   [
+    "Capture",
+    "Checklists",
+    "Automation",
+    "Templates",
+    "Rituals"
+   ]
+  ],
+  "people.family": [
+   "05",
+   "Family",
+   [
+    "Quality Time",
+    "Rituals",
+    "Listening",
+    "Support",
+    "Celebration"
+   ]
+  ],
+  "people.friends": [
+   "05",
+   "Friends",
+   [
+    "Check-ins",
+    "Hosting",
+    "Loyalty",
+    "Fun",
+    "Depth"
+   ]
+  ],
+  "people.network": [
+   "05",
+   "Network",
+   [
+    "Mapping",
+    "Introductions",
+    "Follow-ups",
+    "Generosity",
+    "Reputation"
+   ]
+  ],
+  "people.team": [
+   "05",
+   "Team",
+   [
+    "1:1s",
+    "Feedback",
+    "Trust",
+    "Hiring",
+    "Coaching"
+   ]
+  ],
+  "people.communication": [
+   "05",
+   "Communication",
+   [
+    "Clarity",
+    "Empathy",
+    "Conflict",
+    "Storytelling",
+    "Persuasion"
+   ]
+  ],
+  "learning.reading": [
+   "06",
+   "Reading",
+   [
+    "Daily Pages",
+    "Notes",
+    "Book List",
+    "Synthesis",
+    "Teaching Back"
+   ]
+  ],
+  "learning.skills": [
+   "06",
+   "Skills",
+   [
+    "Skill Map",
+    "Practice",
+    "Projects",
+    "Feedback Loops",
+    "Mastery"
+   ]
+  ],
+  "learning.mentors": [
+   "06",
+   "Mentors",
+   [
+    "Finding Mentors",
+    "Questions",
+    "Peer Groups",
+    "Courses",
+    "Coaching"
+   ]
+  ],
+  "learning.thinking": [
+   "06",
+   "Thinking",
+   [
+    "Mental Models",
+    "First Principles",
+    "Writing",
+    "Debate",
+    "Decision Journal"
+   ]
+  ],
+  "learning.tech": [
+   "06",
+   "Tech & AI",
+   [
+    "Tool Stack",
+    "Prompting",
+    "Automation",
+    "Data",
+    "Building"
+   ]
+  ],
+  "career.leadership": [
+   "07",
+   "Leadership",
+   [
+    "Team Management",
+    "People Development",
+    "Organisational Design",
+    "Culture & Engagement",
+    "Change Leadership"
+   ]
+  ],
+  "career.strategy": [
+   "07",
+   "Strategy",
+   [
+    "Business Strategy",
+    "Growth & Scaling",
+    "Operating Model",
+    "Market Analysis",
+    "M&A & Partnerships"
+   ]
+  ],
+  "career.negotiation": [
+   "07",
+   "Negotiation",
+   [
+    "Deal Structuring",
+    "Stakeholder Management",
+    "Commercial Negotiation",
+    "Influence & Persuasion",
+    "Conflict Resolution"
+   ]
+  ],
+  "career.technology": [
+   "07",
+   "Technology",
+   [
+    "Technology Strategy",
+    "Digital Transformation",
+    "AI & Automation",
+    "Solution Architecture",
+    "Enterprise Integration"
+   ]
+  ],
+  "career.execution": [
+   "07",
+   "Execution",
+   [
+    "Project Leadership",
+    "Process Optimisation",
+    "KPI & Performance",
+    "Operating Excellence",
+    "Global Delivery"
+   ]
+  ],
+  "brand.story": [
+   "08",
+   "Story",
+   [
+    "Origin Story",
+    "Positioning",
+    "Messaging",
+    "Narrative",
+    "Manifesto"
+   ]
+  ],
+  "brand.content": [
+   "08",
+   "Content",
+   [
+    "Posting Rhythm",
+    "Formats",
+    "Hooks",
+    "Long-form",
+    "Video"
+   ]
+  ],
+  "brand.audience": [
+   "08",
+   "Audience",
+   [
+    "Ideal Audience",
+    "Community",
+    "Engagement",
+    "Newsletter",
+    "Events"
+   ]
+  ],
+  "brand.authority": [
+   "08",
+   "Authority",
+   [
+    "Expertise",
+    "Speaking",
+    "Press",
+    "Awards",
+    "Books"
+   ]
+  ],
+  "brand.visual": [
+   "08",
+   "Visual",
+   [
+    "Identity",
+    "Photography",
+    "Design System",
+    "Consistency",
+    "Signature Look"
+   ]
+  ],
+  "work.opportunity": [
+   "09",
+   "Opportunity",
+   [
+    "Pipeline",
+    "Scouting",
+    "Qualification",
+    "Timing",
+    "Bets"
+   ]
+  ],
+  "work.delivery": [
+   "09",
+   "Delivery",
+   [
+    "Scoping",
+    "Milestones",
+    "Quality",
+    "Handover",
+    "Retros"
+   ]
+  ],
+  "work.clients": [
+   "09",
+   "Clients",
+   [
+    "Discovery",
+    "Proposals",
+    "Onboarding",
+    "Retention",
+    "Referrals"
+   ]
+  ],
+  "work.operations": [
+   "09",
+   "Operations",
+   [
+    "Processes",
+    "Tools",
+    "Reporting",
+    "Hiring",
+    "Scaling"
+   ]
+  ],
+  "work.ventures": [
+   "09",
+   "Ventures",
+   [
+    "Ideas",
+    "Validation",
+    "Launch",
+    "Growth",
+    "Exit"
+   ]
+  ],
+  "finance.cashflow": [
+   "10",
+   "Cashflow",
+   [
+    "Budget",
+    "Tracking",
+    "Buffers",
+    "Bills on Autopilot",
+    "Monthly Close"
+   ]
+  ],
+  "finance.investing": [
+   "10",
+   "Investing",
+   [
+    "Allocation",
+    "Index Core",
+    "Rebalancing",
+    "Alternatives",
+    "Private Deals"
+   ]
+  ],
+  "finance.income": [
+   "10",
+   "Income",
+   [
+    "Pricing",
+    "Raises",
+    "New Streams",
+    "Equity",
+    "Royalties"
+   ]
+  ],
+  "finance.protection": [
+   "10",
+   "Protection",
+   [
+    "Insurance",
+    "Emergency Fund",
+    "Wills",
+    "Tax Planning",
+    "Structures"
+   ]
+  ],
+  "finance.wealth": [
+   "10",
+   "Wealth",
+   [
+    "Net Worth",
+    "Goals",
+    "Freedom Number",
+    "Generosity",
+    "Family Office"
+   ]
+  ],
+  "lifestyle.home": [
+   "11",
+   "Home",
+   [
+    "Space",
+    "Order",
+    "Comfort",
+    "Rituals",
+    "Hosting"
+   ]
+  ],
+  "lifestyle.adventure": [
+   "11",
+   "Adventure",
+   [
+    "Travel",
+    "Outdoors",
+    "New Places",
+    "Challenges",
+    "Expeditions"
+   ]
+  ],
+  "lifestyle.play": [
+   "11",
+   "Play",
+   [
+    "Hobbies",
+    "Games",
+    "Music",
+    "Art",
+    "Sport"
+   ]
+  ],
+  "lifestyle.rest": [
+   "11",
+   "Rest",
+   [
+    "Weekends",
+    "Holidays",
+    "Slow Days",
+    "Nature",
+    "Digital Detox"
+   ]
+  ],
+  "lifestyle.taste": [
+   "11",
+   "Taste",
+   [
+    "Food",
+    "Style",
+    "Culture",
+    "Craft",
+    "Experiences"
+   ]
+  ],
+  "legacy.family": [
+   "12",
+   "Family",
+   [
+    "Values Passed On",
+    "Traditions",
+    "Stories",
+    "Education",
+    "Inheritance"
+   ]
+  ],
+  "legacy.impact": [
+   "12",
+   "Impact",
+   [
+    "Causes",
+    "Giving",
+    "Volunteering",
+    "Foundations",
+    "Measurement"
+   ]
+  ],
+  "legacy.mentoring": [
+   "12",
+   "Mentoring",
+   [
+    "Mentees",
+    "Teaching",
+    "Writing",
+    "Programmes",
+    "Successors"
+   ]
+  ],
+  "legacy.building": [
+   "12",
+   "Building",
+   [
+    "Institutions",
+    "Ventures",
+    "Communities",
+    "Assets",
+    "Systems"
+   ]
+  ],
+  "legacy.stewardship": [
+   "12",
+   "Stewardship",
+   [
+    "Governance",
+    "Ethics",
+    "Sustainability",
+    "Trust",
+    "Long View"
+   ]
+  ]
+ },
+ "common_fields": {
+  "domains": {
+   "kind": "domains",
+   "about": "Which of the 60 domains this belongs to (e.g. health.movement). Each domain belongs to one pillar."
+  },
   "pillars": {
-    "01": "Faith", "02": "Identity", "03": "Health", "04": "Time", "05": "People", "06": "Learning",
-    "07": "Career", "08": "Brand", "09": "Work", "10": "Finance", "11": "Lifestyle", "12": "Legacy"
+   "kind": "pillars",
+   "about": "Explicit pillar tags, only when type, domains and links don't already say it."
   },
-  "common_fields": {
-    "pillars": {"kind": "pillars", "about": "Explicit pillar tags, only when type and links don't already say it."},
-    "source": {"kind": "enum", "values": ["you", "ai", "import"], "about": "Who stated it: you, inferred by the AI, or imported."},
-    "confirmed": {"kind": "date", "about": "When you confirmed it. Empty = not yet confirmed."},
-    "updated": {"kind": "date"}
+  "serves": {
+   "kind": "links",
+   "to": "value",
+   "carries": true,
+   "about": "The value this serves. Links it to Faith."
   },
-  "types": {
-    "person": {
-      "folder": "05-people/people",
-      "storage": "file",
-      "about": "Anyone in your life.",
-      "pillars": ["05"],
-      "inherit_from": ["orgs"],
-      "fields": {
-        "name": {"kind": "text", "required": true},
-        "circle": {"kind": "enum", "values": ["inner", "family", "friend", "work", "mentor", "service", "other"]},
-        "orgs": {"kind": "links", "to": "org", "about": "Organisations they belong to or work with."},
-        "role": {"kind": "text", "about": "What they are to you, or their role at their org."},
-        "last_met": {"kind": "date"}
-      }
+  "source": {
+   "kind": "enum",
+   "values": [
+    "you",
+    "ai",
+    "import"
+   ],
+   "about": "Who stated it: you, inferred by the AI, or imported."
+  },
+  "confirmed": {
+   "kind": "date",
+   "about": "When you confirmed it. Empty = not yet confirmed."
+  },
+  "updated": {
+   "kind": "date"
+  }
+ },
+ "types": {
+  "person": {
+   "folder": "05-people/people",
+   "storage": "file",
+   "about": "Anyone in your life.",
+   "pillars": [
+    "05"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
     },
-    "org": {
-      "folder": "orgs",
-      "storage": "file",
-      "about": "An employer, client, venture, school, service or group.",
-      "pillars": ["09"],
-      "pillars_by_kind": {"employer": ["07", "09"], "client": ["09"], "venture": ["09"], "group": ["09"],
-                          "school": ["06"], "service": ["07"], "community": ["05"]},
-      "inherit_from": [],
-      "fields": {
-        "name": {"kind": "text", "required": true},
-        "kind": {"kind": "enum", "values": ["employer", "client", "venture", "group", "school", "service", "community"]},
-        "parent": {"kind": "link", "to": "org", "about": "The group it belongs to, e.g. Twiss → Axcel Partners."},
-        "my_role": {"kind": "text", "about": "Your role there."},
-        "since": {"kind": "text"},
-        "status": {"kind": "enum", "values": ["active", "dormant", "past"]}
-      }
+    "circle": {
+     "kind": "enum",
+     "values": [
+      "inner",
+      "family",
+      "friend",
+      "work",
+      "mentor",
+      "mentee",
+      "service",
+      "other"
+     ]
     },
-    "project": {
-      "folder": "00-core/projects.md",
-      "storage": "section",
-      "about": "Something with a goal and an end. Stored as a section of 00-core/projects.md (## Name | status) with `- Key: value` lines.",
-      "pillars": [],
-      "inherit_from": ["org"],
-      "fields": {
-        "name": {"kind": "text", "required": true},
-        "status": {"kind": "enum", "values": ["todo", "doing", "done"]},
-        "org": {"kind": "link", "to": "org"},
-        "people": {"kind": "links", "to": "person"},
-        "goal": {"kind": "link", "to": "goal"}
-      }
+    "orgs": {
+     "kind": "links",
+     "to": "org",
+     "carries": true,
+     "about": "Organisations they belong to or work with."
+    },
+    "role": {
+     "kind": "text",
+     "about": "What they are to you, or their role at their org."
+    },
+    "last_met": {
+     "kind": "date"
+    },
+    "cadence": {
+     "kind": "enum",
+     "values": [
+      "weekly",
+      "monthly",
+      "quarterly",
+      "yearly",
+      "archive"
+     ],
+     "about": "How often you want to catch up."
+    },
+    "birthday": {
+     "kind": "text",
+     "about": "YYYY-MM-DD or MM-DD"
+    },
+    "family": {
+     "kind": "text",
+     "about": "What you know about their family."
+    },
+    "occupation": {
+     "kind": "text"
+    },
+    "recreation": {
+     "kind": "text"
     },
     "money": {
-      "folder": "money",
-      "storage": "file",
-      "about": "Any money moving to or from you or your ventures: income, expense, investment, loan, asset, debt.",
-      "pillars": ["10"],
-      "inherit_from": ["org"],
-      "fields": {
-        "name": {"kind": "text", "required": true},
-        "kind": {"kind": "enum", "values": ["income", "expense", "investment", "loan", "asset", "debt"], "required": true},
-        "amount": {"kind": "number"},
-        "currency": {"kind": "text"},
-        "frequency": {"kind": "enum", "values": ["once", "weekly", "monthly", "yearly", "irregular"]},
-        "org": {"kind": "link", "to": "org", "about": "Who pays, or who it is for."},
-        "person": {"kind": "link", "to": "person"}
-      }
+     "kind": "text",
+     "about": "Their financial situation or goals, if shared."
+    },
+    "health": {
+     "kind": "text"
+    },
+    "dreams": {
+     "kind": "text",
+     "about": "Their dreams and desires."
+    }
+   }
+  },
+  "org": {
+   "folder": "orgs",
+   "storage": "file",
+   "about": "An employer, client, venture, group, school, service, community or cause.",
+   "pillars": [
+    "09"
+   ],
+   "pillars_by": {
+    "kind": {
+     "employer": [
+      "07",
+      "09"
+     ],
+     "client": [
+      "09"
+     ],
+     "venture": [
+      "09"
+     ],
+     "group": [
+      "09"
+     ],
+     "school": [
+      "06"
+     ],
+     "service": [
+      "07"
+     ],
+     "community": [
+      "05"
+     ],
+     "faith": [
+      "01",
+      "05"
+     ],
+     "cause": [
+      "12"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "employer",
+      "client",
+      "venture",
+      "group",
+      "school",
+      "service",
+      "community",
+      "faith",
+      "cause"
+     ]
+    },
+    "parent": {
+     "kind": "link",
+     "to": "org",
+     "about": "The group it belongs to, e.g. Twiss -> Axcel Partners."
+    },
+    "my_role": {
+     "kind": "text",
+     "about": "Your role there (use a role entity for the full story)."
+    },
+    "since": {
+     "kind": "text"
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "active",
+      "dormant",
+      "past"
+     ]
+    },
+    "successor": {
+     "kind": "link",
+     "to": "person",
+     "carries": true
+    }
+   }
+  },
+  "role": {
+   "folder": "roles",
+   "storage": "file",
+   "about": "An identity you hold or are growing into: Tech Lead, student, brother, builder-operator.",
+   "pillars": [
+    "02"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "current",
+      "aspiring",
+      "past"
+     ]
+    },
+    "at": {
+     "kind": "link",
+     "to": "org",
+     "carries": true,
+     "about": "Where you hold it."
+    },
+    "with": {
+     "kind": "links",
+     "to": "person",
+     "carries": true,
+     "about": "Who it is with or for (sister, team)."
+    },
+    "since": {
+     "kind": "text"
+    },
+    "until": {
+     "kind": "text"
+    }
+   }
+  },
+  "value": {
+   "folder": "values",
+   "storage": "file",
+   "about": "A belief, principle or line you won't cross. Anything else can link to it with `serves`.",
+   "pillars": [
+    "01"
+   ],
+   "pillars_by": {
+    "kind": {
+     "cause": [
+      "01",
+      "12"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "value",
+      "principle",
+      "belief",
+      "boundary",
+      "cause"
+     ]
+    },
+    "statement": {
+     "kind": "text",
+     "about": "One line in your own words."
+    }
+   }
+  },
+  "assessment": {
+   "folder": "assessments",
+   "storage": "file",
+   "about": "A self-awareness result: MBTI, Enneagram, DISC, strengths; or an inner-compass tool (BaZi, numerology, astrology) used for timing and risk, not as an anchor.",
+   "pillars": [
+    "02"
+   ],
+   "pillars_by": {
+    "kind": {
+     "compass": [
+      "01"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "personality",
+      "strengths",
+      "compass"
+     ]
+    },
+    "result": {
+     "kind": "text"
+    },
+    "date": {
+     "kind": "date"
+    },
+    "retake": {
+     "kind": "date",
+     "about": "When to reassess."
+    }
+   }
+  },
+  "chapter": {
+   "folder": "history",
+   "storage": "file",
+   "about": "A chapter of your life story: a period, what happened, who was there, and what it taught you. Your roots and where your skills come from.",
+   "pillars": [
+    "02"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "period": {
+     "kind": "text",
+     "about": "e.g. 2018 – 2020"
+    },
+    "orgs": {
+     "kind": "links",
+     "to": "org",
+     "carries": true
+    },
+    "people": {
+     "kind": "links",
+     "to": "person",
+     "carries": true
+    },
+    "skills": {
+     "kind": "links",
+     "to": "skill",
+     "carries": true
+    },
+    "lesson": {
+     "kind": "text"
+    }
+   }
+  },
+  "goal": {
+   "folder": "goals",
+   "storage": "file",
+   "about": "An outcome you want, from a life vision down to this month.",
+   "pillars": [],
+   "pillars_by": {
+    "horizon": {
+     "life": [
+      "02"
+     ],
+     "decade": [
+      "02"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "horizon": {
+     "kind": "enum",
+     "values": [
+      "life",
+      "decade",
+      "year",
+      "quarter",
+      "month"
+     ]
+    },
+    "target": {
+     "kind": "text"
+    },
+    "deadline": {
+     "kind": "date"
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "active",
+      "done",
+      "dropped"
+     ]
+    },
+    "for": {
+     "kind": "links",
+     "to": "person",
+     "carries": true,
+     "about": "Who it is for (Legacy: who you build for)."
+    },
+    "role": {
+     "kind": "link",
+     "to": "role",
+     "carries": true
+    },
+    "measured_by": {
+     "kind": "link",
+     "to": "metric",
+     "carries": true
+    },
+    "statement": {
+     "kind": "text",
+     "about": "A declaration: 'I am…', the state of being."
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "outcome",
+      "declaration",
+      "want",
+      "milestone"
+     ]
+    },
+    "cost": {
+     "kind": "number",
+     "about": "For wants: what it costs."
+    },
+    "currency": {
+     "kind": "text"
+    }
+   }
+  },
+  "project": {
+   "folder": "00-core/projects.md",
+   "storage": "section",
+   "about": "Something with an outcome and an end. A section of 00-core/projects.md (## Name | status) with `- Key: value` lines.",
+   "pillars": [],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "todo",
+      "doing",
+      "done"
+     ]
+    },
+    "org": {
+     "kind": "link",
+     "to": "org",
+     "carries": true
+    },
+    "people": {
+     "kind": "links",
+     "to": "person",
+     "carries": true
     },
     "goal": {
-      "folder": "goals",
-      "storage": "file",
-      "about": "An outcome you want, with a target and ideally a date.",
-      "pillars": [],
-      "inherit_from": [],
-      "fields": {
-        "name": {"kind": "text", "required": true},
-        "target": {"kind": "text"},
-        "deadline": {"kind": "date"},
-        "status": {"kind": "enum", "values": ["active", "done", "dropped"]}
-      }
+     "kind": "link",
+     "to": "goal",
+     "carries": true
+    },
+    "successor": {
+     "kind": "link",
+     "to": "person",
+     "carries": true,
+     "about": "Who carries it on (stewardship)."
     }
+   }
+  },
+  "opportunity": {
+   "folder": "opportunities",
+   "storage": "file",
+   "about": "An opportunity card: context, budget, authority (who decides), needs and timeline, plus how you'd structure it and with whom.",
+   "pillars": [
+    "09"
+   ],
+   "domains_by": {
+    "kind": {
+     "deal": [
+      "work.clients"
+     ],
+     "partnership": [
+      "work.opportunity"
+     ],
+     "job": [
+      "career.strategy"
+     ],
+     "hire": [
+      "people.team"
+     ],
+     "investment": [
+      "finance.investing"
+     ],
+     "venture": [
+      "work.ventures"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "deal",
+      "partnership",
+      "job",
+      "hire",
+      "investment",
+      "venture"
+     ]
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "open",
+      "pursuing",
+      "won",
+      "lost",
+      "passed"
+     ]
+    },
+    "context": {
+     "kind": "text"
+    },
+    "budget": {
+     "kind": "text"
+    },
+    "authority": {
+     "kind": "links",
+     "to": "person",
+     "carries": true,
+     "about": "Who decides."
+    },
+    "needs": {
+     "kind": "text"
+    },
+    "timeline": {
+     "kind": "text"
+    },
+    "org": {
+     "kind": "link",
+     "to": "org",
+     "carries": true
+    },
+    "with": {
+     "kind": "links",
+     "to": "person",
+     "carries": true,
+     "about": "Who you'd do it with."
+    },
+    "structure": {
+     "kind": "text",
+     "about": "Cash, equity, retainer…"
+    },
+    "next_step": {
+     "kind": "text"
+    }
+   }
+  },
+  "habit": {
+   "folder": "habits",
+   "storage": "file",
+   "about": "Something you do regularly, or want to: training, prayer, reading, a hobby. Events can log against it.",
+   "pillars": [],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "target": {
+     "kind": "text",
+     "about": "e.g. 3x/week, daily, 7h nightly."
+    },
+    "per_week": {
+     "kind": "number",
+     "about": "Target sessions per week, when it is countable."
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "active",
+      "paused",
+      "wanted"
+     ]
+    },
+    "with": {
+     "kind": "links",
+     "to": "person",
+     "carries": true
+    },
+    "goal": {
+     "kind": "link",
+     "to": "goal",
+     "carries": true
+    }
+   }
+  },
+  "event": {
+   "folder": "events",
+   "storage": "file",
+   "recursive": true,
+   "about": "Something that happened or is planned: a meeting, workout, study session, trip, prayer, dinner, decision, milestone. Every event with a duration is Time.",
+   "pillars": [],
+   "domains_by": {
+    "kind": {
+     "workout": [
+      "health.movement"
+     ],
+     "checkup": [
+      "health.longevity"
+     ],
+     "study": [
+      "learning.skills"
+     ],
+     "reading": [
+      "learning.reading"
+     ],
+     "practice": [
+      "faith.practice"
+     ],
+     "family": [
+      "people.family"
+     ],
+     "social": [
+      "people.friends"
+     ],
+     "deep_work": [
+      "time.focus"
+     ],
+     "review": [
+      "time.planning"
+     ],
+     "hobby": [
+      "lifestyle.play"
+     ],
+     "rest": [
+      "lifestyle.rest"
+     ],
+     "trip": [
+      "lifestyle.adventure"
+     ],
+     "content": [
+      "brand.content"
+     ],
+     "giving": [
+      "legacy.impact"
+     ],
+     "mentoring": [
+      "legacy.mentoring"
+     ],
+     "decision": [
+      "learning.thinking"
+     ],
+     "milestone": [
+      "career.execution"
+     ],
+     "meeting": [],
+     "commitment": [],
+     "work": [
+      "work.delivery"
+     ],
+     "admin": [
+      "time.systems"
+     ],
+     "commute": [
+      "time.systems"
+     ]
+    },
+    "category": {
+     "sleep": [
+      "health.sleep"
+     ],
+     "health": [
+      "health.movement",
+      "health.longevity"
+     ],
+     "grooming": [
+      "health.longevity"
+     ],
+     "faith": [
+      "faith.practice"
+     ],
+     "partner": [
+      "people.family"
+     ],
+     "family": [
+      "people.family"
+     ],
+     "social": [
+      "people.friends"
+     ],
+     "commute": [
+      "time.systems"
+     ],
+     "admin": [
+      "time.systems"
+     ],
+     "personal_development": [
+      "learning.reading",
+      "learning.skills"
+     ],
+     "work_deals": [
+      "work.clients"
+     ],
+     "work_bizdev": [
+      "work.opportunity"
+     ],
+     "work_systems": [
+      "work.operations"
+     ],
+     "work_networking": [
+      "people.network"
+     ],
+     "work_people": [
+      "people.team"
+     ],
+     "work_ideation": [
+      "work.ventures"
+     ],
+     "work_delivery": [
+      "work.delivery"
+     ],
+     "recreation": [
+      "lifestyle.play"
+     ],
+     "rest": [
+      "lifestyle.rest"
+     ]
+    }
+   },
+   "pillar_if_set": {
+    "duration_min": [
+     "04",
+     "time"
+    ],
+    "cost": [
+     "10",
+     "cost"
+    ]
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "meeting",
+      "workout",
+      "checkup",
+      "study",
+      "reading",
+      "practice",
+      "family",
+      "social",
+      "deep_work",
+      "review",
+      "hobby",
+      "rest",
+      "trip",
+      "content",
+      "giving",
+      "mentoring",
+      "decision",
+      "milestone",
+      "commitment",
+      "work",
+      "admin",
+      "commute"
+     ]
+    },
+    "date": {
+     "kind": "date",
+     "required": true
+    },
+    "start": {
+     "kind": "text",
+     "about": "HH:MM"
+    },
+    "duration_min": {
+     "kind": "number"
+    },
+    "with": {
+     "kind": "links",
+     "to": "person",
+     "carries": true
+    },
+    "org": {
+     "kind": "link",
+     "to": "org",
+     "carries": true
+    },
+    "project": {
+     "kind": "link",
+     "to": "project",
+     "carries": true
+    },
+    "habit": {
+     "kind": "link",
+     "to": "habit",
+     "carries": true
+    },
+    "role": {
+     "kind": "link",
+     "to": "role",
+     "carries": true,
+     "about": "The role you were acting in."
+    },
+    "goal": {
+     "kind": "link",
+     "to": "goal",
+     "carries": true
+    },
+    "cost": {
+     "kind": "number"
+    },
+    "currency": {
+     "kind": "text"
+    },
+    "place": {
+     "kind": "text"
+    },
+    "energy": {
+     "kind": "number",
+     "about": "1-10, how it felt."
+    },
+    "category": {
+     "kind": "enum",
+     "values": [
+      "sleep",
+      "health",
+      "grooming",
+      "faith",
+      "partner",
+      "family",
+      "social",
+      "commute",
+      "admin",
+      "personal_development",
+      "work_deals",
+      "work_bizdev",
+      "work_systems",
+      "work_networking",
+      "work_people",
+      "work_ideation",
+      "work_delivery",
+      "recreation",
+      "rest"
+     ],
+     "about": "Which time-budget line it counts against."
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "planned",
+      "done",
+      "cancelled"
+     ]
+    },
+    "skills": {
+     "kind": "links",
+     "to": "skill",
+     "carries": true,
+     "about": "Skills it used or built (exposure becomes capability)."
+    },
+    "reflection": {
+     "kind": "text",
+     "about": "One line: what happened and what you took from it."
+    }
+   }
+  },
+  "time_budget": {
+   "folder": "time",
+   "storage": "file",
+   "about": "A weekly 168-hour budget for a season. Body lines `- category: hours` (categories from time_categories). Events with a category show actual against it.",
+   "pillars": [
+    "04"
+   ],
+   "body_kv": "hours",
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "season": {
+     "kind": "text"
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "active",
+      "past"
+     ]
+    }
+   }
+  },
+  "metric": {
+   "folder": "metrics",
+   "storage": "file",
+   "about": "A number you track over time: sleep hours, weight, net worth, followers, deep-work hours. Readings are `- YYYY-MM-DD: value` lines in the body.",
+   "pillars": [],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "unit": {
+     "kind": "text"
+    },
+    "target": {
+     "kind": "text"
+    },
+    "better": {
+     "kind": "enum",
+     "values": [
+      "higher",
+      "lower",
+      "range"
+     ]
+    }
+   },
+   "body_kv": "readings"
+  },
+  "condition": {
+   "folder": "health",
+   "storage": "file",
+   "about": "A health condition, injury or medication to keep track of. Private: never leaves the vault.",
+   "pillars": [
+    "03"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "active",
+      "managed",
+      "resolved"
+     ]
+    },
+    "since": {
+     "kind": "text"
+    },
+    "treatment": {
+     "kind": "text"
+    },
+    "measured_by": {
+     "kind": "link",
+     "to": "metric",
+     "carries": true
+    }
+   }
+  },
+  "skill": {
+   "folder": "skills",
+   "storage": "file",
+   "about": "Something you are getting better at, with a level from 1 to 5.",
+   "pillars": [
+    "06"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "level": {
+     "kind": "number",
+     "about": "1 beginner … 5 mastery."
+    },
+    "role": {
+     "kind": "link",
+     "to": "role",
+     "carries": true,
+     "about": "The role it serves."
+    },
+    "goal": {
+     "kind": "link",
+     "to": "goal",
+     "carries": true
+    },
+    "gifting": {
+     "kind": "enum",
+     "values": [
+      "yes",
+      "no"
+     ],
+     "about": "Comes faster or easier to you than to others."
+    },
+    "stack": {
+     "kind": "enum",
+     "values": [
+      "core",
+      "upstream",
+      "downstream",
+      "vertical"
+     ],
+     "about": "Where it sits relative to your core skill."
+    },
+    "from": {
+     "kind": "links",
+     "to": "chapter",
+     "carries": false,
+     "about": "Where you got it."
+    }
+   }
+  },
+  "credential": {
+   "folder": "credentials",
+   "storage": "file",
+   "about": "Proof: a degree, certificate, award, reference or testimonial.",
+   "pillars": [
+    "07"
+   ],
+   "pillars_by": {
+    "kind": {
+     "degree": [
+      "06",
+      "07"
+     ],
+     "certificate": [
+      "06",
+      "07"
+     ],
+     "award": [
+      "07",
+      "08"
+     ],
+     "reference": [
+      "07"
+     ],
+     "testimonial": [
+      "07",
+      "08"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "degree",
+      "certificate",
+      "award",
+      "reference",
+      "testimonial"
+     ]
+    },
+    "issuer": {
+     "kind": "link",
+     "to": "org",
+     "carries": true
+    },
+    "by": {
+     "kind": "link",
+     "to": "person",
+     "carries": true
+    },
+    "date": {
+     "kind": "date"
+    },
+    "skill": {
+     "kind": "link",
+     "to": "skill",
+     "carries": true
+    }
+   }
+  },
+  "resource": {
+   "folder": "resources",
+   "storage": "file",
+   "about": "A book, course, podcast or article you learn from.",
+   "pillars": [
+    "06"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "book",
+      "course",
+      "podcast",
+      "article",
+      "video",
+      "talk"
+     ]
+    },
+    "status": {
+     "kind": "enum",
+     "values": [
+      "want",
+      "doing",
+      "done"
+     ]
+    },
+    "skill": {
+     "kind": "link",
+     "to": "skill",
+     "carries": true
+    },
+    "by": {
+     "kind": "link",
+     "to": "person",
+     "carries": true,
+     "about": "When the author or teacher is someone you know."
+    },
+    "takeaway": {
+     "kind": "text"
+    }
+   }
+  },
+  "content": {
+   "folder": "content",
+   "storage": "file",
+   "about": "Something you publish or tell: a post, talk, video, article, or a story you repeat.",
+   "pillars": [
+    "08"
+   ],
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "post",
+      "article",
+      "video",
+      "talk",
+      "podcast",
+      "newsletter",
+      "story"
+     ]
+    },
+    "channel": {
+     "kind": "text",
+     "about": "LinkedIn, stage, YouTube…"
+    },
+    "date": {
+     "kind": "date"
+    },
+    "reach": {
+     "kind": "number"
+    },
+    "org": {
+     "kind": "link",
+     "to": "org",
+     "carries": true
+    },
+    "project": {
+     "kind": "link",
+     "to": "project",
+     "carries": true
+    },
+    "role": {
+     "kind": "link",
+     "to": "role",
+     "carries": true
+    },
+    "people": {
+     "kind": "links",
+     "to": "person",
+     "carries": true
+    }
+   }
+  },
+  "money": {
+   "folder": "money",
+   "storage": "file",
+   "about": "Money moving to or from you or your ventures: income, expense, investment, loan, asset, debt, insurance, giving.",
+   "pillars": [
+    "10"
+   ],
+   "domains_by": {
+    "kind": {
+     "income": [
+      "finance.income"
+     ],
+     "expense": [
+      "finance.cashflow"
+     ],
+     "investment": [
+      "finance.investing"
+     ],
+     "asset": [
+      "finance.wealth"
+     ],
+     "debt": [
+      "finance.wealth"
+     ],
+     "loan": [
+      "finance.wealth"
+     ],
+     "insurance": [
+      "finance.protection"
+     ],
+     "giving": [
+      "finance.wealth",
+      "legacy.impact"
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "kind": "text",
+     "required": true
+    },
+    "kind": {
+     "kind": "enum",
+     "values": [
+      "income",
+      "expense",
+      "investment",
+      "loan",
+      "asset",
+      "debt",
+      "insurance",
+      "giving"
+     ],
+     "required": true
+    },
+    "amount": {
+     "kind": "number"
+    },
+    "currency": {
+     "kind": "text"
+    },
+    "frequency": {
+     "kind": "enum",
+     "values": [
+      "once",
+      "weekly",
+      "monthly",
+      "yearly",
+      "irregular"
+     ]
+    },
+    "org": {
+     "kind": "link",
+     "to": "org",
+     "carries": true,
+     "about": "Who pays, or who it is for."
+    },
+    "person": {
+     "kind": "link",
+     "to": "person",
+     "carries": true
+    },
+    "goal": {
+     "kind": "link",
+     "to": "goal",
+     "carries": true
+    },
+    "tier": {
+     "kind": "enum",
+     "values": [
+      "needs",
+      "commitments",
+      "lifestyle",
+      "investment"
+     ],
+     "about": "Tier 1 basic needs, 2 fixed commitments, 3 lifestyle, 4 investment."
+    }
+   }
   }
+ },
+ "context_layers": {
+  "history": "Your roots: life chapters, from childhood and family to education, service and each job, with what each taught you and where your skills come from (chapter entities).",
+  "north_star": "Lifelong goals written as declarations of who you will be ('I am extremely healthy…'), one or more per pillar (goal entities with horizon life and a statement). Kept in 00-core/north-star.md too.",
+  "season": "The current season and its focus (00-core/current-season.md); a time budget belongs to a season.",
+  "onboarding_order": [
+   "assessments (who you are)",
+   "north star declarations",
+   "current season and situation",
+   "pillar by pillar, using each pillar's questions",
+   "import a CV or LinkedIn profile into roles, chapters, credentials and skills"
+  ]
+ },
+ "time_categories": {
+  "sleep": [
+   "health.sleep"
+  ],
+  "health": [
+   "health.movement",
+   "health.longevity"
+  ],
+  "grooming": [
+   "health.longevity"
+  ],
+  "faith": [
+   "faith.practice"
+  ],
+  "partner": [
+   "people.family"
+  ],
+  "family": [
+   "people.family"
+  ],
+  "social": [
+   "people.friends"
+  ],
+  "commute": [
+   "time.systems"
+  ],
+  "admin": [
+   "time.systems"
+  ],
+  "personal_development": [
+   "learning.reading",
+   "learning.skills"
+  ],
+  "work_deals": [
+   "work.clients"
+  ],
+  "work_bizdev": [
+   "work.opportunity"
+  ],
+  "work_systems": [
+   "work.operations"
+  ],
+  "work_networking": [
+   "people.network"
+  ],
+  "work_people": [
+   "people.team"
+  ],
+  "work_ideation": [
+   "work.ventures"
+  ],
+  "work_delivery": [
+   "work.delivery"
+  ],
+  "recreation": [
+   "lifestyle.play"
+  ],
+  "rest": [
+   "lifestyle.rest"
+  ]
+ }
 }

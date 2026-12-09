@@ -1,7 +1,7 @@
 ---
 name: ms-capture
 description: "Use when the person shares anything worth remembering. Files it as structured entities and notes, links it, and logs XP."
-version: 0.2.0
+version: 0.3.0
 metadata:
   hermes:
     tags: [monosapiens, capture, filing]
@@ -18,17 +18,30 @@ your own suggestions they didn't accept.
 
 ## How to file it
 1. Look first: `entity_get` each person, org or project named. Reuse what exists; never make a near-duplicate.
-2. Structured facts go through `entity_upsert` / `entity_link`, never free text:
-   - a person → `person` (circle, orgs, role); where they work or what they're in → `orgs`
-   - an employer, client, venture, school → `org` (kind, parent, my_role)
-   - money → `money` (kind, amount, currency, frequency, org/person). "S$20k from Xavier into ScaleUp"
-     is one money entry with org ScaleUp and person Xavier.
-   - a project → `project` (status, org, people)
-   - a goal → `goal` (target, deadline, pillars)
-   Set `source: you` for what they said, `ai` for what you inferred. Links must name existing
-   entities: create the target first. If the server refuses a write, fix it and retry.
-   You don't choose pillars: type and links place it (a salary linked to Twiss lands in Finance
-   and Work). Add `pillars` only when that misses the point (a project that is really about Brand).
+2. Structured facts go through `entity_upsert` / `entity_link`, never free text. The tool lists every type.
+   The common routes:
+   - someone → `person` (circle, orgs, role, cadence, birthday, and what you learn about their family,
+     occupation, recreation, money, health, dreams); something that happened with them → `event` with `with`
+   - anything that happened or is planned → `event` (kind, date, duration_min, with, org, project, cost,
+     category for the 168-hour budget, skills it used, one-line reflection). Every event with a duration counts in Time.
+   - an employer, client, venture, school, cause → `org`; a role you hold → `role`
+   - a deal, partnership, job offer or hire → `opportunity` card (context, budget, authority, needs, timeline, next step)
+   - money → `money` (kind, amount, frequency, tier: needs|commitments|lifestyle|investment, org/person) for income,
+     recurring costs, assets, debts and big one-offs. The cost of a single event (a court booking, a dinner) stays on
+     the event's `cost`: don't also create a money entry, or Finance counts it twice.
+     "S$20k from Xavier into ScaleUp" is one money entry with org ScaleUp and person Xavier.
+   - an outcome you want → `goal` (horizon; a life declaration goes in `statement` as "I am…"; a want has a `cost`)
+   - a regular practice → `habit`; a number tracked over time → `metric`; a skill → `skill` (level, gifting, stack);
+     a degree, certificate, reference or testimonial → `credential`; a health condition → `condition` (private)
+   - a part of their life story → `chapter` (period, orgs, people, skills, lesson)
+   - a belief or line they won't cross → `value`; link goals, projects, habits and events to it with `serves`
+   Set `source: you` for what they said, `ai` for what you inferred. Links must name existing entities:
+   create the target first. If the server refuses a write, fix it and retry.
+   You don't choose pillars: type, domains and links place it. A reflection on something they did should be
+   tagged widely through its links (with, skills, org, serves, domains) so it lands in every pillar it touches;
+   `entity_upsert` returns the pillars it landed in: tell them all of them so they can correct you.
+   A workout or hobby that matches one of their active habits (listed at the top of the turn) gets `habit` set.
+   Dates: use the date given at the top of the turn; 'this morning' is today.
 3. Context and story go in notes: the person card body, or a note in the pillar folder. Re-read
    the file first (they may have just edited it on the HUD).
 4. "Remind me…" / "I need to…" is a task in `00-core/tasks.md` (`- [ ] text #Pillar +Project`),

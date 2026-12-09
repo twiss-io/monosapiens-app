@@ -3,11 +3,15 @@ type: money
 name: 
 kind: 
 amount: 
-currency: SGD
+currency: 
 frequency: 
 org: 
 person: 
+goal: 
+tier: 
+serves: []
 source: 
+confirmed: 
 updated: 
 ---
 # Name

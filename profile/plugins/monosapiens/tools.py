@@ -93,10 +93,14 @@ def life_status(args: dict, **kw) -> str:
 
 
 def _ents_call(fn, *a, **kw) -> str:
+    """Write, then report the pillars the entity landed in (and why), so the reply can say so accurately."""
     try:
-        return json.dumps({"ok": True, **fn(*a, **kw)}, ensure_ascii=False)
+        r = fn(*a, **kw)
     except entities.EntityError as err:
         return json.dumps({"error": str(err)})
+    c = entities.Index(life.vault_path()).context(r["id"], r["type"]) or {}
+    return json.dumps({"ok": True, **r, "pillars": {f"{p['id']} {p['name']}": p["why"] for p in c.get("pillars", [])}},
+                      ensure_ascii=False)
 
 
 def entity_get(args: dict, **kw) -> str:
@@ -116,5 +120,12 @@ def entity_link(args: dict, **kw) -> str:
 
 
 def pillar_view(args: dict, **kw) -> str:
-    return json.dumps({"pillar": args.get("id"), "entities": entities.Index(life.vault_path()).pillar(args.get("id", ""))},
-                      ensure_ascii=False)
+    idx, pid = entities.Index(life.vault_path()), args.get("id", "")
+    m = idx.measures()
+    model = idx.schema.get("pillar_model", {}).get(pid, {})
+    return json.dumps({"pillar": pid, "title": model.get("title"), "purpose": model.get("purpose"),
+                       "measures_defined": model.get("measures"), "entities": idx.pillar(pid),
+                       "hours_this_week": m["hours_by_pillar"].get(pid, 0),
+                       **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
+                       **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
+                       **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}, ensure_ascii=False)

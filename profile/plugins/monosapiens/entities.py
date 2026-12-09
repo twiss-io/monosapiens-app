@@ -92,6 +92,14 @@ def _pillar_ids(v) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
+def _num(v):
+    """A number from a field ("1,200" -> 1200.0); None when it isn't one."""
+    try:
+        return float(str(v).replace(",", "")) if str(v).strip() else None
+    except ValueError:
+        return None
+
+
 def _read(p: Path) -> str:
     try:
         return p.read_text(encoding="utf-8")
@@ -99,14 +107,35 @@ def _read(p: Path) -> str:
         return ""
 
 
+BODY_KV = re.compile(r"^\s*-\s+([\w .:-]+?):\s*(.+?)\s*$")
+
+
+def _body_kv(body: str) -> dict:
+    """`- key: value` lines of a body (metric readings by date, time-budget hours by category)."""
+    out = {}
+    for line in body.splitlines():
+        m = BODY_KV.match(line)
+        if m:
+            v = m.group(2)
+            try:
+                v = float(v) if "." in v else int(v)
+            except ValueError:
+                pass
+            out[m.group(1).strip()] = v
+    return out
+
+
 def _file_entities(vault: Path, tname: str, tdef: dict) -> list[dict]:
     folder = vault / tdef["folder"]
     out = []
-    for f in sorted(folder.glob("*.md")) if folder.is_dir() else []:
-        if f.name.startswith(("_", ".")):
+    files = (folder.rglob("*.md") if tdef.get("recursive") else folder.glob("*.md")) if folder.is_dir() else []
+    for f in sorted(files):
+        if f.name.startswith(("_", ".")) or any(part.startswith(".") for part in f.relative_to(folder).parts):
             continue
-        pairs, _ = split_front(_read(f))
+        pairs, body = split_front(_read(f))
         fields = {k: parse_value(v) for k, v in pairs}
+        if tdef.get("body_kv"):
+            fields[tdef["body_kv"]] = _body_kv(body)
         out.append({"type": tname, "id": f.stem, "name": fields.get("name") or f.stem, "fields": fields,
                     "path": str(f.relative_to(vault))})
     return out
@@ -181,9 +210,8 @@ class Index:
         return None
 
     def _resolve(self, e: dict) -> None:
-        tdef = self.schema["types"][e["type"]]
         out = self.links.setdefault(self.key(e), [])
-        for fname, fdef in tdef["fields"].items():
+        for fname, fdef in self.fields_of(e["type"]).items():
             if fdef["kind"] not in ("link", "links"):
                 continue
             for target in link_targets(e["fields"].get(fname)):
@@ -194,25 +222,46 @@ class Index:
                 out.append((fname, self.key(hit)))
                 self.backlinks.setdefault(self.key(hit), []).append((fname, self.key(e)))
 
+    def fields_of(self, tname: str) -> dict:
+        return {**self.schema["common_fields"], **self.schema["types"][tname]["fields"]}
+
+    def domains(self, e: dict) -> list[str]:
+        """Explicit `domains` plus those implied by field values (an event of kind workout is health.movement)."""
+        tdef, f = self.schema["types"][e["type"]], e["fields"]
+        out = [d for d in (f.get("domains") if isinstance(f.get("domains"), list) else [f.get("domains")] if f.get("domains") else [])]
+        for field, table in tdef.get("domains_by", {}).items():
+            out += table.get(str(f.get(field, "")), [])
+        return [d for d in dict.fromkeys(out) if d in self.schema["domains"]]
+
     def _own(self, e: dict) -> list[tuple[str, str]]:
-        """Pillars from the entity itself: its type/kind, and explicit tags."""
-        tdef = self.schema["types"][e["type"]]
-        kind = e["fields"].get("kind", "")
-        base = tdef.get("pillars_by_kind", {}).get(kind) or tdef.get("pillars", [])
-        own = [(p, f"type: {kind or e['type']}") for p in base]
-        own += [(p, "tagged") for p in _pillar_ids(e["fields"].get("pillars")) if p not in base]
+        """Pillars from the entity itself: type, field values, domains, field rules and tags (never from links)."""
+        tdef, f = self.schema["types"][e["type"]], e["fields"]
+        own: list[tuple[str, str]] = []
+        by = [(p, f"{field}: {f.get(field)}") for field, table in tdef.get("pillars_by", {}).items()
+              for p in table.get(str(f.get(field, "")), [])]
+        own += by or [(p, f"type: {e['type']}") for p in tdef.get("pillars", [])]
+        for d in self.domains(e):
+            pid, label = self.schema["domains"][d][0], self.schema["domains"][d][1]
+            own.append((pid, f"domain: {label}"))
+        for field, (pid, why) in tdef.get("pillar_if_set", {}).items():
+            if str(f.get(field, "")).strip() not in ("", "0"):
+                own.append((pid, f"{why}: {f.get(field)}"))
+        own += [(p, "tagged") for p in _pillar_ids(f.get("pillars"))]
         return own
 
     def _pillars(self, e: dict) -> list[dict]:
         seen: dict[str, list[str]] = {}
         for p, why in self._own(e):
-            seen.setdefault(p, []).append(why)
-        inherit = self.schema["types"][e["type"]].get("inherit_from", [])
+            if why not in seen.setdefault(p, []):
+                seen[p].append(why)
+        fields = self.fields_of(e["type"])
         for fname, tk in self.links.get(self.key(e), []):
-            if fname in inherit:
+            if fields.get(fname, {}).get("carries"):
                 t = self.by_key[tk]
                 for p, _ in self._own(t):
-                    seen.setdefault(p, []).append(f"via {t['name']}")
+                    why = f"via {t['name']}"
+                    if why not in seen.setdefault(p, []):
+                        seen[p].append(why)
         return [{"id": p, "name": self.schema["pillars"][p], "why": whys} for p, whys in sorted(seen.items())]
 
     # -------- views
@@ -237,6 +286,57 @@ class Index:
                     out.append({**self.brief(e), "why": p["why"]})
         return out
 
+    def measures(self, today: date | None = None) -> dict:
+        """What the pillars measure, computed from entities (no model calls):
+        hours per pillar and per time category in the last 7 days against the active 168-hour budget,
+        people overdue for their catch-up rhythm, and monthly cash flow by tier."""
+        today = today or date.today()
+        week = {(today.toordinal() - i) for i in range(7)}
+        def day(v):
+            try:
+                return date.fromisoformat(str(v)[:10]).toordinal()
+            except ValueError:
+                return None
+        hours_by_pillar, hours_by_cat = {}, {}
+        for e in self.entities:
+            if e["type"] == "event" and day(e["fields"].get("date")) in week and e["fields"].get("status", "done") != "planned":
+                h = (_num(e["fields"].get("duration_min")) or 0) / 60
+                for p in e["pillars"]:
+                    hours_by_pillar[p["id"]] = round(hours_by_pillar.get(p["id"], 0) + h, 1)
+                c = e["fields"].get("category")
+                if c:
+                    hours_by_cat[c] = round(hours_by_cat.get(c, 0) + h, 1)
+        budget = next((e for e in self.entities if e["type"] == "time_budget" and e["fields"].get("status", "active") == "active"), None)
+        plan = {k: float(v) for k, v in ((budget or {}).get("fields", {}).get("hours") or {}).items() if isinstance(v, (int, float))}
+        cadence = {"weekly": 7, "monthly": 31, "quarterly": 92, "yearly": 366}
+        last = {}
+        for e in self.entities:
+            if e["type"] == "event" and e["fields"].get("status", "done") == "done":
+                d = day(e["fields"].get("date"))
+                for f, tk in self.links.get(self.key(e), []):
+                    if f == "with" and d:
+                        last[tk] = max(last.get(tk, 0), d)
+        overdue = []
+        for e in self.entities:
+            limit = cadence.get(e["fields"].get("cadence", "")) if e["type"] == "person" else None
+            if limit:
+                seen = max(filter(None, [last.get(self.key(e)), day(e["fields"].get("last_met"))]), default=None)
+                gap = today.toordinal() - seen if seen else None
+                if gap is None or gap > limit:
+                    overdue.append({"id": e["id"], "name": e["name"], "cadence": e["fields"]["cadence"], "days": gap})
+        per_month = {"monthly": 1, "weekly": 52 / 12, "yearly": 1 / 12}
+        flow: dict = {}
+        for e in self.entities:
+            f = e["fields"]
+            amount = _num(f.get("amount"))
+            if e["type"] == "money" and f.get("frequency") in per_month and amount is not None:
+                key = "income" if f.get("kind") == "income" else f.get("tier") or f.get("kind")
+                flow[key] = round(flow.get(key, 0) + amount * per_month[f["frequency"]], 2)
+        return {"today": today.isoformat(), "hours_by_pillar": hours_by_pillar, "hours_by_category": hours_by_cat,
+                "budget": {"name": budget["name"], "hours": plan, "total": sum(plan.values())} if budget else None,
+                "people_overdue": overdue, "money_per_month": flow,
+                "count_by_pillar": {pid: len(self.pillar(pid)) for pid in self.schema["pillars"]}}
+
     def summary(self) -> dict:
         return {"entities": [{**self.brief(e), "why": {p["id"]: p["why"] for p in e["pillars"]},
                               "links": [{"field": f, "type": t[0], "id": t[1]} for f, t in self.links.get(self.key(e), [])]}
@@ -253,6 +353,11 @@ def _check(schema: dict, idx: Index, tname: str, fields: dict) -> dict:
     allowed = {**schema["common_fields"], **tdef["fields"]}
     clean = {}
     for k, v in fields.items():
+        if k == tdef.get("body_kv"):
+            if not isinstance(v, dict):
+                raise EntityError(f"{k} must be an object of key: value")
+            clean[k] = v
+            continue
         fdef = allowed.get(k)
         if not fdef:
             raise EntityError(f"{tname} has no field '{k}'; fields: {', '.join(allowed)}")
@@ -273,6 +378,16 @@ def _check(schema: dict, idx: Index, tname: str, fields: dict) -> dict:
         elif kind == "pillars":
             ids = _pillar_ids(v)
             clean[k] = ids
+        elif kind == "domains":
+            ds = [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x).strip()]
+            bad = [d for d in ds if d not in schema["domains"]]
+            if bad:
+                raise EntityError(f"unknown domain {', '.join(bad)}; domains look like pillar.area, e.g. health.movement")
+            clean[k] = ds
+        elif kind == "date":
+            if v and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v)):
+                raise EntityError(f"{k} must be a date YYYY-MM-DD")
+            clean[k] = str(v or "")
         elif kind == "number":
             if v in ("", None):
                 clean[k] = ""
@@ -321,23 +436,43 @@ def upsert(vault: str | Path, tname: str, name: str, fields: dict | None = None,
     stamp = (today or date.today()).isoformat()
     existing = idx.find(name, tname)
     tdef = schema["types"][tname]
+    kv = clean.pop(tdef["body_kv"], None) if tdef.get("body_kv") else None
+    if not existing:
+        missing = [f for f, d in tdef["fields"].items() if d.get("required") and f != "name" and not clean.get(f)]
+        if missing:
+            raise EntityError(f"a new {tname} needs {', '.join(missing)}")
     if tdef.get("storage") == "section":
         return _upsert_project(vault, tdef, existing, name, clean, schema["pillars"])
     if existing:
         path = vault / existing["path"]
         text = _merge_front(_read(path), {**clean, "updated": stamp}, append_lists)
-        _atomic_write(path, text)
+        _atomic_write(path, _with_kv(text, kv) if kv else text)
         return {"id": existing["id"], "type": tname, "created": False}
-    eid = slug(name)
-    path = vault / tdef["folder"] / f"{eid}.md"
-    n = 2
+    base, folder = slug(name), vault / tdef["folder"]
+    if tname == "event":    # events/YYYY/YYYY-MM-DD-name.md
+        base, folder = f"{clean['date']}-{slug(name)}", folder / clean["date"][:4]
+    eid, path, n = base, folder / f"{base}.md", 2
     while path.exists():
-        eid = f"{slug(name)}-{n}"
-        path, n = vault / tdef["folder"] / f"{eid}.md", n + 1
+        eid = f"{base}-{n}"
+        path, n = folder / f"{eid}.md", n + 1
     front = {"type": tname, "name": name, **clean, "source": clean.get("source") or source, "updated": stamp}
     heading = "## Notes from meetings" if tname == "person" else "## Notes"
-    _atomic_write(path, _merge_front("---\n---\n", front, False) + f"# {name}\n\n{heading}\n")
+    text = _merge_front("---\n---\n", front, False) + f"# {name}\n\n{heading}\n"
+    _atomic_write(path, _with_kv(text, kv) if kv else text)
     return {"id": eid, "type": tname, "created": True}
+
+
+def _with_kv(text: str, kv: dict) -> str:
+    """Set `- key: value` lines in the body (adds or replaces each key; other lines stay)."""
+    lines = text.rstrip("\n").split("\n")
+    for k, v in kv.items():
+        line = f"- {k}: {v}"
+        hit = next((i for i, l in enumerate(lines) if (m := BODY_KV.match(l)) and m.group(1).strip() == str(k)), None)
+        if hit is None:
+            lines.append(line)
+        else:
+            lines[hit] = line
+    return "\n".join(lines) + "\n"
 
 
 def _upsert_project(vault: Path, tdef: dict, existing: dict | None, name: str, clean: dict, pnames: dict) -> dict:

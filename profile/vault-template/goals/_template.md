@@ -1,11 +1,20 @@
 ---
 type: goal
 name: 
+horizon: 
 target: 
 deadline: 
-status: active
-pillars: []
+status: 
+for: []
+role: 
+measured_by: 
+statement: 
+kind: 
+cost: 
+currency: 
+serves: []
 source: 
+confirmed: 
 updated: 
 ---
 # Name

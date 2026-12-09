@@ -197,6 +197,12 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             raise KeyError(name)
         return ok(entity=c)
 
+    @r.get("/api/pillars/measures")
+    @guarded
+    async def pillar_measures():
+        idx = await run(ents.Index, vault_dir())
+        return ok(**idx.measures(today()))
+
     @r.get("/api/pillars/{pid}/entities")
     @guarded
     async def pillar_entities(pid: str):
