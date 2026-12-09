@@ -128,6 +128,28 @@ def write_allowed(origin, host: str) -> bool:
         return False
 
 
+def ws_auth_ok(origin, cookie_token: str, query_token: str, token, allowed_hosts) -> bool:
+    """Who may open the voice socket. Browsers: an allowed host plus the HUD code (cookie or ?token=).
+    Native clients (push-to-talk, tests): the code as ?token=. A socket with no code would otherwise
+    receive approval requests and could answer them, so every local process, the agent included,
+    must present the code."""
+    import hmac
+    from urllib.parse import urlparse
+    if origin:
+        if (urlparse(origin).hostname or "").lower() not in allowed_hosts:
+            return False
+    if not token:
+        return True
+    return any(t and hmac.compare_digest(str(t), str(token)) for t in (cookie_token, query_token))
+
+
+def person_write_allowed(origin, host: str) -> bool:
+    """Writes that stand for a person's decision (answering an approval) must come from the HUD page
+    itself: a browser Origin on this host and port. Unlike write_allowed, a request with no Origin (a
+    script holding the code) is refused."""
+    return origin is not None and write_allowed(origin, host)
+
+
 def speech_ready(vid: str, has_key: bool) -> bool:
     """Spoken replies need an ElevenLabs key and a chosen voice (not the YOUR_… placeholder)."""
     return bool(has_key) and bool(vid) and not vid.startswith("YOUR_")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end voice pipeline test: stream a WAV through the WS, print events."""
+import os
 import asyncio, json, sys, wave
 
 import websockets
@@ -7,6 +8,9 @@ import websockets
 WAV = sys.argv[1]
 CONV = sys.argv[2] if len(sys.argv) > 2 else "jarvis-debug"
 URL = "ws://127.0.0.1:8765/ws"
+if os.environ.get("JARVIS_HUD_TOKEN"):   # the server asks every client for the HUD code
+    from urllib.parse import quote
+    URL += "?token=" + quote(os.environ["JARVIS_HUD_TOKEN"])
 
 
 async def main():

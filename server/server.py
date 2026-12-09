@@ -764,18 +764,9 @@ async def api_auth_middleware(request: Request, call_next):
 
 
 def _ws_allowed(ws: WebSocket) -> bool:
-    """Browsers send Origin (+cookie); native clients (PTT, tests) send neither."""
-    origin = ws.headers.get("origin")
-    if not origin:
-        return True  # non-browser client on the LAN (Python PTT, e2e tests)
-    from urllib.parse import urlparse
-    host = (urlparse(origin).hostname or "").lower()
-    if host not in ALLOWED_ORIGIN_HOSTS:
-        return False
-    token = hud_token()
-    if not token:
-        return True
-    return ws.cookies.get("jarvis_token") == token or ws.query_params.get("token") == token
+    """Browsers send Origin + the code cookie; native clients (PTT, tests) send ?token=<code>."""
+    return connections.ws_auth_ok(ws.headers.get("origin"), ws.cookies.get("jarvis_token") or "",
+                                  ws.query_params.get("token") or "", hud_token(), ALLOWED_ORIGIN_HOSTS)
 
 
 # --------------------------------------------------------------- HUD + proxy
@@ -1337,6 +1328,9 @@ async def chat_approvals_list() -> JSONResponse:
 
 @app.post("/api/chat/approvals/{aid}")
 async def chat_approvals_answer(aid: str, request: Request) -> JSONResponse:
+    # A person answers from the HUD page; a script holding the code (the agent included) may not.
+    if not connections.person_write_allowed(request.headers.get("origin"), request.headers.get("host", "")):
+        return JSONResponse({"ok": False, "message": "Answer approvals from the HUD."}, status_code=403)
     decision = str((await request.json()).get("decision") or "deny")
     res = await _answer_chat_approval(aid, decision)
     if res is None:

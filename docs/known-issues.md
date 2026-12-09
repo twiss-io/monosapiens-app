@@ -42,6 +42,14 @@ through the Chat page). Fixed issues are listed at the bottom with the commit th
 9. **The v0-game-ui branch has the old chat page.** `jarvis-v0game` (branch `v0-game-ui`) has its own
    `pages/chat.js` without the approval cards. Port the change before that branch goes live.
 
+12. **A process that reads the HUD code can still approve.** Approvals must now come from the HUD page (a
+    browser Origin on the HUD's host) or from a socket holding the HUD code. Both stop the agent calling the
+    endpoints directly. But the code sits in `~/.monosapiens/app/server/.env`, readable by anything running as
+    you, and a script can fake an Origin header. An agent that first gets a command approved to read that file
+    could then approve its own later steps. A full fix needs proof that a person is present that the agent can't
+    read: for example a session secret held only in the browser, or answering only from the Unity app, which
+    keeps it in memory. Smart mode's reviewer should also refuse commands that read `.env` files.
+
 ### Agent behaviour
 
 10. **The agent repeats an old failure instead of retrying.** After a timed-out approval, the next message ("Here's
@@ -56,6 +64,12 @@ through the Chat page). Fixed issues are listed at the bottom with the commit th
     or rename the script.
 
 ## Fixed
+
+- **Agents could answer their own approvals** (security review, 2026-12-09). A voice socket with no Origin header
+  was accepted without the HUD code, so any local process could receive approval requests and answer them. Every
+  socket now needs the code (the push-to-talk client and e2e script send it from `JARVIS_HUD_TOKEN`).
+  `/api/chat/approvals/{id}` only accepts answers from the HUD page, never from a script. See open item 12 for
+  what remains.
 
 - **Typed-chat approvals never reached the HUD** (the turn sat on "thinking…" until Hermes gave up). `/api/chat`
   now watches the run's status and records waiting approvals (`server/chat_approvals.py`). The Chat page shows an
