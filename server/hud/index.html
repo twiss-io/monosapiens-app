@@ -993,9 +993,9 @@ function renderDock(L){
 let suggestion="";
 function greetFromVault(L){
   const w=[...L.pillars].sort((a,b)=>a.pct-b.pct)[0];
-  suggestion=`Let's fill in my ${w.title} pillar`;
+  suggestion=`Let's fill in my ${w.title} pillar`; updateYes();
   feed.querySelectorAll(".msg:not(.th)").forEach(m=>m.remove());   // keep the shared thread
-  addMsg("jarvis",`${L.streak.checked_in_today?"You've checked in today, nice.":`You're on a ${L.streak.days}-day streak; check in tonight to make it ${L.streak.days+1}.`} ${w.title} is only ${w.pct}% known. Want to fill it in now?`);
+  addMsg("jarvis greet",`${L.streak.checked_in_today?"You've checked in today, nice.":`You're on a ${L.streak.days}-day streak; check in tonight to make it ${L.streak.days+1}.`} ${w.title} is only ${w.pct}% known. Want to fill it in now?`);
 }
 
 /* ============================== open views: the 3D sheet ================= */
@@ -1318,26 +1318,46 @@ let threadTs=0, threadBooted=false; const threadEls={};   // turn id -> reply bu
 function addThreadMsg(cls,via,text){
   const d=addMsg(cls+" th",""); d.innerHTML=`<span class="via">${esc(VIA[via]||via)}</span>${esc(text)}`; return d;
 }
+/* The card is a short view of Main, the one conversation behind the Chat page, voice and Telegram. Every
+   exchange from anywhere shows here (deduped by turn id, or time for desk turns). This card's own turns show at
+   once as provisional bubbles and are swapped for the thread's rows when they arrive. */
+const shownRows=new Set(); let lastRow=null, threadBusy=false;
 async function pollThread(){
+  if(threadBusy)return; threadBusy=true;
   try{
     const r=await fetch(`/api/thread?after=${threadTs}`,{cache:"no-store"}); if(!r.ok)return;
     const {rows}=await r.json();
-    // first load: the last few exchanges from anywhere; after that, only what came from the phone
-    // (desk turns are already on screen as they happen)
-    const show=threadBooted?rows.filter(x=>x.via==="telegram"):rows.slice(-3);
+    const show=threadBooted?rows:rows.slice(-3);
+    const fresh=show.filter(x=>!(x.turn&&threadEls[x.turn])&&!shownRows.has(x.turn||x.ts));
+    if(fresh.length&&state!=="thinking")feed.querySelectorAll(".msg.pend").forEach(m=>m.remove());
     show.forEach(x=>{
       const known=x.turn&&threadEls[x.turn];
       if(known){ known.lastChild.textContent=x.assistant||"…"; feed.scrollTop=feed.scrollHeight; return; }
+      const key=x.turn||x.ts; if(shownRows.has(key))return; shownRows.add(key);
       addThreadMsg("you",x.via,x.user);
       const reply=addThreadMsg("jarvis",x.via,x.assistant||"…");
       if(x.turn)threadEls[x.turn]=reply;
-      if(threadBooted)addActivity(`Telegram: ${x.user.slice(0,40)}`);
+      if(threadBooted&&x.via==="telegram")addActivity(`Telegram: ${x.user.slice(0,40)}`);
     });
-    if(rows.length)threadTs=rows[rows.length-1].ts;
-    threadBooted=true;
-  }catch(e){}
+    const th=feed.querySelectorAll(".msg.th"); for(let i=0;i<th.length-8;i++)th[i].remove();   // last 4 exchanges
+    if(rows.length){ threadTs=rows[rows.length-1].ts; lastRow=rows[rows.length-1]; }
+    threadBooted=true; updateYes();
+  }catch(e){}finally{ threadBusy=false; }
+}
+/* The gold button answers the conversation: when Monosapiens's latest reply (within 30 min) asks you
+   something, it says "Yes, go ahead"; otherwise it offers to work on your least-known pillar. */
+let yesReply=false;
+function noteReply(text){ if(text){ lastRow={ts:Date.now()/1000,assistant:text}; updateYes(); } }
+function updateYes(){
+  const a=(lastRow?.assistant||"").trim(), tail=a.slice(-300);
+  yesReply=!!lastRow&&Date.now()/1000-lastRow.ts<1800
+    &&(/\?/.test(tail)||/\b(please confirm|want me to|shall i|should i|let me know)\b/i.test(tail));
+  const b=$("yesBtn"); if(!b)return;
+  b.innerHTML=`${ic("check")}${yesReply?"Yes, go ahead":"Yes, let's do it"}`;
+  b.title=yesReply?`Reply to: ${tail.slice(-140)}`:(suggestion||"");
 }
 pollThread(); setInterval(pollThread,5000);
+addEventListener("hashchange",()=>pollThread());   // back on Home: catch up at once
 
 function addActivity(text,toolName,preview){
   liveActs.unshift(toolName?{t:`Used ${toolName}`,tags:[(preview||"tool").slice(0,40)],when:"Now",tool:true}:{t:text,tags:[],when:"Now"});
@@ -1354,7 +1374,7 @@ function syncApprovals(){ $("apprCount").textContent=`(${$("approvals").querySel
 function showApproval(e){
   const data=e.data||{}, id=data.approval_id||data.id||"";
   const desc=data.preview||data.command||data.description||JSON.stringify(data).slice(0,200);
-  const row=document.createElement("div"); row.className="appr";
+  const row=document.createElement("div"); row.className="appr"; row.dataset.id=id; row.dataset.run=e.run_id||"";
   row.innerHTML=`${ic("zap")}<span class="tt" title="${esc(desc)}">${esc(desc)}</span><span class="amt">Agent</span>
     <button class="rb y" title="Allow">✓</button><button class="rb n" title="Deny">✕</button>`;
   const [y,n]=row.querySelectorAll("button");
@@ -1379,9 +1399,10 @@ function connect(){
     else if(e.type==="life_changed")pollLife();
     else if(e.type==="dismiss_panels")dismissAllPanels();
     else if(e.type==="partial_transcript")showLive(e.text);
-    else if(e.type==="transcript"){clearLive(); if(e.text)addMsg("you",e.text);}
+    else if(e.type==="transcript"){clearLive(); if(e.text)addMsg("you pend",e.text);}
     else if(e.type==="run_started"){currentRun=e.run_id; showStop(true);}
     else if(e.type==="approval_request")showApproval(e);
+    else if(e.type==="approval_closed"){ $("approvals").querySelectorAll(".appr").forEach(r=>{ if((e.approval_id&&r.dataset.id===e.approval_id)||(!e.approval_id&&r.dataset.run===e.run_id))r.remove(); }); syncApprovals(); }
     else if(e.type==="agent_status"){
       if(e.state==="thinking"){setState("thinking");showStop(true)}
       else if(e.state==="tool_use"){setState("tool");addActivity("",e.tool||"tool",e.preview)}
@@ -1391,7 +1412,7 @@ function connect(){
     else if(e.type==="error"){clearLive(); addMsg("sys","error: "+e.message); setState("standby"); showStop(false);}
     else if(e.type==="done"){
       currentRun=null; showStop(false);
-      const tm=e.timing||{}; if(tm.response_text)addMsg("jarvis",tm.response_text);
+      const tm=e.timing||{}; if(tm.response_text){addMsg("jarvis pend",tm.response_text); noteReply(tm.response_text);}
       setTimeout(()=>{if(state!=="listening")setState("standby")},400);
     }
   };
@@ -1495,18 +1516,18 @@ function shouldAutoStop({level,heardSpeech,msSinceVoice,msSinceStart}){
 }
 async function sendChat(text){
   const inp=$("chatInput"); text=(text??inp.value).trim(); if(!text)return;
-  inp.value=""; addMsg("you",text); setState("thinking");
+  inp.value=""; addMsg("you pend",text); setState("thinking");
   try{
     const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:text,conversation:CFG.conv})});
     const j=await r.json(); if(!r.ok)throw new Error(j.error||r.status);
     (j.tools||[]).forEach(t=>addActivity("",t.name,t.preview));
-    addMsg("jarvis",j.text||"(no reply)");
+    addMsg("jarvis pend",j.text||"(no reply)"); noteReply(j.text);
     if(/^\/(new|reset|clear)\b/i.test(text))setTimeout(()=>{feed.innerHTML="";addMsg("sys","conversation reset")},800);
   }catch(err){ addMsg("sys","chat error: "+err.message); }
   if(state!=="listening")setState("standby");
 }
 $("micBtn").onclick=toggleTalk; $("core").onclick=toggleTalk; $("stopBtn").onclick=stopRun;
-$("sendBtn").onclick=()=>sendChat(); $("yesBtn").onclick=()=>sendChat(suggestion||"Yes, let's do it");
+$("sendBtn").onclick=()=>sendChat(); $("yesBtn").onclick=()=>sendChat(yesReply?"Yes, go ahead.":(suggestion||"Yes, let's do it"));
 $("viewMeetBtn").onclick=()=>MS.go("/calendar");
 $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat()});
 addEventListener("keydown",e=>{
