@@ -24,12 +24,20 @@ right before changing it, and never write back an older copy (you'd undo their e
   today's list). Tick with `[x]`. `+Project-Name` links a task to a project (spaces become `-`).
 - `00-core/projects.md`: `# Projects`, then per project `## Name | todo|doing|done` and `- note` lines.
   Create the file if it's missing. Renaming a project: also rename its `+Tag` on tasks.
-- `00-core/ecosystem.md`: `## Group | subtitle` then `- item` lines.
+- `00-core/ecosystem.md`: `## Group | subtitle` then `- item` lines (the Business page's list; each business
+  should also be an `org` entity).
 - `NN-<pillar>/README.md`: frontmatter `why`, `goals`, `current_state`, `updated` (YYYY-MM-DD).
 - `NN-<pillar>/onboarding.md`: `- Q: ...` with an `  A: ...` line under each.
 - `NN-<pillar>/*.md`: working notes, one topic per file, with an `updated:` field.
-- `05-people/people/<name>.md`: one card per person (copy `_template.md`); frontmatter in this order:
-  `type, name, circle, last_met, updated`. File name: lowercase, hyphens (`sarah-lee.md`).
+- Entities (schema: `schema.json` in the plugin): people, orgs, projects, money and goals, each stored once
+  and linked with `[[id]]`. Write them with `entity_upsert` / `entity_link`, read them with `entity_get`
+  and `pillar_view`. Pillars come from type and links; don't copy an entity into several pillars.
+  - `05-people/people/<name>.md`: person (`type, name, circle, orgs, role, last_met, updated`).
+  - `orgs/<name>.md`: org (`kind, parent, my_role, since, status`).
+  - `money/<name>.md`: money (`kind, amount, currency, frequency, org, person`).
+  - `goals/<name>.md`: goal (`target, deadline, status, pillars`).
+  - projects stay sections of `00-core/projects.md` with `- Org:`, `- People:`, `- Pillar:` lines.
+  Every entity can carry `source` (you|ai|import) and `confirmed` (date). File names: lowercase, hyphens.
 - `inbox/*.md`: quick notes not yet filed; `inbox/files/`: files the person uploaded on the HUD.
 - `.trash/` and `05-people/people/.trash/`: things deleted on the HUD. Don't read or restore unless asked.
 - `journal/YYYY-MM-DD.md`: daily check-ins (a file here also counts for the streak).

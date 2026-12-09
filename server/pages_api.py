@@ -15,6 +15,7 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import entities as ents
 import vault_api as va
 
 class HermesDown(Exception):
@@ -178,6 +179,32 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         text, _ = va.read_versioned(tasks_file())
         return ok(version=va.write_cas(tasks_file(), va.delete_task(text, tid, expect=expect), version))
 
+    # ---------------------------------------------------------- entities (server/entities.py, schema.json)
+    # Read-only views over the typed entities: every entity with its pillars and the reason for each,
+    # one entity with what it links to and what links to it, and a pillar as the entities in it.
+    @r.get("/api/entities")
+    @guarded
+    async def entities_all():
+        idx = await run(ents.Index, vault_dir())
+        return ok(schema=idx.schema, **idx.summary())
+
+    @r.get("/api/entities/{name}")
+    @guarded
+    async def entity_get(name: str, type: str = ""):
+        idx = await run(ents.Index, vault_dir())
+        c = idx.context(name, type or None)
+        if not c:
+            raise KeyError(name)
+        return ok(entity=c)
+
+    @r.get("/api/pillars/{pid}/entities")
+    @guarded
+    async def pillar_entities(pid: str):
+        if not re.fullmatch(r"0[1-9]|1[0-2]", pid):
+            raise KeyError(pid)
+        idx = await run(ents.Index, vault_dir())
+        return ok(pillar=pid, entities=idx.pillar(pid))
+
     # ---------------------------------------------------------- people
     @r.get("/api/vault/people")
     @guarded
@@ -205,7 +232,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def people_save(pid: str, request: Request):
         b = await request.json()
         f = person_file(pid)
-        v = va.write_cas(f, va.render_person(b, today()), str(b.get("version", "")))
+        keep, _ = va.split_front(va.read_versioned(f)[0])   # fields the page doesn't edit survive the save
+        v = va.write_cas(f, va.render_person(b, today(), keep), str(b.get("version", "")))
         touch_pillar("05-people")
         return ok(version=v)
 

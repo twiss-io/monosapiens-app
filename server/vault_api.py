@@ -215,16 +215,31 @@ def parse_person(text: str) -> dict:
     if lines and lines[0].startswith("# "):
         lines = lines[1:]
     return {"name": meta.get("name", ""), "circle": meta.get("circle", ""), "last_met": meta.get("last_met", ""),
-            "updated": meta.get("updated", ""), "notes": "\n".join(lines).lstrip("\n")}
+            "updated": meta.get("updated", ""), "orgs": link_names(meta.get("orgs", "")), "role": meta.get("role", ""),
+            "notes": "\n".join(lines).lstrip("\n")}
 
 
-def render_person(p: dict, today: date) -> str:
+def link_names(raw: str) -> list[str]:
+    """`["[[twiss]]", "[[biohackk]]"]` -> ["twiss", "biohackk"] (entity ids, see server/entities.py)."""
+    return re.findall(r"\[\[([^\]|#]+)", raw or "") or [x.strip().strip("'\"") for x in (raw or "").strip("[]").split(",") if x.strip()]
+
+
+def render_person(p: dict, today: date, keep: dict | None = None) -> str:
+    """The card from a page's fields. `keep` is the file's current frontmatter: every field the page doesn't
+    edit (orgs, role, source, pillars, anything added by hand or by Monosapiens) is written back unchanged."""
     name = single_line(p.get("name", ""))
     if not name:
         raise ValueError("a person needs a name")
     vals = {"type": "person", "name": name, "circle": single_line(p.get("circle", "")),
             "last_met": single_line(p.get("last_met", "")), "updated": today.isoformat()}
-    front = "\n".join(f"{k}: {vals[k]}" for k in PERSON_KEYS)
+    extra = {k: single_line(v) for k, v in (keep or {}).items() if k not in PERSON_KEYS}
+    if "orgs" in p:      # the page sends ids; stored as Obsidian links
+        orgs = [slug(o) for o in (p.get("orgs") or []) if str(o).strip()]
+        extra["orgs"] = "[" + ", ".join(f'"[[{o}]]"' for o in orgs) + "]" if orgs else ""
+    if "role" in p:
+        extra["role"] = single_line(p.get("role", ""))
+    lines = [f"{k}: {vals[k]}" for k in PERSON_KEYS[:-1]] + [f"{k}: {v}".rstrip() for k, v in extra.items()]
+    front = "\n".join(lines + [f"updated: {vals['updated']}"])
     notes = str(p.get("notes") or "## Notes from meetings\n")
     return f"---\n{front}\n---\n# {name}\n\n{notes.lstrip(chr(10))}" + ("" if notes.endswith("\n") else "\n")
 
@@ -237,7 +252,7 @@ def list_people(folder: Path) -> list[dict]:
         text, version = read_versioned(f)
         p = parse_person(text)
         rows.append({"id": f.stem, "name": p["name"] or f.stem, "circle": p["circle"], "last_met": p["last_met"],
-                     "updated": p["updated"], "version": version})
+                     "orgs": p["orgs"], "role": p["role"], "updated": p["updated"], "version": version})
     return rows
 
 

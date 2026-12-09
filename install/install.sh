@@ -157,6 +157,8 @@ stage_profile() {
     hermes profile install "$REPO/profile" --name "$PROFILE" -y >>"$LOG" 2>&1 || { fail "Profile install failed. See $LOG."; return; }
   fi
   hermes -p "$PROFILE" plugins enable "$PROFILE" >>"$LOG" 2>&1 || { fail "Couldn't enable the Monosapiens tools. See $LOG."; return; }
+  # plugin tools (entity_get, log_event, hud_open…) must be visible every turn, not behind tool search
+  hermes -p "$PROFILE" config set tools.tool_search.enabled off >>"$LOG" 2>&1 || true
   # older installs used readable cron ids that Hermes's jobs API rejects; rename them (idempotent)
   python3 "$REPO/install/migrate_cron_ids.py" "$HOME/.hermes/profiles/$PROFILE/cron/jobs.json" >>"$LOG" 2>&1 || true
   for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
@@ -171,7 +173,7 @@ stage_profile() {
   else
     log "  (Hermes's Google add-on not found; Connect Google won't be available)"
   fi
-  done_ "Profile '$PROFILE' installed: 9 skills, 6 tools, calendar, nightly sweep and noticed jobs on."
+  done_ "Profile '$PROFILE' installed: 9 skills, 10 tools, calendar, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes

@@ -224,3 +224,17 @@ def test_with_body_keeps_frontmatter_lf_and_crlf():
     assert va.with_body("---\na: 1\n---\nold\n", "new\n") == "---\na: 1\n---\nnew\n"
     assert va.with_body("---\r\na: 1\r\n---\r\nold\r\n", "new") == "---\r\na: 1\r\n---\r\nnew"
     assert va.with_body("no front\n", "new") == "new"
+
+
+def test_person_save_keeps_fields_the_page_does_not_edit():
+    src = ('---\ntype: person\nname: Xavier\ncircle: inner\norgs: ["[[biohackk]]", "[[twiss]]"]\nrole: co-builder\n'
+           'source: import\nlast_met: \nupdated: 2026-12-01\n---\n# Xavier\n\n- notes\n')
+    p = va.parse_person(src)
+    assert p["orgs"] == ["biohackk", "twiss"] and p["role"] == "co-builder"
+    keep, _ = va.split_front(src)
+    out = va.render_person({"name": "Xavier", "circle": "inner", "last_met": "2026-12-09", "notes": p["notes"]},
+                           date(2026, 12, 9), keep)
+    assert 'orgs: ["[[biohackk]]", "[[twiss]]"]' in out and "role: co-builder" in out and "source: import" in out
+    assert "last_met: 2026-12-09" in out and out.count("updated:") == 1 and out.endswith("- notes\n")
+    edited = va.render_person({"name": "Xavier", "orgs": ["Biohackk"], "role": ""}, date(2026, 12, 9), keep)
+    assert 'orgs: ["[[biohackk]]"]' in edited and "role: \n" not in edited

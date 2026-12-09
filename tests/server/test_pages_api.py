@@ -570,3 +570,21 @@ def test_approval_body_speaks_hermes_choice_vocabulary():
     req = {"request_id": "ap_9", "execution_generation": 3, "command": "rm -rf /tmp/x"}
     assert pages_api.approval_body("allow", None, req) == {"choice": "once", "request_id": "ap_9", "execution_generation": 3}
     assert pages_api.approval_body("deny", "ap_9", {"request_id": "ap_9"}) == {"choice": "deny", "request_id": "ap_9"}
+
+
+def test_entities_routes_and_people_save_keeps_orgs(client, vault):
+    import entities as ents
+    ents.upsert(vault, "org", "Twiss", {"kind": "employer"})
+    ppl = vault / "05-people" / "people"
+    ppl.mkdir(parents=True, exist_ok=True)
+    pid = client.post("/api/vault/people", json={"name": "Clarissa", "circle": "work"}).json()["id"]
+    ents.link(vault, "Clarissa", "orgs", "Twiss")
+    got = client.get(f"/api/vault/people/{pid}").json()
+    assert got["orgs"] == ["twiss"]
+    r = client.put(f"/api/vault/people/{pid}", json={"name": "Clarissa", "circle": "work", "notes": "- hi\n",
+                                                    "version": got["version"]})
+    assert r.status_code == 200 and '"[[twiss]]"' in (ppl / f"{pid}.md").read_text()
+    c = client.get("/api/entities/clarissa").json()["entity"]
+    assert {p["id"] for p in c["pillars"]} == {"05", "07", "09"} and c["links"][0]["id"] == "twiss"
+    assert {e["id"] for e in client.get("/api/pillars/07/entities").json()["entities"]} == {"twiss", "clarissa"}
+    assert client.get("/api/entities/nobody").status_code == 404

@@ -43,4 +43,47 @@ ALL = {
         "description": "Read every pillar's % known, level and XP, plus streak and overall level. Use before coaching or briefs.",
         "parameters": {"type": "object", "properties": {}},
     },
+
+    "entity_get": {
+        "name": "entity_get",
+        "description": ("Look up a person, org, project, money entry or goal BEFORE answering about it or writing about it: "
+                        "returns its fields, its pillars (with why), what it links to and what links to it. "
+                        "Cheaper than reading files. Use before meetings and whenever someone or something is named."),
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string", "description": "Name or id, e.g. 'Xavier', 'Twiss'."},
+            "type": {"type": "string", "enum": ["person", "org", "project", "money", "goal"]}},
+            "required": ["name"]},
+    },
+    "entity_upsert": {
+        "name": "entity_upsert",
+        "description": ("Create or update a structured entity in the vault. Use this (not free-text notes) whenever the "
+                        "person states a fact that fits a type: someone they know (person), an employer/client/venture/"
+                        "school (org), a project, ANY amount of money moving (money: income, expense, investment, loan, "
+                        "asset, debt), or a goal. Links name existing entities (create the target first). List fields "
+                        "like orgs/people are added to, not replaced. The server refuses unknown fields, bad values and "
+                        "links to nothing: fix and retry. Set source 'you' for what they said, 'ai' for your inference."),
+        "parameters": {"type": "object", "properties": {
+            "type": {"type": "string", "enum": ["person", "org", "project", "money", "goal"]},
+            "name": {"type": "string"},
+            "fields": {"type": "object", "description": (
+                "person: circle(inner|family|friend|work|mentor|service|other), orgs[], role, last_met(YYYY-MM-DD). "
+                "org: kind(employer|client|venture|group|school|service|community), parent, my_role, since, status(active|dormant|past). "
+                "project: status(todo|doing|done), org, people[], goal, pillars[]. "
+                "money: kind(income|expense|investment|loan|asset|debt), amount(number), currency, frequency(once|weekly|monthly|yearly|irregular), org, person. "
+                "goal: target, deadline(YYYY-MM-DD), status(active|done|dropped), pillars[]. "
+                "Any type: pillars[] ('01'..'12') only when type and links don't already place it; source(you|ai|import).")}},
+            "required": ["type", "name"]},
+    },
+    "entity_link": {
+        "name": "entity_link",
+        "description": "Add one link between existing entities, e.g. from 'Xavier' field 'orgs' to 'Twiss', or project 'ScaleUp' field 'people' to 'Xavier'.",
+        "parameters": {"type": "object", "properties": {
+            "from_name": {"type": "string"}, "field": {"type": "string", "enum": ["orgs", "parent", "org", "people", "goal", "person"]},
+            "to_name": {"type": "string"}}, "required": ["from_name", "field", "to_name"]},
+    },
+    "pillar_view": {
+        "name": "pillar_view",
+        "description": "Every entity in one pillar and why it is there (its type, a tag, or via a link). Use when coaching a pillar or asked what's in it.",
+        "parameters": {"type": "object", "properties": {"id": {"type": "string", "enum": PILLAR_IDS}}, "required": ["id"]},
+    },
 }

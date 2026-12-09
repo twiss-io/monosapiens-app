@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import life  # noqa: E402  (vendored copy of server/life.py)
+import entities  # noqa: E402  (vendored copy of server/entities.py + schema.json)
 
 SUMMON_URL = os.environ.get("JARVIS_SUMMON_URL", "http://127.0.0.1:8765/api/summon")
 HUD_ENV = Path.home() / ".monosapiens" / "app" / "server" / ".env"
@@ -89,3 +90,31 @@ def life_status(args: dict, **kw) -> str:
     return json.dumps({"overall": s["overall"], "streak": s["streak"],
                        "pillars": [{k: p[k] for k in ("id", "title", "pct", "level", "into", "need", "updated", "answered", "total")}
                                    for p in s["pillars"]]})
+
+
+def _ents_call(fn, *a, **kw) -> str:
+    try:
+        return json.dumps({"ok": True, **fn(*a, **kw)}, ensure_ascii=False)
+    except entities.EntityError as err:
+        return json.dumps({"error": str(err)})
+
+
+def entity_get(args: dict, **kw) -> str:
+    c = entities.Index(life.vault_path()).context(args.get("name", ""), args.get("type") or None)
+    return json.dumps({"entity": c} if c else {"error": f"Nothing called '{args.get('name')}' yet. Create it with entity_upsert if it's real."},
+                      ensure_ascii=False)
+
+
+def entity_upsert(args: dict, **kw) -> str:
+    fields = dict(args.get("fields") or {})
+    return _ents_call(entities.upsert, life.vault_path(), args.get("type", ""), args.get("name", ""), fields,
+                      source=fields.pop("source", None) or "ai")
+
+
+def entity_link(args: dict, **kw) -> str:
+    return _ents_call(entities.link, life.vault_path(), args.get("from_name", ""), args.get("field", ""), args.get("to_name", ""))
+
+
+def pillar_view(args: dict, **kw) -> str:
+    return json.dumps({"pillar": args.get("id"), "entities": entities.Index(life.vault_path()).pillar(args.get("id", ""))},
+                      ensure_ascii=False)

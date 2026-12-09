@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "about": "Monosapiens entity schema. Entities are the nouns of a life, each stored once; pillars are views over them. An entity's pillars come from its type (default), from what it links to (one hop), and from an explicit `pillars` tag. Read by server/entities.py (copied into the Hermes plugin), the agent's entity tools and the HUD.",
+  "pillars": {
+    "01": "Faith", "02": "Identity", "03": "Health", "04": "Time", "05": "People", "06": "Learning",
+    "07": "Career", "08": "Brand", "09": "Work", "10": "Finance", "11": "Lifestyle", "12": "Legacy"
+  },
+  "common_fields": {
+    "pillars": {"kind": "pillars", "about": "Explicit pillar tags, only when type and links don't already say it."},
+    "source": {"kind": "enum", "values": ["you", "ai", "import"], "about": "Who stated it: you, inferred by the AI, or imported."},
+    "confirmed": {"kind": "date", "about": "When you confirmed it. Empty = not yet confirmed."},
+    "updated": {"kind": "date"}
+  },
+  "types": {
+    "person": {
+      "folder": "05-people/people",
+      "storage": "file",
+      "about": "Anyone in your life.",
+      "pillars": ["05"],
+      "inherit_from": ["orgs"],
+      "fields": {
+        "name": {"kind": "text", "required": true},
+        "circle": {"kind": "enum", "values": ["inner", "family", "friend", "work", "mentor", "service", "other"]},
+        "orgs": {"kind": "links", "to": "org", "about": "Organisations they belong to or work with."},
+        "role": {"kind": "text", "about": "What they are to you, or their role at their org."},
+        "last_met": {"kind": "date"}
+      }
+    },
+    "org": {
+      "folder": "orgs",
+      "storage": "file",
+      "about": "An employer, client, venture, school, service or group.",
+      "pillars": ["09"],
+      "pillars_by_kind": {"employer": ["07", "09"], "client": ["09"], "venture": ["09"], "group": ["09"],
+                          "school": ["06"], "service": ["07"], "community": ["05"]},
+      "inherit_from": [],
+      "fields": {
+        "name": {"kind": "text", "required": true},
+        "kind": {"kind": "enum", "values": ["employer", "client", "venture", "group", "school", "service", "community"]},
+        "parent": {"kind": "link", "to": "org", "about": "The group it belongs to, e.g. Twiss → Axcel Partners."},
+        "my_role": {"kind": "text", "about": "Your role there."},
+        "since": {"kind": "text"},
+        "status": {"kind": "enum", "values": ["active", "dormant", "past"]}
+      }
+    },
+    "project": {
+      "folder": "00-core/projects.md",
+      "storage": "section",
+      "about": "Something with a goal and an end. Stored as a section of 00-core/projects.md (## Name | status) with `- Key: value` lines.",
+      "pillars": [],
+      "inherit_from": ["org"],
+      "fields": {
+        "name": {"kind": "text", "required": true},
+        "status": {"kind": "enum", "values": ["todo", "doing", "done"]},
+        "org": {"kind": "link", "to": "org"},
+        "people": {"kind": "links", "to": "person"},
+        "goal": {"kind": "link", "to": "goal"}
+      }
+    },
+    "money": {
+      "folder": "money",
+      "storage": "file",
+      "about": "Any money moving to or from you or your ventures: income, expense, investment, loan, asset, debt.",
+      "pillars": ["10"],
+      "inherit_from": ["org"],
+      "fields": {
+        "name": {"kind": "text", "required": true},
+        "kind": {"kind": "enum", "values": ["income", "expense", "investment", "loan", "asset", "debt"], "required": true},
+        "amount": {"kind": "number"},
+        "currency": {"kind": "text"},
+        "frequency": {"kind": "enum", "values": ["once", "weekly", "monthly", "yearly", "irregular"]},
+        "org": {"kind": "link", "to": "org", "about": "Who pays, or who it is for."},
+        "person": {"kind": "link", "to": "person"}
+      }
+    },
+    "goal": {
+      "folder": "goals",
+      "storage": "file",
+      "about": "An outcome you want, with a target and ideally a date.",
+      "pillars": [],
+      "inherit_from": [],
+      "fields": {
+        "name": {"kind": "text", "required": true},
+        "target": {"kind": "text"},
+        "deadline": {"kind": "date"},
+        "status": {"kind": "enum", "values": ["active", "done", "dropped"]}
+      }
+    }
+  }
+}

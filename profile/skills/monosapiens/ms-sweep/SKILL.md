@@ -28,8 +28,9 @@ Keep only things the person stated or confirmed about their own life: people, go
 work, projects, tasks, plans, decisions, milestones, commitments. Skip small talk, your own
 suggestions they did not accept, and guesses. Never file secrets or credentials.
 
-## 3. File each fact (follow `ms-capture` steps 1 to 3)
+## 3. File each fact (follow `ms-capture`: entities through `entity_upsert`, story in notes)
 - Re-read the target file first. If the vault already says it (same meaning), skip it: no write, no XP.
+- People, orgs, money, projects and goals become entities (`entity_get` first, then `entity_upsert`/`entity_link`).
 - New businesses or ventures also go in `00-core/ecosystem.md` (`## Group | subtitle`, `- item`).
 - A change of direction or life aim goes in `00-core/north-star.md`, in their words.
 - Write the person's words; mark anything inferred as `(inferred)`.
