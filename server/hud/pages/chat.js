@@ -13,7 +13,7 @@
 
   MS.route("chat", {
     mount(el, params) {
-      let list = { main: { id: "main", title: "Main" }, chats: [] }, openId = params[0] || "main", msgs = [], q = "", filter = "all", sending = false;
+      let list = { main: { id: "main", title: "Main" }, chats: [] }, openId = params[0] || "main", msgs = [], q = "", filter = "all", sending = false, asks = [];
       let people = [], projects = [], notes = [];
       el.className = "pgCanvas";
       el.innerHTML = `<div class="chGrid">
@@ -69,9 +69,26 @@
             ? `<div class="chMe"><div class="bub">${md(m.content)}<small>${m.via ? esc(VIA[m.via] || m.via) + " · " : ""}${t} ✓✓</small></div></div>`
             : `<div class="chAi"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">AI Chief of Staff</span></div><div class="bub">${md(m.content)}</div></div></div>`;
         }).join("") : `<div class="mEmpty" style="text-align:center;padding:60px">${openId === "main" ? "Say hello. This is the same conversation as voice and Telegram." : "Ask anything. Monosapiens knows what you've told it elsewhere."}</div>`)
-          + (pending ? `<div class="chMe"><div class="bub">${md(pending)}<small>now</small></div></div><div class="chAi"><img src="${AV}" alt=""><div><div class="bub"><i>thinking…</i></div></div></div>` : "");
+          + (pending ? `<div class="chMe"><div class="bub">${md(pending)}<small>now</small></div></div><div class="chAi"><img src="${AV}" alt=""><div><div class="bub"><i>thinking…</i></div></div></div>` : "")
+          + asks.map(a => `<div class="chAi chAsk"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">Needs your OK</span></div>
+              <div class="bub"><div class="chAskTxt">${esc(a.text)}</div>${a.detail ? `<details class="chAskMore"><summary>Show what it will run</summary><pre>${esc(a.detail)}</pre></details>` : ""}<div class="chAskBtns"><button class="mPill" data-deny="${esc(a.id)}">Reject</button>
+              <button class="mPill gold" data-allow="${esc(a.id)}">Approve</button></div></div></div></div>`).join("");
+        box.querySelectorAll("[data-allow],[data-deny]").forEach(b => (b.onclick = () => answer(b.dataset.allow || b.dataset.deny, b.dataset.allow ? "allow" : "deny")));
         if (atBottom || pending || !box.dataset.seen) box.scrollTop = box.scrollHeight;
         box.dataset.seen = "1";
+      }
+      // Hermes can stop mid-reply to ask before a risky step. The reply request stays open meanwhile, so ask the
+      // server for waiting approvals and show them in the thread; the answer lets the same reply carry on.
+      let pendingText = "";
+      async function pollAsks() {
+        const r = await MS.api("GET", "/api/chat/approvals");
+        const next = (r.ok && r.data && r.data.approvals) || [];
+        if (next.map(a => a.id).join() !== asks.map(a => a.id).join()) { asks = next; drawMsgs(pendingText); }
+      }
+      async function answer(id, decision) {
+        asks = asks.filter(a => a.id !== id); drawMsgs(pendingText);
+        const r = await MS.api("POST", `/api/chat/approvals/${encodeURIComponent(id)}`, { decision });
+        MS.toast(r.ok ? (decision === "allow" ? "Approved. Monosapiens is carrying on." : "Rejected. Monosapiens won't run it.") : (r.message || "That didn't go through."), !r.ok);
       }
       function drawSide() {
         const text = msgs.map(m => m.content).join(" ").toLowerCase();
@@ -102,9 +119,11 @@
       }
       async function send(text) {
         if (!text || sending) return;
-        sending = true; drawMsgs(text);
+        sending = true; pendingText = text; drawMsgs(text);
+        const tick = setInterval(pollAsks, 1500);
         const r = openId === "main" ? await MS.api("POST", "/api/chat", { input: text })
                                     : await MS.api("POST", `/api/chats/${encodeURIComponent(openId)}/send`, { input: text });
+        clearInterval(tick); asks = []; pendingText = "";
         sending = false;
         if (!r.ok) MS.toast(r.message || "Monosapiens didn't answer.", true);
         await loadMsgs(false); loadAll();

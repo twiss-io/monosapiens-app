@@ -49,6 +49,7 @@ from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
 import connections  # the HUD's Connections page (server/connections.py)
+from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
 from swr import Stale  # stale-while-refresh cache for slow Hermes CLI lookups (server/swr.py)
 
 try:
@@ -237,6 +238,10 @@ class HermesAPI:
     def stop_run(self, run_id: str) -> dict:
         r = requests.post(f"{self.base}/v1/runs/{run_id}/stop", headers=self.headers(), timeout=15)
         return {"status_code": r.status_code, "body": r.text[:300]}
+
+    def run_status(self, run_id: str) -> dict:
+        r = requests.get(f"{self.base}/v1/runs/{run_id}", headers=self.headers(), timeout=10)
+        return r.json() if r.status_code == 200 else {}
 
     def post_approval(self, run_id: str, body: dict) -> dict:
         r = requests.post(f"{self.base}/v1/runs/{run_id}/approval", headers=self.headers(),
@@ -677,6 +682,7 @@ class VoicePipelineServer:
 load_env()
 CFG = load_config()
 HERMES = HermesAPI(CFG)   # lightweight API client - independent of the STT pipeline
+CHAT_APPROVALS = ChatApprovals()   # approvals raised during typed chat, answered from any HUD
 PIPELINE: VoicePipelineServer | None = None
 
 
@@ -1216,9 +1222,44 @@ async def hud_chat(request: Request) -> JSONResponse:
         return JSONResponse({"error": "empty input"}, status_code=400)
     out: dict = {"text": "", "tools": [], "run_id": None}
     used: dict = {"sid": ""}
+    loop = asyncio.get_running_loop()
+
+    seen: set = set()
+    runs: set = set()   # every run an approval was raised on, so the leftovers are cleared when the turn ends
+    done = threading.Event()
+
+    def raise_approval(value: str, run_id: str | None = None) -> None:
+        # Typed chat is one blocking HTTP request, so the approval can't ride back on it: keep it where the
+        # HUDs can see and answer it, and push it to every open HUD (the same event voice approvals use).
+        data = json.loads(value)
+        rid = data.get("request_id") or data.get("approval_id") or data.get("id")
+        if rid and rid in seen:
+            return
+        entry = CHAT_APPROVALS.add(run_id or out["run_id"], data)
+        seen.add(entry["id"])
+        runs.add(entry["run_id"])
+        event = {"type": "approval_request", "run_id": entry["run_id"], "approval_id": entry["id"],
+                 "source": "chat", "data": {**data, "approval_id": entry["id"]}}
+        asyncio.run_coroutine_threadsafe(_broadcast(event), loop)
+
+    def watch_status() -> None:
+        # Hermes doesn't stream every approval (execute_code ones go to a messaging notifier that an HTTP chat
+        # never receives, and the turn just waits until it times out), but the run's status always lists them.
+        # When Hermes hands the chat to its always-on bot, the stream's run id is a placeholder: the real run
+        # is the session's open admission in the profile's state.db, so check those too.
+        state_db = Path(PROFILE_CONFIG).parent / "state.db"
+        while not done.wait(1.5):
+            ids = dict.fromkeys([out["run_id"], *active_run_ids(state_db, used["sid"])])
+            for rid in [i for i in ids if i]:
+                try:
+                    for req in approvals_from_status(HERMES.run_status(rid)):
+                        raise_approval(json.dumps(req), rid)
+                except Exception:
+                    pass   # a missed poll just means the next one shows it
 
     def run_sync() -> None:
         timeout = float((CFG.get("hermes") or {}).get("timeout", 240))
+        threading.Thread(target=watch_status, daemon=True).start()
 
         def consume(sid: str) -> list[str]:
             parts: list[str] = []
@@ -1229,6 +1270,8 @@ async def hud_chat(request: Request) -> JSONResponse:
                     out["tools"].append(json.loads(value))
                 elif kind == "run":
                     out["run_id"] = value
+                elif kind == "approval":
+                    raise_approval(value)
                 elif kind == "final":
                     info = json.loads(value)
                     if info.get("content"):
@@ -1249,12 +1292,58 @@ async def hud_chat(request: Request) -> JSONResponse:
         out["text"] = "".join(parts).strip()
 
     try:
-        await asyncio.to_thread(run_sync)
+        try:
+            await asyncio.to_thread(run_sync)
+        finally:
+            done.set()
         if out["text"] and not text.startswith("/"):
             share_exchange("hud", used["sid"], text, out["text"])
         return JSONResponse(out)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
+    finally:
+        for rid in runs | {out["run_id"]}:
+            if rid and any(a["run_id"] == rid for a in CHAT_APPROVALS.pending()):
+                CHAT_APPROVALS.clear_run(rid)   # the turn ended: an unanswered card would answer nothing
+                await _broadcast({"type": "approval_closed", "run_id": rid})
+
+
+async def _broadcast(payload: dict) -> int:
+    sent = 0
+    for client in list(WS_CLIENTS):
+        try:
+            await client.send_json(payload)
+            sent += 1
+        except Exception:
+            WS_CLIENTS.discard(client)
+    return sent
+
+
+async def _answer_chat_approval(aid: str, decision: str) -> dict | None:
+    """Answer a typed-chat approval. None if it isn't one (or was already answered)."""
+    got = CHAT_APPROVALS.take(aid)
+    if not got:
+        return None
+    run_id, data = got
+    res = await asyncio.to_thread(HERMES.post_approval, run_id, pages_api.approval_body(decision, aid, data))
+    await _broadcast({"type": "approval_closed", "run_id": run_id, "approval_id": aid})
+    return res
+
+
+@app.get("/api/chat/approvals")
+async def chat_approvals_list() -> JSONResponse:
+    return JSONResponse({"ok": True, "approvals": CHAT_APPROVALS.pending()})
+
+
+@app.post("/api/chat/approvals/{aid}")
+async def chat_approvals_answer(aid: str, request: Request) -> JSONResponse:
+    decision = str((await request.json()).get("decision") or "deny")
+    res = await _answer_chat_approval(aid, decision)
+    if res is None:
+        return JSONResponse({"ok": False, "message": "That request was already answered or has expired."}, status_code=404)
+    if not 200 <= res["status_code"] < 300:
+        return JSONResponse({"ok": False, "message": f"Hermes didn't take the answer: {res.get('body', '')[:200]}"}, status_code=502)
+    return JSONResponse({"ok": True})
 
 
 _ELEVEN_CACHE: dict = {"ts": 0.0, "data": None}
@@ -1873,6 +1962,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     await _cancel_active_turn(ws, pipeline, conn)
                     await ws.send_json({"type": "agent_status", "state": "stopped"})
                 elif etype == "approval_decision":
+                    chat = await _answer_chat_approval(str(event.get("approval_id") or ""), event.get("decision", "deny"))
+                    if chat is not None:   # a typed-chat approval, answered from this HUD
+                        await ws.send_json({"type": "status", "message": f"Approval sent ({chat['status_code']})."})
+                        continue
                     run_id = event.get("run_id") or conn.current_run_id
                     if not run_id:
                         await ws.send_json({"type": "error", "message": "No run for approval."})
