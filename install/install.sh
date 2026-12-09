@@ -106,6 +106,29 @@ voice_start() { # (re)load the voice server's login service and make sure it act
   launchctl bootstrap "gui/$(id -u)" "$PLIST" >>"$LOG" 2>&1 || return 1
   launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1 || true    # a fresh bootstrap can stay loaded but never run
 }
+DASH_LABEL="com.monosapiens.dashboard"
+DASH_PLIST="$HOME/Library/LaunchAgents/$DASH_LABEL.plist"
+dashboard_start() { # Hermes's own web dashboard on 127.0.0.1:9119, every Hermes setting; the HUD proxies it on :9443
+  local hermes_bin; hermes_bin="$(command -v hermes)" || return 1
+  cat > "$DASH_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$DASH_LABEL</string>
+  <key>ProgramArguments</key><array><string>$hermes_bin</string><string>-p</string><string>$PROFILE</string><string>dashboard</string><string>--no-open</string><string>--host</string><string>127.0.0.1</string><string>--port</string><string>9119</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.monosapiens/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+</dict></plist>
+PLIST
+  launchctl bootout "gui/$(id -u)" "$DASH_PLIST" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$DASH_LABEL" >/dev/null 2>&1 || break; sleep 0.5; done
+  launchctl bootstrap "gui/$(id -u)" "$DASH_PLIST" >>"$LOG" 2>&1 || return 1
+  launchctl kickstart "gui/$(id -u)/$DASH_LABEL" >>"$LOG" 2>&1 || true
+}
 gateway_up() { # restart Hermes's gateway and wait until it answers for the profile ($1 = bearer key, $2 = url)
   hermes gateway restart >>"$LOG" 2>&1 || true
   local code=""
@@ -397,6 +420,7 @@ stage_service() {
 </dict></plist>
 EOF
   voice_start || { fail "Couldn't start the login service. See $LOG."; return; }
+  dashboard_start || log "  (Hermes's dashboard didn't start; Settings → Everything in Hermes won't open until it does)"
   done_ "Voice server starts at login (logs: ~/Library/Logs/monosapiens-voice.log)."
 }
 

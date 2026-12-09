@@ -49,6 +49,7 @@ from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
 import connections  # the HUD's Connections page (server/connections.py)
+import app_settings  # Monosapiens's own settings in server.yaml (server/app_settings.py)
 from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
 from swr import Stale  # stale-while-refresh cache for slow Hermes CLI lookups (server/swr.py)
 
@@ -1183,6 +1184,29 @@ async def system_restart(request: Request) -> JSONResponse:
                                                      f"gui/{os.getuid()}/com.monosapiens.voice"])).start()
         return JSONResponse({"ok": True, "message": "The voice server is restarting; this page reloads in a moment."})
     return JSONResponse({"ok": False, "message": "Restart Hermes or the voice server."}, status_code=400)
+
+
+@app.get("/api/settings/app")
+async def app_settings_get() -> JSONResponse:
+    """Monosapiens's own settings (server.yaml). Every Hermes setting is in Hermes's dashboard (:9443)."""
+    return JSONResponse({"ok": True, "settings": app_settings.read(CONFIG_PATH.read_text(encoding="utf-8"))})
+
+
+@app.put("/api/settings/app")
+async def app_settings_put(request: Request) -> JSONResponse:
+    b = await request.json()
+    key = str(b.get("key") or "")
+    try:
+        new = app_settings.set_value(CONFIG_PATH.read_text(encoding="utf-8"), key, b.get("value"))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "message": str(exc)}, status_code=400)
+    CONFIG_PATH.write_text(new, encoding="utf-8")
+    fresh = yaml.safe_load(new) or {}
+    section = key.split(".", 1)[0]
+    CFG[section] = fresh.get(section, {})          # applies at once unless the setting says it needs a restart
+    restart = next((r for k, *_x, r in app_settings.CATALOG if k == key), False)
+    return JSONResponse({"ok": True, "restart": "voice" if restart else "",
+                         "message": "Saved. Restart the voice server to apply it." if restart else "Saved."})
 
 
 @app.get("/api/settings/approvals")

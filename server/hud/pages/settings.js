@@ -18,6 +18,8 @@
     const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n || 0);
     const google = c.google && c.google.state, gOn = google && !["new", "none", "missing"].includes(google);
     const tiles = [
+      ["sliders", "Everything in Hermes", "Models, keys, MCP, channels, skills…", "Every Hermes setting", "hermes", true],
+      ["gear", "Monosapiens", "Voice, speech, vault, HUD", "The app's own settings", "app", true],
       ["cube", "AI providers", "Claude, Gemini, OpenRouter…", "Accounts, keys, fallbacks", "providers", true],
       ["brain", "AI model", model, c.models && c.models.voice && c.models.voice.model ? `Voice: ${c.models.voice.model}` : "Typing and voice", "connections", !!(c.models && c.models.typing && c.models.typing.model)],
       ["mic", "Voice", c.elevenlabs && c.elevenlabs.key ? (c.elevenlabs.voice_name || "ElevenLabs") : "Not set", "Spoken replies", "connections", !!(c.elevenlabs && c.elevenlabs.key)],
@@ -57,10 +59,10 @@
 
   MS.route("settings", {
     mount(el, params) {
-      if (!["providers", "connections", "keys", "profile", "usage", "system"].includes(params[0])) return overview(el);
+      if (!["app", "hermes", "providers", "connections", "keys", "profile", "usage", "system"].includes(params[0])) return overview(el);
       const pg = MS.page(el, {
         title: "Settings", subtitle: "Models, voice, connections, keys and system", icon: "gear",
-        tabs: [{ id: "providers", label: "AI providers" }, { id: "connections", label: "Models & connections" }, { id: "keys", label: "API keys" }, { id: "profile", label: "Profile" },
+        tabs: [{ id: "hermes", label: "Everything in Hermes" }, { id: "app", label: "Monosapiens" }, { id: "providers", label: "AI providers" }, { id: "connections", label: "Models & connections" }, { id: "keys", label: "API keys" }, { id: "profile", label: "Profile" },
                { id: "usage", label: "Usage" }, { id: "system", label: "System" }],
       });
 
@@ -125,6 +127,40 @@
         const add = pg.body.querySelector("#fbAdd");
         if (add) add.onclick = () => { const p = pg.body.querySelector("#fbP").value, m = pg.body.querySelector("#fbM").value.trim();
           if (!p || !m) return MS.toast("Pick a provider and type a model.", true); save([...fbs, { provider: p, model: m }]); };
+      }
+
+      /* Every Hermes setting, in Hermes's own dashboard (kept current by Hermes), proxied by the HUD on :9443. */
+      function hermesTab() {
+        const base = `https://${location.hostname}:9443`;
+        const P = [["models", "Models", "Main, voice-free, background and mixture-of-agents models; reasoning; cost"], ["env", "Keys & logins", "Every provider's API key and OAuth sign-in, secrets"],
+          ["mcp", "MCP servers", "Add by URL or command, OAuth, test connection, per-server tools"], ["channels", "Channels", "Telegram, WhatsApp, Slack, Discord, Signal, email… live status"],
+          ["pairing", "Pairing", "Approve who can message your agent on each channel"], ["webhooks", "Webhooks", "Let other apps trigger your agent"],
+          ["skills", "Skills", "Installed skills, the hub, safety ratings, edit and lock"], ["plugins", "Plugins", "Install, update, enable and configure plugins"],
+          ["config", "All configuration", "Agent, terminal, display, delegation, memory, compression, security, browser, voice, speech, logging, auxiliary"],
+          ["cron", "Scheduled jobs", "Every job, schedule, delivery and run history"], ["sessions", "Sessions", "Every conversation: search, rename, export, import"],
+          ["analytics", "Analytics", "Tokens, cost and activity over time"], ["logs", "Logs", "Gateway, agent and error logs"],
+          ["system", "System", "Update Hermes, backup and restore, memory reset, hooks, debug report"], ["profiles", "Profiles", "The monosapiens profile and any others"], ["files", "Files", "Files your agent can see"]];
+        pg.body.innerHTML = `<div class="cx"><p class="ckNote" style="margin-bottom:10px">Every Hermes setting, in Hermes's own dashboard (profile <b>monosapiens</b> is preselected). It opens in a new tab through the HUD's secure proxy; accept the certificate the first time.</p>
+          ${P.map(([r, t, d]) => `<div class="cxCard"><div class="cxTop"><div><b>${esc(t)}</b><br><small style="color:var(--dim)">${esc(d)}</small></div><a class="mPill" href="${base}/${r}" target="_blank" rel="noopener">Open →</a></div></div>`).join("")}</div>`;
+      }
+
+      /* Monosapiens's own settings (voice server, HUD, vault): server.yaml through /api/settings/app. */
+      async function appTab() {
+        const r = await MS.api("GET", "/api/settings/app");
+        if (!r.ok) { pg.body.innerHTML = MS.empty({ title: "Couldn't read the settings", text: r.message }); return; }
+        const field = s => { const id = `as_${s.key.replace(/\W/g, "_")}`, v = s.value;
+          const input = s.type === "bool" ? `<select class="pgSearch" style="margin:0" id="${id}"><option value="true" ${v ? "selected" : ""}>On</option><option value="false" ${v ? "" : "selected"}>Off</option></select>`
+            : s.type === "enum" ? `<select class="pgSearch" style="margin:0" id="${id}">${s.options.map(o => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+            : s.type === "longtext" ? `<textarea class="pgSearch" style="margin:0;width:100%" rows="5" id="${id}">${esc(v || "")}</textarea>`
+            : `<input class="pgSearch" style="margin:0;flex:1" id="${id}" value="${esc(Array.isArray(v) ? v.join(", ") : v ?? "")}">`;
+          return `<div class="cxCard"><div class="cxTop"><div><b>${esc(s.label)}</b>${s.restart ? ` <small style="color:var(--gold1)">needs a restart</small>` : ""}<br><small style="color:var(--dim)">${esc(s.help)}</small></div></div>
+            <div class="knBar" style="margin:8px 0 0">${input}<button class="btn gold" data-set="${esc(s.key)}" data-id="${id}">Save</button></div></div>`; };
+        pg.body.innerHTML = `<div class="cx"><p class="ckNote" style="margin-bottom:10px">Settings that belong to Monosapiens itself: the voice server, the HUD and your vault. Everything Hermes does is under <a href="#/settings/hermes">Everything in Hermes</a>.</p>${r.data.settings.map(field).join("")}</div>`;
+        pg.body.querySelectorAll("[data-set]").forEach(b => (b.onclick = async () => {
+          const res = await MS.api("PUT", "/api/settings/app", { key: b.dataset.set, value: pg.body.querySelector(`#${b.dataset.id}`).value });
+          MS.toast(res.ok ? res.data.message : res.message, !res.ok);
+          if (res.ok && res.data.restart === "voice" && await MS.confirm("Restart the voice server now to apply it?")) restart("voice");
+        }));
       }
 
       async function keysTab() {
@@ -194,7 +230,7 @@
         if (res.ok && what === "voice") setTimeout(() => location.reload(), 16000);
       }
 
-      const TABS = { providers: () => providersTab(), connections: connectionsTab, keys: keysTab, profile: profileTab, usage: usageTab, system: systemTab };
+      const TABS = { hermes: hermesTab, app: appTab, providers: () => providersTab(), connections: connectionsTab, keys: keysTab, profile: profileTab, usage: usageTab, system: systemTab };
       pg.onTab(t => TABS[t]());
       pg.setTab(TABS[params[0]] ? params[0] : "connections");
       const back = document.createElement("button"); back.className = "mPill stBack"; back.textContent = "← Settings"; back.onclick = () => MS.go("/settings");

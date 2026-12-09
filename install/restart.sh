@@ -26,6 +26,7 @@ if [ "${1:-all}" != voice ]; then
   hermes_ok && echo "  Hermes is answering." || { echo "  Hermes didn't come back. See $LOG and ~/.hermes/logs/gateway.error.log"; exit 1; }
 fi
 
+launchctl kickstart -k "gui/$(id -u)/com.monosapiens.dashboard" >>"$LOG" 2>&1 || true   # Hermes's settings dashboard (if installed)
 echo "Restarting the voice server…"
 launchctl kickstart -k "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1 || launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$LABEL.plist" >>"$LOG" 2>&1
 for i in $(seq 1 60); do
