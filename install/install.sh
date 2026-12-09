@@ -179,6 +179,16 @@ stage_profile() {
   hermes -p "$PROFILE" plugins enable "$PROFILE" >>"$LOG" 2>&1 || { fail "Couldn't enable the Monosapiens tools. See $LOG."; return; }
   # plugin tools (entity_get, log_event, hud_open…) must be visible every turn, not behind tool search
   hermes -p "$PROFILE" config set tools.tool_search.enabled off >>"$LOG" 2>&1 || true
+  # Hermes improves itself in the background (memory every ~10 messages, skills every ~10 tool steps). The
+  # product's skills are versioned in this repo and replaced on every install, so lock them: lessons go to
+  # personal/ms-learned instead, which is the person's own and never overwritten.
+  for s in "$REPO"/profile/skills/monosapiens/*/; do
+    hermes -p "$PROFILE" curator lock "$(basename "$s")" >>"$LOG" 2>&1 || true
+  done
+  local learned="$HOME/.hermes/profiles/$PROFILE/skills/personal/ms-learned"
+  if [ ! -f "$learned/SKILL.md" ]; then
+    mkdir -p "$learned" && cp "$REPO/profile/personal/ms-learned/SKILL.md" "$learned/SKILL.md"
+  fi
   # older installs used readable cron ids that Hermes's jobs API rejects; rename them (idempotent)
   python3 "$REPO/install/migrate_cron_ids.py" "$HOME/.hermes/profiles/$PROFILE/cron/jobs.json" >>"$LOG" 2>&1 || true
   for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001 3c1f0e000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
