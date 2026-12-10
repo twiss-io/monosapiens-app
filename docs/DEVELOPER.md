@@ -557,6 +557,10 @@ node tools/hud-shots/shots.js                    # screenshots of every HUD page
 - `computer_use` needs `/Applications/CuaDriver.app` (macOS attributes the permissions to that copy);
   `install/computer-use.sh ensure` keeps it in step with Hermes's pinned version and turns off its telemetry.
 
+- A Hermes conversation keeps the instructions (SOUL.md, skills it loaded) it started with, and follows its own
+  earlier messages. After an update that changes the agent's behaviour, the ongoing Main conversation can keep
+  the old behaviour; a new chat (or a fresh install) gets the new one.
+
 **Data**
 - The nightly sweep reads the whole chat history, so anything said in the main chat can be filed. Tests belong
   in separate chats; take-backs go through `forget`.
