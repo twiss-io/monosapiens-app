@@ -109,7 +109,9 @@ def redact(line: str) -> str:
 
 # Keys the Settings page can set. Values go in, only "set / not set" ever comes out.
 KNOWN_KEYS = ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY",
-              "EXA_API_KEY", "FIRECRAWL_API_KEY", "BROWSERBASE_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]
+              "EXA_API_KEY", "FIRECRAWL_API_KEY", "BROWSERBASE_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY",
+              "SONIOX_API_KEY"]
+SERVER_KEYS = {"ELEVENLABS_API_KEY", "SONIOX_API_KEY"}   # used by the voice server itself (server/.env), not by Hermes
 
 
 def key_rows(env_text: str, names: list) -> list:

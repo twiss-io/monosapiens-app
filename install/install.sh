@@ -213,9 +213,13 @@ stage_profile() {
   if [ ! -f "$learned/SKILL.md" ]; then
     mkdir -p "$learned" && cp "$REPO/profile/personal/ms-learned/SKILL.md" "$learned/SKILL.md"
   fi
+  # The profile carries only Monosapiens's skills (plus Google's, below); stop Hermes updates seeding its bundled ones
+  hermes -p "$PROFILE" skills opt-out >>"$LOG" 2>&1 || true
+  # Where updates come from (install/update.sh): this checkout, when it is one
+  [ -d "$REPO/.git" ] && { mkdir -p "$MS_HOME"; echo "$REPO" > "$MS_HOME/source"; }
   # older installs used readable cron ids that Hermes's jobs API rejects; rename them (idempotent)
   python3 "$REPO/install/migrate_cron_ids.py" "$HOME/.hermes/profiles/$PROFILE/cron/jobs.json" >>"$LOG" 2>&1 || true
-  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001 3c1f0e000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
+  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001 3c1f0e000001 bac0b0000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
   # Google: Hermes's own google-workspace add-on, copied in on its own (the profile carries no
   # other bundled skills), plus its libraries. Optional: a problem here never stops the install.
   . "$REPO/install/hermes-python.sh"

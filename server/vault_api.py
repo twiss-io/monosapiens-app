@@ -470,7 +470,8 @@ def note_path(vault: Path, folder: str, title: str) -> Path:
 
 
 def existing_note(vault: Path, folder: str, name: str) -> Path:
-    if not NOTE_FOLDER.match(folder or "") or not re.fullmatch(r"[a-z0-9-]{1,80}", name or "") or name.lower() in RESERVED:
+    # _overview is a pillar's wiki page (the AI keeps its own section; the rest is yours to edit)
+    if not NOTE_FOLDER.match(folder or "") or not (name == "_overview" or re.fullmatch(r"[a-z0-9-]{1,80}", name or "")) or name.lower() in RESERVED:
         raise KeyError(name)
     p = vault / folder / f"{name}.md"
     if not p.is_file():

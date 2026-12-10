@@ -132,7 +132,7 @@ def test_pillar_page_has_model_entries_links_and_measures(vault):
     assert pg["receives"] == {"from": "06", "name": "Learning", "gives": "skill"} and pg["gives_to"]["name"] == "Brand"
     assert len(pg["domains"]) == 5 and {e["id"] for e in pg["entities"]} == {"twiss", "renae"}
     assert {l["name"]: l["via"] for l in pg["links"]} == {"Work": ["Renae", "Twiss"], "People": ["Renae"]}
-    assert pg["measures"]["hours_this_week"] == 0
+    assert pg["numbers"]["hours_this_week"] == 0 and isinstance(pg["measures"], list)
 
 
 def test_ai_guesses_stay_out_of_the_numbers_until_confirmed(vault):

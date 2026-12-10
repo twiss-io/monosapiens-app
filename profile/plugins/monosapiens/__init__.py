@@ -22,7 +22,26 @@ def _today_line() -> str:
             line += " Active habits (link events to them with `habit`): " + ", ".join(habits[:20]) + "."
     except Exception:
         log.warning("monosapiens: couldn't list habits", exc_info=True)
+    q = _quiet_now(now)
+    if q:
+        line += (f" Quiet hours until {q}: don't message the person (no Telegram, no send_message) unless they wrote first."
+                 " A scheduled job whose result can wait answers only [SILENT]; it can say it in the next morning brief.")
     return line + "]"
+
+
+def _quiet_now(now) -> str:
+    """The end of quiet hours ('07:00') when it's quiet now, else ''. Settings → Notifications writes the prefs file."""
+    import json
+    from pathlib import Path
+    try:
+        q = json.loads((Path(__file__).resolve().parents[2] / "monosapiens-prefs.json").read_text()).get("quiet_hours") or {}
+        if not q.get("on"):
+            return ""
+        mins = lambda s: int(s.split(":")[0]) * 60 + int(s.split(":")[1])
+        a, b, t = mins(q["start"]), mins(q["end"]), now.hour * 60 + now.minute
+        return q["end"] if (a <= t < b if a <= b else (t >= a or t < b)) else ""
+    except Exception:
+        return ""
 
 
 def _before_answer(session_id="", platform="", turn_id="", user_message="", **_):

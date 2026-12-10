@@ -52,6 +52,7 @@ import connections  # the HUD's Connections page (server/connections.py)
 import app_settings  # Monosapiens's own settings in server.yaml (server/app_settings.py)
 from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
 from swr import Stale  # stale-while-refresh cache for slow Hermes CLI lookups (server/swr.py)
+import stt_soniox  # Soniox real-time speech-to-text (server/stt_soniox.py)
 
 try:
     import psutil
@@ -1215,8 +1216,144 @@ async def app_settings_put(request: Request) -> JSONResponse:
     section = key.split(".", 1)[0]
     CFG[section] = fresh.get(section, {})          # applies at once unless the setting says it needs a restart
     restart = next((r for k, *_x, r in app_settings.CATALOG if k == key), False)
+    if section in ("notify", "backup"):
+        _write_agent_prefs()
     return JSONResponse({"ok": True, "restart": "voice" if restart else "",
                          "message": "Saved. Restart the voice server to apply it." if restart else "Saved."})
+
+
+# ------------------------------------------------------------------ prefs the agent reads, backup, export, updates
+PROFILE_DIR = connections.PROFILE_ENV.parent
+MS_HOME = Path(os.environ.get("MONOSAPIENS_HOME", str(Path.home() / ".monosapiens")))
+
+
+def _write_agent_prefs() -> None:
+    """Quiet hours and backup choices, where the plugin and the profile's scripts read them."""
+    try:
+        data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+        (PROFILE_DIR / "monosapiens-prefs.json").write_text(json.dumps(app_settings.agent_prefs(data)), encoding="utf-8")
+    except OSError as exc:
+        print(f"couldn't write monosapiens-prefs.json: {exc}", flush=True)
+
+
+@app.on_event("startup")
+async def _prefs_at_start() -> None:
+    _write_agent_prefs()
+
+
+@app.get("/api/notify/now")
+async def notify_now() -> JSONResponse:
+    """Is it quiet hours right now? The HUD holds desktop alerts while it is."""
+    data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+    now = time.strftime("%H:%M")
+    return JSONResponse({"ok": True, "quiet": app_settings.in_quiet_hours(data, now),
+                         "desktop": bool(app_settings.value(data, "notify.desktop")), "sound": bool(app_settings.value(data, "notify.sound"))})
+
+
+@app.get("/api/hud/look")
+async def hud_look() -> JSONResponse:
+    """Appearance settings, read by the HUD when it loads."""
+    data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+    keys = [k for k, *_ in app_settings.CATALOG if k.startswith("hud.")]
+    return JSONResponse({"ok": True, **{k.split(".", 1)[1]: app_settings.value(data, k) for k in keys}})
+
+
+def _backup_script() -> list[str]:
+    return [sys.executable, str(PROFILE_DIR / "scripts" / "ms_backup.py"), "--now"]
+
+
+@app.get("/api/backup")
+async def backup_status() -> JSONResponse:
+    try:
+        last = json.loads((PROFILE_DIR / "backup-state.json").read_text())
+    except (OSError, ValueError):
+        last = None
+    v = Path(_vault())
+
+    def git(*a: str) -> str:
+        r = subprocess.run(["git", "-C", str(v), *a], capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    remote = git("remote")
+    return JSONResponse({"ok": True, "last": last, "has_history": (v / ".git").exists(),
+                         "remote": bool(remote), "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+                         "uncommitted": len([l for l in git("status", "--porcelain").splitlines() if l.strip()])})
+
+
+@app.post("/api/backup")
+async def backup_now() -> JSONResponse:
+    env = {**os.environ, "MONOSAPIENS_VAULT": _vault()}
+    r = await asyncio.to_thread(lambda: subprocess.run(_backup_script(), capture_output=True, text=True, timeout=180, env=env))
+    lines = [l for l in r.stdout.splitlines() if l.startswith("{")]
+    res = json.loads(lines[-1]) if lines else {"ok": False, "message": (r.stderr or "The backup didn't run.").strip()[-300:]}
+    return JSONResponse(res, status_code=200 if res.get("ok") else 500)
+
+
+@app.get("/api/vault/export")
+async def vault_export() -> Response:
+    """The whole vault as a zip (without its git history), plus entities.json: every entry with its links and pillars."""
+    import io
+    import zipfile
+    import entities as ents
+    v = Path(_vault())
+
+    def build() -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(v.rglob("*")):
+                rel = f.relative_to(v)
+                if f.is_file() and rel.parts[0] not in (".git", ".cache") and not f.name.endswith(".lock"):
+                    z.write(f, "monosapiens/" + str(rel))
+            idx = ents.Index(v)
+            rows = [{k: e.get(k) for k in ("type", "id", "name", "fields", "pillars", "path")} for e in idx.entities]
+            z.writestr("monosapiens/entities.json", json.dumps({"exported": time.strftime("%Y-%m-%d %H:%M"),
+                                                               "entities": rows, "problems": idx.problems}, default=str, indent=1))
+        return buf.getvalue()
+    data = await asyncio.to_thread(build)
+    name = f"monosapiens-vault-{time.strftime('%Y-%m-%d')}.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+_UPDATES = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "update.sh"), "--check"], timeout=90),
+                 ttl=600.0, good=lambda d: bool(d and d.get("ok")))
+UPDATE_LABEL = "com.monosapiens.update"
+
+
+@app.get("/api/update")
+async def update_check(refresh: int = 0) -> JSONResponse:
+    if refresh:
+        _UPDATES.invalidate()
+    data = await _UPDATES.get() or {"ok": False, "message": "Couldn't check for updates."}
+    try:
+        data = {**data, "run": json.loads((MS_HOME / "update.json").read_text())}
+    except (OSError, ValueError):
+        pass
+    return JSONResponse(data)
+
+
+@app.post("/api/update")
+async def update_start() -> JSONResponse:
+    """Run install/update.sh as its own launchd job, so it keeps going while it restarts this server."""
+    try:
+        run = json.loads((MS_HOME / "update.json").read_text())
+        if run.get("status") == "running" and time.time() - run.get("updated", 0) < 900:
+            return JSONResponse({"ok": False, "message": "An update is already running."}, status_code=409)
+    except (OSError, ValueError):
+        pass
+    plist = Path.home() / "Library" / "LaunchAgents" / f"{UPDATE_LABEL}.plist"
+    import plistlib
+    plist.write_bytes(plistlib.dumps({
+        "Label": UPDATE_LABEL, "ProgramArguments": ["/bin/bash", str(INSTALL_DIR / "update.sh")], "RunAtLoad": True,
+        "StandardOutPath": str(Path.home() / "Library/Logs/monosapiens-update.log"),
+        "StandardErrorPath": str(Path.home() / "Library/Logs/monosapiens-update.log"),
+        "EnvironmentVariables": {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(Path.home())}}))
+    dom = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{dom}/{UPDATE_LABEL}"], capture_output=True)
+    (MS_HOME / "update.json").write_text(json.dumps({"status": "running", "message": "Starting", "updated": time.time(), "steps": []}))
+    r = subprocess.run(["launchctl", "bootstrap", dom, str(plist)], capture_output=True, text=True)
+    if r.returncode:
+        return JSONResponse({"ok": False, "message": "Couldn't start the update: " + r.stderr.strip()[:200]}, status_code=500)
+    _UPDATES.invalidate()
+    return JSONResponse({"ok": True, "message": "Updating. Monosapiens restarts near the end; this page reconnects by itself."})
 
 
 @app.get("/api/settings/approvals")
@@ -1251,12 +1388,12 @@ async def keys_set(request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "message": "Unknown key."}, status_code=400)
     if value and not connections.safe_value(value):
         return JSONResponse({"ok": False, "message": "That key has characters it shouldn't."}, status_code=400)
-    target = ENV_PATH if name == "ELEVENLABS_API_KEY" else connections.PROFILE_ENV
+    target = ENV_PATH if name in connections.SERVER_KEYS else connections.PROFILE_ENV
     target.write_text(connections.env_set(connections._read(target), name, value), encoding="utf-8")
     os.chmod(target, 0o600)
-    if name == "ELEVENLABS_API_KEY":
+    if name in connections.SERVER_KEYS:
         os.environ[name] = value
-        return JSONResponse({"ok": True, "message": "Saved. Used from the next spoken reply."})
+        return JSONResponse({"ok": True, "message": "Saved. Used from your next voice turn."})
     return JSONResponse({"ok": True, "restart": "hermes", "message": "Saved. Restart Hermes for Monosapiens to use it."})
 
 
@@ -1561,6 +1698,7 @@ def _connections_status(models_data: dict, google: dict) -> dict:
         "elevenlabs": {"key": bool(os.environ.get("ELEVENLABS_API_KEY")), "voice_id": connections.voice_id(yaml_text),
                        "voice_name": ((CFG.get("voice") or {}).get("voice_name") or "") if connections.voice_id(yaml_text) else ""},
         "setup_app": bool(connections.setup_app()),
+        "stt": {"provider": (CFG.get("stt") or {}).get("provider") or "local", "soniox_key": bool(_soniox_key())},
     }
 
 
@@ -1887,6 +2025,38 @@ class ConnState:
     interrupt_note: str | None = None
     partial_task: asyncio.Task | None = None
     last_partial_bytes: int = 0
+    soniox: "stt_soniox.SonioxStream | None" = None
+
+
+def _soniox_key() -> str:
+    return os.environ.get("SONIOX_API_KEY", "")
+
+
+def _stt_terms() -> list[str]:
+    """Names from the vault (people, orgs, projects) so Soniox spells them right."""
+    v = Path(_vault())
+    names = []
+    for folder in ("05-people/people", "orgs", "goals", "habits"):
+        d = v / folder
+        if d.is_dir():
+            names += [f.stem.replace("-", " ").title() for f in d.glob("*.md") if not f.name.startswith("_")]
+    return sorted(set(names))[:200]
+
+
+def _start_soniox(ws: WebSocket, conn: "ConnState") -> None:
+    stt = CFG.get("stt") or {}
+    if stt.get("provider") != "soniox" or not _soniox_key():
+        conn.soniox = None
+        return
+
+    async def partial(text: str) -> None:
+        if conn.recording and stt.get("partials", True):
+            await ws.send_json({"type": "partial_transcript", "text": text})
+
+    conn.soniox = stt_soniox.SonioxStream(
+        _soniox_key(), model=str(stt.get("soniox_model") or stt_soniox.DEFAULT_MODEL),
+        sample_rate=int(stt.get("sample_rate", 16000)), languages=list(stt.get("languages") or []),
+        terms=_stt_terms(), on_partial=partial)
 
 
 async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnState) -> None:
@@ -1894,8 +2064,17 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
     assert timing is not None
     audio = b"".join(conn.audio_chunks)
     conn.audio_chunks = []
+    stream, conn.soniox = conn.soniox, None
     try:
-        transcript = await pipeline.transcribe(audio, timing)
+        transcript = None
+        if stream is not None:
+            timing.stt_start_monotonic = time.perf_counter()
+            transcript = await stream.finish()
+            if transcript is not None:
+                timing.stt_model = f"soniox:{stream.cfg['model']}"
+                timing.stt_final_monotonic = time.perf_counter()
+        if transcript is None:                      # local Whisper, or Soniox's fallback
+            transcript = await pipeline.transcribe(audio, timing)
         timing.transcript = transcript
         await ws.send_json({"type": "transcript", "text": transcript})
         if not transcript:
@@ -2010,6 +2189,9 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.timing = TurnTiming(turn_id=pipeline.next_turn_id())
                     conn.timing.audio_start_monotonic = time.perf_counter()
                     conn.timing.stt_model = CFG["stt"]["model"]
+                    if conn.soniox is not None:          # a stream left over from a cut-off turn
+                        await conn.soniox.close()
+                    _start_soniox(ws, conn)
                     await ws.send_json({"type": "status", "message": f"Turn {conn.timing.turn_id} recording started."})
                 elif etype == "stop":
                     if conn.timing is None:
@@ -2041,10 +2223,15 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             elif "bytes" in message and message["bytes"] is not None:
                 if conn.recording:
                     conn.audio_chunks.append(message["bytes"])
-                    _maybe_schedule_partial(ws, pipeline, conn)
+                    if conn.soniox is not None and not conn.soniox.failed:
+                        await conn.soniox.feed(message["bytes"])
+                    else:
+                        _maybe_schedule_partial(ws, pipeline, conn)
     except WebSocketDisconnect:
         if conn.turn_task and not conn.turn_task.done():
             conn.turn_task.cancel()
+        if conn.soniox is not None:
+            await conn.soniox.close()
         print("Client disconnected", flush=True)
     finally:
         WS_CLIENTS.discard(ws)

@@ -31,6 +31,9 @@ hermes:
     spoken words. Never speak secrets, API keys, or passwords aloud.
 
 stt:
+  provider: local           # local = Whisper on this Mac; soniox = Soniox cloud, streamed (needs SONIOX_API_KEY in server/.env)
+  soniox_model: stt-rt-v6
+  languages: []             # Soniox language hints, e.g. [en, zh]
   model: small.en           # LOCAL model (fallback if remote configured; primary otherwise)
   device: cpu
   compute_type: int8
@@ -87,3 +90,21 @@ monosapiens:
 
 chat:                        # one conversation across HUD, voice and Telegram (shared memory is always on)
   mirror_to_telegram: false  # true = HUD/voice chats are also copied into Telegram
+
+notify:                     # Settings → Monosapiens → Notifications & quiet hours
+  quiet_hours: false
+  quiet_start: "23:00"
+  quiet_end: "07:00"
+  desktop: true             # Mac notifications from an open HUD tab
+  sound: false
+
+backup:                     # nightly vault backup (profile job ms-backup, 23:55)
+  auto: true
+  push: false               # also push to the vault's git remote
+
+hud:                        # Appearance
+  accent: gold              # gold | violet | teal | rose
+  text_size: normal         # normal | large | larger
+  reduce_motion: false
+  starfield: true
+  clock: 24h                # 24h | 12h

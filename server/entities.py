@@ -364,7 +364,7 @@ class Index:
                 "entities": here,
                 "links": [{"pillar": o, "name": self.schema["pillars"][o], "via": sorted(set(v))}
                           for o, v in sorted(shared.items(), key=lambda x: -len(set(x[1])))],
-                "measures": {"hours_this_week": m["hours_by_pillar"].get(pid, 0),
+                "numbers": {"hours_this_week": m["hours_by_pillar"].get(pid, 0),
                              **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
                              **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
                              **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}}

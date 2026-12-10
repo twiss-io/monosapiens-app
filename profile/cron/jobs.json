@@ -151,6 +151,30 @@
       "deliver": "telegram",
       "prompt": "Start my evening check-in.",
       "no_agent": false
+    },
+    {
+      "id": "bac0b0000001",
+      "name": "ms-backup",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "repeat": {
+        "completed": 0,
+        "times": null
+      },
+      "skills": [],
+      "script": "ms_backup.py",
+      "schedule": {
+        "kind": "cron",
+        "expr": "55 23 * * *",
+        "display": "55 23 * * *"
+      },
+      "schedule_display": "55 23 * * *",
+      "model": null,
+      "deliver": null,
+      "prompt": "",
+      "no_agent": true
     }
   ]
 }

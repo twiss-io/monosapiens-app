@@ -3,7 +3,9 @@
 (function () {
   const esc = MS.esc;
   const NICE = { "ms-calendar-sync": "Calendar sync", "ms-noticed": "Nightly review (AI Noticed)",
-                 "ms-morning-brief": "Morning brief", "ms-evening-checkin": "Evening check-in" };
+                 "ms-morning-brief": "Morning brief", "ms-evening-checkin": "Evening check-in",
+                 "ms-nightly-sweep": "Nightly sweep", "ms-wiki": "Wiki upkeep",
+                 "ms-backup": "Nightly vault backup" };
   const nice = n => NICE[n] || n;
   const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 

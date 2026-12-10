@@ -93,10 +93,15 @@
       async function pillar(id) {
         // A pillar is a lens over the vault's entries (server/entities.py): the model says what it is and keeps,
         // the index says which entries land in it and why, and what it reaches. The card and questions stay editable.
+        if (/^\d{1,2}$/.test(String(id))) {             // "#/lifeos/1" or "/01": find the pillar's folder name
+          const all = await MS.api("GET", "/api/vault/pillars");
+          const hit = all.ok && all.data.pillars.find(p => p.id.startsWith(String(id).padStart(2, "0")));
+          if (hit) { id = hit.id; openPillar = id; history.replaceState(null, "", `#/lifeos/${id}`); }
+        }
         const pid = String(id).slice(0, 2);
         const [r, mr] = await Promise.all([MS.api("GET", `/api/vault/pillars/${encodeURIComponent(id)}`), MS.api("GET", `/api/pillars/${pid}`)]);
         if (!r.ok) { openPillar = null; return overview(); }
-        const p = r.data, m = mr.ok ? mr.data : null, meas = m ? m.measures : {};
+        const p = r.data, m = mr.ok ? mr.data : null, meas = m ? m.numbers || {} : {};
         const TL = { person: "People", org: "Organisations", role: "Roles", value: "Values", assessment: "Assessments", chapter: "Life story",
           goal: "Goals", project: "Projects", opportunity: "Opportunities", habit: "Habits", event: "Events", time_budget: "Time budgets",
           metric: "Numbers", condition: "Health conditions", skill: "Skills", credential: "Credentials", resource: "Books & courses", content: "Content", money: "Money" };
@@ -121,7 +126,7 @@
             <span class="loPStat"><b>Lv.${+p.level || 1}</b><span class="mBar" style="width:120px"><i style="width:${p.need ? Math.round(p.into / p.need * 100) : 0}%"></i></span><small>${+p.into || 0} / ${+p.need || 0} XP</small><span class="mTag gold">${+p.pct || 0}% known</span></span></div>
           ${m ? `<p style="color:var(--dim);margin:6px 0 12px;max-width:80ch">${esc(m.purpose)}</p>
           <div class="loCols"><div class="mCard"><div class="mHead">${ic("compass")}<h3>Its five domains</h3></div>
-              ${m.domains.map(d => `<div class="mRow" style="flex-wrap:wrap;gap:6px"><b style="width:7em">${esc(d.name)}</b>${d.skills.map(k => `<span class="mTag" style="font-size:11px;padding:1px 7px">${esc(k)}</span>`).join("")}</div>`).join("")}
+              ${m.domains.map(d => `<div class="mRow" style="flex-wrap:wrap;gap:6px"><b style="width:9.5em;flex-shrink:0">${esc(d.name)}</b>${d.skills.map(k => `<span class="mTag" style="font-size:11px;padding:1px 7px">${esc(k)}</span>`).join("")}</div>`).join("")}
             </div><div class="mCard"><div class="mHead">${ic("trend")}<h3>Measures</h3></div>${measCard()}</div></div>
           <div class="loCols"><div class="mCard"><div class="mHead">${ic("cube")}<h3>In this pillar (${m.entities.length})</h3></div>
               ${groups.length ? groups.map(([t, l]) => `<div class="pgField"><span>${esc(TL[t])}</span></div>${l.map(entRow).join("")}`).join("") : `<p class="mEmpty">Nothing here yet. It fills as you tell Monosapiens about ${esc(m.name.toLowerCase())}: start with the questions below.</p>`}
@@ -134,7 +139,7 @@
             <label class="pgField"><span>Why it matters to you</span><input id="lo_why" value="${esc(p.why)}" placeholder="In your own words"></label>
             <label class="pgField"><span>Goals</span><input id="lo_goals" value="${esc(p.goals)}" placeholder="Separate with ; e.g. Sleep 7h; Run a 10k"></label>
             <label class="pgField"><span>Where you are now</span><input id="lo_state" value="${esc(p.current_state)}" placeholder="An honest snapshot"></label>
-            ${p.notes.length ? `<div class="pgField"><span>Notes in this pillar</span>${p.notes.map(n => `<div class="mRow" data-note="${esc(n.id)}" style="cursor:pointer">${ic("book")}<span class="grow">${esc(n.title)}</span></div>`).join("")}</div>` : ""}
+            ${p.notes.length ? `<div class="pgField"><span>Notes in this pillar</span>${p.notes.map(n => `<div class="mRow" data-note="${esc(n.id)}" style="cursor:pointer">${ic("book")}<span class="grow">${esc(n.title === "_overview" ? "Overview (written by Monosapiens)" : n.title)}</span></div>`).join("")}</div>` : ""}
           </div><div class="mCard"><div class="pgField"><span>Getting to know you (${p.onboarding.filter(q => q.a).length}/${p.onboarding.length} answered)</span></div>
             ${p.onboarding.map((q, i) => { const mq = m && m.questions ? (m.questions.find(x => x[0] === q.q) || m.questions[i]) : null;
               return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer"></label>`; }).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}

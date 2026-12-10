@@ -464,3 +464,9 @@
 .stBtns{display:flex; gap:8px; justify-content:center} .crChk:not(.on){color:#ffb0a8; border-color:#ef4d55}
 .stBack{position:absolute; bottom:14px; right:18px; z-index:3}
 .loPStat{margin-left:auto; display:flex; align-items:center; gap:10px} .loPStat b{font:600 18px "Outfit"; color:#ffd18a}
+
+/* Columns scroll instead of squeezing their cards on top of each other (Life OS right column, Settings overview) */
+.loCol > .mCard{flex-shrink:0}
+.stMid{overflow:auto; scrollbar-width:none} .stMid > *{flex-shrink:0} .stVault{flex:1 0 auto}
+.stTiles{grid-template-columns:repeat(4,1fr)} .stTile{padding:16px 8px}
+@media (max-width:1280px){.stTiles{grid-template-columns:repeat(3,1fr)}}
