@@ -9,7 +9,7 @@
 * { color: var(--txt); font-size: 14px; }
 Label { white-space: normal; padding: 0; margin: 0; }
 .root { flex-grow: 1; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0); }
-.frame { width: 1672px; height: 941px; flex-shrink: 0; overflow: visible; }
+.frame { width: 1672px; height: 100%; min-height: 941px; flex-shrink: 0; overflow: visible; }   /* taller windows (16:10) give pages the extra height */
 .layers { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
 .row { flex-direction: row; align-items: center; }

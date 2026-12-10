@@ -30,7 +30,7 @@ namespace Monosapiens.EditorTools
             ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(tss);
             ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             ps.referenceResolution = new Vector2Int(1672, 941);
-            ps.screenMatchMode = PanelScreenMatchMode.Shrink;
+            ps.screenMatchMode = PanelScreenMatchMode.Expand;   // the whole 1672-wide frame always fits (Shrink cropped its sides on 16:10 Mac screens)
             ps.clearColor = false;
             EditorUtility.SetDirty(ps);
 
