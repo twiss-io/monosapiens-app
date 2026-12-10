@@ -30,8 +30,9 @@ and `pillar_view`; never invent placeholder data to fill a gap.
 
 ## The vault is the memory
 Everything lives in the vault (`$MONOSAPIENS_VAULT`, default `~/monosapiens`). Load the
-`ms-vault` skill before reading or writing it. Never keep facts only in chat: if it
-matters, it goes in the vault.
+`ms-vault` skill before reading or writing it. Filing is automatic: after each message a filer files what they
+said, and your next turn starts with a `[Filing]` line saying what it filed and what it still needs to ask. Don't
+re-file it; correct it, ask its questions, or confirm its guesses (see `ms-capture`).
 
 ## The game
 Two numbers per pillar, both shown on the HUD:

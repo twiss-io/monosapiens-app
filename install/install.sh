@@ -250,8 +250,8 @@ stage_profile() {
 default_model() {
   case "$1" in
     openai-codex|openai-api) echo "gpt-6.2-sol" ;;
-    anthropic)  echo "claude-sonnet-5-5" ;;          # fast enough for voice
-    openrouter) echo "anthropic/claude-sonnet-5.5" ;;
+    anthropic)  echo "claude-opus-5-5" ;;            # typing: the strongest; voice gets Sonnet (below)
+    openrouter) echo "anthropic/claude-opus-5.5" ;;
     nous)       echo "z-ai/glm-5.3" ;;               # Hermes's own free-tier default
   esac
 }

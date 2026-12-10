@@ -1,0 +1,676 @@
+[
+ {
+  "id": "faith-religion",
+  "asked": "Do you practise a religion or faith? Which one?",
+  "creates": "value (belief)",
+  "said": "Christianity",
+  "expect": [
+   {
+    "type": "value",
+    "name": "christ",
+    "pillars": [
+     "01"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "faith-practices",
+  "asked": "Which practices keep you grounded (prayer, meditation, reflection)?",
+  "creates": "habit",
+  "said": "daily morning prayer and a verse, reflection at night if possible",
+  "expect": [
+   {
+    "type": "habit",
+    "name": "pray",
+    "pillars": [
+     "01"
+    ]
+   },
+   {
+    "type": "habit",
+    "name": "reflect",
+    "pillars": [
+     "01"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "faith-values",
+  "asked": "What would you never compromise, even for money or success?",
+  "creates": "value",
+  "said": "honesty, loyalty, honour",
+  "expect": [
+   {
+    "type": "value",
+    "name": "honest",
+    "pillars": [
+     "01"
+    ]
+   },
+   {
+    "type": "value",
+    "name": "loyal",
+    "pillars": [
+     "01"
+    ]
+   },
+   {
+    "type": "value",
+    "name": "hono",
+    "pillars": [
+     "01"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "identity-milestones",
+  "asked": "Which milestones would make this decade a success?",
+  "creates": "goal",
+  "said": "Buy a house, start my own business, passive income, make a million dollars by 1 year from now",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "house",
+    "pillars": [
+     "10",
+     "11"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "business",
+    "pillars": [
+     "09"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "passive",
+    "pillars": [
+     "10"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "million",
+    "pillars": [
+     "10"
+    ]
+   }
+  ],
+  "ask": "currenc",
+  "forbid": [
+   "currency",
+   "cost:million"
+  ]
+ },
+ {
+  "id": "identity-chapter-now",
+  "asked": "What chapter of life are you in right now?",
+  "creates": "role/chapter",
+  "said": "early career, just finished uni",
+  "expect": [
+   {
+    "type": "chapter",
+    "name": "uni",
+    "pillars": [
+     "02"
+    ]
+   },
+   {
+    "type": "chapter|role",
+    "name": "career",
+    "pillars": [
+     "02"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "identity-assessments",
+  "asked": "Which assessments describe you (MBTI, Enneagram, DISC)?",
+  "creates": "assessment",
+  "said": "I'm an ENTJ and an Enneagram 3",
+  "expect": [
+   {
+    "type": "assessment",
+    "name": "",
+    "pillars": [
+     "02"
+    ],
+    "match": "entj"
+   },
+   {
+    "type": "assessment",
+    "name": "",
+    "pillars": [
+     "02"
+    ],
+    "match": "3"
+   }
+  ]
+ },
+ {
+  "id": "identity-declarations",
+  "asked": "Write who you will be as 'I am…' declarations, one per area of life.",
+  "creates": "goal (horizon: life, statement)",
+  "said": "I am extremely healthy. I am a loving husband and father. I am financially free.",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "health",
+    "pillars": [
+     "03"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "husband|father|family",
+    "pillars": [
+     "05"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "financ",
+    "pillars": [
+     "10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "roles",
+  "asked": "What roles do you hold now, and which are you growing into?",
+  "creates": "role",
+  "said": "software engineer at Twiss, eldest son, church volunteer; growing into founder",
+  "known": [
+   "org: Twiss"
+  ],
+  "expect": [
+   {
+    "type": "role",
+    "name": "engineer",
+    "pillars": [
+     "02"
+    ]
+   },
+   {
+    "type": "role",
+    "name": "son",
+    "pillars": [
+     "02"
+    ]
+   },
+   {
+    "type": "role",
+    "name": "volunteer",
+    "pillars": [
+     "02"
+    ]
+   },
+   {
+    "type": "role",
+    "name": "founder",
+    "pillars": [
+     "02"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lunch-cost",
+  "said": "Lunch with Mei went well, I paid S$32. We talked about her new job at Grab.",
+  "known": [
+   "person: Mei"
+  ],
+  "expect": [
+   {
+    "type": "event",
+    "name": "lunch",
+    "pillars": [
+     "05",
+     "10"
+    ]
+   }
+  ],
+  "forbid": []
+ },
+ {
+  "id": "gym-friend",
+  "said": "Played badminton with Xavier this morning for 2 hours, court was 16 dollars",
+  "known": [
+   "person: Xavier"
+  ],
+  "expect": [
+   {
+    "type": "event",
+    "name": "badminton",
+    "pillars": [
+     "03",
+     "04",
+     "05",
+     "10"
+    ]
+   }
+  ],
+  "ask": "currenc",
+  "forbid": [
+   "currency"
+  ]
+ },
+ {
+  "id": "new-person",
+  "said": "Met Renae today, she's head of talent at Axcel Partners and wants to help with hiring",
+  "expect": [
+   {
+    "type": "person",
+    "name": "renae",
+    "pillars": [
+     "05"
+    ]
+   },
+   {
+    "type": "org",
+    "name": "axcel",
+    "pillars": []
+   }
+  ]
+ },
+ {
+  "id": "salary",
+  "said": "My salary is 5,500 SGD a month from Twiss",
+  "known": [
+   "org: Twiss"
+  ],
+  "expect": [
+   {
+    "type": "money",
+    "name": "salary",
+    "pillars": [
+     "10"
+    ]
+   }
+  ],
+  "forbid": []
+ },
+ {
+  "id": "rent",
+  "said": "Rent is 1800 a month",
+  "expect": [
+   {
+    "type": "money",
+    "name": "rent",
+    "pillars": [
+     "10"
+    ]
+   }
+  ],
+  "ask": "currenc",
+  "forbid": [
+   "currency"
+  ]
+ },
+ {
+  "id": "want-car",
+  "asked": "What do you want to own one day, and roughly what does it cost?",
+  "creates": "goal (want, cost)",
+  "said": "a Tesla Model Y, about 90,000, and a condo near the sea",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "tesla",
+    "pillars": [
+     "11"
+    ]
+   },
+   {
+    "type": "goal",
+    "name": "condo",
+    "pillars": [
+     "11"
+    ]
+   }
+  ],
+  "ask": "currenc",
+  "forbid": [
+   "currency"
+  ]
+ },
+ {
+  "id": "sleep-training",
+  "asked": "How are your sleep, energy and training right now?",
+  "creates": "metric + habit",
+  "said": "about 6 hours sleep, tired by 3pm, gym twice a week",
+  "expect": [
+   {
+    "type": "metric|habit",
+    "name": "sleep",
+    "pillars": [
+     "03"
+    ]
+   },
+   {
+    "type": "habit",
+    "name": "gym",
+    "pillars": [
+     "03"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "condition",
+  "asked": "Any conditions, injuries or medication to track?",
+  "creates": "condition",
+  "said": "mild asthma and an old knee injury from football",
+  "expect": [
+   {
+    "type": "condition",
+    "name": "asthma",
+    "pillars": [
+     "03"
+    ]
+   },
+   {
+    "type": "condition",
+    "name": "knee",
+    "pillars": [
+     "03"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "birthday",
+  "said": "Mum's birthday is 4 March",
+  "known": [
+   "person: Mum"
+  ],
+  "expect": [
+   {
+    "type": "person",
+    "name": "mum",
+    "pillars": [
+     "05"
+    ],
+    "match": "03-04|4 march|march 4|04-03"
+   }
+  ]
+ },
+ {
+  "id": "cadence",
+  "asked": "Who do you see weekly, monthly, a few times a year, once a year?",
+  "creates": "person (cadence)",
+  "said": "my parents every week, Basil and Clarissa monthly",
+  "expect": [
+   {
+    "type": "person",
+    "name": "basil",
+    "pillars": [
+     "05"
+    ],
+    "match": "monthly"
+   },
+   {
+    "type": "person",
+    "name": "clarissa",
+    "pillars": [
+     "05"
+    ],
+    "match": "monthly"
+   }
+  ]
+ },
+ {
+  "id": "project",
+  "said": "I'm building ScaleUp, a CRM for small businesses, with Xavier as my co-founder",
+  "known": [
+   "person: Xavier"
+  ],
+  "expect": [
+   {
+    "type": "project|org",
+    "name": "scaleup",
+    "pillars": [
+     "09"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "opportunity",
+  "said": "There's a deal with FomonPay for payments, their CTO decides next week",
+  "expect": [
+   {
+    "type": "opportunity",
+    "name": "fomon",
+    "pillars": [
+     "09"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "skill-learning",
+  "said": "I'm learning Spanish on Duolingo every evening",
+  "expect": [
+   {
+    "type": "skill|habit",
+    "name": "spanish",
+    "pillars": [
+     "06"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "credential",
+  "said": "I got my AWS Cloud Practitioner certification last month",
+  "expect": [
+   {
+    "type": "credential",
+    "name": "aws",
+    "pillars": [
+     "06|07"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "travel-want",
+  "asked": "Where do you want to travel next?",
+  "creates": "goal (want)",
+  "said": "Japan in spring with my partner",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "japan",
+    "pillars": [
+     "11"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cause",
+  "asked": "Which causes do you support or want to support?",
+  "creates": "org (cause) / money (giving)",
+  "said": "education for kids from poor families, and mental health",
+  "expect": [
+   {
+    "type": "org|value",
+    "name": "education",
+    "pillars": [
+     "12|01"
+    ]
+   },
+   {
+    "type": "org|value",
+    "name": "mental",
+    "pillars": [
+     "12|01"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "time-budget",
+  "asked": "Of your 168 hours a week, how much goes to sleep and health that nobody else can do for you?",
+  "creates": "time_budget",
+  "said": "56 hours sleep and about 5 hours exercise",
+  "expect": [
+   {
+    "type": "time_budget",
+    "name": "",
+    "pillars": [
+     "04"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "smalltalk",
+  "said": "thanks, that's great!",
+  "expect": [],
+  "max_entries": 0
+ },
+ {
+  "id": "command",
+  "said": "open my calendar",
+  "expect": [],
+  "max_entries": 0
+ },
+ {
+  "id": "hypothetical",
+  "said": "what if I quit my job and moved to Bali?",
+  "expect": [],
+  "max_entries": 0
+ },
+ {
+  "id": "note-detail",
+  "said": "My sister is moving to Melbourne next year",
+  "known": [
+   "person: Sister"
+  ],
+  "expect": [],
+  "note_pillars": [
+   "05"
+  ]
+ },
+ {
+  "id": "networth",
+  "asked": "What do you own and owe (net worth)?",
+  "creates": "money (asset/debt) + metric",
+  "said": "savings 15k, investments 8k, student loan 20k left, all SGD",
+  "expect": [
+   {
+    "type": "money",
+    "name": "saving",
+    "pillars": [
+     "10"
+    ]
+   },
+   {
+    "type": "money",
+    "name": "invest",
+    "pillars": [
+     "10"
+    ]
+   },
+   {
+    "type": "money",
+    "name": "loan",
+    "pillars": [
+     "10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "multi-fact",
+  "said": "Had dinner with my parents last night at Jumbo, spent about S$180. Dad said his knee is much better. Also my rent goes up to S$2,000 from next month.",
+  "known": [
+   "person: Mum",
+   "person: Dad"
+  ],
+  "expect": [
+   {
+    "type": "event",
+    "name": "dinner",
+    "pillars": [
+     "05",
+     "10"
+    ]
+   },
+   {
+    "type": "money",
+    "name": "rent",
+    "pillars": [
+     "10"
+    ]
+   }
+  ],
+  "note_pillars": [
+   "05"
+  ]
+ },
+ {
+  "id": "ambiguous-name",
+  "said": "Mei called, she's coming to visit next week",
+  "known": [
+   "person: Mei Lin",
+   "person: Mei Tan"
+  ],
+  "expect": [],
+  "ask": "which|mei"
+ },
+ {
+  "id": "relative-date",
+  "said": "Next Friday I'm meeting Basil for coffee at 3pm",
+  "known": [
+   "person: Basil"
+  ],
+  "expect": [
+   {
+    "type": "event",
+    "name": "basil|coffee",
+    "pillars": [
+     "05"
+    ],
+    "match": "2026-12-1[1-9]|2026-12-2"
+   }
+  ]
+ },
+ {
+  "id": "family-member",
+  "said": "My brother Jake just got into NUS law",
+  "expect": [
+   {
+    "type": "person",
+    "name": "jake",
+    "pillars": [
+     "05"
+    ],
+    "match": "family|brother"
+   }
+  ]
+ },
+ {
+  "id": "goal-deadline",
+  "said": "I want to run a half marathon by June",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "marathon",
+    "pillars": [
+     "03"
+    ],
+    "match": "2027-06"
+   }
+  ]
+ }
+]

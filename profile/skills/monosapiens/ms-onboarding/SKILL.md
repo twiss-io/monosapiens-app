@@ -39,7 +39,10 @@ The HUD's welcome and its Home card hand over with "Let's get to know each other
    (who they are → north star → season → history), then the pillars with the fewest answers (`life_status`).
 3. Resuming: check `life_status` and the pillar's `onboarding.md` for what's answered; never re-ask an answered
    question; say in a few words where you're picking up ("Next: Health, 2 of 5.").
-4. After each answer: file it (step 5 above), confirm in one short clause where it went, ask the next question.
+4. After each answer: the filer saves it on its line and creates its entries (step 5 above) in the background; the
+   `[Filing]` line at the start of your next turn says what it filed. Don't write the answer or the entries
+   yourself. Say in one short clause where the previous answer went (from `[Filing]`), ask anything it still needs,
+   then the next question.
    Every three answers, offer a break; if they stop, say they can continue from Home any time.
 5. Never invent an answer, never pre-fill one for them to confirm, and skip a question the moment they want to.
 Filing rules for every entry (see ms-capture): tag it with the domains of **every** pillar it touches, always
