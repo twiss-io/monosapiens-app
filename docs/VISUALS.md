@@ -4,20 +4,17 @@ For a builder restyling the **web HUD** (the dashboard, on `main`) or the **Unit
 Both are front ends only: they draw what the backend sends and send back what you do. You can change every
 pixel without touching the backend, the agent or the vault.
 
-- [Ground rules for both](#ground-rules-for-both)
+- [Ground rule for both](#ground-rule-for-both)
 - [Web HUD](#web-hud)
 - [Unity app](#unity-app)
 - [Changing both the same way](#changing-both-the-same-way)
 - [Before you push](#before-you-push)
 
-## Ground rules for both
+## Ground rule for both
 
-1. **Don't change what the backend sends to make a screen easier.** Both front ends (and the agent) read the
-   same API. If a screen needs new data, add a field and keep the old ones. The endpoints are listed in
-   [ARCHITECTURE.md](ARCHITECTURE.md); `server/pages_api.py` and `server/server.py` serve them.
-2. **Pillar names:** use the short names (Faith, Identity, Health, Time, People, Learning, Career, Brand, Work,
-   Finance, Lifestyle, Legacy) on small labels; the full titles ("Faith & Inner Compass"…) come from the server.
-   Several titles start with the same word, so never shorten by taking the first word.
+**Don't change what the backend sends to make a screen easier.** Both front ends (and the agent) read the
+same API. If a screen needs new data, add a field and keep the old ones. The endpoints are listed in
+[ARCHITECTURE.md](ARCHITECTURE.md); `server/pages_api.py` and `server/server.py` serve them.
 
 ## Web HUD
 
