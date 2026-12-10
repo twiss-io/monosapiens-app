@@ -104,3 +104,32 @@ def test_write_allowed_only_from_the_hud_itself():
     assert cn.write_allowed("http://localhost:3000", "localhost:8765") is False  # another local app
     assert cn.write_allowed("https://evil.example", "localhost:8765") is False
     assert cn.write_allowed("null", "localhost:8765") is False               # sandboxed / file pages
+
+
+# ---- who may use the voice socket and answer approvals (security review 2026-12-09)
+HOSTS = {"localhost", "127.0.0.1"}
+
+
+def test_socket_needs_the_code_even_without_an_origin():
+    # Native clients (push-to-talk, tests) used to be let in with no code: any local process, the agent
+    # included, could then read and answer approval requests.
+    assert not cn.ws_auth_ok(None, "", "", "secret", HOSTS)
+    assert cn.ws_auth_ok(None, "", "secret", "secret", HOSTS)
+
+
+def test_browser_socket_needs_an_allowed_host_and_the_code():
+    assert cn.ws_auth_ok("http://127.0.0.1:8765", "secret", "", "secret", HOSTS)
+    assert not cn.ws_auth_ok("http://evil.example", "secret", "", "secret", HOSTS)
+    assert not cn.ws_auth_ok("http://127.0.0.1:8765", "wrong", "", "secret", HOSTS)
+
+
+def test_socket_open_when_no_code_is_configured():
+    assert cn.ws_auth_ok(None, "", "", None, HOSTS)
+    assert not cn.ws_auth_ok("http://evil.example", "", "", None, HOSTS)
+
+
+def test_approval_answers_only_come_from_the_hud_page():
+    # The command line (no Origin) can use other endpoints with the code, but not answer approvals.
+    assert cn.person_write_allowed("http://127.0.0.1:8765", "127.0.0.1:8765")
+    assert not cn.person_write_allowed(None, "127.0.0.1:8765")
+    assert not cn.person_write_allowed("http://127.0.0.1:9999", "127.0.0.1:8765")

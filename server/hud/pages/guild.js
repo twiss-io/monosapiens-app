@@ -7,7 +7,7 @@
                 ["pillar", "layers", "#b07cff"], ["rhythm", "wave", "#ffd166"], ["vault", "folder", "#7bdff2"], ["xp", "star", "#ffc857"],
                 ["google", "mail", "#4ade80"], ["research", "search", "#c084fc"], ["finance", "card", "#facc15"], ["health", "heartpulse", "#34d399"]];
   const look = id => (LOOK.find(([k]) => id.toLowerCase().includes(k)) || [null, "zap", "#ffb347"]).slice(1);
-  const title = s => s.name.replace(/^ms-/, "").replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const title = s => s.name.replace(/^ms-/, "").replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase()).replace(/^Xp$/, "XP");
   const uses = s => +((s.note || "").match(/used (\d+)/) || [0, 0])[1];
   const stats = s => { const xp = uses(s) * 10; return { xp, level: Math.floor(xp / 30) + 1, into: xp % 30, need: 30 }; };
   const caps = s => s.description.split(/(?<=[.;])\s+/).map(x => x.replace(/[.;:]$/, "").trim()).filter(x => x.length > 3).slice(0, 5);

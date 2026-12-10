@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="look.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monosapiens</title>
@@ -557,6 +558,24 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
 </style>
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="game.css">
+<style>
+/* Appearance (look.js sets these from Settings → Monosapiens → Appearance) */
+html[data-accent=violet]{--gold1:#d9c2ff; --gold2:#a77fe8; --gold:linear-gradient(135deg,#dcc8ff,#9d72e0); --line2:rgba(205,180,255,.36)}
+html[data-accent=teal]{--gold1:#9ff0e0; --gold2:#3fbfa6; --gold:linear-gradient(135deg,#a8f3e4,#36b59c); --line2:rgba(150,240,220,.34)}
+html[data-accent=rose]{--gold1:#ffc2cf; --gold2:#e8708a; --gold:linear-gradient(135deg,#ffc9d5,#e0647f); --line2:rgba(255,190,205,.36)}
+html[data-accent=violet]{--acGrad:linear-gradient(180deg,#eadcff,#b892f5 55%,#8c62d8); --acNav:linear-gradient(135deg,#d6c0ff,#a07ae6); --acBorder:#e3d2ff; --acBar:linear-gradient(90deg,#d8c4ff,#a57de8); --goldTxt:linear-gradient(180deg,#f3ecff,#c3a3ff)}
+html[data-accent=teal]{--acGrad:linear-gradient(180deg,#c8f7ec,#5fd3bb 55%,#2fa58d); --acNav:linear-gradient(135deg,#a9efe0,#46bfa6); --acBorder:#c4f4e9; --acBar:linear-gradient(90deg,#a8f3e4,#3cb89f); --goldTxt:linear-gradient(180deg,#e6fffa,#7fe3cf)}
+html[data-accent=rose]{--acGrad:linear-gradient(180deg,#ffdbe3,#f294a8 55%,#d9607b); --acNav:linear-gradient(135deg,#ffc6d2,#e67d94); --acBorder:#ffd3dd; --acBar:linear-gradient(90deg,#ffc9d5,#e46b86); --goldTxt:linear-gradient(180deg,#fff0f3,#ff9fb4)}
+html:not([data-accent=gold]) .mPill.on, html:not([data-accent=gold]) .mPill.gold, html:not([data-accent=gold]) .ppTabs button.on, html:not([data-accent=gold]) .pgTabs button.on,
+html:not([data-accent=gold]) .onbBtn, html:not([data-accent=gold]) .btn.gold{background:var(--acGrad); border-color:var(--acBorder)}
+html:not([data-accent=gold]) .nav.on, html:not([data-accent=gold]) .sw.on{background:var(--acNav)}
+html:not([data-accent=gold]) .mBar i{background:var(--acBar)}
+html[data-text=large] #page, html[data-text=large] #viewer, html[data-text=large] #chat{zoom:1.12}
+html[data-text=larger] #page, html[data-text=larger] #viewer, html[data-text=larger] #chat{zoom:1.25}
+html[data-stars=off] #bg3d{display:none}
+html[data-motion=reduce] *, html[data-motion=reduce] *::before, html[data-motion=reduce] *::after{animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important}
+html[data-motion=reduce] .orb, html[data-motion=reduce] .spark{display:none}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c8"/><stop offset="1" stop-color="#f0a650"/></linearGradient><linearGradient id="lavGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f6bff"/><stop offset="1" stop-color="#e3d8ff"/></linearGradient></defs></svg>
@@ -949,6 +968,10 @@ function renderLists(L){
   $("tasks").innerHTML=L.tasks.length?L.tasks.slice(0,5).map(t=>`<div class="task"><span class="cb ${t.done?"done":""}">${t.done?"✓":""}</span>
     <span class="tt">${esc(t.text)}</span>${t.tag?tagChip(t.tag):""}${ic(t.star?"star":"starO")}</div>`).join(""):`<div class="empty">No tasks. Say "remind me to…" to add one.</div>`;
   const items=L.noticed.items||[];
+  const seenKey=items.map(n=>n.kind+":"+n.text);
+  if(window._noticedSeen){ const fresh=items.filter((n,i)=>!window._noticedSeen.has(seenKey[i]));
+    if(fresh.length&&window.MS_alert) MS_alert("Monosapiens noticed", fresh.length===1?`${fresh[0].kind}: ${fresh[0].text}`:`${fresh.length} new things`, "noticed"); }
+  window._noticedSeen=new Set(seenKey);
   const kinds=items.reduce((m,n)=>(m[n.kind]=(m[n.kind]||0)+1,m),{});
   $("noticedSum").textContent=Object.entries(kinds).map(([k,v])=>`${v} ${k}`).join(" · ");
   const bc=$("bellCount"); bc.textContent=items.length>9?"9+":items.length; bc.style.display=items.length?"grid":"none";
@@ -993,9 +1016,9 @@ function renderDock(L){
 let suggestion="";
 function greetFromVault(L){
   const w=[...L.pillars].sort((a,b)=>a.pct-b.pct)[0];
-  suggestion=`Let's fill in my ${w.title} pillar`;
+  suggestion=`Let's fill in my ${w.title} pillar`; updateYes();
   feed.querySelectorAll(".msg:not(.th)").forEach(m=>m.remove());   // keep the shared thread
-  addMsg("jarvis",`${L.streak.checked_in_today?"You've checked in today, nice.":`You're on a ${L.streak.days}-day streak; check in tonight to make it ${L.streak.days+1}.`} ${w.title} is only ${w.pct}% known. Want to fill it in now?`);
+  addMsg("jarvis greet",`${L.streak.checked_in_today?"You've checked in today, nice.":`You're on a ${L.streak.days}-day streak; check in tonight to make it ${L.streak.days+1}.`} ${w.title} is only ${w.pct}% known. Want to fill it in now?`);
 }
 
 /* ============================== open views: the 3D sheet ================= */
@@ -1004,7 +1027,7 @@ function sheetHTML(o){
     const p=pInfo(o.id); const [,, ,icn,title,gives]=PILLAR_POS[o.id]||[]; if(!p)return `<div class="empty">No data for pillar ${esc(o.id)} yet.</div>`;
     const i=PIDS.indexOf(o.id), up=PIDS[(i+11)%12], down=PIDS[(i+1)%12];
     const parts=[["Onboarding answers",p.parts.onboarding,40,`${p.answered} of ${p.total}`],["Pillar card",p.parts.card,25,"why · goals · now"],
-                 ["Working notes",p.parts.notes,20,`${p.notes} notes`],["Fresh",p.parts.fresh,15,p.updated?`updated ${p.updated}`:"never updated"]];
+                 ["Notes & entries",p.parts.notes,20,`${p.notes} notes · ${p.entries||0} entries`],["Fresh",p.parts.fresh,15,p.updated?`updated ${p.updated}`:"never updated"]];
     const rec=(LIFE.activity||[]).filter(e=>e.pillars.includes(o.id)).slice(0,5);
     return `<div class="shHead"><span class="shIc">${ic(icn)}</span><div><small>Pillar ${o.id} · gives ${esc(gives)}</small><h2>${esc(title)}</h2></div><button class="shX" data-act="close" title="Close (Esc)">✕</button></div>
       <div class="shTop"><div class="ring" data-p="${p.pct}"><svg viewBox="0 0 120 120"><circle class="bg" r="52" cx="60" cy="60"/><circle class="fg" r="52" cx="60" cy="60"/></svg><b>${p.pct}%</b><small>known</small></div>
@@ -1014,7 +1037,8 @@ function sheetHTML(o){
         <div><h4>Flywheel</h4><div class="fly"><span>${up} ${esc(short(up))} gives ${esc(PILLAR_POS[up][5])}</span><span class="arr">↓</span><span class="me2">${o.id} ${esc(title)}</span><span class="arr">↓ gives ${esc(gives)}</span><span>${down} ${esc(short(down))}</span></div>
         <h4 style="margin-top:14px">Recent</h4>${rec.length?rec.map(e=>`<div class="rec"><span>${esc(e.note||KIND_LABEL[e.kind])}</span><b>+${e.xp}</b></div>`).join(""):`<div class="empty">Nothing logged yet.</div>`}</div></div>
       <div class="shBtns"><button class="btn gold" data-act="say" data-text="Coach me on my ${esc(title)} pillar">${ic("chat")}Coach me on this</button>
-        <button class="btn" data-act="say" data-text="Ask me the questions I haven't answered for ${esc(title)}">${ic("checksq")}Fill in what's missing</button></div>`;
+        <button class="btn" data-act="say" data-text="Ask me the questions I haven't answered for ${esc(title)}">${ic("checksq")}Fill in what's missing</button>
+        <button class="btn" data-act="go" data-path="/lifeos/${esc(p.folder||o.id)}">${ic("sun")}Open full pillar →</button></div>`;
   }
   if(o.view==="calendar"){ const ev=LIFE?.calendar?.events||[];
     return `<div class="shHead"><span class="shIc">${ic("calendar")}</span><div><small>${esc(LIFE?.today||"")}</small><h2>Today's calendar</h2></div><button class="shX" data-act="close">✕</button></div>
@@ -1239,7 +1263,7 @@ function openSheet(o,fromEl){
     s.querySelectorAll("[data-w]").forEach(el=>el.style.width=el.dataset.w+"%");
     s.querySelectorAll(".ring").forEach(rg=>rg.querySelector(".fg").style.strokeDashoffset=326.7*(1-rg.dataset.p/100));
   }));
-  s.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(b.dataset.act==="close")closeSheet(); else { closeSheet(); sendChat(b.dataset.text); } });
+  s.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(b.dataset.act==="close")closeSheet(); else if(b.dataset.act==="go"){ closeSheet(); MS.go(b.dataset.path); } else { closeSheet(); sendChat(b.dataset.text); } });
   window.hudBurst?.("#c9b3ff",.6);
 }
 function closeSheet(instant){
@@ -1318,26 +1342,46 @@ let threadTs=0, threadBooted=false; const threadEls={};   // turn id -> reply bu
 function addThreadMsg(cls,via,text){
   const d=addMsg(cls+" th",""); d.innerHTML=`<span class="via">${esc(VIA[via]||via)}</span>${esc(text)}`; return d;
 }
+/* The card is a short view of Main, the one conversation behind the Chat page, voice and Telegram. Every
+   exchange from anywhere shows here (deduped by turn id, or time for desk turns). This card's own turns show at
+   once as provisional bubbles and are swapped for the thread's rows when they arrive. */
+const shownRows=new Set(); let lastRow=null, threadBusy=false;
 async function pollThread(){
+  if(threadBusy)return; threadBusy=true;
   try{
     const r=await fetch(`/api/thread?after=${threadTs}`,{cache:"no-store"}); if(!r.ok)return;
     const {rows}=await r.json();
-    // first load: the last few exchanges from anywhere; after that, only what came from the phone
-    // (desk turns are already on screen as they happen)
-    const show=threadBooted?rows.filter(x=>x.via==="telegram"):rows.slice(-3);
+    const show=threadBooted?rows:rows.slice(-3);
+    const fresh=show.filter(x=>!(x.turn&&threadEls[x.turn])&&!shownRows.has(x.turn||x.ts));
+    if(fresh.length&&state!=="thinking")feed.querySelectorAll(".msg.pend").forEach(m=>m.remove());
     show.forEach(x=>{
       const known=x.turn&&threadEls[x.turn];
       if(known){ known.lastChild.textContent=x.assistant||"…"; feed.scrollTop=feed.scrollHeight; return; }
+      const key=x.turn||x.ts; if(shownRows.has(key))return; shownRows.add(key);
       addThreadMsg("you",x.via,x.user);
       const reply=addThreadMsg("jarvis",x.via,x.assistant||"…");
       if(x.turn)threadEls[x.turn]=reply;
-      if(threadBooted)addActivity(`Telegram: ${x.user.slice(0,40)}`);
+      if(threadBooted&&x.via==="telegram")addActivity(`Telegram: ${x.user.slice(0,40)}`);
     });
-    if(rows.length)threadTs=rows[rows.length-1].ts;
-    threadBooted=true;
-  }catch(e){}
+    const th=feed.querySelectorAll(".msg.th"); for(let i=0;i<th.length-8;i++)th[i].remove();   // last 4 exchanges
+    if(rows.length){ threadTs=rows[rows.length-1].ts; lastRow=rows[rows.length-1]; }
+    threadBooted=true; updateYes();
+  }catch(e){}finally{ threadBusy=false; }
+}
+/* The gold button answers the conversation: when Monosapiens's latest reply (within 30 min) asks you
+   something, it says "Yes, go ahead"; otherwise it offers to work on your least-known pillar. */
+let yesReply=false;
+function noteReply(text){ if(text){ lastRow={ts:Date.now()/1000,assistant:text}; updateYes(); } }
+function updateYes(){
+  const a=(lastRow?.assistant||"").trim(), tail=a.slice(-300);
+  yesReply=!!lastRow&&Date.now()/1000-lastRow.ts<1800
+    &&(/\?/.test(tail)||/\b(please confirm|want me to|shall i|should i|let me know)\b/i.test(tail));
+  const b=$("yesBtn"); if(!b)return;
+  b.innerHTML=`${ic("check")}${yesReply?"Yes, go ahead":"Yes, let's do it"}`;
+  b.title=yesReply?`Reply to: ${tail.slice(-140)}`:(suggestion||"");
 }
 pollThread(); setInterval(pollThread,5000);
+addEventListener("hashchange",()=>pollThread());   // back on Home: catch up at once
 
 function addActivity(text,toolName,preview){
   liveActs.unshift(toolName?{t:`Used ${toolName}`,tags:[(preview||"tool").slice(0,40)],when:"Now",tool:true}:{t:text,tags:[],when:"Now"});
@@ -1354,13 +1398,14 @@ function syncApprovals(){ $("apprCount").textContent=`(${$("approvals").querySel
 function showApproval(e){
   const data=e.data||{}, id=data.approval_id||data.id||"";
   const desc=data.preview||data.command||data.description||JSON.stringify(data).slice(0,200);
-  const row=document.createElement("div"); row.className="appr";
+  const row=document.createElement("div"); row.className="appr"; row.dataset.id=id; row.dataset.run=e.run_id||"";
   row.innerHTML=`${ic("zap")}<span class="tt" title="${esc(desc)}">${esc(desc)}</span><span class="amt">Agent</span>
     <button class="rb y" title="Allow">✓</button><button class="rb n" title="Deny">✕</button>`;
   const [y,n]=row.querySelectorAll("button");
   const send=dec=>{ if(wsReady)ws.send(JSON.stringify({type:"approval_decision",run_id:e.run_id||currentRun,approval_id:id,decision:dec})); row.remove(); syncApprovals(); };
   y.onclick=()=>send("allow"); n.onclick=()=>send("deny");
   $("approvals").prepend(row); syncApprovals(); addActivity("Approval requested");
+  if(window.MS_alert&&document.hidden) MS_alert("Monosapiens needs your approval", desc.slice(0,140), "approval-"+id);
 }
 
 /* ============================== websocket ========================== */
@@ -1379,9 +1424,10 @@ function connect(){
     else if(e.type==="life_changed")pollLife();
     else if(e.type==="dismiss_panels")dismissAllPanels();
     else if(e.type==="partial_transcript")showLive(e.text);
-    else if(e.type==="transcript"){clearLive(); if(e.text)addMsg("you",e.text);}
+    else if(e.type==="transcript"){clearLive(); if(e.text)addMsg("you pend",e.text);}
     else if(e.type==="run_started"){currentRun=e.run_id; showStop(true);}
     else if(e.type==="approval_request")showApproval(e);
+    else if(e.type==="approval_closed"){ $("approvals").querySelectorAll(".appr").forEach(r=>{ if((e.approval_id&&r.dataset.id===e.approval_id)||(!e.approval_id&&r.dataset.run===e.run_id))r.remove(); }); syncApprovals(); }
     else if(e.type==="agent_status"){
       if(e.state==="thinking"){setState("thinking");showStop(true)}
       else if(e.state==="tool_use"){setState("tool");addActivity("",e.tool||"tool",e.preview)}
@@ -1391,7 +1437,7 @@ function connect(){
     else if(e.type==="error"){clearLive(); addMsg("sys","error: "+e.message); setState("standby"); showStop(false);}
     else if(e.type==="done"){
       currentRun=null; showStop(false);
-      const tm=e.timing||{}; if(tm.response_text)addMsg("jarvis",tm.response_text);
+      const tm=e.timing||{}; if(tm.response_text){addMsg("jarvis pend",tm.response_text); noteReply(tm.response_text);}
       setTimeout(()=>{if(state!=="listening")setState("standby")},400);
     }
   };
@@ -1495,18 +1541,18 @@ function shouldAutoStop({level,heardSpeech,msSinceVoice,msSinceStart}){
 }
 async function sendChat(text){
   const inp=$("chatInput"); text=(text??inp.value).trim(); if(!text)return;
-  inp.value=""; addMsg("you",text); setState("thinking");
+  inp.value=""; addMsg("you pend",text); setState("thinking");
   try{
     const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:text,conversation:CFG.conv})});
     const j=await r.json(); if(!r.ok)throw new Error(j.error||r.status);
     (j.tools||[]).forEach(t=>addActivity("",t.name,t.preview));
-    addMsg("jarvis",j.text||"(no reply)");
+    addMsg("jarvis pend",j.text||"(no reply)"); noteReply(j.text);
     if(/^\/(new|reset|clear)\b/i.test(text))setTimeout(()=>{feed.innerHTML="";addMsg("sys","conversation reset")},800);
   }catch(err){ addMsg("sys","chat error: "+err.message); }
   if(state!=="listening")setState("standby");
 }
 $("micBtn").onclick=toggleTalk; $("core").onclick=toggleTalk; $("stopBtn").onclick=stopRun;
-$("sendBtn").onclick=()=>sendChat(); $("yesBtn").onclick=()=>sendChat(suggestion||"Yes, let's do it");
+$("sendBtn").onclick=()=>sendChat(); $("yesBtn").onclick=()=>sendChat(yesReply?"Yes, go ahead.":(suggestion||"Yes, let's do it"));
 $("viewMeetBtn").onclick=()=>MS.go("/calendar");
 $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat()});
 addEventListener("keydown",e=>{
@@ -1662,7 +1708,7 @@ bootSequence(new URLSearchParams(location.search).get("boot")==="full");
 <!-- ============ WebGL world + 3D rings around the avatar (2D ring fallback if this fails) ============ -->
 <script type="module">
 import * as THREE from "three";
-const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches, M=reduce?.25:1;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches||!!(window.MS_LOOK&&window.MS_LOOK.reduce_motion), M=reduce?.25:1;
 const live=()=>window.hudLive();
 const ADD=o=>({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,...o});
 const GLOW=(()=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
@@ -1767,7 +1813,7 @@ function tickR(t){
     b.m.scale.setScalar(1+q*(1.2+b.s)); b.m.material.opacity=.95*(1-q)*(1-q); }
   rr.render(rs,rcam);
 }
-function loop(){const t=clock.getElapsedTime(); tickBg(t); tickR(t); requestAnimationFrame(loop)}
+function loop(){const t=clock.getElapsedTime(); if(document.documentElement.dataset.stars!=="off")tickBg(t); tickR(t); requestAnimationFrame(loop)}
 loop();
 window.REACTOR3D_ON=true; document.getElementById("reactor").style.display="none";
 </script>

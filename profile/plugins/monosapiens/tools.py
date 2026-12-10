@@ -7,6 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import life  # noqa: E402  (vendored copy of server/life.py)
+import entities  # noqa: E402  (vendored copy of server/entities.py + schema.json)
+import wiki  # noqa: E402  (vendored copy of server/wiki.py)
 
 SUMMON_URL = os.environ.get("JARVIS_SUMMON_URL", "http://127.0.0.1:8765/api/summon")
 HUD_ENV = Path.home() / ".monosapiens" / "app" / "server" / ".env"
@@ -89,3 +91,80 @@ def life_status(args: dict, **kw) -> str:
     return json.dumps({"overall": s["overall"], "streak": s["streak"],
                        "pillars": [{k: p[k] for k in ("id", "title", "pct", "level", "into", "need", "updated", "answered", "total")}
                                    for p in s["pillars"]]})
+
+
+def _ents_call(fn, *a, **kw) -> str:
+    """Write, then report the pillars the entity landed in (and why), so the reply can say so accurately."""
+    try:
+        r = fn(*a, **kw)
+    except entities.EntityError as err:
+        return json.dumps({"error": str(err)})
+    c = entities.Index(life.vault_path()).context(r["id"], r["type"]) or {}
+    return json.dumps({"ok": True, **r, "pillars": {f"{p['id']} {p['name']}": p["why"] for p in c.get("pillars", [])}},
+                      ensure_ascii=False)
+
+
+def entity_get(args: dict, **kw) -> str:
+    c = entities.Index(life.vault_path()).context(args.get("name", ""), args.get("type") or None)
+    return json.dumps({"entity": c} if c else {"error": f"Nothing called '{args.get('name')}' yet. Create it with entity_upsert if it's real."},
+                      ensure_ascii=False)
+
+
+def _today_chat() -> str:
+    import datetime as dt
+    return f"[[raw/chat/{dt.date.today().isoformat()}]]"
+
+
+def entity_upsert(args: dict, **kw) -> str:
+    """Write through the schema. Every write cites a source (today's chat transcript unless one is given)
+    and is recorded in log.md."""
+    fields = dict(args.get("fields") or {})
+    fields.setdefault("sources", [_today_chat()])
+    out = _ents_call(entities.upsert, life.vault_path(), args.get("type", ""), args.get("name", ""), fields,
+                     source=fields.pop("source", None) or "ai")
+    r = json.loads(out)
+    if r.get("ok"):
+        try:
+            wiki.log(life.vault_path(), "upsert", f"{'created' if r.get('created') else 'updated'} {r['type']} [[{r['id']}]] · "
+                     f"{', '.join(r.get('pillars', {}))} · source {', '.join(fields.get('sources') or [])}")
+        except OSError:
+            pass
+    return out
+
+
+def wiki_note(args: dict, **kw) -> str:
+    """Replace the AI-written section of a pillar overview ("What we know") or of attention.md (contradictions)."""
+    target, text = str(args.get("target", "")), str(args.get("text", "")).strip()
+    v = life.vault_path()
+    if target == "attention":
+        path = v / "attention.md"
+    else:
+        folder = next((f for p, f, *_ in life.PILLARS if p == target[:2]), None)
+        if not folder:
+            return json.dumps({"error": "target must be a pillar id 01-12 or 'attention'"})
+        path = v / folder / "_overview.md"
+    if not path.exists():
+        wiki.run(v)
+    old = path.read_text(encoding="utf-8")
+    block = f"<!-- ai:start -->\n{text or '_Nothing yet._'}\n<!-- ai:end -->"
+    if not wiki.KEEP.search(old):
+        return json.dumps({"error": f"{path.name} has no AI section; run the wiki pass first"})
+    path.write_text(wiki.KEEP.sub(lambda m: block, old, count=1), encoding="utf-8")
+    wiki.log(v, "synthesis", f"updated the AI section of {path.relative_to(v).as_posix()}")
+    return json.dumps({"ok": True, "file": path.relative_to(v).as_posix()})
+
+
+def entity_link(args: dict, **kw) -> str:
+    return _ents_call(entities.link, life.vault_path(), args.get("from_name", ""), args.get("field", ""), args.get("to_name", ""))
+
+
+def pillar_view(args: dict, **kw) -> str:
+    idx, pid = entities.Index(life.vault_path()), args.get("id", "")
+    m = idx.measures()
+    model = idx.schema.get("pillar_model", {}).get(pid, {})
+    return json.dumps({"pillar": pid, "title": model.get("title"), "purpose": model.get("purpose"),
+                       "measures_defined": model.get("measures"), "entities": idx.pillar(pid),
+                       "hours_this_week": m["hours_by_pillar"].get(pid, 0),
+                       **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
+                       **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
+                       **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}, ensure_ascii=False)

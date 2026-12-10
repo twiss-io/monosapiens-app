@@ -81,7 +81,7 @@
         const since = M.onboarded ? Math.max(1, Math.round((Date.now() - new Date(M.onboarded)) / 864e5)) : null;
         const firstYear = D.eras.length ? Math.min(...D.eras.map(e => e.from)) : null;
         const stats = [firstYear && ["award", `${new Date().getFullYear() - firstYear}+ years`, "Professional journey"],
-          since && ["star", `${since} days`, "With Monosapiens"],
+          since && ["star", `${since} day${since === 1 ? "" : "s"}`, "With Monosapiens"],
           ["layers", `${D.ventures.reduce((a, v) => a + v.items.length, 0) || D.ventures.length}`, "Ventures & units"],
           ["users", `${D.people.length}`, "People in your network"], ["clipboard", `${D.projects.length}`, "Projects"], ["book", `${D.journalCount}`, "Journal entries"]].filter(Boolean);
         const themes = [...(L.pillars || [])].sort((a, b) => b.xp - a.xp).slice(0, 5);

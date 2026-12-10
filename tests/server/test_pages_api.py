@@ -570,3 +570,50 @@ def test_approval_body_speaks_hermes_choice_vocabulary():
     req = {"request_id": "ap_9", "execution_generation": 3, "command": "rm -rf /tmp/x"}
     assert pages_api.approval_body("allow", None, req) == {"choice": "once", "request_id": "ap_9", "execution_generation": 3}
     assert pages_api.approval_body("deny", "ap_9", {"request_id": "ap_9"}) == {"choice": "deny", "request_id": "ap_9"}
+
+
+def test_entities_routes_and_people_save_keeps_orgs(client, vault):
+    import entities as ents
+    ents.upsert(vault, "org", "Twiss", {"kind": "employer"})
+    ppl = vault / "05-people" / "people"
+    ppl.mkdir(parents=True, exist_ok=True)
+    pid = client.post("/api/vault/people", json={"name": "Clarissa", "circle": "work"}).json()["id"]
+    ents.link(vault, "Clarissa", "orgs", "Twiss")
+    got = client.get(f"/api/vault/people/{pid}").json()
+    assert got["orgs"] == ["twiss"]
+    r = client.put(f"/api/vault/people/{pid}", json={"name": "Clarissa", "circle": "work", "notes": "- hi\n",
+                                                    "version": got["version"]})
+    assert r.status_code == 200 and '"[[twiss]]"' in (ppl / f"{pid}.md").read_text()
+    c = client.get("/api/entities/clarissa").json()["entity"]
+    assert {p["id"] for p in c["pillars"]} == {"05", "07", "09"} and c["links"][0]["id"] == "twiss"
+    assert {e["id"] for e in client.get("/api/pillars/07/entities").json()["entities"]} == {"twiss", "clarissa"}
+    assert client.get("/api/entities/nobody").status_code == 404
+
+
+def test_ai_provider_routes(vault):
+    from fastapi import FastAPI
+
+    class FakeProviders:
+        calls = []
+        def list(self):
+            return {"ok": True, "providers": [{"id": "anthropic", "name": "Anthropic"}], "accounts": {}, "typing": {}, "fallbacks": []}
+        def add_key(self, p, k, label=""):
+            self.calls.append(("key", p, k, label)); return {"ok": True}
+        def remove(self, p, t):
+            self.calls.append(("rm", p, t)); return {"ok": p == "anthropic", "message": "no such account"}
+        def set_fallbacks(self, chain):
+            self.calls.append(("fb", chain)); return {"ok": True}
+
+    fp = FakeProviders()
+    app = FastAPI()
+    app.include_router(pages_api.make_router(lambda: vault, providers=fp))
+    c = TestClient(app)
+    assert c.get("/api/providers").json()["providers"][0]["name"] == "Anthropic"
+    assert c.post("/api/providers/deepseek/key", json={"key": "sk-abc123", "label": "work"}).status_code == 200
+    assert fp.calls[-1] == ("key", "deepseek", "sk-abc123", "work")
+    assert c.post("/api/providers/deepseek/key", json={"key": "two words"}).status_code == 400
+    assert c.post("/api/providers/Bad!/key", json={"key": "sk"}).status_code == 400
+    assert c.delete("/api/providers/anthropic/accounts/2").status_code == 200
+    assert c.delete("/api/providers/xai/accounts/1").json()["message"] == "no such account"
+    assert c.put("/api/providers/fallbacks", json={"chain": [{"provider": "openrouter", "model": "x"}]}).status_code == 200
+    assert c.put("/api/providers/fallbacks", json={"chain": [{}] * 7}).status_code == 400

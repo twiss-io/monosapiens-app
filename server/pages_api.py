@@ -15,6 +15,7 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import entities as ents
 import vault_api as va
 
 class HermesDown(Exception):
@@ -116,7 +117,7 @@ def hermes_error(body, text: str) -> str:
 def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: Callable[[], date] = date.today,
                 chat_cfg=None, hidden_sessions: Callable[[], set] = set, read_thread: Callable[[], list] = list,
                 jobs=None, calendar=None, memory=None, pillar_pct: Callable[[], dict] = dict,
-                pillar_pct_invalidate: Callable[[], None] = lambda: None) -> APIRouter:
+                pillar_pct_invalidate: Callable[[], None] = lambda: None, providers=None) -> APIRouter:
     r = APIRouter()
 
     def tasks_file() -> Path:
@@ -178,6 +179,58 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         text, _ = va.read_versioned(tasks_file())
         return ok(version=va.write_cas(tasks_file(), va.delete_task(text, tid, expect=expect), version))
 
+    # ---------------------------------------------------------- entities (server/entities.py, schema.json)
+    # Read-only views over the typed entities: every entity with its pillars and the reason for each,
+    # one entity with what it links to and what links to it, and a pillar as the entities in it.
+    @r.get("/api/entities")
+    @guarded
+    async def entities_all():
+        idx = await run(ents.Index, vault_dir())
+        return ok(schema=idx.schema, **idx.summary())
+
+    @r.get("/api/entities/{name}")
+    @guarded
+    async def entity_get(name: str, type: str = ""):
+        idx = await run(ents.Index, vault_dir())
+        c = idx.context(name, type or None)
+        if not c:
+            raise KeyError(name)
+        return ok(entity=c)
+
+    @r.post("/api/entities/{tname}/{eid}/confirm")
+    @guarded
+    async def entity_confirm(tname: str, eid: str):
+        if not re.fullmatch(r"[a-z_]{2,20}", tname) or not re.fullmatch(r"[a-z0-9-]{1,100}", eid):
+            raise KeyError(eid)
+        try:
+            await run(lambda: ents.confirm(vault_dir(), tname, eid, today=today()))
+        except ents.EntityError:
+            raise KeyError(eid)
+        pillar_pct_invalidate()
+        return ok()
+
+    @r.get("/api/pillars/measures")
+    @guarded
+    async def pillar_measures():
+        idx = await run(ents.Index, vault_dir())
+        return ok(**idx.measures(today()))
+
+    @r.get("/api/pillars/{pid}")
+    @guarded
+    async def pillar_page(pid: str):
+        if not re.fullmatch(r"0[1-9]|1[0-2]", pid):
+            raise KeyError(pid)
+        idx = await run(ents.Index, vault_dir())
+        return ok(**idx.pillar_page(pid, today()))
+
+    @r.get("/api/pillars/{pid}/entities")
+    @guarded
+    async def pillar_entities(pid: str):
+        if not re.fullmatch(r"0[1-9]|1[0-2]", pid):
+            raise KeyError(pid)
+        idx = await run(ents.Index, vault_dir())
+        return ok(pillar=pid, entities=idx.pillar(pid))
+
     # ---------------------------------------------------------- people
     @r.get("/api/vault/people")
     @guarded
@@ -205,7 +258,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def people_save(pid: str, request: Request):
         b = await request.json()
         f = person_file(pid)
-        v = va.write_cas(f, va.render_person(b, today()), str(b.get("version", "")))
+        keep, _ = va.split_front(va.read_versioned(f)[0])   # fields the page doesn't edit survive the save
+        v = va.write_cas(f, va.render_person(b, today(), keep), str(b.get("version", "")))
         touch_pillar("05-people")
         return ok(version=v)
 
@@ -778,6 +832,51 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     from swr import Stale
     conn_cache = Stale(lambda: admin.connectors(), ttl=120)   # the Hermes CLI takes ~8 s; serve the last answer
     r.warm = conn_cache.warm if admin is not None else (lambda: None)
+
+    # ---------------------------------------------------------- AI providers (Settings → AI providers)
+    PID = re.compile(r"[a-z0-9-]{2,40}")
+
+    def need_providers():
+        if providers is None:
+            raise HermesDown()
+        return providers
+
+    def provider_result(res: dict, done: str) -> JSONResponse:
+        return ok(message=done) if res.get("ok") else fail(400, res.get("message") or "Hermes refused it.")
+
+    @r.get("/api/providers")
+    @guarded
+    async def providers_list():
+        pv = need_providers()
+        res = await (pv.cached() if hasattr(pv, "cached") else run(pv.list))
+        if not res or not res.get("ok"):
+            res = res or {}
+            return fail(502, res.get("message") or "Couldn't read Hermes's providers.")
+        return ok(**{k: v for k, v in res.items() if k != "ok"})
+
+    @r.post("/api/providers/{pid}/key")
+    @guarded
+    async def provider_key(pid: str, request: Request):
+        b = await request.json()
+        key, label = str(b.get("key") or "").strip(), va.single_line(str(b.get("label") or "")).strip()[:40]
+        if not PID.fullmatch(pid) or not key or len(key) > 500 or any(c.isspace() for c in key):
+            return fail(400, "Paste one API key.")
+        return provider_result(await run(need_providers().add_key, pid, key, label), "Key saved. Monosapiens can use this provider now.")
+
+    @r.delete("/api/providers/{pid}/accounts/{target}")
+    @guarded
+    async def provider_remove(pid: str, target: str):
+        if not PID.fullmatch(pid) or not re.fullmatch(r"[\w.-]{1,60}", target):
+            raise KeyError(target)
+        return provider_result(await run(need_providers().remove, pid, target), "Removed.")
+
+    @r.put("/api/providers/fallbacks")
+    @guarded
+    async def provider_fallbacks(request: Request):
+        chain = (await request.json()).get("chain") or []
+        if not isinstance(chain, list) or len(chain) > 6:
+            return fail(400, "Up to six fallbacks.")
+        return provider_result(await run(need_providers().set_fallbacks, chain), "Fallback order saved.")
 
     @r.get("/api/connectors")
     @guarded

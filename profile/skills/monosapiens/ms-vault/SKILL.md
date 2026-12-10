@@ -17,6 +17,16 @@ right before changing it, and never write back an older copy (you'd undo their e
 `$MONOSAPIENS_VAULT`, default `~/monosapiens`. If `vault.yaml` is missing, run
 `python3 $HERMES_HOME/scripts/ms_init_vault.py` (copies the template, never overwrites).
 
+## Three layers (an LLM-maintained wiki)
+- **raw/**: sources, never edited: `raw/chat/YYYY-MM-DD.md` (every exchange, copied every 15 minutes),
+  `raw/imports/` (CVs, recordings, documents), plus `inbox/files/` and `journal/`. Read them; never change them.
+- **The wiki**: entries and each pillar's `_overview.md`, `index.md` (every page), `log.md` (append-only),
+  `attention.md` (lint). index, overviews, SCHEMA.md and attention are generated: don't edit them, except the
+  AI sections through `wiki_note`.
+- **The schema**: `SCHEMA.md` (from schema.json).
+Every entry cites where it came from in `sources:` (`entity_upsert` adds today's chat by default; give the real
+source when it's an import or a file). To answer a question, read `index.md` first, then the pages it points to.
+
 ## Layout
 - `00-core/profile.md`: alias, initials, timezone, onboarding state.
 - `00-core/north-star.md`, `current-season.md`: direction and this season's focus.
@@ -24,12 +34,19 @@ right before changing it, and never write back an older copy (you'd undo their e
   today's list). Tick with `[x]`. `+Project-Name` links a task to a project (spaces become `-`).
 - `00-core/projects.md`: `# Projects`, then per project `## Name | todo|doing|done` and `- note` lines.
   Create the file if it's missing. Renaming a project: also rename its `+Tag` on tasks.
-- `00-core/ecosystem.md`: `## Group | subtitle` then `- item` lines.
+- `00-core/ecosystem.md`: `## Group | subtitle` then `- item` lines (the Business page's list; each business
+  should also be an `org` entity).
 - `NN-<pillar>/README.md`: frontmatter `why`, `goals`, `current_state`, `updated` (YYYY-MM-DD).
 - `NN-<pillar>/onboarding.md`: `- Q: ...` with an `  A: ...` line under each.
 - `NN-<pillar>/*.md`: working notes, one topic per file, with an `updated:` field.
-- `05-people/people/<name>.md`: one card per person (copy `_template.md`); frontmatter in this order:
-  `type, name, circle, last_met, updated`. File name: lowercase, hyphens (`sarah-lee.md`).
+- Entities (schema: `schema.json` in the plugin, 19 types): stored once and linked with `[[id]]`. Write them with
+  `entity_upsert` / `entity_link`, read them with `entity_get` and `pillar_view`. Pillars come from type, domains and
+  links; don't copy an entity into several pillars. Folders:
+  `05-people/people/` person · `orgs/` · `roles/` · `values/` · `assessments/` · `history/` chapter · `goals/` ·
+  `opportunities/` · `habits/` · `events/YYYY/` · `time/` 168-hour budgets · `metrics/` · `health/` conditions ·
+  `skills/` · `credentials/` · `resources/` · `content/` · `money/`; projects stay sections of `00-core/projects.md`
+  with `- Org:`, `- People:`, `- Pillar:` lines.
+  Every entity can carry `source` (you|ai|import) and `confirmed` (date). File names: lowercase, hyphens.
 - `inbox/*.md`: quick notes not yet filed; `inbox/files/`: files the person uploaded on the HUD.
 - `.trash/` and `05-people/people/.trash/`: things deleted on the HUD. Don't read or restore unless asked.
 - `journal/YYYY-MM-DD.md`: daily check-ins (a file here also counts for the streak).

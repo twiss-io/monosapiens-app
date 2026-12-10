@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Monosapiens works</title>
+<meta name="claude:search" content="An explainer of Monosapiens, a private AI chief of staff for a whole life: what it is, how one sentence travels from voice or chat through the Hermes agent into a linked vault of entries, how the twelve life pillars are computed from that data, how the vault works as a self-maintaining wiki with raw sources, and what runs in the background. Diagrams of the system, the data model and a day's schedule. Dark night-HUD style with gold accents.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Inter+Tight:wght@300;600&display=swap">
+<style>
+/* VOICE an explainer for the person who owns the system and the people they show it to
+   IDEA the Monosapiens HUD itself: plum night, gold rims, one sentence travelling through the machine
+   PICTURE the journey of one sentence across five stations, drawn large in the first screen
+   COLOUR plum-black ground, gold for the path, lavender for the agent, mint for the vault, pillar hues for pillars
+   TYPE Inter Tight 300 large + Inter
+   LAYOUT title, the journey picture full width, then system, pillars, data, wiki, day, trust, status; stacks under 900px */
+:root{color-scheme:dark;--bg:#17111b;--panel:#21182a;--panel2:#2a1f34;--ink:#f5ebe1;--dim:#b3a5ad;--line:rgba(255,220,180,.16);--rim:rgba(255,214,150,.34);--gold:#ffd18a;--lav:#c9b3ff;--mint:#6fdc9c;--rose:#ff8fa3;--sky:#8fc7ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:300 clamp(36px,5.4vw,56px)/1.04 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 12px;color:var(--gold);text-wrap:balance}
+h2{font:600 clamp(24px,3vw,32px)/1.1 "Inter Tight",Inter,sans-serif;margin:0 0 10px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:19px;max-width:66ch}
+.dim{color:var(--dim)}
+code{font:14px ui-monospace,Menlo,monospace;color:var(--gold);overflow-wrap:anywhere}
+a{color:var(--gold)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px}
+nav a:hover,nav a:focus-visible{border-color:var(--gold);color:var(--gold);outline:none}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:20px;max-width:900px}
+.fg{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--panel)}
+.fg b{display:block;font:300 clamp(28px,4vw,38px)/1 "Inter Tight",Inter,sans-serif;color:var(--gold)}
+.fg span{font-size:14px;color:var(--dim)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{color:var(--dim);font-size:14px;margin-top:10px;max-width:90ch}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:16px}
+.ab{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.ab p{font-size:15px;margin:0}
+.ab h3{color:var(--gold)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.alt{background:#1d1523}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px}
+td.t{white-space:nowrap;color:var(--gold);font-variant-numeric:tabular-nums}
+.ok{color:var(--mint)}.no{color:var(--rose)}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin-bottom:10px;max-width:74ch}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--rim);color:var(--gold);font-size:13px;margin:0 6px 6px 0;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;color:var(--dim);font-size:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:14px">
+ <div class="wrap">
+  <figure style="margin:0 0 22px"><img src="img/home.jpg" width="2000" height="1250" alt="The Monosapiens Home screen: the twelve pillars arranged around the avatar, with recent AI activity, tasks, calendar and the chat bar" style="display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)"><figcaption style="color:var(--dim);font-size:13px;margin-top:8px">The Home screen today.</figcaption></figure>
+  <h1>Monosapiens: a private AI chief of staff for your whole life</h1>
+  <p class="lede">You talk to it, by voice, typing or Telegram, about anything: a meeting, a workout, money, a goal. It files what matters into a vault on your own Mac, links it to everything it touches, and shows your life as twelve pillars that feed each other. It remembers, notices what's slipping, and gets better at working with you.</p>
+  <div class="figs" id="figs"></div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections"><a href="#journey">One sentence</a><a href="#system">The system</a><a href="#pillars">12 pillars</a><a href="#data">How data is shaped</a><a href="#wiki">A wiki that maintains itself</a><a href="#day">While you're away</a><a href="#settings">Settings</a><a href="#trust">Trust</a><a href="#status">Status</a></nav>
+
+<section class="band" id="journey" style="padding-top:22px">
+ <div class="wrap">
+  <h2>One sentence, all the way through</h2>
+  <p>Say <i>“Played badminton with Xavier this morning, 2 hours, court was S$16, felt like an 8.”</i> Here is what happens, in about the time it takes to answer you.</p>
+  <figure><div class="scroll"><svg id="jsvg" viewBox="0 0 1200 380" style="min-width:820px;width:100%;height:auto" role="img" aria-label="A sentence travels from you through the voice server and the Hermes agent into the vault, the index places it in six pillars, and the HUD redraws."></svg></div>
+  <figcaption>This is the real path, tested live: the event landed in Health, Time, People, Work, Finance and Lifestyle, each with a reason, and the reply named all six.</figcaption></figure>
+ </div>
+</section>
+
+<section class="band alt" id="system">
+ <div class="wrap">
+  <h2>The system: four parts, all on your Mac</h2>
+  <p>Only two things leave the machine: the conversation with your AI model, and text sent to ElevenLabs for a spoken voice (secrets are stripped first). Everything else, including the vault, stays local.</p>
+  <figure><div class="scroll"><svg id="ssvg" viewBox="0 0 1200 430" style="min-width:820px;width:100%;height:auto" role="img" aria-label="Screens talk to the voice server, which talks to the Hermes agent; both read and write the vault; outside are the AI model, ElevenLabs and Google."></svg></div>
+  <figcaption>The voice server is the only door for screens and holds the keys. Hermes runs the Monosapiens profile: its personality, 9 skills and 11 tools. Telegram goes straight to Hermes, and a shared thread keeps every place in one conversation.</figcaption></figure>
+ </div>
+</section>
+
+<section class="band" id="pillars">
+ <div class="wrap grid2">
+  <div>
+   <h2>Your life as twelve pillars in one loop</h2>
+   <p>Each pillar gives the next what it needs. When one is weak, Monosapiens looks upstream for the cause and downstream for the cost. Each has five domains, things it measures, and onboarding questions that turn your answers into data.</p>
+   <p>A pillar isn't a folder you file into: it's a lens over your entries. Two numbers each: <b>% known</b> (how much real information there is) and <b>level</b> (XP from things you actually do).</p>
+   <p><a href="https://claude.ai/artifact/Bdg6HqrgStwtXLiNeRBaAt">Open the full pillar map →</a></p>
+  </div>
+  <figure><svg id="psvg" viewBox="0 0 560 560" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto" role="img" aria-label="Twelve pillars in a ring, each giving the next one thing."></svg></figure>
+ </div>
+</section>
+
+<section class="band alt" id="data">
+ <div class="wrap">
+  <h2>How data is shaped: entries stored once, linked everywhere</h2>
+  <p>Every fact is one of 19 entry types (person, org, role, value, goal, project, opportunity, habit, event, time budget, metric, skill, money…), one file each, linked with <code>[[links]]</code>. Code, not the AI, decides which pillars an entry belongs to, with a reason you can read:</p>
+  <div class="cols">
+   <div class="ab"><h3>1 · What it is</h3><p>Its type and domain: money is Finance, a workout is Health · Movement, an employer is Career and Work.</p></div>
+   <div class="ab"><h3>2 · What it has</h3><p>Field rules: any duration puts an event in Time, any cost puts it in Finance. Time becomes a measure of every pillar in hours.</p></div>
+   <div class="ab"><h3>3 · What it links to</h3><p>Links carry meaning: <i>with</i> a person → People, <i>as</i> a role → Identity, <i>serves</i> a value → Faith. That's how Faith and Time reach everything.</p></div>
+  </div>
+  <div class="cols">
+   <div class="ab"><h3 style="color:var(--lav)">The agent writes through the schema</h3><p>Tools like <code>entity_upsert</code> refuse unknown fields, bad values and links to nothing, so the structure stays clean however a sentence was phrased.</p></div>
+   <div class="ab"><h3 style="color:var(--lav)">Measures are computed, not guessed</h3><p>Hours per pillar against a 168-hour weekly budget, who you're overdue to see, monthly cash flow by tier. All code, in milliseconds, no AI tokens.</p></div>
+   <div class="ab"><h3 style="color:var(--lav)">Action, input, output, outcome</h3><p>Goals are outcomes, projects and milestones outputs, habits and events actions; skills, people, money and time are the inputs.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="wiki">
+ <div class="wrap">
+  <h2>The vault is a wiki that maintains itself</h2>
+  <p>After Andrej Karpathy's “LLM Wiki” pattern: raw sources are kept untouched, the AI maintains the wiki on top, and a schema keeps it disciplined. You browse it all in Obsidian.</p>
+  <figure><div class="scroll"><svg id="wsvg" viewBox="0 0 1200 300" style="min-width:820px;width:100%;height:auto" role="img" aria-label="Raw sources feed the wiki through ingest; the schema governs it; lint keeps it healthy."></svg></div>
+  <figcaption>Every entry cites where it came from, so any fact can be traced back to the words that produced it.</figcaption></figure>
+ </div>
+</section>
+
+<section class="band alt" id="day">
+ <div class="wrap">
+  <h2>What runs while you're away</h2>
+  <p>Mechanical work runs often and costs nothing; judgement runs once a night. Both are set for a laptop that sleeps in the small hours.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>What</th><th>Uses AI?</th></tr></thead><tbody id="dayT"></tbody></table></div>
+ </div>
+</section>
+
+<section class="band alt" id="settings">
+ <div class="wrap">
+  <h2>Everything is configurable, in three places</h2>
+  <p>Settings covers every option there is: all of Hermes's, plus the ones that belong to Monosapiens itself. Hermes's own pages are used as they are, so new Hermes settings appear without any change here.</p>
+  <div class="cols" id="setC"></div>
+  <p class="dim" style="font-size:14px;margin-top:14px">Hermes's dashboard runs on your Mac and opens through the HUD's secure proxy, which refuses anyone without your HUD code. The HUD code, Hermes's address and the ports can't be edited from the app, so a typo can't lock you out.</p>
+ </div>
+</section>
+
+<section class="band" id="trust">
+ <div class="wrap">
+  <h2>Why you can trust what it says</h2>
+  <div class="cols" id="trustC"></div>
+ </div>
+</section>
+
+<section class="band alt" id="status">
+ <div class="wrap">
+  <h2>Where it stands today</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>Status</th></tr></thead><tbody id="stT"></tbody></table></div>
+ </div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const HUE={"01":"#ffd18a","02":"#f6b26b","03":"#6fdc9c","04":"#8fc7ff","05":"#ff8fa3","06":"#c9b3ff","07":"#e7a0ff","08":"#ffcf6e","09":"#ffa36e","10":"#7ee0d0","11":"#b8e07e","12":"#d9b38c"};
+document.getElementById("figs").innerHTML=[["12","pillars in one loop"],["19","kinds of entry"],["50","AI providers to choose from"],["100%","of your data on your Mac"]].map(([n,l])=>`<div class="fg"><b>${n}</b><span>${l}</span></div>`).join("");
+const MK=id=>`<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ffd18a"/></marker></defs>`;
+const box=(x,y,w,h,col,title,lines,fs=13)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#21182a" stroke="${col}" stroke-width="1.6"/><text x="${x+16}" y="${y+28}" style="font-size:15.5px;font-weight:700;fill:${col}">${esc(title)}</text>`+lines.map((l,i)=>`<text x="${x+16}" y="${y+52+i*21}" style="font-size:${fs}px">${esc(l)}</text>`).join("");
+const arr=(x1,y1,x2,y2,id,label,lx,ly)=>`<path d="M${x1},${y1} L${x2},${y2}" stroke="#ffd18a" stroke-width="2" fill="none" marker-end="url(#${id})"/>`+(label?`<text x="${lx}" y="${ly}" text-anchor="middle" style="font-size:12.5px;fill:#ffd18a">${esc(label)}</text>`:"");
+
+// journey
+const S=[["1 · You","#ffd18a",["speak, type or","message on Telegram"]],["2 · Voice server","#ffd18a",["speech → text (on your Mac)","adds today's date, your","numbers and active habits"]],["3 · Hermes agent","#c9b3ff",["reads SOUL + skills","looks up Xavier, ScaleUp","calls entity_upsert"]],["4 · Vault + index","#6fdc9c",["writes one event, citing","today's chat transcript","code places it in pillars"]],["5 · Screens","#ffd18a",["HUD redraws in ~1 s","reply spoken or typed","XP and level-ups animate"]]];
+let j=MK("ja");S.forEach(([t,c,l],i)=>{const x=10+i*240;j+=box(x,20,210,130,c,t,l);if(i<4)j+=arr(x+212,85,x+238,85,"ja")});
+const P6=[["03","Health","domain: Movement"],["04","Time","2 hours"],["05","People","with Xavier"],["09","Work","via ScaleUp"],["10","Finance","cost S$16"],["11","Lifestyle","via Badminton habit"]];
+j+=`<path d="M1075,150 C1075,190 600,180 600,215" stroke="#6fdc9c" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>`;
+P6.forEach(([p,n,w],i)=>{const x=40+i*190;j+=`<path d="M600,215 C600,240 ${x+80},235 ${x+80},258" stroke="${HUE[p]}" stroke-width="1.6" fill="none" stroke-opacity=".8"/><rect x="${x}" y="258" width="160" height="64" rx="12" fill="#21182a" stroke="${HUE[p]}" stroke-width="1.6"/><text x="${x+80}" y="284" text-anchor="middle" style="font-size:15px;font-weight:700;fill:${HUE[p]}">${p} ${n}</text><text x="${x+80}" y="306" text-anchor="middle" style="font-size:12.5px">${esc(w)}</text>`});
+j+=`<text x="600" y="358" text-anchor="middle" style="font-size:13px;fill:#b3a5ad">one event, six pillars, each with the reason the code gave</text>`;
+document.getElementById("jsvg").innerHTML=j;
+
+// system
+let s=MK("sa");
+s+=box(10,20,230,300,"#ffd18a","Screens",["Web HUD (any browser,","phone too)","Unity app","Telegram","Voice (push-to-talk)"]);
+s+=box(300,20,270,300,"#ffd18a","Voice server",["the only door for screens","speech-to-text, locally","pages API: tasks, people…","entity + pillar API","live push to every screen","proxies Hermes's dashboard","keys never reach a browser"]);
+s+=box(630,20,270,300,"#c9b3ff","Hermes agent",["Monosapiens profile:","SOUL (who it is)","9 locked skills + ms-learned","11 tools (what it can do)","memory + self-improvement","scheduled jobs","settings dashboard"]);
+s+=box(960,20,230,140,"#b3a5ad","Outside",["your AI model (Claude…)","ElevenLabs voice","Google Calendar"]);
+s+=box(300,345,890,75,"#6fdc9c","Vault · ~/monosapiens",["raw sources · entries · pillar overviews · index · log · schema   (Markdown, opens in Obsidian, private git)"]);
+s+=arr(240,120,300,120,"sa","requests",270,112)+arr(570,120,630,120,"sa","chat",600,112)+arr(900,90,960,90,"sa","prompts",930,82);
+s+=`<path d="M435,320 V345" stroke="#ffd18a" stroke-width="2" marker-end="url(#sa)"/><path d="M765,320 V345" stroke="#ffd18a" stroke-width="2" marker-end="url(#sa)"/>`;
+s+=`<text x="445" y="338" style="font-size:12.5px;fill:#ffd18a">reads · edits</text><text x="775" y="338" style="font-size:12.5px;fill:#ffd18a">writes entries</text>`;
+document.getElementById("ssvg").innerHTML=s;
+
+// pillar ring
+const PN=[["01","Faith","direction"],["02","Identity","clarity"],["03","Health","capacity"],["04","Time","allocation"],["05","People","access"],["06","Learning","skill"],["07","Career","credibility"],["08","Brand","visibility"],["09","Work","opportunity"],["10","Finance","resources"],["11","Lifestyle","fulfilment"],["12","Legacy","meaning"]];
+const C=280,R=205,NR=40,ang=i=>-Math.PI/2+i*Math.PI/6,pt=(i,r)=>[C+r*Math.cos(ang(i)),C+r*Math.sin(ang(i))];
+let r=`<defs><marker id="pm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ffd18a"/></marker></defs>`;
+const off=(NR+6)/R;
+PN.forEach((p,i)=>{const a0=ang(i)+off,a1=ang(i+1)-off;r+=`<path d="M${C+R*Math.cos(a0)},${C+R*Math.sin(a0)} A${R},${R} 0 0 1 ${C+R*Math.cos(a1)},${C+R*Math.sin(a1)}" fill="none" stroke="#ffd18a" stroke-opacity=".6" stroke-width="1.6" marker-end="url(#pm)"/>`;const[lx,ly]=pt(i+.5,R+26);r+=`<text x="${lx}" y="${ly+4}" text-anchor="middle" style="font-size:11.5px;fill:#ffd18a">${p[2]}</text>`});
+PN.forEach((p,i)=>{const[x,y]=pt(i,R);r+=`<circle cx="${x}" cy="${y}" r="${NR}" fill="#21182a" stroke="${HUE[p[0]]}" stroke-width="2"/><text x="${x}" y="${y-3}" text-anchor="middle" style="font-size:12px;font-weight:700;fill:${HUE[p[0]]}">${p[0]}</text><text x="${x}" y="${y+13}" text-anchor="middle" style="font-size:12px;font-weight:600">${p[1]}</text>`});
+r+=`<text x="${C}" y="${C-4}" text-anchor="middle" style="font:300 24px 'Inter Tight',Inter,sans-serif;fill:#ffd18a">flywheel</text><text x="${C}" y="${C+18}" text-anchor="middle" style="font-size:12.5px;fill:#b3a5ad">each gives the next</text>`;
+document.getElementById("psvg").innerHTML=r;
+
+// wiki
+let w=MK("wa");
+w+=box(10,30,330,200,"#b3a5ad","Raw · never edited",["raw/chat/ every exchange, daily","raw/imports/ CVs, recordings","inbox/files, journal"]);
+w+=box(435,30,330,200,"#6fdc9c","Wiki · maintained by the AI",["one page per entry, [[linked]]","an overview per pillar","index · log · needs attention"]);
+w+=box(860,30,330,200,"#c9b3ff","Schema · the rules",["19 types, their fields","what places an entry in a pillar","enforced by the server"]);
+w+=arr(340,110,435,110,"wa","ingest",388,100)+arr(860,110,765,110,"wa","governs",812,100);
+w+=`<path d="M600,230 C600,280 520,280 520,240" stroke="#ffd18a" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#wa)"/><text x="660" y="280" style="font-size:12.5px;fill:#ffd18a">lint: broken links, guesses, gaps, contradictions</text>`;
+document.getElementById("wsvg").innerHTML=w;
+
+// day
+const DAY=[["every message","Captures facts as entries with sources; reports the pillars they landed in","yes, in the reply"],["every ~10 messages","Hermes' own background review: saves lessons about working with you to ms-learned and memory","yes"],["every 15 min","Wiki pass: copies new chat to raw/, rebuilds index, pillar overviews and schema, lints into attention.md","no"],["every 15 min","Calendar sync from Google (once connected)","no"],["23:30","Nightly sweep: files anything missed from chat or memory, writes each pillar's “What we know”, flags contradictions","yes"],["23:50","Noticed card: the one thing to look at tomorrow","no"],["weekly","Hermes curator tidies the skills it wrote itself (Monosapiens' own skills are locked)","sometimes"],["07:30 / 21:30","Morning brief and evening check-in, off until you choose a time","yes"]];
+document.getElementById("dayT").innerHTML=DAY.map(([t,a,ai])=>`<tr><td class="t">${esc(t)}</td><td>${esc(a)}</td><td>${esc(ai)}</td></tr>`).join("");
+
+// settings
+const SETC=[["AI providers","Pick from 50 providers Hermes supports (Claude, ChatGPT, Gemini, xAI, DeepSeek, OpenRouter, LM Studio…): sign in with a subscription or add an API key, see and remove accounts, and set a fallback order for when one fails."],["Everything in Hermes","Hermes's own dashboard, 16 pages: models, keys and logins, MCP servers, channels (Telegram, WhatsApp, Slack, Discord…), pairing, webhooks, skills, plugins, all configuration, scheduled jobs, sessions, analytics, logs, system, profiles, files."],["Monosapiens","The app's own 17 settings: voice model and how it speaks, speech recognition and live captions, the ElevenLabs model, Telegram mirroring, cost estimates, allowed addresses, the vault folder and the fallback model."]];
+document.getElementById("setC").innerHTML=SETC.map(([h,p])=>`<div class="ab"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("");
+
+// trust
+const TR=[["Every fact has a source","Entries cite the raw words they came from, like [[raw/chat/2026-12-09]]. Nothing is filed from thin air."],["Guesses wait for you","Anything the AI inferred is marked unconfirmed and stays out of every number until you tap ✓."],["No placeholder data","Made-up answers are forbidden; empty means not known yet, and the scores say so."],["Structure is enforced","The server refuses bad fields and links to nothing, whatever the AI tries."],["Its rules can't drift","The Monosapiens skills are locked; the AI improves only in its own notes about working with you."],["Private by design","The vault lives on your Mac and in a private git repo; risky commands ask for approval first."]];
+document.getElementById("trustC").innerHTML=TR.map(([h,p])=>`<div class="ab"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("");
+
+// status
+const ST=[["Voice server, Hermes agent, all APIs","ok","Running; restarts are now reliable"],["Settings: AI providers, everything in Hermes, Monosapiens","ok","Live; every setting reachable"],["12-pillar model, entries, measures","ok","Live; tested end to end"],["Web HUD pillar pages, habits, confirmations","ok","Live"],["Wiki layer: raw, index, overviews, lint","ok","Live; first nightly synthesis tonight"],["Google Calendar","no","Not connected yet (Settings → Connections)"],["Spoken replies (ElevenLabs)","no","No key yet; replies are text"],["Faith, Time, Finance, Legacy","no","Empty until real answers are given"],["Notifications, quiet hours, vault export","no","Not built yet (no feature behind them)"],["Unity app","no","Not yet updated to the new model"]];
+document.getElementById("stT").innerHTML=ST.map(([p,s,n])=>`<tr><td>${esc(p)}</td><td><span class="${s}">${s==="ok"?"✓":"○"}</span> ${esc(n)}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

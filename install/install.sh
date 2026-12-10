@@ -99,6 +99,50 @@ token() { "$VENV/bin/python" -c "import secrets,sys;print(sys.argv[1]+secrets.to
 port_owner() { /usr/sbin/lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1; }
 
 # ------------------------------------------------------------------ stages
+# ---- service helpers: launchd won't always start what we ask, so check and nudge ----
+voice_start() { # (re)load the voice server's login service and make sure it actually runs
+  launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done   # bootout is asynchronous
+  launchctl bootstrap "gui/$(id -u)" "$PLIST" >>"$LOG" 2>&1 || return 1
+  launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1 || true    # a fresh bootstrap can stay loaded but never run
+}
+DASH_LABEL="com.monosapiens.dashboard"
+DASH_PLIST="$HOME/Library/LaunchAgents/$DASH_LABEL.plist"
+dashboard_start() { # Hermes's own web dashboard on 127.0.0.1:9119, every Hermes setting; the HUD proxies it on :9443
+  local hermes_bin; hermes_bin="$(command -v hermes)" || return 1
+  cat > "$DASH_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$DASH_LABEL</string>
+  <key>ProgramArguments</key><array><string>$hermes_bin</string><string>-p</string><string>$PROFILE</string><string>dashboard</string><string>--no-open</string><string>--host</string><string>127.0.0.1</string><string>--port</string><string>9119</string></array>
+  <key>RunAtLoad</key><true/>
+  <!-- \`hermes dashboard\` starts one machine-wide dashboard in the background and exits ("already running"
+       when it is), so launchd can't watch the process: re-run it every 5 minutes to restart it if it died. -->
+  <key>StartInterval</key><integer>300</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/monosapiens-dashboard.log</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.monosapiens/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+</dict></plist>
+PLIST
+  launchctl bootout "gui/$(id -u)" "$DASH_PLIST" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$DASH_LABEL" >/dev/null 2>&1 || break; sleep 0.5; done
+  launchctl bootstrap "gui/$(id -u)" "$DASH_PLIST" >>"$LOG" 2>&1 || return 1
+  launchctl kickstart "gui/$(id -u)/$DASH_LABEL" >>"$LOG" 2>&1 || true
+}
+gateway_up() { # restart Hermes's gateway and wait until it answers for the profile ($1 = bearer key, $2 = url)
+  hermes gateway restart >>"$LOG" 2>&1 || true
+  local code=""
+  for i in $(seq 1 90); do
+    code="$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Authorization: Bearer $1" "$2/v1/capabilities")"
+    [ "$code" = 200 ] && return 0
+    # the gateway's KeepAlive only revives a crash, not a clean exit, so a restart can leave it stopped
+    if [ "$i" = 10 ] || [ "$i" = 40 ]; then pgrep -f "hermes.*gateway" >/dev/null 2>&1 || hermes gateway start >>"$LOG" 2>&1 || true; fi
+    sleep 1
+  done
+  echo "$code"; return 1
+}
+
 stage_preflight() {
   [ "$(uname -s)" = Darwin ] || { fail "This installer is for macOS."; return; }
   local major; major="$(sw_vers -productVersion | cut -d. -f1)"
@@ -157,9 +201,25 @@ stage_profile() {
     hermes profile install "$REPO/profile" --name "$PROFILE" -y >>"$LOG" 2>&1 || { fail "Profile install failed. See $LOG."; return; }
   fi
   hermes -p "$PROFILE" plugins enable "$PROFILE" >>"$LOG" 2>&1 || { fail "Couldn't enable the Monosapiens tools. See $LOG."; return; }
+  # plugin tools (entity_get, log_event, hud_open…) must be visible every turn, not behind tool search
+  hermes -p "$PROFILE" config set tools.tool_search.enabled off >>"$LOG" 2>&1 || true
+  # Hermes improves itself in the background (memory every ~10 messages, skills every ~10 tool steps). The
+  # product's skills are versioned in this repo and replaced on every install, so lock them: lessons go to
+  # personal/ms-learned instead, which is the person's own and never overwritten.
+  for s in "$REPO"/profile/skills/monosapiens/*/; do
+    hermes -p "$PROFILE" curator lock "$(basename "$s")" >>"$LOG" 2>&1 || true
+  done
+  local learned="$HOME/.hermes/profiles/$PROFILE/skills/personal/ms-learned"
+  if [ ! -f "$learned/SKILL.md" ]; then
+    mkdir -p "$learned" && cp "$REPO/profile/personal/ms-learned/SKILL.md" "$learned/SKILL.md"
+  fi
+  # The profile carries only Monosapiens's skills (plus Google's, below); stop Hermes updates seeding its bundled ones
+  hermes -p "$PROFILE" skills opt-out >>"$LOG" 2>&1 || true
+  # Where updates come from (install/update.sh): this checkout, when it is one
+  [ -d "$REPO/.git" ] && { mkdir -p "$MS_HOME"; echo "$REPO" > "$MS_HOME/source"; }
   # older installs used readable cron ids that Hermes's jobs API rejects; rename them (idempotent)
   python3 "$REPO/install/migrate_cron_ids.py" "$HOME/.hermes/profiles/$PROFILE/cron/jobs.json" >>"$LOG" 2>&1 || true
-  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
+  for j in ca1e5c000001 0b5e7ed00001 5e3e9d000001 3c1f0e000001 bac0b0000001; do hermes -p "$PROFILE" cron resume "$j" >>"$LOG" 2>&1 || true; done
   # Google: Hermes's own google-workspace add-on, copied in on its own (the profile carries no
   # other bundled skills), plus its libraries. Optional: a problem here never stops the install.
   . "$REPO/install/hermes-python.sh"
@@ -171,7 +231,7 @@ stage_profile() {
   else
     log "  (Hermes's Google add-on not found; Connect Google won't be available)"
   fi
-  done_ "Profile '$PROFILE' installed: 9 skills, 6 tools, calendar, nightly sweep and noticed jobs on."
+  done_ "Profile '$PROFILE' installed: 9 skills, 11 tools, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes
@@ -251,15 +311,9 @@ stage_gateway() {
   envset "$SERVER/.env" MS_API_SERVER_KEY "$key"
   envhas "$SERVER/.env" JARVIS_HUD_TOKEN || envset "$SERVER/.env" JARVIS_HUD_TOKEN "$(token ms-)"
   hermes gateway install --if-missing --start-on-login --no-start-now >>"$LOG" 2>&1 || true
-  hermes gateway restart >>"$LOG" 2>&1 || hermes gateway start >>"$LOG" 2>&1 \
-    || { fail "Couldn't start the Hermes gateway. See $LOG."; return; }
   local code
-  for _ in $(seq 1 45); do
-    code="$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Authorization: Bearer $key" "$HERMES_URL/v1/capabilities")"
-    [ "$code" = 200 ] && { done_ "Monosapiens agent running at $HERMES_URL."; return; }
-    sleep 1
-  done
-  fail "Hermes is running but didn't answer for the monosapiens profile (HTTP $code). See $LOG."
+  if code="$(gateway_up "$key" "$HERMES_URL")"; then done_ "Monosapiens agent running at $HERMES_URL."; return; fi
+  fail "Hermes didn't answer for the monosapiens profile (HTTP ${code:-none}). See $LOG."
 }
 
 stage_config() {
@@ -370,14 +424,15 @@ stage_service() {
   </dict>
 </dict></plist>
 EOF
-  launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
-  launchctl bootstrap "gui/$(id -u)" "$PLIST" >>"$LOG" 2>&1 || { fail "Couldn't start the login service. See $LOG."; return; }
+  voice_start || { fail "Couldn't start the login service. See $LOG."; return; }
+  dashboard_start || log "  (Hermes's dashboard didn't start; Settings → Everything in Hermes won't open until it does)"
   done_ "Voice server starts at login (logs: ~/Library/Logs/monosapiens-voice.log)."
 }
 
 stage_verify() {
   local tok; tok="$(grep '^JARVIS_HUD_TOKEN=' "$SERVER/.env" 2>/dev/null | cut -d= -f2-)"
-  for _ in $(seq 1 90); do
+  for i in $(seq 1 90); do
+    [ "$i" = 15 ] && launchctl kickstart "gui/$(id -u)/$LABEL" >>"$LOG" 2>&1   # still nothing after ~30 s: start it
     if /usr/bin/curl -fs --max-time 3 -H "X-Jarvis-Token: $tok" "http://127.0.0.1:$VOICE_PORT/api/life" | grep -q '"ok": *true'; then
       { done_ "All good. Open http://localhost:8765/hud/ and enter the HUD code (in server/.env as JARVIS_HUD_TOKEN)"; return; }
     fi

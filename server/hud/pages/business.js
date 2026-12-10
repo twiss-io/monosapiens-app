@@ -60,6 +60,9 @@ MS.route("business", {
     /* ---------- one venture: everything in the vault connected to it ---------- */
     const words = list => list.map(w => w.trim()).filter(w => w.length >= 3).map(w => w.toLowerCase());
     const hits = (text, kw) => { const t = (text || "").toLowerCase().replace(/[-_]/g, " "); return kw.some(k => t.includes(k.replace(/[-_]/g, " "))); };
+    // an ecosystem line is "Name: description" or "Name (aka): description"; match on the name, not the whole line
+    const nameOf = s => String(s).split(/[:(]/)[0].trim();
+    const slugOf = s => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     async function detail() {
       const v = data.ventures[open];
       if (!v) { open = null; return eco(); }
@@ -68,11 +71,13 @@ MS.route("business", {
       // person cards are read once per version, so their meeting notes can be matched too
       await Promise.all(people.filter(p => !bios[p.id] || bios[p.id].v !== p.version).map(async p => {
         const r = await MS.api("GET", `/api/vault/people/${encodeURIComponent(p.id)}`); bios[p.id] = { v: p.version, text: r.ok ? r.data.notes || "" : "" }; }));
-      const kw = words(unit ? [unit] : [v.name, ...v.items]);
+      const names = unit ? [nameOf(unit)] : [v.name, ...v.items.map(nameOf)];
+      const kw = words(names), ids = names.map(slugOf);
       const P = projects.filter(p => hits(`${p.name} ${p.tag} ${p.notes.join(" ")}`, kw));
       const ptags = P.map(p => p.tag);
       const T = tasks.filter(t => ptags.includes(t.project) || hits(`${t.text} ${t.tags.join(" ")} ${t.project || ""}`, kw));
-      const H = people.filter(p => hits(`${p.name} ${bios[p.id] && bios[p.id].text}`, kw));
+      // linked through the person's orgs field first; a mention in their card still counts
+      const H = people.filter(p => (p.orgs || []).some(o => ids.includes(o)) || hits(`${p.name} ${bios[p.id] && bios[p.id].text}`, kw));
       const N = notes.filter(n => hits(n.title, kw));
       const prog = p => p.tasks.length ? Math.round(p.tasks.filter(t => t.done).length / p.tasks.length * 100) : (p.status === "done" ? 100 : 0);
       const open_ = T.filter(t => !t.done);

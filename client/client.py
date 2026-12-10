@@ -9,6 +9,7 @@ Windows output device.
 from __future__ import annotations
 
 import argparse
+import os
 import asyncio
 import json
 import math
@@ -276,6 +277,7 @@ async def wake_word_loop(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Hermes LAN voice client for Windows")
     parser.add_argument("--server", default=DEFAULT_SERVER, help=f"WebSocket server URL, default {DEFAULT_SERVER}")
+    parser.add_argument("--token", default="", help="HUD code (or set JARVIS_HUD_TOKEN)")
     parser.add_argument("--input-device", type=int, default=None, help="sounddevice input device index")
     parser.add_argument("--output-device", type=int, default=None, help="sounddevice output device index")
     parser.add_argument("--list-devices", action="store_true", help="list Windows audio devices and exit")
@@ -321,7 +323,12 @@ async def main_async() -> int:
         return 2
 
     try:
-        async with websockets.connect(args.server, max_size=None) as ws:
+        url = args.server
+        code = args.token or os.environ.get("JARVIS_HUD_TOKEN", "")
+        if code:   # the server asks every client for the HUD code
+            from urllib.parse import quote
+            url += ("&" if "?" in url else "?") + "token=" + quote(code)
+        async with websockets.connect(url, max_size=None) as ws:
             print(f"Connected to {args.server}")
             with input_stream:
                 player = asyncio.create_task(playback_worker(ws, args.output_device, stop_event, turn_complete))

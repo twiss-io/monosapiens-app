@@ -25,6 +25,30 @@
       "no_agent": true
     },
     {
+      "id": "3c1f0e000001",
+      "name": "ms-wiki",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "repeat": {
+        "completed": 0,
+        "times": null
+      },
+      "skills": [],
+      "script": "ms_wiki.py",
+      "schedule": {
+        "kind": "cron",
+        "expr": "*/15 * * * *",
+        "display": "*/15 * * * *"
+      },
+      "schedule_display": "*/15 * * * *",
+      "model": null,
+      "deliver": null,
+      "prompt": "",
+      "no_agent": true
+    },
+    {
       "id": "0b5e7ed00001",
       "name": "ms-noticed",
       "enabled": true,
@@ -39,10 +63,10 @@
       "script": "ms_noticed.py",
       "schedule": {
         "kind": "cron",
-        "expr": "15 3 * * *",
-        "display": "15 3 * * *"
+        "expr": "50 23 * * *",
+        "display": "50 23 * * *"
       },
-      "schedule_display": "15 3 * * *",
+      "schedule_display": "50 23 * * *",
       "model": null,
       "deliver": null,
       "prompt": "",
@@ -67,10 +91,10 @@
       "script": null,
       "schedule": {
         "kind": "cron",
-        "expr": "30 2 * * *",
-        "display": "30 2 * * *"
+        "expr": "30 23 * * *",
+        "display": "30 23 * * *"
       },
-      "schedule_display": "30 2 * * *",
+      "schedule_display": "30 23 * * *",
       "model": null,
       "deliver": null,
       "prompt": "Run the nightly sweep (ms-sweep skill).",
@@ -127,6 +151,30 @@
       "deliver": "telegram",
       "prompt": "Start my evening check-in.",
       "no_agent": false
+    },
+    {
+      "id": "bac0b0000001",
+      "name": "ms-backup",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "repeat": {
+        "completed": 0,
+        "times": null
+      },
+      "skills": [],
+      "script": "ms_backup.py",
+      "schedule": {
+        "kind": "cron",
+        "expr": "55 23 * * *",
+        "display": "55 23 * * *"
+      },
+      "schedule_display": "55 23 * * *",
+      "model": null,
+      "deliver": null,
+      "prompt": "",
+      "no_agent": true
     }
   ]
 }

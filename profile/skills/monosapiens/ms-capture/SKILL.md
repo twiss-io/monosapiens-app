@@ -1,24 +1,57 @@
 ---
 name: ms-capture
-description: "Use when the person shares anything worth remembering. Files it to the right pillars and logs XP."
-version: 0.1.0
+description: "Use when the person shares anything worth remembering. Files it as structured entities and notes, links it, and logs XP."
+version: 0.3.0
 metadata:
   hermes:
     tags: [monosapiens, capture, filing]
-    related_skills: [ms-vault, ms-xp]
+    related_skills: [ms-vault, ms-xp, ms-people]
 ---
 # Capture
 
-1. Work out which pillars it touches (usually one to three). A lunch with a client who paid
-   is People (05), Finance (10) and Work (09).
-2. Write it: update the person card, the pillar note, tasks or the expense line. Re-read the file
-   first (the person may have just edited it on the HUD). A task for a named project gets its
-   `+Project-Name` tag; if the project isn't in `00-core/projects.md` yet, add it as `todo`.
-   A career chapter (a role, company or era the person describes) goes in
-   `07-career/career-milestones.md` as one line, newest first, so the HUD's Chronicle shows it:
-   `- 2020 – 2023 · Stayr — Hospitality tech, S$2M revenue in year one #hospitality #platform`
-   (one year or a range ending in a year or `now`, then ` · `, the name, ` — `, one line, then #tags).
-3. Bump `updated:` on each pillar README you touched.
-4. Call `log_event` once: `meeting` for a meeting, `task_done` for a finished task,
-   `milestone` only for real milestones, otherwise `capture`.
-5. Confirm in one sentence what you filed and where. The HUD animates the XP itself.
+## What to keep
+Always: people and what they do, organisations (employers, clients, ventures, schools), projects,
+ANY amount of money moving (income, expense, investment, loan, debt), goals and deadlines,
+commitments ("I'll send…", "remind me…"), decisions, health facts, family, milestones.
+Never: general questions, rewrites or pasted text you were asked to work on, small talk,
+your own suggestions they didn't accept.
+
+## How to file it
+1. Look first: `entity_get` each person, org or project named. Reuse what exists; never make a near-duplicate.
+2. Structured facts go through `entity_upsert` / `entity_link`, never free text. The tool lists every type.
+   The common routes:
+   - someone → `person` (circle, orgs, role, cadence, birthday, and what you learn about their family,
+     occupation, recreation, money, health, dreams); something that happened with them → `event` with `with`
+   - anything that happened or is planned → `event` (kind, date, duration_min, with, org, project, cost,
+     category for the 168-hour budget, skills it used, one-line reflection). Every event with a duration counts in Time.
+   - an employer, client, venture, school, cause → `org`; a role you hold → `role`
+   - a deal, partnership, job offer or hire → `opportunity` card (context, budget, authority, needs, timeline, next step)
+   - money → `money` (kind, amount, frequency, tier: needs|commitments|lifestyle|investment, org/person) for income,
+     recurring costs, assets, debts and big one-offs. The cost of a single event (a court booking, a dinner) stays on
+     the event's `cost`: don't also create a money entry, or Finance counts it twice.
+     "S$20k from Xavier into ScaleUp" is one money entry with org ScaleUp and person Xavier.
+   - an outcome you want → `goal` (horizon; a life declaration goes in `statement` as "I am…"; a want has a `cost`)
+   - a regular practice → `habit`; a number tracked over time → `metric`; a skill → `skill` (level, gifting, stack);
+     a degree, certificate, reference or testimonial → `credential`; a health condition → `condition` (private)
+   - a part of their life story → `chapter` (period, orgs, people, skills, lesson)
+   - a belief or line they won't cross → `value`; link goals, projects, habits and events to it with `serves`
+   Set `source: you` for what they said, `ai` for what you inferred. An `ai` entry stays out of every number and
+   shows in the HUD as "is this right?" until confirmed; when they confirm it in chat, set `confirmed` to today.
+   Never invent example or placeholder data to fill a gap: leave it empty and ask. Links must name existing entities:
+   create the target first. If the server refuses a write, fix it and retry.
+   You don't choose pillars: type, domains and links place it. A reflection on something they did should be
+   tagged widely through its links (with, skills, org, serves, domains) so it lands in every pillar it touches;
+   `entity_upsert` returns the pillars it landed in: tell them all of them so they can correct you.
+   A workout or hobby that matches one of their active habits (listed at the top of the turn) gets `habit` set.
+   Dates: use the date given at the top of the turn; 'this morning' is today.
+3. Context and story go in notes: the person card body, or a note in the pillar folder. Re-read
+   the file first (they may have just edited it on the HUD).
+4. "Remind me…" / "I need to…" is a task in `00-core/tasks.md` (`- [ ] text #Pillar +Project`),
+   with its date in the text. Add a timed reminder too only when they give a time.
+5. A career chapter goes in `07-career/career-milestones.md` as one line, newest first:
+   `- 2020 – 2023 · Stayr — Hospitality tech, S$2M revenue in year one #hospitality #platform`.
+6. Bump `updated:` on each pillar README you touched.
+7. Call `log_event` once with the pillars the entities landed in: `meeting`, `task_done`,
+   `milestone` (real ones only), otherwise `capture`.
+8. Confirm in one sentence what you filed. If you inferred a link, say so ("I've put Xavier under
+   Twiss: right?").

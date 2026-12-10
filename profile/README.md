@@ -7,13 +7,14 @@ XP and streaks, and the 3D HUD in `server/hud/`.
 |---|---|
 | Personality | `SOUL.md` |
 | Skills (9) | `skills/monosapiens/` |
-| Tools: `hud_open`, `hud_close`, `hud_display`, `hud_dismiss`, `log_event`, `life_status` | `plugins/monosapiens/` |
+| Tools: `hud_open`, `hud_close`, `hud_display`, `hud_dismiss`, `log_event`, `life_status`, `entity_get`, `entity_upsert`, `entity_link`, `pillar_view` | `plugins/monosapiens/` |
+| Entity schema (people, orgs, projects, money, goals) | `plugins/monosapiens/schema.json` (copy of `server/schema.json`) |
 | Vault template (12 pillars) | `vault-template/` |
 | Scripts: init vault, calendar sync, nightly "noticed" | `scripts/` |
-| Cron: calendar every 15 min, sweep 02:30 (memory + chats → vault), noticed 03:15; brief + check-in ship paused | `cron/jobs.json` |
+| Cron: calendar every 15 min, sweep 23:30 (memory + chats → vault), noticed 23:50 (a laptop sleeps at night); brief + check-in ship paused | `cron/jobs.json` |
 
-`plugins/monosapiens/life.py` is a copy of `server/life.py` (the source). After changing
-the server copy run: `cp server/life.py profile/plugins/monosapiens/life.py`.
+`plugins/monosapiens/life.py`, `entities.py` and `schema.json` are copies of the files in `server/` (the source).
+After changing them run: `cp server/{life.py,entities.py,schema.json} profile/plugins/monosapiens/`.
 
 ## Install
 ```

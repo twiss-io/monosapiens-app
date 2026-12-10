@@ -1,5 +1,23 @@
 """Tool schemas. Descriptions are written for the model: say WHEN to call."""
+import json
+from pathlib import Path
+
 PILLAR_IDS = [f"{i:02d}" for i in range(1, 13)]
+_SCHEMA = json.loads((Path(__file__).parent / "schema.json").read_text(encoding="utf-8"))
+TYPES = list(_SCHEMA["types"])
+LINK_FIELDS = sorted({f for t in _SCHEMA["types"].values() for f, d in t["fields"].items() if d["kind"] in ("link", "links")} | {"serves"})
+
+
+def _field_help(f: str, d: dict) -> str:
+    if d["kind"] == "enum":
+        return f"{f}({'|'.join(d['values'])})"
+    if d["kind"] in ("link", "links"):
+        return f"{f}{'[]' if d['kind'] == 'links' else ''}->{d['to']}"
+    return f + ("(YYYY-MM-DD)" if d["kind"] == "date" else "(number)" if d["kind"] == "number" else "")
+
+
+TYPE_HELP = "\n".join(f"- {t}: {d['about']} Fields: " + ", ".join(_field_help(f, fd) for f, fd in d["fields"].items() if f != "name")
+                       + (f", {d['body_kv']}{{key: value}}" if d.get("body_kv") else "") for t, d in _SCHEMA["types"].items())
 KINDS = ["checkin", "weekly_review", "meeting", "pillar_review", "task_done", "capture",
          "milestone", "onboarding_complete", "streak_bonus"]
 
@@ -42,5 +60,52 @@ ALL = {
         "name": "life_status",
         "description": "Read every pillar's % known, level and XP, plus streak and overall level. Use before coaching or briefs.",
         "parameters": {"type": "object", "properties": {}},
+    },
+
+    "entity_get": {
+        "name": "entity_get",
+        "description": ("Look up any entity (person, org, role, goal, project, opportunity, habit, event, skill, money…) BEFORE "
+                        "answering about it or writing about it: its fields, pillars (with why), what it links to and what links "
+                        "to it. Cheaper than reading files."),
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string", "description": "Name or id, e.g. 'Xavier', 'Twiss'."},
+            "type": {"type": "string", "enum": TYPES}}, "required": ["name"]},
+    },
+    "entity_upsert": {
+        "name": "entity_upsert",
+        "description": ("Create or update a structured entity in the vault. Use it whenever the person states a fact that fits a "
+                        "type; never keep such facts only as free text. Links name existing entities (create the target first). "
+                        "List fields are added to, not replaced. The server refuses unknown fields, bad values and links to "
+                        "nothing: fix and retry. Set source 'you' for what they said, 'ai' for your inference. "
+                        "Pillars follow from type, domains and links; add `domains` (pillar.area) when the type doesn't say it.\n"
+                        "Types and fields:\n" + TYPE_HELP),
+        "parameters": {"type": "object", "properties": {
+            "type": {"type": "string", "enum": TYPES},
+            "name": {"type": "string"},
+            "fields": {"type": "object", "description": "Fields for the type (see the description). Any type also takes: "
+                       "domains[] (e.g. health.movement), serves[] (values it serves), pillars[] (rarely), source (you|ai|import)."}},
+            "required": ["type", "name"]},
+    },
+    "entity_link": {
+        "name": "entity_link",
+        "description": "Add one link between existing entities, e.g. from 'Xavier' field 'orgs' to 'Twiss', or event 'Lunch with Mei' field 'with' to 'Mei'.",
+        "parameters": {"type": "object", "properties": {
+            "from_name": {"type": "string"}, "field": {"type": "string", "enum": LINK_FIELDS},
+            "to_name": {"type": "string"}}, "required": ["from_name", "field", "to_name"]},
+    },
+    "wiki_note": {
+        "name": "wiki_note",
+        "description": ("Write the part of the wiki that needs judgement: the 'What we know' synthesis on a pillar's overview "
+                        "(target '01'..'12'), or the contradictions list (target 'attention'). Markdown, a few bullets, each "
+                        "citing entries as [[id]] and raw sources as [[raw/chat/YYYY-MM-DD]]. Never state anything the entries "
+                        "and sources don't support. Mainly used by the nightly sweep."),
+        "parameters": {"type": "object", "properties": {
+            "target": {"type": "string", "description": "Pillar id 01-12, or 'attention'."},
+            "text": {"type": "string"}}, "required": ["target", "text"]},
+    },
+    "pillar_view": {
+        "name": "pillar_view",
+        "description": "Every entity in one pillar and why it is there, plus what the pillar measures (hours this week, the 168-hour budget, people overdue for a catch-up, monthly cash flow). Use when coaching a pillar or asked how it is going.",
+        "parameters": {"type": "object", "properties": {"id": {"type": "string", "enum": PILLAR_IDS}}, "required": ["id"]},
     },
 }

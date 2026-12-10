@@ -49,7 +49,10 @@ from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
 import connections  # the HUD's Connections page (server/connections.py)
+import app_settings  # Monosapiens's own settings in server.yaml (server/app_settings.py)
+from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
 from swr import Stale  # stale-while-refresh cache for slow Hermes CLI lookups (server/swr.py)
+import stt_soniox  # Soniox real-time speech-to-text (server/stt_soniox.py)
 
 try:
     import psutil
@@ -237,6 +240,10 @@ class HermesAPI:
     def stop_run(self, run_id: str) -> dict:
         r = requests.post(f"{self.base}/v1/runs/{run_id}/stop", headers=self.headers(), timeout=15)
         return {"status_code": r.status_code, "body": r.text[:300]}
+
+    def run_status(self, run_id: str) -> dict:
+        r = requests.get(f"{self.base}/v1/runs/{run_id}", headers=self.headers(), timeout=10)
+        return r.json() if r.status_code == 200 else {}
 
     def post_approval(self, run_id: str, body: dict) -> dict:
         r = requests.post(f"{self.base}/v1/runs/{run_id}/approval", headers=self.headers(),
@@ -677,6 +684,7 @@ class VoicePipelineServer:
 load_env()
 CFG = load_config()
 HERMES = HermesAPI(CFG)   # lightweight API client - independent of the STT pipeline
+CHAT_APPROVALS = ChatApprovals()   # approvals raised during typed chat, answered from any HUD
 PIPELINE: VoicePipelineServer | None = None
 
 
@@ -758,18 +766,9 @@ async def api_auth_middleware(request: Request, call_next):
 
 
 def _ws_allowed(ws: WebSocket) -> bool:
-    """Browsers send Origin (+cookie); native clients (PTT, tests) send neither."""
-    origin = ws.headers.get("origin")
-    if not origin:
-        return True  # non-browser client on the LAN (Python PTT, e2e tests)
-    from urllib.parse import urlparse
-    host = (urlparse(origin).hostname or "").lower()
-    if host not in ALLOWED_ORIGIN_HOSTS:
-        return False
-    token = hud_token()
-    if not token:
-        return True
-    return ws.cookies.get("jarvis_token") == token or ws.query_params.get("token") == token
+    """Browsers send Origin + the code cookie; native clients (PTT, tests) send ?token=<code>."""
+    return connections.ws_auth_ok(ws.headers.get("origin"), ws.cookies.get("jarvis_token") or "",
+                                  ws.query_params.get("token") or "", hud_token(), ALLOWED_ORIGIN_HOSTS)
 
 
 # --------------------------------------------------------------- HUD + proxy
@@ -1041,6 +1040,39 @@ def _pillar_pct() -> dict:
 _PILLAR_PCT = Stale(_pillar_pct, ttl=5.0)
 
 
+class Providers:
+    """Settings → AI providers, through install/providers.sh (Hermes's own Python and CLI). The list is cached
+    (stale-while-refresh, a minute) and dropped whenever an account or the fallback chain changes."""
+    def __init__(self):
+        self.cache = Stale(self.list, ttl=60.0, good=lambda d: isinstance(d, dict) and d.get("ok"))
+
+    async def cached(self) -> dict:
+        return await self.cache.get()
+
+    def _run(self, *args: str, stdin: str = "", timeout: int = 120) -> dict:
+        try:
+            out = subprocess.run(["/bin/bash", str(INSTALL_DIR / "providers.sh"), *args], input=stdin,
+                                 capture_output=True, text=True, timeout=timeout)
+            return json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout.strip() else {"ok": False, "message": out.stderr[-200:]}
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            return {"ok": False, "message": f"Couldn't reach Hermes: {type(exc).__name__}"}
+
+    def list(self) -> dict:
+        return self._run("list")
+
+    def add_key(self, provider: str, key: str, label: str = "") -> dict:
+        self.cache.invalidate()
+        return self._run("add-key", provider, *([label] if label else []), stdin=key)
+
+    def remove(self, provider: str, target: str) -> dict:
+        self.cache.invalidate()
+        return self._run("remove", provider, target)
+
+    def set_fallbacks(self, chain: list) -> dict:
+        self.cache.invalidate()
+        return self._run("fallbacks", stdin=json.dumps(chain))
+
+
 class HermesAdmin:
     """Plugins page extras (connectors, MCP servers, skill hub) through install/hermes-admin.sh."""
 
@@ -1102,14 +1134,14 @@ PAGES = pages_api.make_router(
     lambda: Path(_vault()), hermes=HermesChats(), chat_cfg=MainChatTitle(),
     hidden_sessions=lambda: set(HERMES._load_state().values()),
     read_thread=lambda: THREAD.read(THREAD.THREAD)[-200:], jobs=HermesJobs(), calendar=GoogleCalendar(), memory=HermesMemory(),
-    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin())
+    pillar_pct=_PILLAR_PCT.get, pillar_pct_invalidate=_PILLAR_PCT.invalidate, admin=HermesAdmin(), providers=(PROVIDERS := Providers()))
 app.include_router(PAGES)
 
 
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); PROVIDERS.cache.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1165,6 +1197,165 @@ async def system_restart(request: Request) -> JSONResponse:
     return JSONResponse({"ok": False, "message": "Restart Hermes or the voice server."}, status_code=400)
 
 
+@app.get("/api/settings/app")
+async def app_settings_get() -> JSONResponse:
+    """Monosapiens's own settings (server.yaml). Every Hermes setting is in Hermes's dashboard (:9443)."""
+    return JSONResponse({"ok": True, "settings": app_settings.read(CONFIG_PATH.read_text(encoding="utf-8"))})
+
+
+@app.put("/api/settings/app")
+async def app_settings_put(request: Request) -> JSONResponse:
+    b = await request.json()
+    key = str(b.get("key") or "")
+    try:
+        new = app_settings.set_value(CONFIG_PATH.read_text(encoding="utf-8"), key, b.get("value"))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "message": str(exc)}, status_code=400)
+    CONFIG_PATH.write_text(new, encoding="utf-8")
+    fresh = yaml.safe_load(new) or {}
+    section = key.split(".", 1)[0]
+    CFG[section] = fresh.get(section, {})          # applies at once unless the setting says it needs a restart
+    restart = next((r for k, *_x, r in app_settings.CATALOG if k == key), False)
+    if section in ("notify", "backup"):
+        _write_agent_prefs()
+    return JSONResponse({"ok": True, "restart": "voice" if restart else "",
+                         "message": "Saved. Restart the voice server to apply it." if restart else "Saved."})
+
+
+# ------------------------------------------------------------------ prefs the agent reads, backup, export, updates
+PROFILE_DIR = connections.PROFILE_ENV.parent
+MS_HOME = Path(os.environ.get("MONOSAPIENS_HOME", str(Path.home() / ".monosapiens")))
+
+
+def _write_agent_prefs() -> None:
+    """Quiet hours and backup choices, where the plugin and the profile's scripts read them."""
+    try:
+        data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+        (PROFILE_DIR / "monosapiens-prefs.json").write_text(json.dumps(app_settings.agent_prefs(data)), encoding="utf-8")
+    except OSError as exc:
+        print(f"couldn't write monosapiens-prefs.json: {exc}", flush=True)
+
+
+@app.on_event("startup")
+async def _prefs_at_start() -> None:
+    _write_agent_prefs()
+
+
+@app.get("/api/notify/now")
+async def notify_now() -> JSONResponse:
+    """Is it quiet hours right now? The HUD holds desktop alerts while it is."""
+    data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+    now = time.strftime("%H:%M")
+    return JSONResponse({"ok": True, "quiet": app_settings.in_quiet_hours(data, now),
+                         "desktop": bool(app_settings.value(data, "notify.desktop")), "sound": bool(app_settings.value(data, "notify.sound"))})
+
+
+@app.get("/api/hud/look")
+async def hud_look() -> JSONResponse:
+    """Appearance settings, read by the HUD when it loads."""
+    data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
+    keys = [k for k, *_ in app_settings.CATALOG if k.startswith("hud.")]
+    return JSONResponse({"ok": True, **{k.split(".", 1)[1]: app_settings.value(data, k) for k in keys}})
+
+
+def _backup_script() -> list[str]:
+    return [sys.executable, str(PROFILE_DIR / "scripts" / "ms_backup.py"), "--now"]
+
+
+@app.get("/api/backup")
+async def backup_status() -> JSONResponse:
+    try:
+        last = json.loads((PROFILE_DIR / "backup-state.json").read_text())
+    except (OSError, ValueError):
+        last = None
+    v = Path(_vault())
+
+    def git(*a: str) -> str:
+        r = subprocess.run(["git", "-C", str(v), *a], capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    remote = git("remote")
+    return JSONResponse({"ok": True, "last": last, "has_history": (v / ".git").exists(),
+                         "remote": bool(remote), "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+                         "uncommitted": len([l for l in git("status", "--porcelain").splitlines() if l.strip()])})
+
+
+@app.post("/api/backup")
+async def backup_now() -> JSONResponse:
+    env = {**os.environ, "MONOSAPIENS_VAULT": _vault()}
+    r = await asyncio.to_thread(lambda: subprocess.run(_backup_script(), capture_output=True, text=True, timeout=180, env=env))
+    lines = [l for l in r.stdout.splitlines() if l.startswith("{")]
+    res = json.loads(lines[-1]) if lines else {"ok": False, "message": (r.stderr or "The backup didn't run.").strip()[-300:]}
+    return JSONResponse(res, status_code=200 if res.get("ok") else 500)
+
+
+@app.get("/api/vault/export")
+async def vault_export() -> Response:
+    """The whole vault as a zip (without its git history), plus entities.json: every entry with its links and pillars."""
+    import io
+    import zipfile
+    import entities as ents
+    v = Path(_vault())
+
+    def build() -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(v.rglob("*")):
+                rel = f.relative_to(v)
+                if f.is_file() and rel.parts[0] not in (".git", ".cache") and not f.name.endswith(".lock"):
+                    z.write(f, "monosapiens/" + str(rel))
+            idx = ents.Index(v)
+            rows = [{k: e.get(k) for k in ("type", "id", "name", "fields", "pillars", "path")} for e in idx.entities]
+            z.writestr("monosapiens/entities.json", json.dumps({"exported": time.strftime("%Y-%m-%d %H:%M"),
+                                                               "entities": rows, "problems": idx.problems}, default=str, indent=1))
+        return buf.getvalue()
+    data = await asyncio.to_thread(build)
+    name = f"monosapiens-vault-{time.strftime('%Y-%m-%d')}.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+_UPDATES = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "update.sh"), "--check"], timeout=90),
+                 ttl=600.0, good=lambda d: bool(d and d.get("ok")))
+UPDATE_LABEL = "com.monosapiens.update"
+
+
+@app.get("/api/update")
+async def update_check(refresh: int = 0) -> JSONResponse:
+    if refresh:
+        _UPDATES.invalidate()
+    data = await _UPDATES.get() or {"ok": False, "message": "Couldn't check for updates."}
+    try:
+        data = {**data, "run": json.loads((MS_HOME / "update.json").read_text())}
+    except (OSError, ValueError):
+        pass
+    return JSONResponse(data)
+
+
+@app.post("/api/update")
+async def update_start() -> JSONResponse:
+    """Run install/update.sh as its own launchd job, so it keeps going while it restarts this server."""
+    try:
+        run = json.loads((MS_HOME / "update.json").read_text())
+        if run.get("status") == "running" and time.time() - run.get("updated", 0) < 900:
+            return JSONResponse({"ok": False, "message": "An update is already running."}, status_code=409)
+    except (OSError, ValueError):
+        pass
+    plist = Path.home() / "Library" / "LaunchAgents" / f"{UPDATE_LABEL}.plist"
+    import plistlib
+    plist.write_bytes(plistlib.dumps({
+        "Label": UPDATE_LABEL, "ProgramArguments": ["/bin/bash", str(INSTALL_DIR / "update.sh")], "RunAtLoad": True,
+        "StandardOutPath": str(Path.home() / "Library/Logs/monosapiens-update.log"),
+        "StandardErrorPath": str(Path.home() / "Library/Logs/monosapiens-update.log"),
+        "EnvironmentVariables": {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(Path.home())}}))
+    dom = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{dom}/{UPDATE_LABEL}"], capture_output=True)
+    (MS_HOME / "update.json").write_text(json.dumps({"status": "running", "message": "Starting", "updated": time.time(), "steps": []}))
+    r = subprocess.run(["launchctl", "bootstrap", dom, str(plist)], capture_output=True, text=True)
+    if r.returncode:
+        return JSONResponse({"ok": False, "message": "Couldn't start the update: " + r.stderr.strip()[:200]}, status_code=500)
+    _UPDATES.invalidate()
+    return JSONResponse({"ok": True, "message": "Updating. Monosapiens restarts near the end; this page reconnects by itself."})
+
+
 @app.get("/api/settings/approvals")
 async def approvals_get() -> JSONResponse:
     """How Hermes treats risky commands: manual (ask me) | smart (reviewer decides, asks if unsure) | off (just run)."""
@@ -1197,12 +1388,12 @@ async def keys_set(request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "message": "Unknown key."}, status_code=400)
     if value and not connections.safe_value(value):
         return JSONResponse({"ok": False, "message": "That key has characters it shouldn't."}, status_code=400)
-    target = ENV_PATH if name == "ELEVENLABS_API_KEY" else connections.PROFILE_ENV
+    target = ENV_PATH if name in connections.SERVER_KEYS else connections.PROFILE_ENV
     target.write_text(connections.env_set(connections._read(target), name, value), encoding="utf-8")
     os.chmod(target, 0o600)
-    if name == "ELEVENLABS_API_KEY":
+    if name in connections.SERVER_KEYS:
         os.environ[name] = value
-        return JSONResponse({"ok": True, "message": "Saved. Used from the next spoken reply."})
+        return JSONResponse({"ok": True, "message": "Saved. Used from your next voice turn."})
     return JSONResponse({"ok": True, "restart": "hermes", "message": "Saved. Restart Hermes for Monosapiens to use it."})
 
 
@@ -1216,9 +1407,44 @@ async def hud_chat(request: Request) -> JSONResponse:
         return JSONResponse({"error": "empty input"}, status_code=400)
     out: dict = {"text": "", "tools": [], "run_id": None}
     used: dict = {"sid": ""}
+    loop = asyncio.get_running_loop()
+
+    seen: set = set()
+    runs: set = set()   # every run an approval was raised on, so the leftovers are cleared when the turn ends
+    done = threading.Event()
+
+    def raise_approval(value: str, run_id: str | None = None) -> None:
+        # Typed chat is one blocking HTTP request, so the approval can't ride back on it: keep it where the
+        # HUDs can see and answer it, and push it to every open HUD (the same event voice approvals use).
+        data = json.loads(value)
+        rid = data.get("request_id") or data.get("approval_id") or data.get("id")
+        if rid and rid in seen:
+            return
+        entry = CHAT_APPROVALS.add(run_id or out["run_id"], data)
+        seen.add(entry["id"])
+        runs.add(entry["run_id"])
+        event = {"type": "approval_request", "run_id": entry["run_id"], "approval_id": entry["id"],
+                 "source": "chat", "data": {**data, "approval_id": entry["id"]}}
+        asyncio.run_coroutine_threadsafe(_broadcast(event), loop)
+
+    def watch_status() -> None:
+        # Hermes doesn't stream every approval (execute_code ones go to a messaging notifier that an HTTP chat
+        # never receives, and the turn just waits until it times out), but the run's status always lists them.
+        # When Hermes hands the chat to its always-on bot, the stream's run id is a placeholder: the real run
+        # is the session's open admission in the profile's state.db, so check those too.
+        state_db = Path(PROFILE_CONFIG).parent / "state.db"
+        while not done.wait(1.5):
+            ids = dict.fromkeys([out["run_id"], *active_run_ids(state_db, used["sid"])])
+            for rid in [i for i in ids if i]:
+                try:
+                    for req in approvals_from_status(HERMES.run_status(rid)):
+                        raise_approval(json.dumps(req), rid)
+                except Exception:
+                    pass   # a missed poll just means the next one shows it
 
     def run_sync() -> None:
         timeout = float((CFG.get("hermes") or {}).get("timeout", 240))
+        threading.Thread(target=watch_status, daemon=True).start()
 
         def consume(sid: str) -> list[str]:
             parts: list[str] = []
@@ -1229,6 +1455,8 @@ async def hud_chat(request: Request) -> JSONResponse:
                     out["tools"].append(json.loads(value))
                 elif kind == "run":
                     out["run_id"] = value
+                elif kind == "approval":
+                    raise_approval(value)
                 elif kind == "final":
                     info = json.loads(value)
                     if info.get("content"):
@@ -1249,12 +1477,61 @@ async def hud_chat(request: Request) -> JSONResponse:
         out["text"] = "".join(parts).strip()
 
     try:
-        await asyncio.to_thread(run_sync)
+        try:
+            await asyncio.to_thread(run_sync)
+        finally:
+            done.set()
         if out["text"] and not text.startswith("/"):
             share_exchange("hud", used["sid"], text, out["text"])
         return JSONResponse(out)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
+    finally:
+        for rid in runs | {out["run_id"]}:
+            if rid and any(a["run_id"] == rid for a in CHAT_APPROVALS.pending()):
+                CHAT_APPROVALS.clear_run(rid)   # the turn ended: an unanswered card would answer nothing
+                await _broadcast({"type": "approval_closed", "run_id": rid})
+
+
+async def _broadcast(payload: dict) -> int:
+    sent = 0
+    for client in list(WS_CLIENTS):
+        try:
+            await client.send_json(payload)
+            sent += 1
+        except Exception:
+            WS_CLIENTS.discard(client)
+    return sent
+
+
+async def _answer_chat_approval(aid: str, decision: str) -> dict | None:
+    """Answer a typed-chat approval. None if it isn't one (or was already answered)."""
+    got = CHAT_APPROVALS.take(aid)
+    if not got:
+        return None
+    run_id, data = got
+    res = await asyncio.to_thread(HERMES.post_approval, run_id, pages_api.approval_body(decision, aid, data))
+    await _broadcast({"type": "approval_closed", "run_id": run_id, "approval_id": aid})
+    return res
+
+
+@app.get("/api/chat/approvals")
+async def chat_approvals_list() -> JSONResponse:
+    return JSONResponse({"ok": True, "approvals": CHAT_APPROVALS.pending()})
+
+
+@app.post("/api/chat/approvals/{aid}")
+async def chat_approvals_answer(aid: str, request: Request) -> JSONResponse:
+    # A person answers from the HUD page; a script holding the code (the agent included) may not.
+    if not connections.person_write_allowed(request.headers.get("origin"), request.headers.get("host", "")):
+        return JSONResponse({"ok": False, "message": "Answer approvals from the HUD."}, status_code=403)
+    decision = str((await request.json()).get("decision") or "deny")
+    res = await _answer_chat_approval(aid, decision)
+    if res is None:
+        return JSONResponse({"ok": False, "message": "That request was already answered or has expired."}, status_code=404)
+    if not 200 <= res["status_code"] < 300:
+        return JSONResponse({"ok": False, "message": f"Hermes didn't take the answer: {res.get('body', '')[:200]}"}, status_code=502)
+    return JSONResponse({"ok": True})
 
 
 _ELEVEN_CACHE: dict = {"ts": 0.0, "data": None}
@@ -1400,14 +1677,18 @@ def _models_mod():
     return mod
 
 
-def _connections_status(refresh: bool) -> dict:
-    now = time.time()
-    if refresh or _CONN_CACHE["models"] is None or now - _CONN_CACHE["ts"] > 120:
-        _CONN_CACHE.update(ts=now, models=connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]))
-    google = connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40)
+# Hermes's model list and the Google status each take seconds (a Hermes CLI start), so they're served from a
+# stale-while-refresh cache: the page answers at once and a background refresh keeps them current.
+_MODELS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]), ttl=120.0,
+                good=lambda d: isinstance(d, dict) and d.get("ok") is not False)
+_GOOGLE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40),
+                ttl=30.0, good=lambda d: isinstance(d, dict))
+
+
+def _connections_status(models_data: dict, google: dict) -> dict:
     yaml_text = CONFIG_PATH.read_text(encoding="utf-8")
     h = CFG.get("hermes") or {}
-    models = dict(_CONN_CACHE["models"] or {})
+    models = dict(models_data or {})
     models["voice"] = {"provider": h.get("voice_provider") or "", "model": h.get("voice_model") or ""}
     return {
         "models": models,
@@ -1417,12 +1698,18 @@ def _connections_status(refresh: bool) -> dict:
         "elevenlabs": {"key": bool(os.environ.get("ELEVENLABS_API_KEY")), "voice_id": connections.voice_id(yaml_text),
                        "voice_name": ((CFG.get("voice") or {}).get("voice_name") or "") if connections.voice_id(yaml_text) else ""},
         "setup_app": bool(connections.setup_app()),
+        "stt": {"provider": (CFG.get("stt") or {}).get("provider") or "local", "soniox_key": bool(_soniox_key())},
     }
 
 
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
-    return JSONResponse(await asyncio.to_thread(_connections_status, bool(refresh)))
+    if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
+        for c in (_MODELS, _GOOGLE):
+            if time.time() - c.ts > 20:
+                c.warm()
+    models, google = await _MODELS.get(), await _GOOGLE.get()
+    return JSONResponse(await asyncio.to_thread(_connections_status, models or {}, google or {}))
 
 
 @app.post("/api/connections/models")
@@ -1442,7 +1729,7 @@ async def connections_models(request: Request) -> JSONResponse:
         vp, vm = (v.get("provider") or ""), (v.get("model") or "") if v.get("provider") else ""
         CONFIG_PATH.write_text(_models_mod().set_voice(CONFIG_PATH.read_text(encoding="utf-8"), vp, vm), encoding="utf-8")
         CFG.setdefault("hermes", {}).update(voice_provider=vp, voice_model=vm)
-    _CONN_CACHE["models"] = None
+    _MODELS.invalidate()
     return JSONResponse({"ok": True})
 
 
@@ -1738,6 +2025,38 @@ class ConnState:
     interrupt_note: str | None = None
     partial_task: asyncio.Task | None = None
     last_partial_bytes: int = 0
+    soniox: "stt_soniox.SonioxStream | None" = None
+
+
+def _soniox_key() -> str:
+    return os.environ.get("SONIOX_API_KEY", "")
+
+
+def _stt_terms() -> list[str]:
+    """Names from the vault (people, orgs, projects) so Soniox spells them right."""
+    v = Path(_vault())
+    names = []
+    for folder in ("05-people/people", "orgs", "goals", "habits"):
+        d = v / folder
+        if d.is_dir():
+            names += [f.stem.replace("-", " ").title() for f in d.glob("*.md") if not f.name.startswith("_")]
+    return sorted(set(names))[:200]
+
+
+def _start_soniox(ws: WebSocket, conn: "ConnState") -> None:
+    stt = CFG.get("stt") or {}
+    if stt.get("provider") != "soniox" or not _soniox_key():
+        conn.soniox = None
+        return
+
+    async def partial(text: str) -> None:
+        if conn.recording and stt.get("partials", True):
+            await ws.send_json({"type": "partial_transcript", "text": text})
+
+    conn.soniox = stt_soniox.SonioxStream(
+        _soniox_key(), model=str(stt.get("soniox_model") or stt_soniox.DEFAULT_MODEL),
+        sample_rate=int(stt.get("sample_rate", 16000)), languages=list(stt.get("languages") or []),
+        terms=_stt_terms(), on_partial=partial)
 
 
 async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnState) -> None:
@@ -1745,8 +2064,17 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
     assert timing is not None
     audio = b"".join(conn.audio_chunks)
     conn.audio_chunks = []
+    stream, conn.soniox = conn.soniox, None
     try:
-        transcript = await pipeline.transcribe(audio, timing)
+        transcript = None
+        if stream is not None:
+            timing.stt_start_monotonic = time.perf_counter()
+            transcript = await stream.finish()
+            if transcript is not None:
+                timing.stt_model = f"soniox:{stream.cfg['model']}"
+                timing.stt_final_monotonic = time.perf_counter()
+        if transcript is None:                      # local Whisper, or Soniox's fallback
+            transcript = await pipeline.transcribe(audio, timing)
         timing.transcript = transcript
         await ws.send_json({"type": "transcript", "text": transcript})
         if not transcript:
@@ -1861,6 +2189,9 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.timing = TurnTiming(turn_id=pipeline.next_turn_id())
                     conn.timing.audio_start_monotonic = time.perf_counter()
                     conn.timing.stt_model = CFG["stt"]["model"]
+                    if conn.soniox is not None:          # a stream left over from a cut-off turn
+                        await conn.soniox.close()
+                    _start_soniox(ws, conn)
                     await ws.send_json({"type": "status", "message": f"Turn {conn.timing.turn_id} recording started."})
                 elif etype == "stop":
                     if conn.timing is None:
@@ -1873,6 +2204,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     await _cancel_active_turn(ws, pipeline, conn)
                     await ws.send_json({"type": "agent_status", "state": "stopped"})
                 elif etype == "approval_decision":
+                    chat = await _answer_chat_approval(str(event.get("approval_id") or ""), event.get("decision", "deny"))
+                    if chat is not None:   # a typed-chat approval, answered from this HUD
+                        await ws.send_json({"type": "status", "message": f"Approval sent ({chat['status_code']})."})
+                        continue
                     run_id = event.get("run_id") or conn.current_run_id
                     if not run_id:
                         await ws.send_json({"type": "error", "message": "No run for approval."})
@@ -1888,10 +2223,15 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             elif "bytes" in message and message["bytes"] is not None:
                 if conn.recording:
                     conn.audio_chunks.append(message["bytes"])
-                    _maybe_schedule_partial(ws, pipeline, conn)
+                    if conn.soniox is not None and not conn.soniox.failed:
+                        await conn.soniox.feed(message["bytes"])
+                    else:
+                        _maybe_schedule_partial(ws, pipeline, conn)
     except WebSocketDisconnect:
         if conn.turn_task and not conn.turn_task.done():
             conn.turn_task.cancel()
+        if conn.soniox is not None:
+            await conn.soniox.close()
         print("Client disconnected", flush=True)
     finally:
         WS_CLIENTS.discard(ws)
