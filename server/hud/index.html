@@ -1013,8 +1013,20 @@ function renderDock(L){
   ];
   $("dockItems").innerHTML=sources.map(([i,c,n,s,on])=>`<div class="dk" style="opacity:${on?1:.55}"><span class="di" style="background:${c}">${ic(i)}</span><div><b>${esc(n)}</b><small>${esc(s)}</small></div></div>`).join("");
 }
-let suggestion="";
+let suggestion="", onbNudge=false;   // onbNudge: Home's greeting is offering to continue onboarding
 function greetFromVault(L){
+  // Getting to know you comes first: until the onboarding questions are answered, offer to pick up where we left off.
+  const ans=L.pillars.reduce((a,p)=>a+(p.answered||0),0), tot=L.pillars.reduce((a,p)=>a+(p.total||0),0);
+  onbNudge=!!(tot&&ans<tot);
+  if(onbNudge){
+    const nxt=[...L.pillars].filter(p=>(p.answered||0)<(p.total||0)).sort((a,b)=>a.answered/a.total-b.answered/b.total||a.id.localeCompare(b.id))[0];
+    suggestion=ans?"Let's keep getting to know each other: ask me the next onboarding question.":"Let's get to know each other: lead my onboarding. One question at a time.";
+    updateYes();
+    feed.querySelectorAll(".msg:not(.th)").forEach(m=>m.remove());
+    addMsg("jarvis greet",ans?`Let's keep getting to know you: ${ans} of ${tot} questions answered. Next up is ${nxt.title} (${nxt.answered} of ${nxt.total}). Pick up where we left off?`
+                             :`Let's get to know each other first. I'll ask one question at a time and file your answers into your pillars. Ready?`);
+    return;
+  }
   const w=[...L.pillars].sort((a,b)=>a.pct-b.pct)[0];
   suggestion=`Let's fill in my ${w.title} pillar`; updateYes();
   feed.querySelectorAll(".msg:not(.th)").forEach(m=>m.remove());   // keep the shared thread
@@ -1382,7 +1394,7 @@ let yesReply=false;
 function noteReply(text){ if(text){ lastRow={ts:Date.now()/1000,assistant:text}; updateYes(); } }
 function updateYes(){
   const a=(lastRow?.assistant||"").trim(), tail=a.slice(-300);
-  yesReply=!!lastRow&&Date.now()/1000-lastRow.ts<1800
+  yesReply=!onbNudge&&!!lastRow&&Date.now()/1000-lastRow.ts<1800
     &&(/\?/.test(tail)||/\b(please confirm|want me to|shall i|should i|let me know)\b/i.test(tail));
   const b=$("yesBtn"); if(!b)return;
   b.innerHTML=`${ic("check")}${yesReply?"Yes, go ahead":"Yes, let's do it"}`;

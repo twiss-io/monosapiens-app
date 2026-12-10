@@ -1,7 +1,7 @@
 ---
 name: ms-onboarding
-description: "Use to raise a pillar's % known by asking its onboarding questions conversationally."
-version: 0.2.0
+description: "Use when the person starts or continues getting to know each other ('lead my onboarding', 'ask me the next onboarding question'), or to raise a pillar's % known by asking its questions conversationally."
+version: 0.3.0
 metadata:
   hermes:
     tags: [monosapiens, onboarding, questions]
@@ -25,3 +25,17 @@ Onboarding builds the context the AI works from, in this order (ask, don't assum
 Ask ONE question at a time. Stop after three unless they want to go on. When all five questions of a pillar are
 answered, `log_event` kind `onboarding_complete` for that pillar. Answers marked (mock) or (inferred) are placeholders:
 ask for the real answer and replace them.
+
+## Leading it (first open, and "pick up where we left off")
+The HUD's welcome and its Home card hand over with "Let's get to know each other: lead my onboarding…" or
+"ask me the next onboarding question". Then you lead:
+1. First time: one short line on how it works (one question at a time, answers go into their pillars, stop
+   whenever), then the first question. No lists of what's coming.
+2. Where to start: the pillars they named (also in `00-core/profile.md` → `focus`); otherwise the order above
+   (who they are → north star → season → history), then the pillars with the fewest answers (`life_status`).
+3. Resuming: check `life_status` and the pillar's `onboarding.md` for what's answered; never re-ask an answered
+   question; say in a few words where you're picking up ("Next: Health, 2 of 5.").
+4. After each answer: file it (step 5 above), confirm in one short clause where it went, ask the next question.
+   Every three answers, offer a break; if they stop, say they can continue from Home any time.
+5. Never invent an answer, never pre-fill one for them to confirm, and skip a question the moment they want to.
+
