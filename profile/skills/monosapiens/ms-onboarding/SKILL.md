@@ -16,8 +16,12 @@ Onboarding builds the context the AI works from, in this order (ask, don't assum
    pillar → `goal` with horizon `life` and `statement`. Also keep `00-core/north-star.md` in their words.
 3. **Current season**: what chapter of life this is and what it's for → `00-core/current-season.md`, plus `role`s.
 4. **History**: the chapters of their life so far, what each taught them and where their skills come from → `chapter`.
-5. **Pillar by pillar**: each pillar's five questions in `onboarding.md` (and the schema's pillar_model). Write the
-   answer on the `  A:` line in their words AND create the entities the answer contains (the question says which type).
+5. **Pillar by pillar**: each pillar's five questions in `onboarding.md` (the framework's, from the schema's
+   pillar_model). Write the answer on the `  A:` line in their words AND create **every** entry the answer contains,
+   of the types on the question's `Creates:` line. One answer often makes several entries: "Christianity" is a
+   `value` (kind belief); "daily morning prayer and a verse; reflection at night" is two `habit`s; "honesty, loyalty,
+   honour" is three `value`s; "early career, just finished uni" is a `chapter` (University, ended) and a current
+   `role` or chapter. An answer left only as text is a miss.
    Time: build a `time_budget` from the 168 hours (sleep and health first, then faith, partner, family, friends,
    then commute, admin, growth, then work by category). Finance: tiers (needs, commitments, lifestyle, investment).
 6. A CV or LinkedIn they paste → roles, chapters, credentials, skills.
@@ -38,6 +42,10 @@ The HUD's welcome and its Home card hand over with "Let's get to know each other
 4. After each answer: file it (step 5 above), confirm in one short clause where it went, ask the next question.
    Every three answers, offer a break; if they stop, say they can continue from Home any time.
 5. Never invent an answer, never pre-fill one for them to confirm, and skip a question the moment they want to.
+Filing rules for every entry (see ms-capture): tag it with the domains of **every** pillar it touches, not just
+   the one being onboarded (a house is `finance.wealth` + `lifestyle.home`; starting a business is `work.ventures` +
+   `career.strategy`; passive income is `finance.income`); an amount to reach is a goal's `target`, never `cost`;
+   never assume a currency: if they didn't say one, ask (`Options: SGD | USD | MYR | Other`) and store it.
 6. Examples: every question in `onboarding.md` has an `Example:` line. Ask the question, then give that example
    in a few words so they know what kind of answer fits ("For example: 'Do the right thing even when nobody's
    watching; family before work.'"). Use your own example when you ask something not in the file. An example is

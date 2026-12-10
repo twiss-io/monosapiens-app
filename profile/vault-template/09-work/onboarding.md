@@ -7,15 +7,21 @@ updated:
 - Q: Which businesses and projects are you running?
   A: 
   Example: My day job, a weekend design studio, helping a friend's café with marketing
-- Q: Which deals or opportunities are live right now?
+  Creates: org + project
+- Q: Which opportunities are live, and who decides on each?
   A: 
-  Example: A client proposal waiting on a reply; an interview next week
-- Q: Where does most of your income come from?
+  Example: A client proposal (their CEO decides); a job interview (the hiring manager)
+  Creates: opportunity
+- Q: Where does your income come from?
   A: 
   Example: Salary 80%, freelance work 20%
-- Q: Which opportunity are you not pursuing yet but should?
-  A: 
-  Example: Turning my side project into a paid product
+  Creates: money (income)
 - Q: Who brings you opportunities?
   A: 
   Example: Former colleagues, my LinkedIn network, one agency
+  Creates: person
+- Q: What do you need from your next deal (cash first, equity, learning)?
+  A: 
+  Options: Cash first | Equity | Learning | A mix | Other
+  Example: Cash first this year; equity once I have six months saved
+  Creates: value (principle)

@@ -45,3 +45,17 @@ def test_every_question_has_an_example_and_answers_still_count():
         assert len(re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", text, flags=re.M)) == 5
         out = va.set_answers(text, ["x"] * 5, __import__("datetime").date(2026, 12, 10))
         assert [q["a"] for q in va.parse_onboarding(out)] == ["x"] * 5 and all(q.get("example") for q in va.parse_onboarding(out))
+
+
+def test_every_pillar_asks_the_frameworks_questions_and_says_what_each_creates():
+    schema = json.loads((ROOT / "server/schema.json").read_text())
+    for f in sorted((ROOT / "profile/vault-template").glob("*/onboarding.md")):
+        pid = f.parent.name[:2]
+        text = f.read_text()
+        asked = [q["q"] for q in va.parse_onboarding(text)]
+        model = schema["pillar_model"][pid]["questions"]
+        assert asked == [q[0] for q in model], f
+        assert text.count("  Creates: ") == 5
+        for q in va.parse_onboarding(text):
+            m = next(x for x in model if x[0] == q["q"])
+            assert q.get("options", []) == (m[2] if len(m) > 2 else [])

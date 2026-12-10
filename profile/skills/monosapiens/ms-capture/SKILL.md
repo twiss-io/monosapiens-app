@@ -67,3 +67,14 @@ your own suggestions they didn't accept.
 If a write is refused because the person asked to forget it, drop it. Only if they now say it again,
 as true, retry with `restated: true`.
 Things said as hypotheticals, examples, tests or "what if" are never filed in the first place.
+
+## Tag every pillar, get money right
+- An entry belongs to every pillar it touches. Add the `domains` of each (one per pillar), not just the pillar you're
+  talking about: a goal to buy a house → `finance.wealth`, `lifestyle.home`; start a business → `work.ventures`,
+  `career.strategy`; passive income or a money target → `finance.income` / `finance.wealth`; a gym habit with a
+  friend → `health.movement` and `with` the person. Then check the pillars `entity_upsert` returns and fix any miss.
+- Money: what something costs → `cost` (events, things they want); an amount to reach (earn a million, save 50k) →
+  the goal's `target` (e.g. "1,000,000 SGD"), never `cost`.
+- Currency: never assume one. If they didn't say, ask (`Options: SGD | USD | MYR | Other`) before filing the amount,
+  and set `currency`.
+
