@@ -44,7 +44,8 @@ the person saying it again live).
 For each fact newly written tonight, call `log_event` once: kind `capture` (or `task_done`,
 `meeting`, `milestone` when that is plainly what it was and it was not logged during the day:
 check `.system/xp-ledger.jsonl` for the same day and note first). Start each note with
-`Sweep: `. Nothing new means no events.
+`Sweep: `. Nothing new means no events. Wiki notes, memory tidying and contradictions are upkeep:
+they never earn XP, so never call `log_event` for them.
 
 ## 5. Tidy memory
 For each memory entry that is a life fact and is now in the vault, replace it (`memory` patch)
