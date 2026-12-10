@@ -231,7 +231,17 @@ stage_profile() {
   else
     log "  (Hermes's Google add-on not found; Connect Google won't be available)"
   fi
-  done_ "Profile '$PROFILE' installed: 9 skills, 12 tools, calendar, wiki, nightly sweep and noticed jobs on."
+  # Your Mac's apps: Hermes's own Apple and computer-use skills (the profile skips its other bundled skills),
+  # and computer use for the HUD and voice too (Hermes leaves it out of the API server by default).
+  # Each action inside an app still asks first; the two macOS permissions are granted in Setup or Settings.
+  for s in apple/apple-notes apple/apple-reminders apple/imessage apple/findmy productivity/maps autonomous-ai-agents/computer-use; do
+    if [ -d "$HERMES_AGENT/skills/$s" ]; then
+      mkdir -p "$HOME/.hermes/profiles/$PROFILE/skills/$s" && rsync -a --delete "$HERMES_AGENT/skills/$s/" "$HOME/.hermes/profiles/$PROFILE/skills/$s/"
+    fi
+  done
+  hermes -p "$PROFILE" config set platform_toolsets.api_server '["hermes-api-server", "computer_use"]' >>"$LOG" 2>&1 || true
+  hermes computer-use status >>"$LOG" 2>&1 || hermes computer-use install >>"$LOG" 2>&1 || log "  (computer use didn't install; apps can still be opened)"
+  done_ "Profile '$PROFILE' installed: 9 skills + Mac app skills, 12 tools, computer use, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes

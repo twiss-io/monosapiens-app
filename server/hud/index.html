@@ -1092,8 +1092,14 @@ function cxRender(){
     ${TG.connected?`<div class="cxRow" style="align-items:center"><label style="flex:1">Copy desk chats to Telegram<small style="display:block;color:var(--dim);font-size:12px">Memory is shared either way. On = what you type or say at the HUD also appears on your phone.</small></label>
       <button class="sw${TG.copy_desk?" on":""}" id="cxTgCopy" title="${TG.copy_desk?"On":"Off"}"></button></div>`:""}
     <div class="cxBtns"><button class="btn${TG.connected?"":" gold"}" data-setup="telegram">${TG.connected?"Change bot":"Connect Telegram"}</button></div></div>
+  <div class="cxCard"><div class="cxTop"><span class="di" style="background:#7a5cff">${ic("cube")}</span><div><b>Your Mac's apps</b><small>Monosapiens opens apps and websites for you any time. To act inside them (click, type, read the screen) it needs two macOS switches; each action still asks you first.</small></div>${state((CX.apps||{}).ready,"Allowed","Not yet")}</div>
+    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim)">${esc((CX.apps||{}).message||"")}</small></div>
+    <div class="cxBtns"><button class="btn${(CX.apps||{}).ready?"":" gold"}" id="cxApps">${(CX.apps||{}).ready?"Check again":"Let Monosapiens use your apps"}</button></div></div>
   <div class="cxNote">${CX.setup_app?"Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself.":"Open Monosapiens Setup once from Finder so this page can open it for you."}</div>`;
   hydrateIcons($("cx"));
+  if($("cxApps")) $("cxApps").onclick=async()=>{ const b=$("cxApps"), msg=$("cxAppsMsg"); b.disabled=true;
+    msg.textContent="Opening System Settings: turn on CuaDriver under Accessibility and Screen Recording…";
+    const r=await cxPost("/api/connections/apps",{}); msg.textContent=r.message||""; b.disabled=false; setTimeout(()=>cxLoad(true,true),1500); };
   const tp=$("cxTP"), vp=$("cxVP");
   if(tp) tp.onchange=()=>{ $("cxTM").innerHTML=cxModelOpts(tp.value,""); };
   if(vp) vp.onchange=()=>{ const m=$("cxVM"); m.disabled=!vp.value; m.innerHTML=vp.value?cxModelOpts(vp.value,""):"<option>—</option>"; };
