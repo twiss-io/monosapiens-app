@@ -27,6 +27,10 @@ Load `ms-vault` first and follow its formats and rules.
 Keep only things the person stated or confirmed about their own life: people, goals, health, money,
 work, projects, tasks, plans, decisions, milestones, commitments. Skip small talk, your own
 suggestions they did not accept, and guesses. Never file secrets or credentials.
+Skip anything they later took back ("forget that", "that was a test", "scratch that"), tests,
+hypotheticals and examples, and every line that reads `[forgotten]`. The write tools refuse what was
+forgotten: when one does, drop that fact and move on (never retry with `restated`; that is only for
+the person saying it again live).
 
 ## 3. File each fact (follow `ms-capture`: entities through `entity_upsert`, story in notes)
 - Re-read the target file first. If the vault already says it (same meaning), skip it: no write, no XP.

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import life  # noqa: E402  (vendored copy of server/life.py)
 import entities  # noqa: E402  (vendored copy of server/entities.py + schema.json)
 import wiki  # noqa: E402  (vendored copy of server/wiki.py)
+import forget as fg  # noqa: E402  (vendored copy of server/forget.py)
 
 SUMMON_URL = os.environ.get("JARVIS_SUMMON_URL", "http://127.0.0.1:8765/api/summon")
 HUD_ENV = Path.home() / ".monosapiens" / "app" / "server" / ".env"
@@ -119,6 +120,10 @@ def entity_upsert(args: dict, **kw) -> str:
     """Write through the schema. Every write cites a source (today's chat transcript unless one is given)
     and is recorded in log.md."""
     fields = dict(args.get("fields") or {})
+    if not args.get("restated"):
+        why = fg.blocked(life.vault_path(), args.get("type", ""), args.get("name", ""), fields)
+        if why:
+            return json.dumps({"error": why + " Don't file it again. Only if they state it again now, as true, retry with restated: true."})
     fields.setdefault("sources", [_today_chat()])
     out = _ents_call(entities.upsert, life.vault_path(), args.get("type", ""), args.get("name", ""), fields,
                      source=fields.pop("source", None) or "ai")
@@ -155,6 +160,13 @@ def wiki_note(args: dict, **kw) -> str:
 
 
 def entity_link(args: dict, **kw) -> str:
+    c = entities.Index(life.vault_path()).find(args.get("from_name", ""))
+    if c and not args.get("restated"):
+        why = (fg.blocked(life.vault_path(), c["type"], c["name"], {args.get("field", ""): args.get("to_name", "")})
+               or next((fg.blocked(life.vault_path(), t, args.get("to_name", "")) for t in entities.load_schema()["types"]
+                        if fg.blocked(life.vault_path(), t, args.get("to_name", ""))), None))
+        if why:
+            return json.dumps({"error": why + " Don't link it again unless they restate it now (restated: true)."})
     return _ents_call(entities.link, life.vault_path(), args.get("from_name", ""), args.get("field", ""), args.get("to_name", ""))
 
 
@@ -168,3 +180,23 @@ def pillar_view(args: dict, **kw) -> str:
                        **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
                        **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
                        **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}, ensure_ascii=False)
+
+
+def forget(args: dict, **kw) -> str:
+    """Take something back out: entries it created, facts it added, and the words in the transcripts."""
+    from thread import THREAD
+    v = life.vault_path()
+    try:
+        r = fg.forget(v, entities=args.get("entities") or [], fields=args.get("fields") or [], quotes=args.get("quotes") or [],
+                      what=args.get("what", ""), thread_file=THREAD, by="agent")
+    except (entities.EntityError, OSError, StopIteration) as err:
+        return json.dumps({"error": str(err)})
+    try:
+        wiki.log(v, "forget", f"{args.get('what') or 'on request'}: removed {len(r['forgot'])} entries, "
+                 f"{len(r['unset'])} facts, blanked {r['lines_blanked']} lines")
+        wiki.run(v)
+    except Exception:
+        pass
+    r["next"] = ("If you also saved it to your own memory (MEMORY.md / USER.md), remove it there with the memory tool. "
+                 "Tell the person in one line what was forgotten.")
+    return json.dumps(r, ensure_ascii=False)
