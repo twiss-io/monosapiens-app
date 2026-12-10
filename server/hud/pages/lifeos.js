@@ -142,7 +142,7 @@
             ${p.notes.length ? `<div class="pgField"><span>Notes in this pillar</span>${p.notes.map(n => `<div class="mRow" data-note="${esc(n.id)}" style="cursor:pointer">${ic("book")}<span class="grow">${esc(n.title === "_overview" ? "Overview (written by Monosapiens)" : n.title)}</span></div>`).join("")}</div>` : ""}
           </div><div class="mCard"><div class="pgField"><span>Getting to know you (${p.onboarding.filter(q => q.a).length}/${p.onboarding.length} answered)</span></div>
             ${p.onboarding.map((q, i) => { const mq = m && m.questions ? (m.questions.find(x => x[0] === q.q) || m.questions[i]) : null;
-              return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer">${(q.options || []).length ? `<span class="optChips">${q.options.map(o =>
+              return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="${q.example ? esc("e.g. " + q.example) : "Your answer"}">${(q.options || []).length ? `<span class="optChips">${q.options.map(o =>
                 `<button type="button" class="mPill" data-fill="${i}" data-val="${esc(o)}">${esc(o)}</button>`).join("")}</span>` : ""}</label>`; }).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}
           </div></div>
           <div class="loSave"><button class="mPill" data-ask>${ic("chat")}Talk it through with Monosapiens</button><button class="onbBtn" data-save>Save</button></div></div>`;
