@@ -20,8 +20,6 @@ pixel without touching the backend, the agent or the vault.
 3. **Pillar names:** use the short names (Faith, Identity, Health, Time, People, Learning, Career, Brand, Work,
    Finance, Lifestyle, Legacy) on small labels; the full titles ("Faith & Inner Compass"…) come from the server.
    Several titles start with the same word, so never shorten by taking the first word.
-4. **Every page must fit** 1440×900 (a 13" MacBook) and wider windows, and scroll instead of overlapping.
-5. **Keep it calm.** Motion is decoration: respect Reduce motion (web) and keep animations off the data.
 
 ## Web HUD
 
