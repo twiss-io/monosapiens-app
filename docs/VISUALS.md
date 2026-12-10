@@ -1,13 +1,7 @@
 # Changing how Monosapiens looks
 
-For a builder restyling the **web HUD** (the dashboard, on `main`) or the **Unity app** (on `v1-unity`).
-Both are front ends only: they draw what the backend sends and send back what you do. You can change every
-pixel without touching the backend, the agent or the vault.
-
-- [Ground rule for both](#ground-rule-for-both)
-- [Web HUD](#web-hud)
-- [Unity app](#unity-app)
-- [Changing both the same way](#changing-both-the-same-way)
+For a builder restyling the **web HUD** (the dashboard, `server/hud/` on `main`) or the **Unity app**
+(`unity/` on `v1-unity`, Unity 6000.3.30f1). Both are front ends only: they draw what the backend sends.
 
 ## Ground rule for both
 
@@ -16,8 +10,6 @@ same API. If a screen needs new data, add a field and keep the old ones. The end
 [ARCHITECTURE.md](ARCHITECTURE.md); `server/pages_api.py` and `server/server.py` serve them.
 
 ## Web HUD
-
-Plain HTML, CSS and JavaScript. No framework, no build step: edit, reload.
 
 ### Where things are (`server/hud/`)
 
@@ -31,41 +23,7 @@ Plain HTML, CSS and JavaScript. No framework, no build step: edit, reload.
 | `pages/*.js` | One file per page: `lifeos.js` (Life OS and pillar pages), `settings.js`, `chat.js`, `people.js`… Each calls `MS.route("name", { mount(el, params) {…} })` |
 | `assets/` | The avatar and other images |
 
-### Colours and type
-
-- Theme variables live in `:root` at the top of `index.html` (`--gold1`, `--gold2`, `--gold`, `--txt`, `--dim`,
-  `--line`, `--glass`…) and `redesign.css` (`--goldTxt`, `--glow`). Prefer them to hex values.
-- The Appearance **accent colours** (gold, violet, teal, rose) are `html[data-accent=…]` blocks near the end
-  of `index.html`'s styles; each sets the variables plus `--acGrad`, `--acNav`, `--acBorder`, `--acBar` for the
-  gold buttons, active nav, tabs and progress bars. A new accent = one more block + its name in `ACCENTS` in
-  `server/app_settings.py`.
-- Fonts: Inter (body) and Outfit (titles), loaded in `index.html`'s `<head>`.
-
-### Try a change
-
-```bash
-# edit server/hud/… in the repo, then copy it into the running app and reload the browser
-rsync -a server/hud/ ~/.monosapiens/app/server/hud/
-```
-
-The HUD page is never cached, so a reload shows the change; no restart. (A change to `server/*.py` does need
-`~/.monosapiens/app/install/restart.sh voice`.)
-
-### See every page
-
-```bash
-cd tools/hud-shots && npm install          # once; uses your Google Chrome
-node shots.js                              # every page → tools/hud-shots/out/*.png, plus any page errors
-node shots.js /lifeos/05 /settings/app     # just these
-LOOK='{"accent":"teal","text_size":"large","starfield":false}' node shots.js /   # an Appearance setting, unsaved
-```
-
-Read the printed errors: a page that throws or gets a 404 shows up there before it shows on screen.
-
 ## Unity app
-
-Unity **6000.3.30f1**, UI Toolkit (USS styles + C# that builds the screens). Branch **`v1-unity`**, folder
-`unity/`.
 
 ### Where things are (`unity/Assets/Monosapiens/`)
 
@@ -82,36 +40,3 @@ Unity **6000.3.30f1**, UI Toolkit (USS styles + C# that builds the screens). Bra
 | `Scripts/App.cs` | The shell: header, sidebar, dock, routing, sign-in |
 | `Scripts/Core/` | `Api` (server calls), `LifeState` (the shared snapshot, `LifeState.Short()` pillar names), `Live` (the live connection), `Demo` |
 | `Editor/Setup.cs` | Project setup and the Mac build (`BuildMac`) |
-
-### Try a change
-
-1. Open `unity/` in Unity 6000.3.30f1 (Unity Hub, or `unity open unity/`).
-2. Edit a `.uss` file or a page's `.cs`; press Play. The backend must be running (it is, after install): the
-   app talks to `http://localhost:8765` with your HUD code (asked once, kept in PlayerPrefs).
-3. Build the Mac app: menu **Monosapiens → Build Mac app**, or headless:
-   `unity run unity/ -- -executeMethod Monosapiens.EditorTools.Setup.BuildMac` → `unity/Builds/Monosapiens.app`.
-
-### Art
-
-Replace a PNG in `Resources/Art/` with the same name and size to restyle it everywhere (pillar emblems are
-`em-<pillar>.png` for faith, identity, health, time, people, learning, career, brand, work, finance, lifestyle,
-legacy). New art: add the file, then map it in `Art.cs`. Design references for the current look are in `docs/design-refs/v1/`.
-
-### Product video and self-test
-
-- `Monosapiens.app/Contents/MacOS/Monosapiens -demotour` plays a scripted tour of every screen (turns on
-  demo data for the run).
-- `-selftest <dir>` drives every control and saves screenshots; it ticks a task, so **use it only with a demo
-  vault**, never your real one.
-
-## Changing both the same way
-
-The two front ends are styled separately, so a brand change is made twice. Map them like this:
-
-| Web HUD | Unity |
-|---|---|
-| `:root` in `index.html` (`--gold1`, `--gold2`, `--txt`, `--dim`, `--line`) | `:root` in `Theme.uss` (`--gold-hi`, `--gold`/`--gold-lo`, `--txt`, `--dim`, `--line`) |
-| `.btn.gold`, `.mPill.on` (`game.css`) | `.primary`, `.pill.on` (`Theme.uss`) + gradients in `Ui.cs` |
-| `.mCard` (`redesign.css`) | `Ui.Card` (`Ui.cs`) + `.card` |
-| `ic("name")` line icons in `index.html` | `Ui.Ic("name")` line icons, `Art.Painted` for big painted ones |
-| `server/hud/assets/avatar.jpg` | `Resources/avatar.jpg` |
