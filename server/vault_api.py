@@ -443,6 +443,10 @@ def parse_onboarding(text: str) -> list[dict]:
         m = re.match(r"^\s+Options:\s?(.*)$", line)          # choices to offer (the agent and the pillar page)
         if m and cur is not None:
             cur["options"] = [x.strip() for x in m.group(1).split("|") if x.strip()]
+            continue
+        m = re.match(r"^\s+Example:\s?(.*)$", line)          # what an answer can look like
+        if m and cur is not None:
+            cur["example"] = m.group(1).strip()
     return out
 
 

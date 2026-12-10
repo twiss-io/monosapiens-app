@@ -34,3 +34,14 @@ def test_life_counts_five_faith_questions_with_the_options_line():
     import re
     tmpl = (ROOT / "profile/vault-template/01-faith/onboarding.md").read_text()
     assert len(re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", tmpl, flags=re.M)) == 5
+
+
+def test_every_question_has_an_example_and_answers_still_count():
+    import re
+    for f in sorted((ROOT / "profile/vault-template").glob("*/onboarding.md")):
+        text = f.read_text()
+        qs = va.parse_onboarding(text)
+        assert len(qs) == 5 and all(q.get("example") for q in qs), f
+        assert len(re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", text, flags=re.M)) == 5
+        out = va.set_answers(text, ["x"] * 5, __import__("datetime").date(2026, 12, 10))
+        assert [q["a"] for q in va.parse_onboarding(out)] == ["x"] * 5 and all(q.get("example") for q in va.parse_onboarding(out))
