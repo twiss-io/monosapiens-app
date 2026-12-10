@@ -668,8 +668,138 @@
     "name": "marathon",
     "pillars": [
      "03"
+    ]
+   }
+  ],
+  "ask_or_field": "2027-06",
+  "ask": "june|date|race|when"
+ },
+ {
+  "id": "brand-goto",
+  "asked": "What do you want to be the go-to person for?",
+  "creates": "role",
+  "said": "making complex payments tech simple for small businesses",
+  "expect": [
+   {
+    "type": "role|goal",
+    "name": "payment|go-to|tech|expert",
+    "pillars": [
+     "08"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brand-publish",
+  "asked": "Where do you publish or speak today?",
+  "creates": "content",
+  "said": "I post on LinkedIn about twice a month and gave one talk at a startup meetup last year",
+  "expect": [
+   {
+    "type": "content|habit",
+    "name": "linkedin",
+    "pillars": [
+     "08"
+    ]
+   },
+   {
+    "type": "content|event",
+    "name": "talk|meetup",
+    "pillars": [
+     "08"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brand-audience",
+  "asked": "Who is your audience?",
+  "creates": "goal",
+  "said": "founders of small companies in Southeast Asia",
+  "expect": [
+   {
+    "type": "goal",
+    "name": "founder|audience",
+    "pillars": [
+     "08"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "time-key-dates",
+  "asked": "Which key dates this year are already fixed (birthdays, holidays, commitments)?",
+  "creates": "event (planned)",
+  "said": "family trip to Japan 10 to 20 June, and my friend's wedding on 12 September",
+  "expect": [
+   {
+    "type": "event",
+    "name": "japan|trip",
+    "pillars": [
+     "04"
     ],
-    "match": "2027-06"
+    "match": "2027-06-10"
+   },
+   {
+    "type": "event",
+    "name": "wedding",
+    "pillars": [
+     "04",
+     "05"
+    ],
+    "match": "2027-09-12"
+   }
+  ]
+ },
+ {
+  "id": "time-work-split",
+  "asked": "How do your work hours split (deals, business development, systems, networking, people, ideas)?",
+  "creates": "time_budget",
+  "said": "about 45 hours: 20 building, 10 meetings, 5 networking, 5 managing people, 5 thinking",
+  "expect": [
+   {
+    "type": "time_budget",
+    "name": "",
+    "pillars": [
+     "04"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "legacy-steward",
+  "asked": "What are you stewarding for others today, and who should carry it on?",
+  "creates": "project/org (successor)",
+  "said": "the family hardware shop, my sister Mei should run it one day",
+  "expect": [
+   {
+    "type": "org|project",
+    "name": "hardware|shop",
+    "pillars": [
+     "12"
+    ]
+   },
+   {
+    "type": "person",
+    "name": "mei",
+    "pillars": [
+     "05"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "legacy-80",
+  "asked": "What would you want said about you at 80?",
+  "creates": "value",
+  "said": "that I was kind, I showed up, and I helped people grow",
+  "expect": [
+   {
+    "type": "value",
+    "name": "kind",
+    "pillars": [
+     "01|12"
+    ]
    }
   ]
  }

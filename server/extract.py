@@ -59,6 +59,8 @@ RULES = """Rules:
 5. Links (with, orgs, at, for, people, serves…) name people/orgs/goals: use the exact name from "Known" when it's
    the same thing; a new person or org gets its own entry too.
 6. Dates: absolute (YYYY-MM-DD) from today's date; "this morning" is today. Durations in minutes (duration_min).
+   Anything on their calendar (a trip, a wedding, a meeting, a deadline they committed to) is time they've given:
+   add `time.planning` to its domains, besides the pillars of what it is.
 7. Anything worth remembering with no type (a preference, a story, a detail about someone) → a note with its pillars
    and the people it's about. Small talk, thanks and commands to you → nothing.
 8. Ambiguous or missing info you need → a question, not a guess.
