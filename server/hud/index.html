@@ -1093,13 +1093,15 @@ function cxRender(){
       <button class="sw${TG.copy_desk?" on":""}" id="cxTgCopy" title="${TG.copy_desk?"On":"Off"}"></button></div>`:""}
     <div class="cxBtns"><button class="btn${TG.connected?"":" gold"}" data-setup="telegram">${TG.connected?"Change bot":"Connect Telegram"}</button></div></div>
   <div class="cxCard"><div class="cxTop"><span class="di" style="background:#7a5cff">${ic("cube")}</span><div><b>Your Mac's apps</b><small>Monosapiens opens apps and websites for you any time. To act inside them (click, type, read the screen) it needs two macOS switches; each action still asks you first.</small></div>${state((CX.apps||{}).ready,"Allowed","Not yet")}</div>
-    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim)">${esc((CX.apps||{}).message||"")}</small></div>
-    <div class="cxBtns"><button class="btn${(CX.apps||{}).ready?"":" gold"}" id="cxApps">${(CX.apps||{}).ready?"Check again":"Let Monosapiens use your apps"}</button></div></div>
+    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim)">${esc((CX.apps||{}).message||"")} Not in the list? Click + and choose Applications → CuaDriver.</small></div>
+    <div class="cxBtns"><button class="btn${(CX.apps||{}).accessibility?"":" gold"}" data-perm="accessibility">${(CX.apps||{}).accessibility?"✓ Accessibility":"1 · Open Accessibility"}</button>
+      <button class="btn${(CX.apps||{}).screen_recording?"":" gold"}" data-perm="screen-recording" ${(CX.apps||{}).accessibility?"":"disabled"}>${(CX.apps||{}).screen_recording?"✓ Screen Recording":"2 · Open Screen Recording"}</button></div></div>
   <div class="cxNote">${CX.setup_app?"Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself.":"Open Monosapiens Setup once from Finder so this page can open it for you."}</div>`;
   hydrateIcons($("cx"));
-  if($("cxApps")) $("cxApps").onclick=async()=>{ const b=$("cxApps"), msg=$("cxAppsMsg"); b.disabled=true;
-    msg.textContent="Opening System Settings: turn on CuaDriver under Accessibility and Screen Recording…";
-    const r=await cxPost("/api/connections/apps",{}); msg.textContent=r.message||""; b.disabled=false; setTimeout(()=>cxLoad(true,true),1500); };
+  $("cx").querySelectorAll("[data-perm]").forEach(b=>b.onclick=async()=>{ const msg=$("cxAppsMsg"); b.disabled=true;
+    msg.textContent="Opening System Settings: switch on CuaDriver. This card updates by itself.";
+    const r=await cxPost("/api/connections/apps",{which:b.dataset.perm}); msg.textContent=r.message||"";
+    let n=0; const t=setInterval(()=>{ cxLoad(true,true); if(++n>40)clearInterval(t); },3000); });
   const tp=$("cxTP"), vp=$("cxVP");
   if(tp) tp.onchange=()=>{ $("cxTM").innerHTML=cxModelOpts(tp.value,""); };
   if(vp) vp.onchange=()=>{ const m=$("cxVM"); m.disabled=!vp.value; m.innerHTML=vp.value?cxModelOpts(vp.value,""):"<option>—</option>"; };

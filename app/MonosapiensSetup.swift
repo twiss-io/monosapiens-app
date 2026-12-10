@@ -69,7 +69,7 @@ struct ModelPick: Decodable, Equatable { var provider: String; var model: String
 
 @MainActor
 final class Installer: ObservableObject {
-    enum Phase { case welcome, installing, signin, finished, failed, telegram, google, prefs }
+    enum Phase { case welcome, installing, signin, finished, failed, telegram, google, prefs, apps }
     enum GoogleStatus: Equatable { case checking, guide, file, signingIn, paste, done, failed }
     enum TelegramStatus: Equatable { case starting, scan, token, waitStart, done, failed }
     enum SignInStatus: Equatable { case choosing, working, needsPaste, checking }
@@ -83,6 +83,31 @@ final class Installer: ObservableObject {
     @Published var replacePort = false
     @Published var hudCode = ""
     // Your preferences (saved through the voice server's settings API; all editable later in Settings)
+    // After a fresh install, Setup walks one page per step; each page's Done/Skip moves on.
+    @Published var guided = false
+    let flow: [Phase] = [.signin, .google, .telegram, .apps, .prefs]
+    var stepIndex: Int? { guided ? flow.firstIndex(of: phase) : nil }
+    func stepTitle(_ p: Phase) -> String {
+        switch p { case .signin: return "AI models"; case .google: return "Google"; case .telegram: return "Telegram"
+                   case .apps: return "Your Mac's apps"; case .prefs: return "Preferences"; default: return "" }
+    }
+    /// Leave the current page: the next step when guided, else back to the Ready screen.
+    func advance() {
+        if guided, let i = flow.firstIndex(of: phase), i + 1 < flow.count { go(flow[i + 1]) }
+        else { guided = false; phase = .finished }
+    }
+    func go(_ p: Phase) {
+        switch p {
+        case .signin: manageModels()
+        case .google: connectGoogle()
+        case .telegram: connectTelegram()
+        case .apps: openApps()
+        case .prefs: openPrefs()
+        default: phase = p
+        }
+    }
+    @Published var axOn = false
+    @Published var srOn = false
     @Published var appsReady = false
     @Published var appsBusy = false
     @Published var appsMsg = ""
@@ -192,35 +217,46 @@ final class Installer: ObservableObject {
 
     /// The Ready screen's Google card: check quietly whether Google is already connected.
     // MARK: Your Mac's apps (computer use)
-    // Opening apps and websites needs nothing; acting inside apps needs CuaDriver allowed under
-    // Accessibility and Screen Recording. "grant" opens both screens; status is polled until they're on.
-    private func runAppsScript(_ arg: String) async -> (Bool, String) {
+    // Opening apps and websites needs nothing; acting inside apps needs CuaDriver switched on in two System Settings
+    // lists. Each has its own button; the page checks both every two seconds while it's open.
+    private func runAppsScript(_ args: [String]) async -> [String: Any] {
         let script = appDir.appendingPathComponent("install/computer-use.sh").path, env = hermesEnv
-        return await Task.detached { () -> (Bool, String) in
+        return await Task.detached { () -> [String: Any] in
             let p = Process(), out = Pipe()
-            p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script, arg]; p.environment = env
+            p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script] + args; p.environment = env
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
-            guard (try? p.run()) != nil else { return (false, "Couldn't run the helper.") }
+            guard (try? p.run()) != nil else { return [:] }
             let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
             let line = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
-            let obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] ?? [:]
-            return ((obj["ready"] as? Bool) ?? false, (obj["message"] as? String) ?? "")
+            return (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] ?? [:]
         }.value
+    }
+    @MainActor private func applyApps(_ d: [String: Any]) {
+        axOn = (d["accessibility"] as? Bool) ?? false
+        srOn = (d["screen_recording"] as? Bool) ?? false
+        appsReady = axOn && srOn
+        if let msg = d["message"] as? String, !appsBusy { appsMsg = msg }
     }
     func refreshAppsStatus() {
         if dryRun { return }
-        Task { @MainActor in let (ok, msg) = await runAppsScript("status"); appsReady = ok; if !appsBusy { appsMsg = msg } }
+        Task { @MainActor in applyApps(await runAppsScript(["status"])) }
     }
-    func grantApps() {
-        if dryRun || appsBusy { return }
-        appsBusy = true; appsMsg = "Turn on CuaDriver in the two System Settings screens that opened…"
-        Task { @MainActor in
-            var (ok, msg) = await runAppsScript("grant")
-            for _ in 0..<60 where !ok {               // wait up to ~3 minutes for the switches
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                (ok, msg) = await runAppsScript("status")
+    func openApps() {
+        phase = .apps; refreshAppsStatus()
+        Task { @MainActor in                       // poll while the page is open
+            while phase == .apps {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if phase == .apps && !dryRun { applyApps(await runAppsScript(["status"])) }
             }
-            appsReady = ok; appsMsg = msg; appsBusy = false
+        }
+    }
+    func openPermission(_ which: String) {
+        if dryRun || appsBusy { return }
+        appsBusy = true
+        appsMsg = which == "accessibility" ? "Opening Accessibility… switch on CuaDriver." : "Opening Screen Recording… switch on CuaDriver."
+        Task { @MainActor in
+            let d = await runAppsScript(["open", which])
+            appsBusy = false; applyApps(d)
         }
     }
 
@@ -308,7 +344,8 @@ final class Installer: ObservableObject {
         }
         hudCode = readHudCode()
         if !dryRun { rememberSetupPath() }
-        phase = .finished
+        guided = true
+        go(flow[0])
     }
 
     private func runStage(_ id: String) async -> (ok: Bool, message: String, needs: String) {
@@ -549,7 +586,7 @@ final class Installer: ObservableObject {
                 signStatus = .choosing; signError = "Couldn't save the model choice: \(bad.1.trimmingCharacters(in: .whitespacesAndNewlines))"; return
             }
         } else { try? await Task.sleep(nanoseconds: 1_000_000_000) }
-        signStatus = .choosing; addingModelLater = false; phase = .finished
+        signStatus = .choosing; addingModelLater = false; advance()
     }
 
     /// The Ready screen's "AI models" card.
@@ -696,7 +733,7 @@ final class Installer: ObservableObject {
 
     func leaveTelegram() {
         let p = tgProc; tgProc = nil; p?.terminate()
-        phase = .finished
+        advance()
     }
 
     // MARK: Google
@@ -796,7 +833,7 @@ final class Installer: ObservableObject {
 
     func leaveGoogle() {
         let p = gProc; gProc = nil; gIn = nil; p?.terminate()
-        phase = .finished
+        advance()
     }
 
     // MARK: Preferences
@@ -838,7 +875,7 @@ final class Installer: ObservableObject {
                 _ = await api("POST", "/api/automations/\(id)/\(on ? "resume" : "pause")", [:])
             }
             prefsBusy = false
-            if problems.isEmpty { prefsSaved = true; phase = .finished }
+            if problems.isEmpty { prefsSaved = true; advance() }
             else { prefsMsg = "Some didn't save: " + problems.joined(separator: "; ") + ". You can set them in Settings later." }
         }
     }
@@ -1138,7 +1175,7 @@ struct SignInView: View {
             }
             if !has(.nous) { OptionCard(o: .nous) { m.beginSignIn(.nous) } }
             if m.addingModelLater {
-                Button("Back") { m.addingModelLater = false; m.phase = .finished }
+                Button(m.guided ? "Keep this and continue" : "Back") { m.addingModelLater = false; m.advance() }
                     .buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
             }
         }
@@ -1235,7 +1272,7 @@ struct DoneView: View {
             ConnectCard(icon: "macwindow.on.rectangle", done: m.appsReady,
                         title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps (optional)",
                         subtitle: m.appsBusy ? m.appsMsg : (m.appsReady ? "Each action inside an app still asks you first."
-                                  : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.grantApps() }
+                                  : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.openApps() }
             ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
                         title: m.prefsSaved ? "Preferences saved" : "Your preferences",
                         subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
@@ -1404,6 +1441,45 @@ struct PictureGuide: View {
     }
 }
 
+struct AppsView: View {
+    @ObservedObject var m: Installer
+    private func step(_ n: Int, _ title: String, _ sub: String, on: Bool, enabled: Bool, button: String, _ which: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: on ? "checkmark.circle.fill" : "\(n).circle")
+                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .mint : (enabled ? .gold : .dim))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
+                Text(on ? "On." : sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if !on {
+                Button(button) { m.openPermission(which) }.buttonStyle(.borderedProminent).tint(.gold)
+                    .disabled(!enabled || m.appsBusy)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.mint : Color.gold).opacity(0.25)))
+        .opacity(enabled || on ? 1 : 0.55)
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "macwindow.on.rectangle").font(.system(size: 34)).foregroundColor(.gold).padding(.top, 22)
+            Text("Let Monosapiens use your apps").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
+            Text("Monosapiens can already open apps and websites for you. To act inside them (Mail, Notes, Safari…) macOS needs two switches for its helper, CuaDriver. Every action still asks you first, and it never types passwords or pays.")
+                .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
+            step(1, "Accessibility", "Lets CuaDriver click and type for you.", on: m.axOn, enabled: true,
+                 button: "Open Accessibility", "accessibility")
+            step(2, "Screen Recording", "Lets CuaDriver see the app it's working in.", on: m.srOn, enabled: m.axOn,
+                 button: "Open Screen Recording", "screen-recording")
+            Text(m.appsReady ? "All set." : "In System Settings, switch on CuaDriver. Not in the list? Click +, then choose Applications → CuaDriver. This page notices by itself.")
+                .font(.system(size: 11.5)).foregroundColor(m.appsReady ? .mint : .dim).multilineTextAlignment(.center)
+            GoldButton(title: m.appsReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+            Spacer()
+        }.padding(.horizontal, 40)
+    }
+}
+
 struct PrefsView: View {
     @ObservedObject var m: Installer
     private func row<C: View>(_ title: String, _ sub: String, @ViewBuilder _ control: () -> C) -> some View {
@@ -1450,7 +1526,7 @@ struct PrefsView: View {
                 }
                 if !m.prefsMsg.isEmpty { Text(m.prefsMsg).font(.system(size: 12)).foregroundColor(.orange).multilineTextAlignment(.center) }
                 GoldButton(title: m.prefsBusy ? "Saving…" : "Save") { m.savePrefs() }.disabled(m.prefsBusy)
-                Button("Back") { m.phase = .finished }.buttonStyle(.link).foregroundColor(.dim)
+                Button(m.guided ? "Skip for now" : "Back") { m.advance() }.buttonStyle(.link).foregroundColor(.dim)
             }.padding(.horizontal, 40).padding(.bottom, 20)
         }
     }
@@ -1737,6 +1813,7 @@ struct RootView: View {
                     }
                 }
             case .prefs: PrefsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
+            case .apps: AppsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
             case .finished: DoneView(m: m).transition(.scale(scale: 0.95).combined(with: .opacity))
                 .onAppear {   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
                     if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "1" && m.tgStatus == .starting {
@@ -1757,6 +1834,22 @@ struct RootView: View {
                 }
             case .telegram: TelegramView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
             case .google: GoogleView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+            if let i = m.stepIndex {          // guided setup: where you are, and a way past any step
+                VStack {
+                    HStack(spacing: 8) {
+                        ForEach(0..<m.flow.count, id: \.self) { k in
+                            Capsule().fill(k <= i ? Color.gold : Color.dim.opacity(0.35)).frame(width: k == i ? 22 : 10, height: 5)
+                        }
+                        Text("Step \(i + 1) of \(m.flow.count) · \(m.stepTitle(m.phase))")
+                            .font(.system(size: 11.5, weight: .semibold)).foregroundColor(.dim)
+                        Spacer()
+                        Button("Skip") { m.advance() }.buttonStyle(.link).foregroundColor(.gold)
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                    .background(Color.plum2.opacity(0.9))
+                    Spacer()
+                }
             }
         }
         .animation(.easeInOut(duration: 0.35), value: m.phase)

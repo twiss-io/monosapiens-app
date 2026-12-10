@@ -1686,9 +1686,12 @@ _APPS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "comp
 
 
 @app.post("/api/connections/apps")
-async def connections_apps() -> JSONResponse:
-    """Install the computer-use helper if needed and open the two macOS permission screens; then report status."""
-    r = await asyncio.to_thread(connections.run_json, ["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "grant"], 300)
+async def connections_apps(request: Request) -> JSONResponse:
+    """Open one of the two macOS permission screens for CuaDriver ({which: accessibility|screen-recording})."""
+    which = str((await request.json()).get("which") or "accessibility")
+    if which not in ("accessibility", "screen-recording"):
+        return JSONResponse({"ok": False, "message": "Choose accessibility or screen-recording."}, status_code=400)
+    r = await asyncio.to_thread(connections.run_json, ["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "open", which], 300)
     _APPS.invalidate()
     _APPS.warm()
     return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
@@ -1719,8 +1722,8 @@ def _connections_status(models_data: dict, google: dict) -> dict:
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
     if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
-        for c in (_MODELS, _GOOGLE, _APPS):
-            if time.time() - c.ts > 20:
+        for c, age in ((_MODELS, 20), (_GOOGLE, 20), (_APPS, 2)):     # the permission switches update every few seconds
+            if time.time() - c.ts > age:
                 c.warm()
     models, google = await _MODELS.get(), await _GOOGLE.get()
     return JSONResponse(await asyncio.to_thread(_connections_status, models or {}, google or {}))
