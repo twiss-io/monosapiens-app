@@ -605,6 +605,21 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             raise KeyError(pid)
         return vault_dir() / pid
 
+    @r.get("/api/onboarding/questions")
+    @guarded
+    async def onboarding_questions():
+        """Every pillar's onboarding questions with their choices and example, so the HUD can show them under the
+        agent's question even when the agent leaves them out."""
+        out = []
+        for d in sorted(vault_dir().glob("[0-9][0-9]-*")):
+            f = d / "onboarding.md"
+            if d.name.startswith("00-") or not f.is_file():
+                continue
+            for q in va.parse_onboarding(va.read_versioned(f)[0]):
+                out.append({"pillar": d.name, "q": q["q"], "answered": bool(q.get("a")),
+                            "options": q.get("options") or [], "example": q.get("example") or ""})
+        return ok(questions=out)
+
     @r.get("/api/vault/pillars")
     @guarded
     async def pillars_list():

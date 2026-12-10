@@ -180,6 +180,31 @@
     if (!m) return { text: s, options: [] };
     return { text: s.slice(0, Math.max(0, i)).trim(), options: m[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 14) };
   };
+  /* The onboarding questions (choices + example) the HUD adds under the agent's question when it asks one. */
+  MS.onbQ = [];
+  const words = t => String(t || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 3);
+  MS.loadOnbQ = async () => { try { const r = await fetch("/api/onboarding/questions", { cache: "no-store" }); if (r.ok) MS.onbQ = (await r.json()).questions || []; } catch (e) {} };
+  MS.matchQuestion = text => {          // the onboarding question this message asks, by shared words (paraphrase-proof)
+    const tail = String(text || "").split(/\n\s*\n/).slice(-2).join(" "), have = new Set(words(tail));
+    if (!/\?/.test(tail) || !have.size) return null;
+    let best = null, score = 0;
+    for (const q of MS.onbQ) {
+      const w = words(q.q); if (!w.length) continue;
+      const s = w.filter(x => have.has(x)).length / w.length;
+      if (s > score) { score = s; best = q; }
+    }
+    return score >= 0.6 ? best : null;
+  };
+  /** Text + choices for an agent message: the agent's own "Options:" line, else the matched question's. */
+  MS.aiParts = (text, isLast) => {
+    const o = MS.splitOptions(text);
+    if (!isLast) return { text: o.text, options: [], hint: "" };
+    const q = MS.matchQuestion(o.text);
+    const hint = q && q.example && !/for example|e\.g\./i.test(o.text) ? q.example : "";
+    return { text: o.text, options: o.options.length ? o.options : (q ? q.options : []), hint };
+  };
+  MS.optHint = h => h ? `<div class="optHint">For example: ${MS.esc(h)}</div>` : "";
+  MS.loadOnbQ(); setInterval(MS.loadOnbQ, 120000);
   MS.optChips = opts => opts && opts.length
     ? `<div class="optChips">${opts.map(o => `<button class="mPill optChip" data-opt="${MS.esc(o)}">${MS.esc(o)}</button>`).join("")}</div>` : "";
   document.addEventListener("click", e => {
