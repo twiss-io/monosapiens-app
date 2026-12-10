@@ -1,0 +1,36 @@
+"""Onboarding questions can carry choices: an `Options:` line after the answer."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
+import vault_api as va  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_options_are_parsed_and_answers_still_written():
+    text = ("# Onboarding\n\n- Q: Do you practise a religion or faith? Which one?\n  A: \n  Options: Christianity | None | Other\n"
+            "- Q: What guides your hardest decisions?\n  A: \n")
+    qs = va.parse_onboarding(text)
+    assert qs[0]["options"] == ["Christianity", "None", "Other"] and "options" not in qs[1]
+    out = va.set_answers(text, ["None", "Honesty"], __import__("datetime").date(2026, 12, 10))
+    assert "  A: None\n  Options: Christianity | None | Other" in out and "  A: Honesty" in out
+
+
+def test_faith_starts_with_religion_in_template_and_schema():
+    tmpl = (ROOT / "profile/vault-template/01-faith/onboarding.md").read_text()
+    first = va.parse_onboarding(tmpl)[0]
+    assert first["q"].startswith("Do you practise a religion") and "None" in first["options"] and "Other" in first["options"]
+    schema = json.loads((ROOT / "server/schema.json").read_text())
+    q = schema["pillar_model"]["01"]["questions"]
+    assert q[0][0] == first["q"] and len(q) == 5 and q[0][2] == first["options"]
+    assert (ROOT / "profile/plugins/monosapiens/schema.json").read_text() == (ROOT / "server/schema.json").read_text()
+
+
+def test_life_counts_five_faith_questions_with_the_options_line():
+    sys.path.insert(0, str(ROOT / "server"))
+    import life
+    import re
+    tmpl = (ROOT / "profile/vault-template/01-faith/onboarding.md").read_text()
+    assert len(re.findall(r"^\s*-\s*Q:.*?(?:\n\s*A:(.*))?$", tmpl, flags=re.M)) == 5

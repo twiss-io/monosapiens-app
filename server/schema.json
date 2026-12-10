@@ -36,16 +36,28 @@
    ],
    "questions": [
     [
+     "Do you practise a religion or faith? Which one?",
+     "value (belief)",
+     [
+      "Christianity",
+      "Islam",
+      "Buddhism",
+      "Hinduism",
+      "Judaism",
+      "Sikhism",
+      "Taoism",
+      "Spiritual, not religious",
+      "None",
+      "Other"
+     ]
+    ],
+    [
      "What do you believe in that guides your hardest decisions?",
      "value"
     ],
     [
      "Which practices keep you grounded (prayer, meditation, reflection)?",
      "habit"
-    ],
-    [
-     "When did you last feel truly at peace, and why?",
-     "event"
     ],
     [
      "What would you never compromise, even for money or success?",
