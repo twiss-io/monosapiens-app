@@ -4,18 +4,25 @@ updated:
 ---
 # Onboarding: Identity & Life Vision
 
-- Q: Describe the person you want to be in ten years.
+- Q: Write who you will be as 'I am…' declarations, one per area of life.
   A: 
-  Example: Healthy at 45, running my own company, present for my family, known for fair deals
-- Q: What are you known for today, and what do you want to be known for?
+  Example: I am extremely healthy and strong; I am a present, loving father; I am financially free by 45
+  Creates: goal (horizon: life, statement)
+- Q: Which assessments describe you (MBTI, Enneagram, DISC)?
   A: 
-  Example: Known as the person who fixes things; want to be known for building great teams
-- Q: Which three words describe you at your best?
+  Options: MBTI | Enneagram | DISC | CliftonStrengths | None yet | Other
+  Example: INTJ; Enneagram 3; high D on DISC / I haven't taken any
+  Creates: assessment
+- Q: Tell the chapters of your life so far: where you came from and what each taught you.
   A: 
-  Example: Curious, calm, generous
+  Example: Grew up in Penang (family first); NUS computing (how to learn fast); internship at a startup (ship, then polish)
+  Creates: chapter
+- Q: What roles do you hold now, and which are you growing into?
+  A: 
+  Example: Software engineer, eldest son, church volunteer; growing into team lead and founder
+  Creates: role
 - Q: What chapter of life are you in right now?
   A: 
-  Example: Early career, building savings and skills; first year as a parent
-- Q: Which milestones would make this decade a success?
-  A: 
-  Example: Buy a home, run a marathon, start a business, see my parents travel
+  Options: Studying | Early career | Building a career | Starting a business | Raising a family | Career change | Other
+  Example: Early career, just finished university
+  Creates: role/chapter

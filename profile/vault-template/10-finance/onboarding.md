@@ -4,18 +4,23 @@ updated:
 ---
 # Onboarding: Finance & Wealth
 
-- Q: What are your monthly income and fixed costs, roughly?
+- Q: What do basic needs cost you a month (tier 1)?
   A: 
-  Example: About 6,000 in, 3,500 fixed (rent, loans, insurance, bills)
-- Q: What is your savings and investment plan?
+  Example: Rent 1,500, food 600, transport 150, phone and bills 200
+  Creates: money (expense, tier: needs)
+- Q: What fixed commitments do you have (mortgage, insurance, loans)?
   A: 
-  Example: Save 20% each month; index funds; 6 months of emergency cash
-- Q: What financial goal matters most this year?
+  Example: Student loan 300 a month; insurance 120 a month
+  Creates: money (tier: commitments)
+- Q: What do lifestyle and holidays cost (tier 3)?
   A: 
-  Example: Pay off my car loan; save a deposit for a home
-- Q: Any debts or big expenses coming up?
+  Example: Eating out 400 a month; two trips a year, about 3,000
+  Creates: money (tier: lifestyle)
+- Q: What do you invest, and in what?
   A: 
-  Example: Student loan; a wedding next year
-- Q: Who advises you on money?
+  Example: 500 a month into an index fund; some savings in fixed deposits
+  Creates: money (investment)
+- Q: What do you own and owe (net worth)?
   A: 
-  Example: Nobody yet / my dad / a financial planner once a year
+  Example: Savings 15,000, investments 8,000; student loan 20,000 left
+  Creates: money (asset/debt) + metric

@@ -94,7 +94,15 @@
     ],
     [
      "Which assessments describe you (MBTI, Enneagram, DISC)?",
-     "assessment"
+     "assessment",
+     [
+      "MBTI",
+      "Enneagram",
+      "DISC",
+      "CliftonStrengths",
+      "None yet",
+      "Other"
+     ]
     ],
     [
      "Tell the chapters of your life so far: where you came from and what each taught you.",
@@ -106,7 +114,16 @@
     ],
     [
      "What chapter of life are you in right now?",
-     "role/chapter"
+     "role/chapter",
+     [
+      "Studying",
+      "Early career",
+      "Building a career",
+      "Starting a business",
+      "Raising a family",
+      "Career change",
+      "Other"
+     ]
     ]
    ]
   },
@@ -134,7 +151,11 @@
     ],
     [
      "Any conditions, injuries or medication to track?",
-     "condition"
+     "condition",
+     [
+      "None",
+      "Yes, let me tell you"
+     ]
     ],
     [
      "What sport or training have you done in the past, and what now?",
@@ -335,7 +356,17 @@
     ],
     [
      "Where do you publish or speak today?",
-     "content"
+     "content",
+     [
+      "LinkedIn",
+      "Instagram",
+      "TikTok",
+      "YouTube",
+      "A blog",
+      "Talks and events",
+      "Nowhere yet",
+      "Other"
+     ]
     ],
     [
      "Which stories do you tell most often?",
@@ -388,7 +419,14 @@
     ],
     [
      "What do you need from your next deal (cash first, equity, learning)?",
-     "value (principle)"
+     "value (principle)",
+     [
+      "Cash first",
+      "Equity",
+      "Learning",
+      "A mix",
+      "Other"
+     ]
     ]
    ]
   },
