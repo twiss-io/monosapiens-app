@@ -9,6 +9,18 @@ metadata:
 ---
 # Capture
 
+## Filing is automatic now
+After every message the person sends (HUD, voice, Telegram), the **filer** reads it and files it: entries through
+the schema, notes on the right pages, onboarding answers on their line. You don't file what they just said, or it
+gets filed twice. Your next turn starts with a `[Filing]` line: what was filed from their previous message (and
+which pillars), anything marked as a guess, and what still needs asking. Use it:
+- mention briefly what was filed when it helps ("Filed under Health and People.");
+- ask the "Still needed" questions (with `Options:` choices where they fit), one at a time;
+- ask them to confirm a guess.
+Use the entity tools yourself only to **correct** something ("that's wrong, it was S$42"), to **link** things the filer
+couldn't, to **confirm** a guess they approved, or when they explicitly ask you to file something specific.
+The rest of this skill is what the filer follows too; use it when you correct or add by hand.
+
 ## What to keep
 Always: people and what they do, organisations (employers, clients, ventures, schools), projects,
 ANY amount of money moving (income, expense, investment, loan, debt), goals and deadlines,

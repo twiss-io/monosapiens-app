@@ -545,9 +545,17 @@ final class Installer: ObservableObject {
         }
     }
 
-    /// Fill any empty choice: typing = first connected; voice = Claude if connected (faster), else same as typing.
+    /// The model we recommend for typing on each provider (the strongest; voice uses a faster one).
+    static let recommended: [String: String] = ["anthropic": "claude-opus-5-5", "openai-codex": "gpt-6.2-sol",
+                                                "openai-api": "gpt-6.2-sol", "openrouter": "anthropic/claude-opus-5.5"]
+    /// Fill any empty choice: typing = the recommended model of the first connected provider; voice = Claude Sonnet if
+    /// connected (faster for speech), else same as typing.
     func pickDefaults() {
-        func first(_ p: String) -> String { catalog.first { $0.provider == p }?.models.first ?? "" }
+        func first(_ p: String) -> String {
+            let ms = catalog.first { $0.provider == p }?.models ?? []
+            if let r = Installer.recommended[p], ms.contains(r) { return r }
+            return ms.first ?? ""
+        }
         if !catalog.contains(where: { $0.provider == typing.provider }), let main = connectedModels.first(where: { id in catalog.contains { $0.provider == id } }) {
             typing = ModelPick(provider: main, model: first(main))
         }
@@ -1059,13 +1067,15 @@ struct ModelRow: View {
         HStack(spacing: 8) {
             Label(title, systemImage: icon).font(.system(size: 12.5, weight: .semibold)).foregroundColor(.gold).frame(width: 82, alignment: .leading)
             Picker("", selection: Binding(get: { pick.provider }, set: { p in
-                pick = ModelPick(provider: p, model: models(p).first ?? "") })) {
+                let ms = models(p)
+                pick = ModelPick(provider: p, model: Installer.recommended[p].flatMap { ms.contains($0) ? $0 : nil } ?? ms.first ?? "") })) {
                 if allowSame { Text("Same as typing").tag("") }
                 ForEach(subs) { Text($0.label).tag($0.provider) }
             }.labelsHidden().frame(width: 140)
             if !pick.provider.isEmpty {
                 Picker("", selection: $pick.model) {
-                    ForEach(models(pick.provider), id: \.self) { Text($0).tag($0) }
+                    ForEach(models(pick.provider), id: \.self) { mo in
+                        Text(mo == Installer.recommended[pick.provider] && !allowSame ? "\(mo) (recommended)" : mo).tag(mo) }
                 }.labelsHidden()
             } else { Spacer() }
         }

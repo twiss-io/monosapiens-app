@@ -1,0 +1,109 @@
+"""The extractor's output handling and the filer's writing, on a throwaway vault (no model calls)."""
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+PLUGIN = Path(__file__).resolve().parents[2] / "profile" / "plugins" / "monosapiens"
+sys.path.insert(0, str(PLUGIN))
+import entities  # noqa: E402
+import extract  # noqa: E402
+import filer  # noqa: E402
+import forget  # noqa: E402
+
+SCHEMA = entities.load_schema()
+D = date(2026, 12, 10)
+
+
+@pytest.fixture
+def vault(tmp_path):
+    v = tmp_path / "vault"
+    (v / "05-people" / "people").mkdir(parents=True)
+    (v / "01-faith").mkdir()
+    (v / "03-health").mkdir()
+    (v / ".system").mkdir()
+    (v / "05-people" / "people" / "xavier.md").write_text("---\ntype: person\nname: Xavier\ncircle: inner\n---\n# Xavier\n")
+    (v / "01-faith" / "onboarding.md").write_text(
+        "---\ntype: onboarding\n---\n# Onboarding\n\n- Q: Do you practise a religion or faith? Which one?\n  A: \n"
+        "  Example: Christianity\n  Creates: value (belief)\n- Q: What do you believe in that guides your hardest decisions?\n  A: \n")
+    return v
+
+
+def test_parse_keeps_known_types_and_domains_only():
+    out = extract.parse({"entries": [{"type": "habit", "name": "Gym", "domains": ["health.movement", "nope.x"], "source": "you"},
+                                     {"type": "spaceship", "name": "X", "domains": []}],
+                         "notes": [{"text": "likes rain", "pillars": ["11", "99"]}], "questions": ["Which currency?"]}, SCHEMA)
+    assert [e["name"] for e in out["entries"]] == ["Gym"] and out["entries"][0]["domains"] == ["health.movement"]
+    assert out["notes"][0]["pillars"] == ["11"] and out["questions"] == ["Which currency?"] and len(out["dropped"]) == 1
+    assert extract.parse("not json", SCHEMA)["entries"] == []
+
+
+def test_predicted_pillars_follow_type_fields_domains_and_set_fields():
+    e = {"type": "event", "name": "Badminton", "fields": {"duration_min": 120, "cost": 16}, "domains": ["health.movement"]}
+    assert {"03", "04", "10"} <= extract.predicted_pillars(e, SCHEMA)
+    goal = {"type": "goal", "name": "Buy a house", "fields": {}, "domains": ["finance.wealth", "lifestyle.home"]}
+    assert {"10", "11"} <= extract.predicted_pillars(goal, SCHEMA)
+
+
+def test_tool_schema_and_messages_come_from_the_schema():
+    t = extract.tool_schema(SCHEMA)["function"]["parameters"]["properties"]["entries"]["items"]["properties"]
+    assert set(t["type"]["enum"]) == set(SCHEMA["types"]) and "health.movement" in t["domains"]["items"]["enum"]
+    m = extract.messages(SCHEMA, said="hi", asked="Q?", creates="habit", known=["person: Xavier"], today=D)
+    assert "2026-12-10" in m[0]["content"] and "person: Xavier" in m[1]["content"] and "meant to create: habit" in m[1]["content"]
+
+
+def test_apply_files_entries_people_first_notes_and_the_onboarding_answer(vault):
+    ob = filer._onboarding_question(vault, "Filed. Next: do you practise a religion or faith? Which one?")
+    assert ob and ob[1] == 0 and ob[3] == "value (belief)"
+    result = {"entries": [
+        {"type": "event", "name": "Badminton with Xavier", "fields": {"date": "2026-12-10", "with": ["Jake"], "duration_min": 120},
+         "domains": ["health.movement"], "source": "you"},
+        {"type": "person", "name": "Jake", "fields": {"circle": "friend"}, "domains": [], "source": "you"},
+        {"type": "value", "name": "Christianity", "fields": {"kind": "belief"}, "domains": ["faith.values"], "source": "you"}],
+        "notes": [{"text": "Xavier is moving to Melbourne", "pillars": ["05"], "people": ["Xavier"]},
+                  {"text": "Prefers morning workouts", "pillars": ["03"], "people": []}],
+        "questions": ["Which currency was the court?"]}
+    out = filer.apply(vault, result, said="Christianity", today=D, onboarding=ob)
+    names = [f["name"] for f in out["filed"]]
+    assert names.index("Jake") < names.index("Badminton with Xavier")         # the link target is filed first
+    ev = next(f for f in out["filed"] if f["type"] == "event")
+    assert {"03", "04", "05"} <= set(ev["pillars"])
+    assert "Melbourne" in (vault / "05-people/people/xavier.md").read_text()
+    assert "Prefers morning workouts" in (vault / "03-health/notes.md").read_text()
+    assert "  A: Christianity" in (vault / "01-faith/onboarding.md").read_text()
+    assert out["questions"] == ["Which currency was the court?"]
+    assert entities.Index(vault).problems == []
+
+
+def test_apply_skips_forgotten_and_drops_a_refused_field(vault):
+    forget.forget(vault, entities=[{"type": "person", "name": "Xavier"}])
+    out = filer.apply(vault, {"entries": [
+        {"type": "person", "name": "Xavier", "fields": {}, "domains": [], "source": "you"},
+        {"type": "habit", "name": "Gym", "fields": {"status": "sometimes"}, "domains": ["health.movement"], "source": "you"}],
+        "notes": [], "questions": []}, said="x", today=D)
+    assert any("forgotten" in s for s in out["skipped"])
+    assert [f["name"] for f in out["filed"]] == ["Gym"]                        # the bad enum was dropped, the habit kept
+
+
+def test_last_filed_is_one_line_for_the_next_turn(vault, monkeypatch):
+    monkeypatch.setattr(filer.life, "vault_path", lambda *a: vault)
+    (vault / ".system/filer.json").write_text(json.dumps({"s1": {"at": __import__("time").time(),
+        "filed": [{"type": "habit", "name": "Gym", "pillars": ["03"], "guess": True}], "notes": [], "answered": "",
+        "questions": ["How often?"]}}))
+    line = filer.last_filed("s1")
+    assert line.startswith("[Filing]") and "habit Gym (03) [guess" in line and "How often?" in line
+    assert filer.last_filed("s1") == ""                                       # handed over once
+
+
+def test_links_to_things_filed_in_the_same_message_resolve_in_any_order(vault):
+    out = filer.apply(vault, {"entries": [
+        {"type": "event", "name": "Lunch with Ben", "fields": {"date": "2026-12-10", "with": ["Ben"]}, "domains": [], "source": "you"},
+        {"type": "person", "name": "Ben", "fields": {"circle": "family", "orgs": ["DBS"]}, "domains": [], "source": "you"},
+        {"type": "org", "name": "DBS", "fields": {"kind": "employer"}, "domains": [], "source": "you"},
+        {"type": "habit", "name": "Run", "fields": {"with": ["Nobody Known"]}, "domains": ["health.movement"], "source": "you"}],
+        "notes": [], "questions": []}, said="x", today=D)
+    assert {f["name"] for f in out["filed"]} == {"Lunch with Ben", "Ben", "DBS", "Run"}     # the bad link was dropped, not the habit
+    idx = entities.Index(vault)
+    assert idx.problems == [] and "05" in [p["id"] for p in idx.context("Lunch with Ben")["pillars"]]

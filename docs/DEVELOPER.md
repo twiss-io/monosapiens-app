@@ -215,25 +215,31 @@ sequenceDiagram
 Typed chat (`POST /api/chat`) is the same from step 9 without speech. Telegram goes straight to Hermes; the
 plugin's hooks put phone messages into the same thread, so it's **one conversation** across HUD, voice and phone.
 
-### 4.2 Capturing a fact
+### 4.2 Capturing a fact: the filer
+
+Filing is not the chat model's job. After every message (HUD, voice, Telegram) the plugin's `pre_llm_call` hook
+starts the **filer** (`profile/plugins/monosapiens/filer.py`) in a background thread, so the reply isn't slowed.
 
 ```mermaid
 flowchart LR
-  S["'Lunch with Mei, S$32,<br/>talked about Supercane'"] --> A[Agent reads ms-capture]
-  A --> G[entity_get Mei / Supercane]
-  G --> U["entity_upsert event<br/>with:[Mei] org:Supercane cost:32<br/>sources:[raw/chat/today]"]
-  U --> C{schema check<br/>fields · enums · links · domains}
-  C -- refused --> A
-  C -- ok --> W[Write events/2026/2026-12-10-lunch-with-mei.md]
-  W --> L[log.md: upsert …]
-  W --> R["return pillars + why<br/>05 via Mei · 10 cost · 04 duration"]
-  R --> X[log_event → XP ledger]
-  X --> Y[Reply: what was filed, where, any guess to confirm]
+  S["'Had lunch with my cousin Ben,<br/>25 dollars. He starts at DBS'"] --> X["extract.py: one focused model call<br/>forced tool file_entries (schema from schema.json)<br/>+ the question being answered + known names"]
+  X --> O["entries · notes · questions"]
+  O --> W["write in passes, link targets first<br/>(schema-checked; forgotten things skipped;<br/>a refused field dropped, the entry kept)"]
+  W --> V[("org DBS · person Ben · event Lunch<br/>note on Ben's page<br/>onboarding answer on its line")]
+  O --> Q[".system/filer.json"]
+  Q --> N["next turn starts with [Filing]:<br/>what was filed (pillars, guesses)<br/>and what to ask: 'Which currency?'"]
 ```
 
-Rules enforced in code, not just in the prompt: unknown fields, bad values and links to nothing are refused;
-anything the person asked to forget is refused (`restated: true` only when they say it again); XP is refused
-for upkeep (wiki, memory, summaries).
+- The extractor (`server/extract.py`, vendored into the plugin) builds its instructions and output format from
+  `schema.json`, and returns typed **entries** (with domains for every pillar they touch), **notes** for anything
+  without a type, and **questions** instead of guesses (currency, which person…).
+- It runs through Hermes's own `call_llm`, i.e. the person's sign-in; with Claude it files with Sonnet 5.5
+  (`filer_model` in the prefs overrides). The background thread runs in a copy of the turn's context, because
+  the multiplexed gateway keeps each profile's credentials in context variables.
+- **Accuracy is measured**, not assumed: `tools/extract-eval/run.sh [model]` scores it against
+  `tests/extract/cases.json` (35 real-life cases: multi-fact messages, ambiguity, money, onboarding answers).
+  Baseline on the current schema: Sonnet 5.5 and Haiku 5.5 both 98–100%.
+- The chat agent doesn't file what was just said; it uses the entity tools only to correct, link or confirm.
 
 ### 4.3 How pillars are computed
 

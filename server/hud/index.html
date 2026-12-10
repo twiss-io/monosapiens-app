@@ -1088,7 +1088,8 @@ async function cxLoad(refresh,quiet){
 }
 function cxSubs(){ return CX?.models?.subscriptions||[]; }
 function cxOpts(list,sel,extra){ return (extra||"")+list.map(([v,t])=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(t)}</option>`).join(""); }
-function cxModelOpts(prov,sel){ const m=(cxSubs().find(s=>s.provider===prov)?.models)||[]; return cxOpts(m.map(x=>[x,x]),sel); }
+const REC_MODEL={anthropic:"claude-opus-5-5","openai-codex":"gpt-6.2-sol","openai-api":"gpt-6.2-sol",openrouter:"anthropic/claude-opus-5.5"};
+function cxModelOpts(prov,sel){ const m=(cxSubs().find(s=>s.provider===prov)?.models)||[]; return cxOpts(m.map(x=>[x,x===REC_MODEL[prov]?`${x} (recommended)`:x]),sel); }
 function cxRender(){
   const M=CX.models||{}, T=M.typing||{}, V=M.voice||{}, subs=cxSubs(), E=CX.elevenlabs||{}, G=CX.google||{}, TG=CX.telegram||{};
   const subOpts=sel=>cxOpts(subs.map(s=>[s.provider,s.label]),sel);

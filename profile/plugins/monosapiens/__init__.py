@@ -2,6 +2,7 @@
 import logging
 
 from . import schemas, thread, tools
+import filer  # noqa: E402  (tools put this folder on sys.path; the filer files every message in the background)
 
 log = logging.getLogger(__name__)
 # Places that share the one conversation. The HUD and voice reach Hermes through its API server;
@@ -50,6 +51,13 @@ def _before_answer(session_id="", platform="", turn_id="", user_message="", **_)
     today = _today_line()
     if platform not in SHARED:
         return {"context": today}
+    done = filer.last_filed(session_id)        # what the filer made of their previous message (and what to ask)
+    try:
+        filer.start(session_id, user_message)  # file this message in the background; the reply isn't slowed down
+    except Exception:
+        log.warning("monosapiens: couldn't start filing", exc_info=True)
+    if done:
+        today += "\n" + done
     if platform == "telegram" and turn_id:
         try:
             thread.append(thread.THREAD, "telegram", session_id, user_message, "", turn=turn_id)
@@ -64,7 +72,10 @@ def _before_answer(session_id="", platform="", turn_id="", user_message="", **_)
 
 
 def _after_answer(session_id="", platform="", turn_id="", user_message="", assistant_response="", **_):
-    """Record Telegram exchanges so the HUD shows them and the desk knows about them."""
+    """Record Telegram exchanges so the HUD shows them and the desk knows about them; remember the reply, so the
+    filer knows which question their next message answers."""
+    if platform in SHARED and assistant_response:
+        filer.LAST_ASKED[session_id] = assistant_response[-1500:]
     if platform != "telegram" or not assistant_response:
         return
     try:
