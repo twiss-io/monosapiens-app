@@ -26,3 +26,8 @@ nohup.out
 .playwright-mcp/
 recordings/*.mp4
 dist/
+
+# tools/hud-shots
+tools/hud-shots/node_modules/
+tools/hud-shots/out/
+tools/hud-shots/package-lock.json

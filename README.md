@@ -74,6 +74,8 @@ like. They're interchangeable views of one Monosapiens.
 Everything runs on your Mac and starts at login (three launchd services). The only cloud calls are your
 AI provider, and optionally ElevenLabs (voice), Soniox (speech), Google and Telegram.
 
+Restyling the web HUD or the Unity app: **[docs/VISUALS.md](docs/VISUALS.md)**.
+
 More: [how Monosapiens works](docs/how-monosapiens-works.html) · [pillar map](docs/pillar-map.html) ·
 [architecture](docs/ARCHITECTURE.md) · [known issues](docs/known-issues.md)
 
@@ -106,7 +108,8 @@ server/          voice server: FastAPI, speech, the settings API, the entity mod
 profile/         the Hermes profile: SOUL.md, 9 skills, the plugin (12 tools), scheduled jobs,
                  scripts, and the vault template
 tests/           pytest: server/ and profile/
-docs/            install guide, explainers, architecture, troubleshooting
+docs/            install guide, visuals guide, explainers, architecture, troubleshooting
+tools/hud-shots/ screenshot every HUD page of the running app (checks visual changes)
 client/ worker/  optional push-to-talk client and GPU speech worker
 ```
 
