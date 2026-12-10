@@ -172,5 +172,22 @@
     const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
     return days === 0 ? "Today" : days === 1 ? "Yesterday" : days === -1 ? "Tomorrow" : d.toLocaleDateString([], { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
   };
+  /* Choices the agent offers: a last line "Options: A | B | None | Other" becomes tappable chips (sent through the
+     chat bar, so they work on Home and the Chat page). "Other…" just focuses the bar to type. */
+  MS.splitOptions = t => {
+    const s = String(t || "").replace(/\s+$/, ""), i = s.lastIndexOf("\n"), last = s.slice(i + 1);
+    const m = last.match(/^\s*\**Options\**\s*:\s*\**\s*(.+?)\**\s*$/i);
+    if (!m) return { text: s, options: [] };
+    return { text: s.slice(0, Math.max(0, i)).trim(), options: m[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 14) };
+  };
+  MS.optChips = opts => opts && opts.length
+    ? `<div class="optChips">${opts.map(o => `<button class="mPill optChip" data-opt="${MS.esc(o)}">${MS.esc(o)}</button>`).join("")}</div>` : "";
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest(".optChip"); if (!b) return;
+    const inp = document.getElementById("chatInput"), send = document.getElementById("sendBtn"); if (!inp) return;
+    if (/^other\b/i.test(b.dataset.opt)) { inp.value = ""; inp.placeholder = "Type your answer…"; inp.focus(); return; }
+    inp.value = b.dataset.opt; if (send) send.click();
+    document.querySelectorAll(".optChips").forEach(c => c.remove());      // answered: the choices go away
+  });
   MS.initials = n => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
 })();

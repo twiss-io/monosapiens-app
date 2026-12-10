@@ -4,11 +4,12 @@ updated:
 ---
 # Onboarding: Faith & Inner Compass
 
+- Q: Do you practise a religion or faith? Which one?
+  A: 
+  Options: Christianity | Islam | Buddhism | Hinduism | Judaism | Sikhism | Taoism | Spiritual, not religious | None | Other
 - Q: What do you believe in that guides your hardest decisions?
   A: 
 - Q: Which practices keep you grounded (prayer, meditation, reflection)?
-  A: 
-- Q: When did you last feel truly at peace, and why?
   A: 
 - Q: What would you never compromise, even for money or success?
   A: 

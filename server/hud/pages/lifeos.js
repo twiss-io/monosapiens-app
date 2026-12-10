@@ -142,10 +142,13 @@
             ${p.notes.length ? `<div class="pgField"><span>Notes in this pillar</span>${p.notes.map(n => `<div class="mRow" data-note="${esc(n.id)}" style="cursor:pointer">${ic("book")}<span class="grow">${esc(n.title === "_overview" ? "Overview (written by Monosapiens)" : n.title)}</span></div>`).join("")}</div>` : ""}
           </div><div class="mCard"><div class="pgField"><span>Getting to know you (${p.onboarding.filter(q => q.a).length}/${p.onboarding.length} answered)</span></div>
             ${p.onboarding.map((q, i) => { const mq = m && m.questions ? (m.questions.find(x => x[0] === q.q) || m.questions[i]) : null;
-              return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer"></label>`; }).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}
+              return `<label class="pgField"><span style="color:var(--txt);font-weight:500">${esc(q.q)}${mq ? ` <small style="color:var(--lav);font-weight:400">→ ${esc(mq[1])}</small>` : ""}</span><input data-q="${i}" value="${esc(q.a)}" placeholder="Your answer">${(q.options || []).length ? `<span class="optChips">${q.options.map(o =>
+                `<button type="button" class="mPill" data-fill="${i}" data-val="${esc(o)}">${esc(o)}</button>`).join("")}</span>` : ""}</label>`; }).join("") || `<p class="mEmpty">No questions for this pillar.</p>`}
           </div></div>
           <div class="loSave"><button class="mPill" data-ask>${ic("chat")}Talk it through with Monosapiens</button><button class="onbBtn" data-save>Save</button></div></div>`;
         body.querySelector("[data-back]").onclick = () => { openPillar = null; history.replaceState(null, "", "#/lifeos"); overview(); };
+        body.querySelectorAll("[data-fill]").forEach(c => (c.onclick = e => { e.preventDefault();      // a choice fills the answer; "Other" clears it to type
+          const inp = body.querySelector(`[data-q="${c.dataset.fill}"]`); inp.value = /^other\b/i.test(c.dataset.val) ? "" : c.dataset.val; inp.focus(); }));
         body.querySelector("[data-ask]").onclick = () => MS.ask(`Coach me on my ${m ? m.title : p.title} pillar`);
         body.querySelectorAll("[data-note]").forEach(n => (n.onclick = () => MS.go(`/knowledge/note/${n.dataset.note}`)));
         body.querySelectorAll("[data-pl]").forEach(n => (n.onclick = () => { const f = Object.keys(NAMES).includes(n.dataset.pl) ? n.dataset.pl : null; if (f) { const folder = ((L() || {}).pillars || []).find(x => x.id === f); MS.go(`/lifeos/${folder ? folder.folder : f}`); } }));

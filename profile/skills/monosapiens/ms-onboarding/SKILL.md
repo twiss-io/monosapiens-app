@@ -38,4 +38,11 @@ The HUD's welcome and its Home card hand over with "Let's get to know each other
 4. After each answer: file it (step 5 above), confirm in one short clause where it went, ask the next question.
    Every three answers, offer a break; if they stop, say they can continue from Home any time.
 5. Never invent an answer, never pre-fill one for them to confirm, and skip a question the moment they want to.
+6. Choices: when a question has an `Options:` line in `onboarding.md`, or the answer is naturally one of a few
+   (yes/no, a religion, a personality type, how often), end your message with ONE line
+   `Options: A | B | C | None | Other`. The HUD shows them as buttons; "Other" lets them type. Always include a way
+   out ("None", "Not sure", "Skip") and "Other". Never put anything after that line. Spoken, the options are read
+   as a short list, so keep them few (at most about ten) and short.
+   Faith starts with whether they practise a religion and which one; "None" and "Spiritual, not religious" are
+   full answers: file them as they are and move on without pushing.
 
