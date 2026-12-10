@@ -15,9 +15,7 @@ pixel without touching the backend, the agent or the vault.
 1. **Don't change what the backend sends to make a screen easier.** Both front ends (and the agent) read the
    same API. If a screen needs new data, add a field and keep the old ones. The endpoints are listed in
    [ARCHITECTURE.md](ARCHITECTURE.md); `server/pages_api.py` and `server/server.py` serve them.
-2. **Real data only.** An empty state says what to do ("Tell Monosapiens…"); never fill a card with made-up
-   rows. (The Unity app's Demo data switch is for product videos and is off by default.)
-3. **Pillar names:** use the short names (Faith, Identity, Health, Time, People, Learning, Career, Brand, Work,
+2. **Pillar names:** use the short names (Faith, Identity, Health, Time, People, Learning, Career, Brand, Work,
    Finance, Lifestyle, Legacy) on small labels; the full titles ("Faith & Inner Compass"…) come from the server.
    Several titles start with the same word, so never shorten by taking the first word.
 
