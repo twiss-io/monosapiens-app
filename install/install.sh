@@ -240,7 +240,7 @@ stage_profile() {
     fi
   done
   hermes -p "$PROFILE" config set platform_toolsets.api_server '["hermes-api-server", "computer_use"]' >>"$LOG" 2>&1 || true
-  hermes computer-use status >>"$LOG" 2>&1 || hermes computer-use install >>"$LOG" 2>&1 || log "  (computer use didn't install; apps can still be opened)"
+  bash "$REPO/install/computer-use.sh" ensure >>"$LOG" 2>&1 || log "  (computer use didn't install; apps can still be opened)"
   done_ "Profile '$PROFILE' installed: 9 skills + Mac app skills, 12 tools, computer use, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
@@ -265,6 +265,8 @@ signed_in() { hermes -p "$PROFILE" auth list 2>/dev/null | grep -E '^[a-z0-9-]+ 
 pget() { hermes -p "$1" config get "$2" 2>/dev/null | tail -1; }   # empty when unset
 set_model() { # provider model [base_url]
   hermes -p "$PROFILE" config set model.provider "$1" >>"$LOG" 2>&1 || return 1
+  # Hermes ships provider SDKs as extras; without this a Claude sign-in can't answer (ImportError: anthropic)
+  [ "$1" = anthropic ] && { hermes pm install --extra anthropic >>"$LOG" 2>&1 || log "  (couldn't add the Anthropic library; see the log)"; }
   hermes -p "$PROFILE" config set model.default "$2" >>"$LOG" 2>&1 || return 1
   if [ -n "${3:-}" ]; then hermes -p "$PROFILE" config set model.base_url "$3" >>"$LOG" 2>&1
   else hermes -p "$PROFILE" config unset model.base_url >>"$LOG" 2>&1 || true; fi
