@@ -17,6 +17,7 @@ that does the thinking, tools, memory and scheduling.
 | Guide | For |
 |---|---|
 | **[Install guide](docs/INSTALL.md)** | Installing with Monosapiens Setup or the command line, permissions, updating, uninstalling, troubleshooting |
+| **[Developer guide](docs/DEVELOPER.md)** | The whole backend: what Monosapiens is, user stories, architecture, flow diagrams, data model, API, agent, jobs, settings, things to know |
 | **[Visuals guide](docs/VISUALS.md)** | Builders restyling the web HUD (dashboard) or the Unity app: where everything is |
 | [How Monosapiens works](docs/how-monosapiens-works.html) | The whole system explained, page by page |
 | [Pillar map](docs/pillar-map.html) | The 12 pillars, what each keeps and how they connect |
