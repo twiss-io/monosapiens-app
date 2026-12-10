@@ -83,6 +83,9 @@ final class Installer: ObservableObject {
     @Published var replacePort = false
     @Published var hudCode = ""
     // Your preferences (saved through the voice server's settings API; all editable later in Settings)
+    @Published var appsReady = false
+    @Published var appsBusy = false
+    @Published var appsMsg = ""
     @Published var prefStt = "local"
     @Published var sonioxKey = ""
     @Published var quietOn = true
@@ -188,6 +191,39 @@ final class Installer: ObservableObject {
     }
 
     /// The Ready screen's Google card: check quietly whether Google is already connected.
+    // MARK: Your Mac's apps (computer use)
+    // Opening apps and websites needs nothing; acting inside apps needs CuaDriver allowed under
+    // Accessibility and Screen Recording. "grant" opens both screens; status is polled until they're on.
+    private func runAppsScript(_ arg: String) async -> (Bool, String) {
+        let script = appDir.appendingPathComponent("install/computer-use.sh").path, env = hermesEnv
+        return await Task.detached { () -> (Bool, String) in
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script, arg]; p.environment = env
+            p.standardOutput = out; p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return (false, "Couldn't run the helper.") }
+            let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+            let line = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
+            let obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] ?? [:]
+            return ((obj["ready"] as? Bool) ?? false, (obj["message"] as? String) ?? "")
+        }.value
+    }
+    func refreshAppsStatus() {
+        if dryRun { return }
+        Task { @MainActor in let (ok, msg) = await runAppsScript("status"); appsReady = ok; if !appsBusy { appsMsg = msg } }
+    }
+    func grantApps() {
+        if dryRun || appsBusy { return }
+        appsBusy = true; appsMsg = "Turn on CuaDriver in the two System Settings screens that opened…"
+        Task { @MainActor in
+            var (ok, msg) = await runAppsScript("grant")
+            for _ in 0..<60 where !ok {               // wait up to ~3 minutes for the switches
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                (ok, msg) = await runAppsScript("status")
+            }
+            appsReady = ok; appsMsg = msg; appsBusy = false
+        }
+    }
+
     func refreshGoogleStatus() {
         if dryRun { return }
         let script = appDir.appendingPathComponent("install/connect-google.sh").path, env = hermesEnv
@@ -1196,6 +1232,10 @@ struct DoneView: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
             }.buttonStyle(.plain).disabled(m.tgStatus == .done)
+            ConnectCard(icon: "macwindow.on.rectangle", done: m.appsReady,
+                        title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps (optional)",
+                        subtitle: m.appsBusy ? m.appsMsg : (m.appsReady ? "Each action inside an app still asks you first."
+                                  : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.grantApps() }
             ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
                         title: m.prefsSaved ? "Preferences saved" : "Your preferences",
                         subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
@@ -1204,7 +1244,7 @@ struct DoneView: View {
             Button("Show install log") { m.openLog() }.buttonStyle(.link).foregroundColor(.dim)
             Spacer()
         }.padding(.horizontal, 40).padding(.vertical, 26)
-        .onAppear { m.refreshGoogleStatus() }
+        .onAppear { m.refreshGoogleStatus(); m.refreshAppsStatus() }
     }
 }
 

@@ -1141,7 +1141,7 @@ app.include_router(PAGES)
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); PROVIDERS.cache.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); _APPS.warm(); PROVIDERS.cache.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1681,6 +1681,19 @@ def _models_mod():
 # stale-while-refresh cache: the page answers at once and a background refresh keeps them current.
 _MODELS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "models.sh"), "list", "--json"]), ttl=120.0,
                 good=lambda d: isinstance(d, dict) and d.get("ok") is not False)
+_APPS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "status"], timeout=60),
+              ttl=60.0, good=lambda d: bool(d) and "ready" in d)
+
+
+@app.post("/api/connections/apps")
+async def connections_apps() -> JSONResponse:
+    """Install the computer-use helper if needed and open the two macOS permission screens; then report status."""
+    r = await asyncio.to_thread(connections.run_json, ["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "grant"], 300)
+    _APPS.invalidate()
+    _APPS.warm()
+    return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
+
+
 _GOOGLE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40),
                 ttl=30.0, good=lambda d: isinstance(d, dict))
 
@@ -1699,13 +1712,14 @@ def _connections_status(models_data: dict, google: dict) -> dict:
                        "voice_name": ((CFG.get("voice") or {}).get("voice_name") or "") if connections.voice_id(yaml_text) else ""},
         "setup_app": bool(connections.setup_app()),
         "stt": {"provider": (CFG.get("stt") or {}).get("provider") or "local", "soniox_key": bool(_soniox_key())},
+        "apps": _APPS.data or {"ready": False, "message": "Checking…"},
     }
 
 
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
     if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
-        for c in (_MODELS, _GOOGLE):
+        for c in (_MODELS, _GOOGLE, _APPS):
             if time.time() - c.ts > 20:
                 c.warm()
     models, google = await _MODELS.get(), await _GOOGLE.get()
