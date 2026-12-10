@@ -1,173 +1,123 @@
-# J.A.R.V.I.S — Voice + HUD for Hermes Agent
+# Monosapiens
 
-A self-hosted, Iron-Man-style voice assistant and command center built on top of
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) (NousResearch's
-open-source autonomous agent). Talk to a *real* agent — one with persistent
-memory, terminal access, web search, file tools, and 80+ skills — through a
-glowing arc-reactor HUD in any browser on your LAN, or a push-to-talk client.
+**A private AI chief of staff for your whole life, running on your own Mac.**
 
-**Everything runs on your own hardware.** The only cloud calls are your LLM
-provider (via Hermes) and ElevenLabs for the voice. Speech-to-text is fully
-local (Whisper on CPU).
+You talk to it by voice, typing or Telegram, about anything: a meeting, a workout, money, a goal, a person.
+It files what matters into a vault of plain files on your Mac, links each fact to everything it touches, and
+shows your life as **12 pillars** that feed each other. It remembers, notices what's slipping, opens your apps
+and websites, and gets better at working with you.
 
-## Demo
+Built on [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research), the open-source agent
+that does the thinking, tools, memory and scheduling.
 
-[![Watch the J.A.R.V.I.S demo](https://img.youtube.com/vi/YNI9pm3h6x8/hqdefault.jpg)](https://youtu.be/YNI9pm3h6x8)
+> **Install:** download or build **Monosapiens Setup.app** and double-click it. See **[docs/INSTALL.md](docs/INSTALL.md)**.
 
-▶ **[Watch the demo on YouTube](https://youtu.be/YNI9pm3h6x8)** — live transcription, agent tool calls, holographic media panels, and the cinematic boot, all in real time.
+---
 
 ## What it does
 
+- **One conversation, everywhere.** The HUD in your browser, voice (push to talk), and Telegram on your phone
+  share one conversation and one memory.
+- **The 12 pillars.** Faith & Inner Compass, Identity & Life Vision, Health & Longevity, Time & Energy,
+  People & Relationships, Learning & Development, Career & Profession, Branding & Authority, Work &
+  Opportunity, Finance & Wealth, Lifestyle & Fulfilment, Legacy & Stewardship. Each gives something to the
+  next (direction → clarity → capacity → …), and each has 5 domains, measures and onboarding questions.
+- **A structured vault.** 19 kinds of entry (people, organisations, roles, values, goals, projects, events,
+  habits, money, skills…), each stored once and linked. A pillar is a lens: an entry lands in every pillar it
+  touches, with the reason shown ("via Twiss", "domain: Movement", "60 min → Time"). Guesses wait for your ✓.
+- **A wiki that maintains itself.** Raw chat transcripts, an index, a write-up per pillar, a list of things
+  needing your attention, and a log, kept up every 15 minutes and summarised nightly.
+- **It works while you're away.** A nightly sweep files what chat missed, a nightly review fills "Noticed",
+  calendar sync, a nightly vault backup, and an optional morning brief and evening check-in.
+- **"Forget that".** Tests, jokes and wrong facts come back out: entries deleted, words blanked from
+  transcripts, and never filed again unless you say it again.
+- **Your Mac's apps.** It opens apps and websites for you; with two macOS switches it can act inside them
+  (Mail, Notes, Safari…). Every action asks first. Apple Notes, Reminders, Messages, Find My and Maps have
+  their own skills; Gmail, Calendar and Drive go through Google.
+- **Voice.** Speech to text on your Mac (Whisper) or streamed to Soniox; spoken replies with ElevenLabs.
+- **Every setting in one place.** All of Hermes (models, keys, MCP servers, channels, skills, plugins,
+  scheduled jobs…) through its dashboard, plus Monosapiens' own: voice, speech, notifications and quiet
+  hours, backup and export, appearance, AI providers, connections, usage, updates.
+- **A game.** XP, levels and streaks per pillar, quests and achievements.
 
-Click the ring and speak. Your words transcribe **live on screen** while you
-talk. The transcript goes to Hermes Agent, which actually *does things* — reads
-and writes files, runs commands, searches the web, remembers you across
-sessions — and the reply streams back as speech, sentence by sentence, while
-the rest is still being generated. Typical round trip: 3–5 seconds.
-
-The HUD around the ring is a real control center:
-
-- **Live agent activity** — watch tool calls happen with command previews
-- **STOP button** — halt a runaway agent turn mid-tool-call (Esc works too)
-- **Approval cards** — dangerous commands pause for your ALLOW/DENY
-- **Interrupt-aware barge-in** — cut it off mid-sentence; it knows exactly
-  what you heard and what you didn't
-- **Embedded dashboards** — Hermes' kanban board and session browser pop up
-  in animated viewers, fully interactive
-- **Holographic media panels** — say *"show me a video of how arc reactors
-  work, on screen"* and a panel swoops in from Z-depth, traces its frame,
-  materializes through a scanline, and plays the video. The agent drives it
-  through a bundled Hermes plugin (`hud_display`); panels can fly into
-  left/right thirds, and "clear the screen" sweeps them away
-- **Usage tracking** — tokens/day, turns, ElevenLabs quota bar
-- **Machines panel** — live CPU/GPU stats for the host and remote workers
-- **Cinematic boot** — press `B`: panels flicker in, ring spins up,
-  "Systems online. Good morning."
-- **Privacy filter** — secret-shaped strings are redacted before any text
-  reaches cloud TTS
-- **Optional GPU ears** — point it at any NVIDIA machine on your LAN running
-  the included sidecar and transcription jumps to `large-v3-turbo` at ~0.2 s,
-  with automatic fallback to local Whisper when that machine is off
-- **Mobile-ready** — responsive layout + Add to Home Screen = full-screen
-  Jarvis app on your phone
-
-## Architecture
+## How it fits together
 
 ```
- Browser HUD (any LAN device)          Host machine (tested on macOS / Apple Silicon)
- ── https/wss :443 ──────────┐   ┌──────────────────────────────────────┐
-   mic · speaker · panels    ├──►│ voice pipeline server (this repo)    │
-                             │   │  STT: faster-whisper (local, free)   │   ┌─────────────────┐
- Push-to-talk client         │   │  TTS: ElevenLabs Flash (streaming)   ├──►│ Hermes Agent     │
- ── ws :8765 ────────────────┘   │  HUD + auth + dashboard TLS proxy    │   │  API :8642 (lo)  │
-                                 └──────────────────────────────────────┘   │  memory · tools  │
-                                                                             │  skills · cron   │
-                                                                             └─────────────────┘
+ Web HUD (browser)  ──┐                                   ┌── Hermes Agent (127.0.0.1:8642, profile "monosapiens")
+ Unity app (v1-unity) ┼─► voice server (FastAPI, :8765,  ─┤     model, tools, memory, skills, scheduled jobs
+ push-to-talk client ─┘    HUD on https :8766 / :443)      │     + the Monosapiens plugin (12 tools)
+                            STT · TTS · settings · proxy   └── Hermes dashboard (:9119, via the :9443 proxy)
+ Telegram ────────────────────────────────────────────────► Hermes gateway
+                                   │
+                                   ▼
+                    ~/monosapiens  (the vault: plain Markdown, git history)
 ```
 
-One brain, many faces: voice and typed chat share a single persistent Hermes
-session, so each knows what you said to the other — and memory survives every
-restart.
+Everything runs on your Mac and starts at login (three launchd services). The only cloud calls are your
+AI provider, and optionally ElevenLabs (voice), Soniox (speech), Google and Telegram.
 
-## Requirements
+More: [how Monosapiens works](docs/how-monosapiens-works.html) · [pillar map](docs/pillar-map.html) ·
+[architecture](docs/ARCHITECTURE.md) · [known issues](docs/known-issues.md)
 
-- A machine for the server (tested: Mac mini, Apple Silicon). Linux should
-  work with minor changes (launchd → systemd).
-- [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) installed and
-  configured with an LLM provider
-- Python 3.11+
-- An [ElevenLabs](https://elevenlabs.io) API key (free tier works; ~0.5
-  credits/char on Flash)
-- Any modern browser on the LAN
+## Install
 
-## Install (Monosapiens, one command)
+The short version (details, the command-line route, uninstalling: **[docs/INSTALL.md](docs/INSTALL.md)**):
 
-```bash
-git clone <this repo> && cd <repo>
-install/install.sh
-```
+1. Build the installer once: `app/build.sh` → `dist/Monosapiens Setup.app` (needs the Xcode command-line tools).
+2. Double-click **Monosapiens Setup**. It installs Python, Hermes, the Monosapiens profile, the voice server
+   and the vault, then signs you in to an AI (Claude, ChatGPT, an API key, or Nous Portal's free tier).
+3. Follow the guided pages: AI models → Google → Telegram → Your Mac's apps → Preferences (all skippable).
+4. **Open Monosapiens** (`https://localhost:8766/`), paste the HUD code it copied for you, and onboard.
 
-It installs a private Python 3.12 (via uv), the voice packages, Hermes (if missing),
-the Monosapiens profile on its own gateway (port 8652), a vault at `~/monosapiens`,
-the speech model, a HUD certificate and a login service, then checks it all answers.
-Rerun it any time: finished steps are skipped. One step: `install/install.sh --stage voice`.
-Log: `~/Library/Logs/monosapiens-install.log`.
+Requirements: macOS 14 or later (Apple Silicon tested), ~5 GB free, an internet connection during install.
 
-## Install (original manual steps)
+## Updating
 
-Full walkthrough in [docs/SETUP.md](docs/SETUP.md). Short version:
-
-```bash
-# 1. Enable the Hermes Agent API server
-cat >> ~/.hermes/.env <<EOF
-API_SERVER_ENABLED=true
-API_SERVER_KEY=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
-JARVIS_HUD_TOKEN=$(python3 -c 'import secrets;print("jarvis-"+secrets.token_hex(3))')
-ELEVENLABS_API_KEY=your-key-here
-EOF
-hermes gateway   # or set up its LaunchAgent / service
-
-# 2. This repo
-git clone https://github.com/YOURNAME/jarvis-hermes-hud
-cd jarvis-hermes-hud/server
-python3 -m venv .venv
-.venv/bin/pip install fastapi uvicorn requests pyyaml numpy anthropic \
-    RealtimeSTT faster-whisper silero-vad websockets psutil
-cp config/server.example.yaml config/server.yaml   # edit: your ElevenLabs voice_id etc.
-scripts/make-certs.sh                              # self-signed TLS (browser mic needs it)
-scripts/make-boot-audio.sh YourName                # one-time boot greeting synthesis
-
-# 3. Run
-.venv/bin/python server.py
-# open https://YOUR_HOST/hud/ → accept cert → enter your JARVIS_HUD_TOKEN → talk
-```
-
-For auto-start on boot, see [launchd/](launchd/) (macOS) — the plists document
-two non-obvious macOS traps (external-drive TCC and log paths) that cost us an
-evening.
-
-## Usage
-
-| Action | How |
-|---|---|
-| Talk | Click the ring (or Space) · speak · click again to send |
-| Stop the agent | red ■ STOP button or Esc |
-| Barge in | click the ring while it's speaking |
-| Typed chat | input bar at the bottom (same conversation as voice) |
-| Cinematic boot | press `B` |
-| Kanban / dashboards | VIEWS panel → animated pop-up viewers |
-| Phone | open the HUD → Add to Home Screen |
+Settings → System → **Update now**: pulls the new Monosapiens, moves Hermes to the version this release was
+tested with (`install/hermes-version`), refreshes the profile, restarts and checks. Or run
+`~/.monosapiens/app/install/update.sh`.
 
 ## Repo layout
 
 ```
-server/          FastAPI voice pipeline + HUD host (the core of this project)
-server/hud/      single-file HUD (vanilla JS, no build step)
-server/scripts/  start/stop/health/smoke + cert & boot-audio generators
-client/          optional Windows/Linux push-to-talk Python client (wake word capable)
-worker/          optional GPU sidecars: big-model STT server + stats agent for the Machines panel
-hermes-plugin/   Hermes tool plugin: lets the agent summon/dismiss HUD media panels
-launchd/         macOS auto-start templates with hard-won TCC + FD-limit notes
-docs/            SETUP, ARCHITECTURE (protocols/endpoints), TROUBLESHOOTING
+app/             Monosapiens Setup (SwiftUI) and its build script → dist/
+install/         install.sh (stages), update.sh, uninstall.sh, restart.sh, and the helpers Setup and
+                 Settings call (models, providers, Google, Telegram, computer use)
+server/          voice server: FastAPI, speech, the settings API, the entity model (entities.py,
+                 schema.json), the wiki (wiki.py), forget (forget.py); server/hud/ is the web HUD
+profile/         the Hermes profile: SOUL.md, 9 skills, the plugin (12 tools), scheduled jobs,
+                 scripts, and the vault template
+tests/           pytest: server/ and profile/
+docs/            install guide, explainers, architecture, troubleshooting
+client/ worker/  optional push-to-talk client and GPU speech worker
 ```
 
-## Security model
+Branches: `main` (this, the web HUD) · `v1-unity` (main plus the native Unity app).
 
-- The Hermes API key never reaches the browser: the HUD talks through a
-  strict allowlist proxy on the voice server.
-- All HUD endpoints + dashboard proxy + browser WebSockets are gated by a
-  token (cookie, entered once per device).
-- Hermes' API binds to loopback only; the dashboard binds to loopback only.
-- Secret-shaped strings are redacted before text leaves for cloud TTS.
-- LAN-only by design — do not port-forward this to the internet.
+## Development
 
-## Credits & license
+```bash
+cd server && uv venv && uv pip install -r requirements.txt pytest   # or reuse ~/.monosapiens/app/server/.venv
+python -m pytest -q ../tests                                         # 196 tests
+rsync server/ install/ profile/ into ~/.monosapiens/app/, then install/restart.sh   # try a change live
+```
 
-Built on [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous
-Research. HUD aesthetics inspired by
-[jarvis-dashboard](https://github.com/AndrewKochulab/jarvis-dashboard).
-STT by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) /
-[RealtimeSTT](https://github.com/KoljaB/RealtimeSTT). Voice by
-[ElevenLabs](https://elevenlabs.io).
+The vault schema lives in `server/schema.json`; `server/entities.py`, `wiki.py` and `forget.py` are copied into
+`profile/plugins/monosapiens/` so the agent's tools and the server agree. Keep the copies identical.
 
-MIT — see [LICENSE](LICENSE). Use it, fork it, build your own Jarvis.
+## Security and privacy
+
+- The vault, chat history and keys stay on your Mac. Keys live in `.env` files readable only by you and are
+  never printed or logged.
+- The HUD and every API are gated by the HUD code; writes must come from the HUD's own page. Hermes and its
+  dashboard listen on loopback only. Don't expose the ports to the internet.
+- The agent asks before risky commands, before acting inside an app, and before sending anything to
+  anyone; it never types passwords or pays.
+- Quiet hours hold messages to your phone; "forget that" removes things for good.
+
+## Credits
+
+Built on [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research; computer use through
+[Cua Driver](https://github.com/trycua/cua). Speech by [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+/ [RealtimeSTT](https://github.com/KoljaB/RealtimeSTT) and [Soniox](https://soniox.com); voice by
+[ElevenLabs](https://elevenlabs.io). Grew out of a J.A.R.V.I.S voice HUD for Hermes. See [LICENSE](LICENSE).
