@@ -421,7 +421,7 @@ namespace Monosapiens
                 var row = Ui.Row("mrow click", Ui.L((string)e["start"], "time"), Ui.L((string)e["title"], "grow"), (bool?)e["done"] == true ? Ui.Ic("check", 14, "ok") : null);
                 row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("calendar"); });
                 return row;
-            }, LifeState.Data?["calendar"]?["synced"] == null ? "Connect Google to see your day here." : "Nothing scheduled today."));
+            }, (string)LifeState.Data?["calendar"]?["synced"] == null ? "Connect Google to see your day here." : "Nothing scheduled today."));
             return card;
         }
 

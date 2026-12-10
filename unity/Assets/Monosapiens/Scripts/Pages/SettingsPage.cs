@@ -17,10 +17,11 @@ using UnityEngine.UIElements;
 
 namespace Monosapiens
 {
-    public class SettingsPage : Page
+    public partial class SettingsPage : Page
     {
         static readonly (string key, string label)[] TABS =
         {
+            ("hermes", "Everything in Hermes"), ("app", "Monosapiens"), ("providers", "AI providers"),
             ("connections", "Models & connections"), ("keys", "API keys"), ("profile", "Profile"), ("usage", "Usage"), ("system", "System"),
         };
         static string Fmt(long n) => n >= 1_000_000 ? (n / 1_000_000.0).ToString("0.0") + "M" : n >= 1000 ? Mathf.RoundToInt(n / 1000f) + "k" : n.ToString();
@@ -36,7 +37,8 @@ namespace Monosapiens
 
         static readonly (string key, string label, string icon)[] NAV =
         {
-            ("", "General", "gear"), ("connections", "Accounts & Integrations", "compass"),
+            ("", "General", "gear"), ("hermes", "Everything in Hermes", "sliders"), ("app", "Monosapiens", "star"),
+            ("providers", "AI providers", "cube"), ("connections", "Accounts & Integrations", "compass"),
             ("keys", "API keys", "tool"), ("usage", "Usage", "bars"), ("system", "System", "heartpulse"),
         };
 
@@ -80,11 +82,14 @@ namespace Monosapiens
             bool evOn = (bool?)c["elevenlabs"]?["key"] == true;
             string evName = evOn ? ((string)c["elevenlabs"]["voice_name"] ?? "ElevenLabs") : "Not set";
             int keysSet = keys.OfType<JObject>().Count(k => (bool?)k["set"] == true);
+            bool soniox = (string)c["stt"]?["provider"] == "soniox", sttKeyMissing = soniox && (bool?)c["stt"]?["soniox_key"] != true;
+            string sttName = soniox ? (sttKeyMissing ? "Soniox · key missing" : "Soniox") : "Whisper on this Mac";
 
             var tiles = new List<(string icon, string title, string value, string sub, string go, bool on)>
             {
                 ("brain", "AI model", model, !string.IsNullOrEmpty((string)c["models"]?["voice"]?["model"]) ? $"Voice: {(string)c["models"]["voice"]["model"]}" : "Typing and voice", "connections", !string.IsNullOrEmpty((string)c["models"]?["typing"]?["model"])),
                 ("mic", "Voice", evName, "Spoken replies", "connections", evOn),
+                ("mic", "Speech", sttName, "Recognising your voice", sttKeyMissing ? "keys" : "app", !sttKeyMissing),
                 ("mail", "Google", gOn ? "Connected" : "Not linked", "Calendar, Gmail, Drive", "connections", gOn),
                 ("send", "Telegram", tgOn ? "Connected" : "Not connected", "Talk from your phone", "connections", tgOn),
                 ("tool", "API keys", $"{keysSet} of {keys.Count} saved", "Extra services", "keys", keysSet > 0),
@@ -214,6 +219,9 @@ namespace Monosapiens
             body.Add(Pages.Loading());
             switch (tab)
             {
+                case "hermes": HermesTab(); break;
+                case "app": _ = AppTab(); break;
+                case "providers": _ = ProvidersTab(); break;
                 case "connections": _ = ConnectionsTab(); break;
                 case "keys": _ = KeysTab(); break;
                 case "profile": _ = ProfileTab(); break;
@@ -485,6 +493,10 @@ static readonly (string mode, string label, string note)[] RiskModes =
             scroll.Add(Line((bool?)s["vault"]?["ok"] == true, "Your vault", (string)s["vault"]?["path"]));
             scroll.Add(Ui.Row("", RestartBtn("Restart Hermes", "hermes", "Restart Hermes? Telegram pauses for about 20 seconds."),
                 RestartBtn("Restart voice server", "voice", "Restart the voice server? The HUD reconnects by itself.")));
+            scroll.Add(Ui.L("Updates", "settings-group"));
+            var upCard = Ui.Card("settings-cx-card", Ui.Note("Checking for updates…"));
+            scroll.Add(upCard);
+            _ = UpdatesCard(upCard);
             scroll.Add(Ui.L("Recent warnings and errors", "settings-group"));
             var errors = (s["errors"] as JArray)?.Select(x => (string)x).ToList() ?? new List<string>();
             if (errors.Count == 0) scroll.Add(Ui.Note("Nothing recent."));

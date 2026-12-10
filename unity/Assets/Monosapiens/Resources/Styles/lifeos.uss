@@ -104,3 +104,9 @@
 /* every control on this page gets real hover/press feedback, even generic shared classes */
 .page-lifeos .link:hover { border-color: var(--gold); scale: 1.02 1.02; }
 .page-lifeos .link:active { scale: 0.96 0.96; }
+/* pillar view: a scrolling page of rows that keep their height (the model sections came with the 12-pillar entity model) */
+.lo-pillar-scroll { flex-grow: 1; }
+.lo-pillar-scroll .lo-pillar-cols { flex-grow: 0; flex-shrink: 0; margin-bottom: 12px; }
+.lo-pillar-scroll .lo-pillar-left, .lo-pillar-scroll .lo-pillar-right { flex-basis: 0; flex-shrink: 1; }
+.lo-pillar-chain { flex-wrap: wrap; margin: 0 0 6px 0; }
+.lo-pillar-chain > .tag { margin-right: 6px; }

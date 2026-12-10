@@ -70,7 +70,7 @@ namespace Monosapiens
                 foreach (var p in (e["pillars"] as JArray ?? new JArray()).Take(3))
                 {
                     var pil = LifeState.Pillar((string)p);
-                    tags.Add(Ui.Tag(((string)pil?["title"] ?? (string)p).Split(' ')[0]));
+                    tags.Add(Ui.Tag(LifeState.Short((string)p, (string)pil?["title"])));
                 }
                 list.Add(Ui.Row("mrow", Ui.Ic("check", 16), Ui.Col("grow", Ui.L(note, "b"), tags), Ui.Col("meta", Ui.L(Ui.When((string)e["ts"]), "s"), Ui.L($"+{(int?)e["xp"] ?? 0} XP", "xp-gain"))));
             }
@@ -142,7 +142,7 @@ namespace Monosapiens
                 // game emblem node (sprite sheet): coloured hex emblem, name, Lv and % plate, progress bar
                 var orb = Ui.Col("orb2",
                     Art.Img(Art.Emblem((string)p["id"] ?? (string)p["folder"]), "orb2-em"),
-                    Ui.Col("orb2-plate", Ui.L(title.Split(' ')[0], "orb2-name"), Ui.Row("orb2-row", Ui.L($"Lv.{lv}", "orb2-lv"), Ui.L($"{pct}%", "orb2-pct")), Ui.Bar(pct)));
+                    Ui.Col("orb2-plate", Ui.L(LifeState.Short(p), "orb2-name"), Ui.Row("orb2-row", Ui.L($"Lv.{lv}", "orb2-lv"), Ui.L($"{pct}%", "orb2-pct")), Ui.Bar(pct)));
                 orb.style.left = Length.Percent(x); orb.style.top = Length.Percent(y);
                 var folder = (string)p["folder"];
                 var pp = p;
@@ -170,7 +170,7 @@ namespace Monosapiens
             var evs = L["calendar"]?["events"] as JArray ?? new JArray();
             foreach (JObject e in evs.Take(5))
                 Ui.Put(cal, Ui.Row("mrow" + ((bool?)e["now"] == true ? " now" : ""), Ui.L((string)e["start"], "time"), Ui.L((string)e["title"], "grow"), (bool?)e["done"] == true ? Ui.Ic("check", 14, "ok") : null));
-            if (evs.Count == 0) Ui.Put(cal, Ui.Note(L["calendar"]?["synced"] == null ? "Connect Google to see your day here." : "Nothing scheduled today."));
+            if (evs.Count == 0) Ui.Put(cal, Ui.Note((string)L["calendar"]?["synced"] == null ? "Connect Google to see your day here." : "Nothing scheduled today."));
             right.Add(cal);
 
             var tasks = Ui.Card("keep", Ui.Head("checksq", "My Tasks", Ui.Btn("View All →", () => Router.Go("tasks"), "link")));

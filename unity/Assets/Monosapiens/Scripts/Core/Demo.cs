@@ -1,7 +1,7 @@
 // Demo data: fills the gaps the server can't (no Google calendar, no chats yet, no MCP servers, no files, no live
 // approvals) so every page can be seen in action. Real data always wins: a mock is used only when the real answer is
 // empty or "not connected". Everything mocked carries "demo": true; writes to demo items are blocked politely.
-// On by default; switch off in Settings → Sound & demo.
+// Off by default (real data only; gaps stay empty); switch on in Settings → Sound & demo, e.g. for a product video.
 using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -13,8 +13,9 @@ namespace Monosapiens
     {
         public static bool On
         {
-            get => PlayerPrefs.GetInt("ms.demo", 1) == 1;
-            set { PlayerPrefs.SetInt("ms.demo", value ? 1 : 0); PlayerPrefs.Save(); }
+            // new key: installs that had the old on-by-default setting start with demo data off too
+            get => PlayerPrefs.GetInt("ms.demo.v2", 0) == 1 || DemoTour.Active;
+            set { PlayerPrefs.SetInt("ms.demo.v2", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         public static bool IsDemoId(string id) => id != null && id.StartsWith("demo-");

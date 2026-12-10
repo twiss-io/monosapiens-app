@@ -202,7 +202,7 @@ namespace Monosapiens
                 if (pid == null || !byPillar.TryGetValue(pid, out var xp)) continue;
                 any = true;
                 pillarReflectionBody.Add(Ui.Col("ci-pillar-chip", Ui.Ic(PICON[i % PICON.Length], 18, "gold"),
-                    Ui.L(((string)p["title"] ?? "").Split(' ')[0], "s"), Ui.L($"+{xp} XP", "b")));
+                    Ui.L(LifeState.Short(p), "s"), Ui.L($"+{xp} XP", "b")));
             }
             if (!any)
             {

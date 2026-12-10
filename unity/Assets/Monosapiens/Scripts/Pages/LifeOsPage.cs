@@ -217,7 +217,7 @@ namespace Monosapiens
                 var pillarTex = Art.PillarIcon(pid);
                 VisualElement icon = pillarTex != null ? Art.Img(pillarTex, "lo-orb-icon") : Ui.Ic(PICON[i % PICON.Length], 18, "gold"); // layout holds either way
                 var orb = Ui.Card("lo-orb",
-                    Ui.Row("", icon, Ui.L(((string)p["title"] ?? "").Split(' ')[0], "lo-orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "lo-orb-lv")),
+                    Ui.Row("", icon, Ui.L(LifeState.Short(p), "lo-orb-name"), Ui.Grow(), Ui.L($"Lv.{lv}", "lo-orb-lv")),
                     Ui.Bar(pct), Ui.L($"{pct}% known", "lo-orb-pct"));
                 orb.style.left = Length.Percent(RING_POS[i].x);
                 orb.style.top = Length.Percent(RING_POS[i].y);
@@ -338,8 +338,27 @@ namespace Monosapiens
                          ("wave", "Hydration ≥ 2L", 30, 6), ("bookopen", "Read / Learn", 12, 2) })
                     Ui.Put(card, HabitRow(icon, name, streakDays, dots));
             }
-            else Ui.Put(card, Ui.Note("No habits yet. Tell Monosapiens one to track (\"I want to work out 4 times a week\") and it shows here."));
+            else _ = FillHabits(card);
             col.Add(card);
+        }
+
+        // Habits are entries in the vault (habits/*.md); each shows the pillars it feeds.
+        async Task FillHabits(VisualElement card)
+        {
+            var r = await Api.Get("/api/entities");
+            if (!Alive) return;
+            var habits = (r.ok ? r["entities"] as JArray : null)?.OfType<JObject>().Where(e => (string)e["type"] == "habit").ToList() ?? new List<JObject>();
+            if (habits.Count == 0) { Ui.Put(card, Ui.Note("No habits yet. Tell Monosapiens one to track (\"I want to work out 4 times a week\") and it shows here.")); return; }
+            foreach (var h in habits)
+            {
+                var row = Ui.Row("mrow", Ui.Ic("zap", 16, "gold"), Ui.L((string)h["name"], "grow"));
+                foreach (var pid in (h["pillars"] as JArray ?? new JArray()).Select(x => (string)x))
+                {
+                    var pl = LifeState.Pillar(pid);
+                    row.Add(Ui.Tag(LifeState.Short(pid)));
+                }
+                Ui.Put(card, row);
+            }
         }
 
         static VisualElement HabitRow(string icon, string name, int days, int filledDots)
@@ -360,6 +379,10 @@ namespace Monosapiens
             return "clock";
         }
 
+        static readonly Dictionary<string, string> ROUTINE_NAMES = new() {
+            ["ms-calendar-sync"] = "Calendar sync", ["ms-noticed"] = "Nightly review", ["ms-morning-brief"] = "Morning brief",
+            ["ms-evening-checkin"] = "Evening check-in", ["ms-nightly-sweep"] = "Nightly sweep", ["ms-wiki"] = "Wiki upkeep", ["ms-backup"] = "Nightly backup" };
+
         void BuildRoutines(VisualElement col, List<JObject> routines)
         {
             var card = Ui.Card("lo-routines", Ui.Head("clock", "Routines", Ui.Btn("Manage →", () => Nav("automations"), "link")));
@@ -367,7 +390,8 @@ namespace Monosapiens
             {
                 foreach (var r in routines)
                 {
-                    string name = Regex.Replace((string)r["name"] ?? "", "^ms-", "").Replace("-", " ");
+                    string raw = (string)r["name"] ?? "";
+                    string name = ROUTINE_NAMES.TryGetValue(raw, out var nice) ? nice : Regex.Replace(raw, "^ms-", "").Replace("-", " ");
                     string sched = Regex.Replace((string)r["schedule_words"] ?? "", "^Every day at |^Weekdays at ", "");
                     bool enabled = (bool?)r["enabled"] == true;
                     var row = Ui.Row("mrow", Ui.Ic(RoutineIcon(name), 16, "gold"), Ui.L(name, "grow"), Ui.L(sched, "s"));
@@ -385,13 +409,25 @@ namespace Monosapiens
         // ---------------------------------------------------------------------------------------------- pillar detail
         async Task LoadPillar(string id)
         {
-            var r = await Api.Get("/api/vault/pillars/" + Api.Q(id));
+            if (Regex.IsMatch(id ?? "", @"^\d{1,2}$"))               // "lifeos/1" or "/01": find the pillar's folder
+            {
+                var all = await Api.Get("/api/vault/pillars");
+                var hit = (all.ok ? all["pillars"] as JArray : null)?.OfType<JObject>().FirstOrDefault(x => ((string)x["id"] ?? "").StartsWith(id.PadLeft(2, '0')));
+                if (hit != null) { id = (string)hit["id"]; openPillar = id; }
+            }
+            string pid = (id ?? "").Length >= 2 ? id.Substring(0, 2) : id;
+            var both = new[] { Api.Get("/api/vault/pillars/" + Api.Q(id)), Api.Get("/api/pillars/" + Api.Q(pid)) };
+            await Task.WhenAll(both);
+            var r = both[0].Result;
+            var model = both[1].Result.ok ? both[1].Result.data as JObject : null;
             if (!Alive) return;
             if (!r.ok) { openPillar = null; _ = LoadOverview(); return; }
             var p = r.data as JObject;
             body.Clear();
+            var host = Ui.Scroll("lo-pillar-scroll");      // the pillar view is long: it scrolls
+            body.Add(host);
 
-            body.Add(Ui.Btn("← All pillars", () =>
+            host.Add(Ui.Btn("← All pillars", () =>
             {
                 Sfx.Play("tick"); openPillar = null; tab = "overview"; selectTab?.Invoke("overview"); Show("overview");
             }, "pill"));
@@ -399,12 +435,14 @@ namespace Monosapiens
             string title = (string)p["title"] ?? id;
             int lv = (int?)p["level"] ?? 1, into = (int?)p["into"] ?? 0, need = (int?)p["need"] ?? 0, pct = (int?)p["pct"] ?? 0;
             string gives = (string)p["gives"]; string updated = (string)p["updated"];
-            body.Add(Ui.Row("lo-pillar-head",
+            host.Add(Ui.Row("lo-pillar-head",
                 Ui.L(title, "h2"),
                 !string.IsNullOrEmpty(gives) ? Ui.Tag("gives " + gives) : null,
                 !string.IsNullOrEmpty(updated) ? Ui.L("Updated " + Ui.When(updated), "s") : null,
                 Ui.Grow(),
                 Ui.L($"Lv.{lv}", "b"), Ui.Bar((float)into * 100 / Math.Max(1, need), 120), Ui.L($"{into} / {need} XP", "s"), Ui.Tag($"{pct}% known", "gold")));
+
+            if (model != null) PillarModel(host, model, pid, id);
 
             var cols = Ui.Row("lo-pillar-cols");
             var leftCard = Ui.Card("lo-pillar-left");
@@ -420,7 +458,8 @@ namespace Monosapiens
                 foreach (JObject n in notes)
                 {
                     string nid = (string)n["id"];
-                    var row = Ui.Row("mrow click", Ui.Ic("book", 16), Ui.L((string)n["title"], "grow"));
+                    string ntitle = (string)n["title"] == "_overview" ? "Overview (written by Monosapiens)" : (string)n["title"];
+                    var row = Ui.Row("mrow click", Ui.Ic("book", 16), Ui.L(ntitle, "grow"));
                     row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("knowledge/note/" + nid); });
                     notesCol.Add(row);
                 }
@@ -439,12 +478,13 @@ namespace Monosapiens
                 {
                     var f = Ui.Field((string)q["a"] ?? "", "Your answer");
                     answerFields.Add(f);
-                    Ui.Put(rightCard, Ui.Labeled((string)q["q"], f));
+                    var creates = model?["questions"] is JArray mq ? mq.OfType<JArray>().FirstOrDefault(x => (string)x[0] == (string)q["q"])?[1] : null;
+                    Ui.Put(rightCard, Ui.Labeled((string)q["q"], f, creates != null ? "→ " + (string)creates : null));
                 }
             }
             else Ui.Put(rightCard, Ui.Note("No questions for this pillar."));
             cols.Add(rightCard);
-            body.Add(cols);
+            host.Add(cols);
 
             var saveBtn = Ui.Primary("Save", null);
             saveBtn.clicked += async () =>
@@ -461,10 +501,107 @@ namespace Monosapiens
                 if (res.ok) Toasts.Show("Saved"); else if (!res.conflict) Toasts.Show(res.message, true);
                 await LoadPillar(id);
             };
-            body.Add(Ui.Row("lo-pillar-foot", Ui.Grow(), Ui.Btn("Talk it through with Monosapiens", () => Ask($"Coach me on my {title} pillar"), "pill", "chat"), saveBtn));
+            host.Add(Ui.Row("lo-pillar-foot", Ui.Grow(), Ui.Btn("Talk it through with Monosapiens", () => Ask($"Coach me on my {title} pillar"), "pill", "chat"), saveBtn));
         }
 
         // ---------------------------------------------------------------------------------------------- quests
+        // The pillar as a lens over the vault's entries (server/entities.py pillar_page): what it is and gives, its five
+        // domains, its measures, the entries in it with why, Monosapiens' guesses to confirm, and the pillars it reaches.
+        static readonly Dictionary<string, string> TYPE_LABEL = new() {
+            ["person"] = "People", ["org"] = "Organisations", ["role"] = "Roles", ["value"] = "Values", ["assessment"] = "Assessments",
+            ["chapter"] = "Life story", ["goal"] = "Goals", ["project"] = "Projects", ["opportunity"] = "Opportunities", ["habit"] = "Habits",
+            ["event"] = "Events", ["time_budget"] = "Time budget", ["metric"] = "Metrics", ["condition"] = "Health conditions",
+            ["skill"] = "Skills", ["credential"] = "Credentials", ["resource"] = "Resources", ["content"] = "Content", ["money"] = "Money" };
+
+        void PillarModel(VisualElement host, JObject m, string pid, string folder)
+        {
+            var recv = m["receives"] as JObject; var to = m["gives_to"] as JObject;
+            host.Add(Ui.Row("lo-pillar-chain",
+                recv != null ? Ui.Tag($"receives {(string)recv["gives"]} from {(string)recv["name"]}") : null,
+                to != null ? Ui.Tag($"gives {(string)m["gives"]} to {(string)to["name"]}", "gold") : null));
+            if (!string.IsNullOrEmpty((string)m["purpose"])) host.Add(Ui.Note((string)m["purpose"]));
+
+            var top = Ui.Row("lo-pillar-cols");
+            var dom = Ui.Card("lo-pillar-left", Ui.Head("compass", "Its five domains"));
+            foreach (JObject d in m["domains"] as JArray ?? new JArray())
+            {
+                var row = Ui.Row("mrow", Ui.L((string)d["name"], "b"));
+                row.style.flexWrap = Wrap.Wrap;
+                foreach (var k in d["skills"] as JArray ?? new JArray()) row.Add(Ui.Tag((string)k));
+                Ui.Put(dom, row);
+            }
+            top.Add(dom);
+
+            var meas = Ui.Card("lo-pillar-right", Ui.Head("trend", "Measures"));
+            var n = m["numbers"] as JObject ?? new JObject();
+            Ui.Put(meas, Ui.Row("mrow", Ui.L("Hours this week", "grow"), Ui.L($"{(double?)n["hours_this_week"] ?? 0} h", "b")));
+            if (pid == "05")
+            {
+                var od = n["people_overdue"] as JArray ?? new JArray();
+                if (od.Count == 0) Ui.Put(meas, Ui.Note("Nobody overdue (set a catch-up rhythm on people to track this)."));
+                foreach (JObject o in od) Ui.Put(meas, Ui.Row("mrow", Ui.L((string)o["name"], "grow"), Ui.L((string)o["cadence"] + (o["days"]?.Type == JTokenType.Integer ? $" · {(int)o["days"]} days" : " · never"), "s")));
+            }
+            if (pid == "10")
+            {
+                var f = n["money_per_month"] as JObject ?? new JObject();
+                if (!f.HasValues) Ui.Put(meas, Ui.Note("No regular income or costs yet."));
+                foreach (var kv in f.Properties()) Ui.Put(meas, Ui.Row("mrow", Ui.L($"{kv.Name} per month", "grow"), Ui.L(Math.Round((double)kv.Value).ToString("N0"), "b")));
+            }
+            if (pid == "04" && n["budget"]?.Type != JTokenType.Object) Ui.Put(meas, Ui.Note("No 168-hour budget yet. Ask Monosapiens to build one with you."));
+            var defined = m["measures"] as JArray;
+            if (defined != null && defined.Count > 0)
+            {
+                Ui.Put(meas, Ui.L("What this pillar measures", "field-label"));
+                foreach (var x in defined) Ui.Put(meas, Ui.Row("mrow", Ui.Ic("check", 14, "ok"), Ui.L((string)x, "grow")));
+            }
+            top.Add(meas);
+            host.Add(top);
+
+            var mid = Ui.Row("lo-pillar-cols");
+            var ents = (m["entities"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
+            var inCard = Ui.Card("lo-pillar-left", Ui.Head("cube", $"In this pillar ({ents.Count})"));
+            if (ents.Count == 0) Ui.Put(inCard, Ui.Note("Nothing here yet. Tell Monosapiens about this part of your life and it files it here."));
+            foreach (var grp in ents.GroupBy(e => (string)e["type"]))
+            {
+                Ui.Put(inCard, Ui.L(TYPE_LABEL.TryGetValue(grp.Key ?? "", out var tl) ? tl : grp.Key, "field-label"));
+                foreach (var e in grp)
+                {
+                    var row = Ui.Row("mrow", Ui.L((string)e["name"], "grow"));
+                    row.style.flexWrap = Wrap.Wrap;
+                    foreach (var w in e["why"] as JArray ?? new JArray()) row.Add(Ui.Tag((string)w));
+                    if ((bool?)e["unconfirmed"] == true)
+                    {
+                        string t = (string)e["type"], eid = (string)e["id"], ename = (string)e["name"];
+                        row.Add(Ui.Tag("Monosapiens' guess: is this right?", "gold"));
+                        row.Add(Ui.Btn("✓", async () =>
+                        {
+                            Sfx.Play("tick");
+                            var res = await Api.Post($"/api/entities/{Api.Q(t)}/{Api.Q(eid)}/confirm");
+                            Toasts.Show(res.ok ? "Kept." : res.message, !res.ok);
+                            if (res.ok && Alive) await LoadPillar(folder);
+                        }, "pill"));
+                        row.Add(Ui.Btn("✗", () => Ask($"\"{ename}\" in my {(string)m["title"]} pillar isn't right. Here's what's true: "), "pill"));
+                    }
+                    Ui.Put(inCard, row);
+                }
+            }
+            mid.Add(inCard);
+
+            var links = (m["links"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
+            var linkCard = Ui.Card("lo-pillar-right", Ui.Head("users", $"Connected pillars ({links.Count} of 11)"));
+            if (links.Count == 0) Ui.Put(linkCard, Ui.Note("No entries here reach other pillars yet."));
+            foreach (var l in links)
+            {
+                var via = (l["via"] as JArray)?.Select(x => (string)x).ToList() ?? new List<string>();
+                string lp = (string)l["pillar"];
+                var row = Ui.Row("mrow click", Ui.L((string)l["name"], "b"), Ui.L(string.Join(" · ", via.Take(4)) + (via.Count > 4 ? $" +{via.Count - 4}" : ""), "s grow"));
+                row.AddToClassList("clickable"); row.RegisterCallback<ClickEvent>(ev => { Sfx.Play("tick"); Router.Go("lifeos/" + lp); });
+                Ui.Put(linkCard, row);
+            }
+            mid.Add(linkCard);
+            host.Add(mid);
+        }
+
         async Task LoadQuests()
         {
             var ctx = await Moments.Context();

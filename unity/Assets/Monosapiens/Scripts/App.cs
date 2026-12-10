@@ -192,9 +192,11 @@ namespace Monosapiens
             if (dock == null) return;
             var L = LifeState.Data;
             string Pct(string id) => $"{(int?)LifeState.Pillar(id)?["pct"] ?? 0}% known";
+            string synced = (string)L?["calendar"]?["synced"];          // JSON null when Google isn't connected
+            if (synced != null && synced.Length < 16) synced = null;
             var items = new (string icon, string color, string name, string sub, bool on, string go)[]
             {
-                ("calendar", "#3d7bf5", "Calendar", L?["calendar"]?["synced"] != null ? $"Synced {((string)L["calendar"]["synced"]).Substring(11, 5)}" : "Not linked", L?["calendar"]?["synced"] != null, "calendar"),
+                ("calendar", "#3d7bf5", "Calendar", synced != null ? $"Synced {synced.Substring(11, 5)}" : "Not linked", synced != null, "calendar"),
                 ("checksq", "#8b6cf0", "Tasks", L != null ? $"{(L["tasks"] as JArray)?.Count(t => !(bool)(t["done"] ?? false)) ?? 0} open" : "–", L != null, "tasks"),
                 ("checkc", "#3fb871", "Check-in", (bool?)L?["streak"]?["checked_in_today"] == true ? "Done today" : "Due tonight", L != null, "checkin"),
                 ("book", "#9b6cf0", "Vault", L != null ? $"{LifeState.Pillars.Sum(p => (int?)p["notes"] ?? 0)} notes" : "Not found", L != null, "knowledge"),

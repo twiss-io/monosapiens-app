@@ -64,7 +64,7 @@ namespace Monosapiens
             for (int i = 0; i < pillars.Count; i++)
             {
                 var p = pillars[i]; var pf = (string)p["folder"];
-                var chip = Ui.Pill(((string)p["title"] ?? pf).Split(' ')[0], pf == folder, () => Router.Go("skills/" + pf), PICON[i % PICON.Length]);
+                var chip = Ui.Pill(LifeState.Short(p), pf == folder, () => Router.Go("skills/" + pf), PICON[i % PICON.Length]);
                 chipsHost.Add(chip);
             }
 
@@ -94,7 +94,7 @@ namespace Monosapiens
             var lines = new TreeLines { xs = Enumerable.Range(0, tree.Length).Select(i => (i + 0.5f) / tree.Length).ToList() };
             stage.Add(lines);
             var glow = Ui.E("sk-root-glow"); Gfx.Bg(glow, Gfx.Glow(260, 1.6f)); stage.Add(glow);
-            stage.Add(Ui.Row("sk-root-row", RootHex(title, level, selected == -1, () => { Sfx.Play("tick"); selected = -1; Render(); })));
+            stage.Add(Ui.Row("sk-root-row", RootHex(LifeState.Short(folder, title), level, selected == -1, () => { Sfx.Play("tick"); selected = -1; Render(); })));
 
             var branches = Ui.Row("sk-branches");
             for (int b = 0; b < tree.Length; b++)
@@ -169,7 +169,7 @@ namespace Monosapiens
 
         static VisualElement RootHex(string title, int level, bool selected, Action onClick)
         {
-            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 32, "gold"), Ui.L(title.Split(' ')[0], "sk-root-t"), Ui.L($"Lv.{level}", "sk-root-lv"));
+            var hex = Ui.E("sk-hex sk-hex-root" + (selected ? " sel" : ""), Ui.Ic("award", 32, "gold"), Ui.L(title, "sk-root-t"), Ui.L($"Lv.{level}", "sk-root-lv"));
             var node = Ui.Col("sk-node sk-root" + (selected ? " sel" : ""), hex);
             node.AddToClassList("clickable"); node.RegisterCallback<ClickEvent>(ev => onClick());
             return node;

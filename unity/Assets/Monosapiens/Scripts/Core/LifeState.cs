@@ -25,6 +25,16 @@ namespace Monosapiens
         public static JArray Pillars => Data?["pillars"] as JArray ?? new JArray();
         public static JObject Pillar(string id2) => Pillars.OfType<JObject>().FirstOrDefault(p => (string)p["id"] == id2 || ((string)p["folder"] ?? "").StartsWith(id2));
 
+        // Short pillar names (the full framework titles are long and several start with the same word)
+        static readonly string[] SHORT = { "Faith", "Identity", "Health", "Time", "People", "Learning", "Career", "Brand", "Work", "Finance", "Lifestyle", "Legacy" };
+        public static string Short(string idOrFolder, string fallback = null)
+        {
+            var s = idOrFolder ?? "";
+            return s.Length >= 2 && int.TryParse(s.Substring(0, 2), out var n) && n >= 1 && n <= 12 ? SHORT[n - 1]
+                 : (fallback ?? s).Split(' ')[0].TrimEnd(',');
+        }
+        public static string Short(JObject p) => p == null ? "" : Short((string)p["id"] ?? (string)p["folder"], (string)p["title"]);
+
         static bool loading;
 
         public static async Task Load()
