@@ -8,7 +8,6 @@ pixel without touching the backend, the agent or the vault.
 - [Web HUD](#web-hud)
 - [Unity app](#unity-app)
 - [Changing both the same way](#changing-both-the-same-way)
-- [Before you push](#before-you-push)
 
 ## Ground rule for both
 
@@ -91,15 +90,12 @@ Unity **6000.3.30f1**, UI Toolkit (USS styles + C# that builds the screens). Bra
    app talks to `http://localhost:8765` with your HUD code (asked once, kept in PlayerPrefs).
 3. Build the Mac app: menu **Monosapiens → Build Mac app**, or headless:
    `unity run unity/ -- -executeMethod Monosapiens.EditorTools.Setup.BuildMac` → `unity/Builds/Monosapiens.app`.
-4. Check the 16:10 case: a MacBook window is taller than the 16:9 design frame; pages get the extra height and
-   must not crop at the sides.
 
 ### Art
 
 Replace a PNG in `Resources/Art/` with the same name and size to restyle it everywhere (pillar emblems are
 `em-<pillar>.png` for faith, identity, health, time, people, learning, career, brand, work, finance, lifestyle,
-legacy). New art: add the file, then map it in `Art.cs`. Keep the import settings Unity gives (sprite, no
-compression artefacts on gradients). Design references for the current look are in `docs/design-refs/v1/`.
+legacy). New art: add the file, then map it in `Art.cs`. Design references for the current look are in `docs/design-refs/v1/`.
 
 ### Product video and self-test
 
@@ -119,13 +115,3 @@ The two front ends are styled separately, so a brand change is made twice. Map t
 | `.mCard` (`redesign.css`) | `Ui.Card` (`Ui.cs`) + `.card` |
 | `ic("name")` line icons in `index.html` | `Ui.Ic("name")` line icons, `Art.Painted` for big painted ones |
 | `server/hud/assets/avatar.jpg` | `Resources/avatar.jpg` |
-
-## Before you push
-
-- Web: `node tools/hud-shots/shots.js` with no errors printed, and look at the PNGs.
-- Unity: it builds, Play shows no console errors, and Home, Life OS, a pillar page and Settings look right
-  at 1440×900 and at a 16:10 size.
-- Both: empty states read well on a brand-new install (nothing in the vault yet).
-- Run the tests if you touched anything under `server/`: `python -m pytest -q tests`.
-- Commit the web HUD to `main`. Commit Unity changes to `v1-unity` (merge `main` into it first so it has the
-  latest backend).
