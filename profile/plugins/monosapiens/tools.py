@@ -1,6 +1,7 @@
 """Handlers. HUD calls POST to the voice server's /api/summon; ledger calls use life.py."""
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -66,7 +67,13 @@ def hud_dismiss(args: dict, **kw) -> str:
     return _post({"action": "dismiss"})
 
 
+# XP is for the person's life, not Monosapiens' own upkeep (wiki pages, memory, summaries)
+UPKEEP = re.compile(r"\b(wiki|what we know|overview|attention\.md|contradiction|synthes|memory|tidied|tidy)\b", re.I)
+
+
 def log_event(args: dict, **kw) -> str:
+    if UPKEEP.search(str(args.get("note") or "")):
+        return json.dumps({"error": "No XP for upkeep (wiki, memory, summaries). Log events only for things the person did."})
     try:
         before = life.snapshot()
         if args.get("kind") == "onboarding_complete" and before.get("ok"):
