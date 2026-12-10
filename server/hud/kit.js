@@ -186,14 +186,15 @@
   MS.loadOnbQ = async () => { try { const r = await fetch("/api/onboarding/questions", { cache: "no-store" }); if (r.ok) MS.onbQ = (await r.json()).questions || []; } catch (e) {} };
   MS.matchQuestion = text => {          // the onboarding question this message asks, by shared words (paraphrase-proof)
     const tail = String(text || "").split(/\n\s*\n/).slice(-2).join(" "), have = new Set(words(tail));
-    if (!/\?/.test(tail) || !have.size) return null;
+    if (!have.size) return null;
+    const asks = /\?/.test(tail);           // "Describe the person you want to be…" asks without a question mark
     let best = null, score = 0;
     for (const q of MS.onbQ) {
       const w = words(q.q); if (!w.length) continue;
       const s = w.filter(x => have.has(x)).length / w.length;
       if (s > score) { score = s; best = q; }
     }
-    return score >= 0.6 ? best : null;
+    return score >= (asks ? 0.6 : 0.8) ? best : null;
   };
   /** Text + choices for an agent message: the agent's own "Options:" line, else the matched question's. */
   MS.aiParts = (text, isLast) => {
