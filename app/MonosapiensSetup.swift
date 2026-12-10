@@ -69,7 +69,7 @@ struct ModelPick: Decodable, Equatable { var provider: String; var model: String
 
 @MainActor
 final class Installer: ObservableObject {
-    enum Phase { case welcome, installing, signin, finished, failed, telegram, google }
+    enum Phase { case welcome, installing, signin, finished, failed, telegram, google, prefs }
     enum GoogleStatus: Equatable { case checking, guide, file, signingIn, paste, done, failed }
     enum TelegramStatus: Equatable { case starting, scan, token, waitStart, done, failed }
     enum SignInStatus: Equatable { case choosing, working, needsPaste, checking }
@@ -82,6 +82,21 @@ final class Installer: ObservableObject {
     @Published var moveOldVault = false
     @Published var replacePort = false
     @Published var hudCode = ""
+    // Your preferences (saved through the voice server's settings API; all editable later in Settings)
+    @Published var prefStt = "local"
+    @Published var sonioxKey = ""
+    @Published var quietOn = true
+    @Published var quietFrom = "23:00"
+    @Published var quietTo = "07:00"
+    @Published var alertsOn = true
+    @Published var briefOn = false
+    @Published var briefTime = "07:30"
+    @Published var checkinOn = false
+    @Published var checkinTime = "21:30"
+    @Published var backupOn = true
+    @Published var prefsSaved = false
+    @Published var prefsBusy = false
+    @Published var prefsMsg = ""
     // sign-in screen
     @Published var signStatus: SignInStatus = .choosing
     @Published var signOption: SignInOption?
@@ -748,6 +763,50 @@ final class Installer: ObservableObject {
         phase = .finished
     }
 
+    // MARK: Preferences
+    func openPrefs() { prefsMsg = ""; phase = .prefs }
+
+    private func api(_ method: String, _ path: String, _ body: [String: Any]?) async -> (Bool, String) {
+        guard let url = URL(string: "http://127.0.0.1:8765" + path) else { return (false, "bad address") }
+        var req = URLRequest(url: url); req.httpMethod = method; req.timeoutInterval = 60
+        req.setValue(hudCode, forHTTPHeaderField: "x-jarvis-token")
+        if let body { req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = try? JSONSerialization.data(withJSONObject: body) }
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["message"] as? String ?? ""
+            return (code < 400, msg)
+        } catch { return (false, "Monosapiens isn't answering yet") }
+    }
+
+    func savePrefs() {
+        prefsBusy = true; prefsMsg = ""
+        Task { @MainActor in
+            var problems: [String] = []
+            func set(_ key: String, _ value: Any) async { let (ok, msg) = await api("PUT", "/api/settings/app", ["key": key, "value": value]); if !ok { problems.append(msg.isEmpty ? key : msg) } }
+            let useSoniox = prefStt == "soniox" && !sonioxKey.trimmingCharacters(in: .whitespaces).isEmpty
+            if useSoniox {
+                let (ok, msg) = await api("PUT", "/api/settings/keys", ["name": "SONIOX_API_KEY", "value": sonioxKey.trimmingCharacters(in: .whitespaces)])
+                if !ok { problems.append(msg.isEmpty ? "Soniox key" : msg) }
+            }
+            await set("stt.provider", useSoniox ? "soniox" : "local")
+            await set("notify.quiet_hours", quietOn)
+            await set("notify.quiet_start", quietFrom)
+            await set("notify.quiet_end", quietTo)
+            await set("notify.desktop", alertsOn)
+            await set("backup.auto", backupOn)
+            let deliver = tgStatus == .done ? "telegram" : "local"
+            for (id, on, time) in [("b71ef0000001", briefOn, briefTime), ("c7ec1a000001", checkinOn, checkinTime)] {
+                let (ok, msg) = await api("PATCH", "/api/automations/\(id)", ["preset": ["kind": "daily", "time": time], "deliver": deliver])
+                if !ok { problems.append(msg.isEmpty ? "schedule" : msg); continue }
+                _ = await api("POST", "/api/automations/\(id)/\(on ? "resume" : "pause")", [:])
+            }
+            prefsBusy = false
+            if problems.isEmpty { prefsSaved = true; phase = .finished }
+            else { prefsMsg = "Some didn't save: " + problems.joined(separator: "; ") + ". You can set them in Settings later." }
+        }
+    }
+
     func openLog() { NSWorkspace.shared.open(home.appendingPathComponent("Library/Logs/monosapiens-install.log")) }
 
     func err(_ s: String) -> NSError { NSError(domain: "Monosapiens", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
@@ -1137,6 +1196,10 @@ struct DoneView: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
             }.buttonStyle(.plain).disabled(m.tgStatus == .done)
+            ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
+                        title: m.prefsSaved ? "Preferences saved" : "Your preferences",
+                        subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
+                                               : "Speech, quiet hours, morning brief, evening check-in, backups.") { m.openPrefs() }
             GoldButton(title: "Open Monosapiens") { m.openHUD() }
             Button("Show install log") { m.openLog() }.buttonStyle(.link).foregroundColor(.dim)
             Spacer()
@@ -1297,6 +1360,58 @@ struct PictureGuide: View {
             }
             Text("Drawings of Google's pages. If a button moved, look for the same words.")
                 .font(.system(size: 10)).foregroundColor(.dim.opacity(0.8))
+        }
+    }
+}
+
+struct PrefsView: View {
+    @ObservedObject var m: Installer
+    private func row<C: View>(_ title: String, _ sub: String, @ViewBuilder _ control: () -> C) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundColor(.ink)
+                Text(sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(); control()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
+    }
+    private func time(_ t: Binding<String>) -> some View {
+        TextField("HH:MM", text: t).textFieldStyle(.plain).font(.system(size: 13, design: .monospaced)).foregroundColor(.ink)
+            .frame(width: 56).padding(.horizontal, 8).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+    }
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Text("Your preferences").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink).padding(.top, 18)
+                Text("Everything here can be changed later in Settings → Monosapiens.").font(.system(size: 12.5)).foregroundColor(.dim)
+                row("Speech recognition", m.prefStt == "soniox" ? "Soniox: most accurate, streamed while you speak. Your audio goes to Soniox." : "Whisper on this Mac: private, a little slower.") {
+                    Picker("", selection: $m.prefStt) { Text("This Mac").tag("local"); Text("Soniox").tag("soniox") }.pickerStyle(.segmented).frame(width: 170)
+                }
+                if m.prefStt == "soniox" { Field(label: "Soniox API key", hint: "From soniox.com → API keys", text: $m.sonioxKey, secure: true) }
+                row("Quiet hours", "No messages to your phone and no alerts; anything non-urgent waits until morning.") {
+                    HStack(spacing: 6) { Toggle("", isOn: $m.quietOn).toggleStyle(.switch).labelsHidden()
+                        if m.quietOn { time($m.quietFrom); Text("to").foregroundColor(.dim); time($m.quietTo) } }
+                }
+                row("Morning brief", "Your day ahead" + (m.tgStatus == .done ? ", sent to Telegram." : ", on the HUD (connect Telegram to get it on your phone).")) {
+                    HStack(spacing: 6) { Toggle("", isOn: $m.briefOn).toggleStyle(.switch).labelsHidden(); if m.briefOn { time($m.briefTime) } }
+                }
+                row("Evening check-in", "A short look back at the day, filed into your pillars.") {
+                    HStack(spacing: 6) { Toggle("", isOn: $m.checkinOn).toggleStyle(.switch).labelsHidden(); if m.checkinOn { time($m.checkinTime) } }
+                }
+                row("Desktop alerts", "A Mac notification when Monosapiens notices something or needs your OK.") {
+                    Toggle("", isOn: $m.alertsOn).toggleStyle(.switch).labelsHidden()
+                }
+                row("Nightly backup", "At 23:55 your vault's changes are saved to its history, so any day can be brought back.") {
+                    Toggle("", isOn: $m.backupOn).toggleStyle(.switch).labelsHidden()
+                }
+                if !m.prefsMsg.isEmpty { Text(m.prefsMsg).font(.system(size: 12)).foregroundColor(.orange).multilineTextAlignment(.center) }
+                GoldButton(title: m.prefsBusy ? "Saving…" : "Save") { m.savePrefs() }.disabled(m.prefsBusy)
+                Button("Back") { m.phase = .finished }.buttonStyle(.link).foregroundColor(.dim)
+            }.padding(.horizontal, 40).padding(.bottom, 20)
         }
     }
 }
@@ -1581,6 +1696,7 @@ struct RootView: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.beginSignIn(o) }
                     }
                 }
+            case .prefs: PrefsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
             case .finished: DoneView(m: m).transition(.scale(scale: 0.95).combined(with: .opacity))
                 .onAppear {   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
                     if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "1" && m.tgStatus == .starting {
