@@ -70,7 +70,8 @@ def score(case: dict, out: dict) -> tuple[int, int, list[str]]:
             got += 1
     if case.get("ask"):
         total += 1
-        if any(re.search(case["ask"], q, re.I) for q in out["questions"]):
+        answered = case.get("ask_or_field") and any(re.search(case["ask_or_field"], text_of(e)) for e in out["entries"])
+        if answered or any(re.search(case["ask"], q, re.I) for q in out["questions"]):
             got += 1
         else:
             notes.append(f"didn't ask about {case['ask']}")
