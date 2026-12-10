@@ -231,7 +231,7 @@ stage_profile() {
   else
     log "  (Hermes's Google add-on not found; Connect Google won't be available)"
   fi
-  done_ "Profile '$PROFILE' installed: 9 skills, 11 tools, calendar, wiki, nightly sweep and noticed jobs on."
+  done_ "Profile '$PROFILE' installed: 9 skills, 12 tools, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes

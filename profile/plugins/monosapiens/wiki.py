@@ -80,7 +80,7 @@ def export_chat(vault: Path, thread: Path = THREAD) -> list[str]:
         if not p.exists():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(f"---\ntype: raw\nkind: chat\ndate: {t:%Y-%m-%d}\n---\n# Chat · {t:%A %d %B %Y}\n\n"
-                         "Everything said to Monosapiens this day, as it happened. Never edited.\n", encoding="utf-8")
+                         "Everything said to Monosapiens this day, as it happened. Never edited, except words you asked it to forget ([forgotten]).\n", encoding="utf-8")
         with p.open("a", encoding="utf-8") as f:
             f.write(f"\n## {t:%H:%M} · {PLACES.get(r.get('via'), r.get('via') or 'chat')}\n\n"
                     f"**You:** {str(r.get('user', '')).strip()}\n\n**Monosapiens:** {str(r['assistant']).strip()}\n")

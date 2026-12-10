@@ -16,6 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import entities as ents
+import forget as fg
 import vault_api as va
 
 class HermesDown(Exception):
@@ -208,6 +209,23 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             raise KeyError(eid)
         pillar_pct_invalidate()
         return ok()
+
+    @r.post("/api/entities/{tname}/{eid}/forget")
+    @guarded
+    async def entity_forget(tname: str, eid: str):
+        """The person removes an entry: delete it, unlink it, and keep the agent from filing it again."""
+        if not re.fullmatch(r"[a-z_]{2,20}", tname) or not re.fullmatch(r"[a-z0-9-]{1,100}", eid):
+            raise KeyError(eid)
+        res = await run(lambda: fg.forget(vault_dir(), entities=[{"type": tname, "name": eid}], what="removed on the HUD", by="person"))
+        if not res["forgot"]:
+            raise KeyError(eid)
+        try:
+            import wiki
+            await run(lambda: (wiki.log(vault_dir(), "forget", f"removed {tname} on the HUD"), wiki.run(vault_dir())))
+        except Exception:
+            pass
+        pillar_pct_invalidate()
+        return ok(**res)
 
     @r.get("/api/pillars/measures")
     @guarded

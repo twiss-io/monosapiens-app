@@ -83,7 +83,8 @@ ALL = {
             "type": {"type": "string", "enum": TYPES},
             "name": {"type": "string"},
             "fields": {"type": "object", "description": "Fields for the type (see the description). Any type also takes: "
-                       "domains[] (e.g. health.movement), serves[] (values it serves), pillars[] (rarely), source (you|ai|import)."}},
+                       "domains[] (e.g. health.movement), serves[] (values it serves), pillars[] (rarely), source (you|ai|import)."},
+            "restated": {"type": "boolean", "description": "Only when something they asked you to forget is now said again, as true."}},
             "required": ["type", "name"]},
     },
     "entity_link": {
@@ -91,7 +92,9 @@ ALL = {
         "description": "Add one link between existing entities, e.g. from 'Xavier' field 'orgs' to 'Twiss', or event 'Lunch with Mei' field 'with' to 'Mei'.",
         "parameters": {"type": "object", "properties": {
             "from_name": {"type": "string"}, "field": {"type": "string", "enum": LINK_FIELDS},
-            "to_name": {"type": "string"}}, "required": ["from_name", "field", "to_name"]},
+            "to_name": {"type": "string"},
+            "restated": {"type": "boolean", "description": "Only when something they asked you to forget is now said again, as true."}},
+            "required": ["from_name", "field", "to_name"]},
     },
     "wiki_note": {
         "name": "wiki_note",
@@ -102,6 +105,27 @@ ALL = {
         "parameters": {"type": "object", "properties": {
             "target": {"type": "string", "description": "Pillar id 01-12, or 'attention'."},
             "text": {"type": "string"}}, "required": ["target", "text"]},
+    },
+    "forget": {
+        "name": "forget",
+        "description": ("Take something back out of the vault when the person says 'forget that', 'that was a test', 'scratch "
+                        "that', 'I was joking', 'that's not true', or asks to delete something. Pass every entry that came from it "
+                        "(entities), any fact added to an entry that stays (fields), and their exact words (quotes) so the "
+                        "transcripts are blanked too. Afterwards nothing forgotten can be filed again unless they restate it. "
+                        "Ask first if it's unclear what 'that' is. Use entity_get to find what was filed."),
+        "parameters": {"type": "object", "properties": {
+            "what": {"type": "string", "description": "A few neutral words for the record, e.g. 'test chat', 'wrong job title'. Not the content."},
+            "entities": {"type": "array", "items": {"type": "object", "properties": {
+                "type": {"type": "string", "enum": TYPES}, "name": {"type": "string"}}, "required": ["type", "name"]},
+                "description": "Entries to delete (e.g. the event and money entries a test message created)."},
+            "fields": {"type": "array", "items": {"type": "object", "properties": {
+                "type": {"type": "string", "enum": TYPES}, "name": {"type": "string"}, "field": {"type": "string"},
+                "value": {"type": "string", "description": "For list fields: the one value to remove. Omit to clear the field."}},
+                "required": ["type", "name", "field"]},
+                "description": "Facts to take off entries that stay, e.g. {type: person, name: Xavier, field: recreation}."},
+            "quotes": {"type": "array", "items": {"type": "string"},
+                       "description": "Their exact words (8+ characters each), and any of your replies that repeated them."}},
+            "required": ["what"]},
     },
     "pillar_view": {
         "name": "pillar_view",
