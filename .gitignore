@@ -27,3 +27,8 @@ nohup.out
 recordings/*.mp4
 dist/
 docs/demo/*.mp4
+
+# tools/hud-shots
+tools/hud-shots/node_modules/
+tools/hud-shots/out/
+tools/hud-shots/package-lock.json

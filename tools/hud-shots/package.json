@@ -1,0 +1,6 @@
+{
+  "name": "monosapiens-hud-shots",
+  "private": true,
+  "description": "Screenshot HUD pages of the running Monosapiens (uses your installed Google Chrome)",
+  "dependencies": { "puppeteer-core": "^23.0.0" }
+}
