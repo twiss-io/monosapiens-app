@@ -556,6 +556,7 @@ body.chatting #page{grid-row:2/4} body.chatting #chatRow{display:none}
 .ckComposer textarea{flex:1; resize:none; font:15px 'Inter'; color:var(--txt); background:rgba(0,0,0,.28); border:1px solid var(--line2); border-radius:14px; padding:11px 14px; max-height:180px; line-height:1.4}
 .ckSend{padding:10px 14px; font-size:18px; display:flex}
 .optChips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px} .optChip{font-size:12.5px; padding:4px 11px; cursor:pointer}
+.optHint{margin-top:7px; font-size:12.5px; opacity:.75; font-style:italic}
 .msg.jarvis .optChip{color:#3a2614; background:rgba(160,110,50,.10); border:1px solid rgba(150,100,45,.45)}
 .msg.jarvis .optChip:hover{background:rgba(233,162,83,.30)}
 </style>
@@ -1355,7 +1356,7 @@ requestAnimationFrame(frame);
 /* ============================== feed + activity ====================== */
 function addMsg(cls,text){
   const d=document.createElement("div"); d.className="msg "+cls;
-  if(cls.startsWith("jarvis")&&text&&/\n\s*\**Options/i.test(text)) d.innerHTML=aiHTML(text); else d.textContent=text;
+  if(cls.startsWith("jarvis")&&text&&!cls.includes("greet")) d.innerHTML=aiHTML(text); else d.textContent=text;
   feed.appendChild(d); feed.scrollTop=feed.scrollHeight;
   while(feed.children.length>60)feed.removeChild(feed.firstChild);
   return d;
@@ -1363,8 +1364,8 @@ function addMsg(cls,text){
 /* ---- one conversation: exchanges from Telegram (and earlier desk turns) show here too ---- */
 const VIA={telegram:"📱 Telegram",hud:"🖥 HUD",voice:"🎙 Voice"};
 let threadTs=0, threadBooted=false; const threadEls={};   // turn id -> reply bubble, filled in later
-function aiHTML(text){ const o=MS.splitOptions(text); feed.querySelectorAll(".optChips").forEach(c=>c.remove());
-  return `<span class="aiText">${esc(o.text)}</span>${MS.optChips(o.options)}`; }
+function aiHTML(text){ const o=MS.aiParts(text,true); feed.querySelectorAll(".optChips,.optHint").forEach(c=>c.remove());
+  return `<span class="aiText">${esc(o.text)}</span>${MS.optHint(o.hint)}${MS.optChips(o.options)}`; }
 function addThreadMsg(cls,via,text){
   const d=addMsg(cls+" th",""); d.innerHTML=`<span class="via">${esc(VIA[via]||via)}</span>${cls.startsWith("jarvis")?aiHTML(text):esc(text)}`; return d;
 }

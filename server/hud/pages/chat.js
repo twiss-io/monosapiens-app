@@ -68,7 +68,7 @@
           const t = m.ts ? new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
           return m.role === "user"
             ? `<div class="chMe"><div class="bub">${md(m.content)}<small>${m.via ? esc(VIA[m.via] || m.via) + " · " : ""}${t} ✓✓</small></div></div>`
-            : `<div class="chAi"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">AI Chief of Staff</span></div><div class="bub">${(o => md(o.text) + (k === lastAi && !pending ? MS.optChips(o.options) : ""))(MS.splitOptions(m.content))}</div></div></div>`;
+            : `<div class="chAi"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">AI Chief of Staff</span></div><div class="bub">${(o => md(o.text) + MS.optHint(o.hint) + MS.optChips(o.options))(MS.aiParts(m.content, k === lastAi && !pending))}</div></div></div>`;
         }).join("") : `<div class="mEmpty" style="text-align:center;padding:60px">${openId === "main" ? "Say hello. This is the same conversation as voice and Telegram." : "Ask anything. Monosapiens knows what you've told it elsewhere."}</div>`)
           + (pending ? `<div class="chMe"><div class="bub">${md(pending)}<small>now</small></div></div><div class="chAi"><img src="${AV}" alt=""><div><div class="bub"><i>thinking…</i></div></div></div>` : "")
           + asks.map(a => `<div class="chAi chAsk"><img src="${AV}" alt=""><div><div class="who"><b>Monosapiens</b><span class="mTag">Needs your OK</span></div>

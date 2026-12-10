@@ -69,7 +69,8 @@
     host().classList.remove("on");
     const prof = await MS.api("GET", "/api/vault/doc/profile");
     const meta = { onboarded: today() };                      // only what the person actually entered
-    if (st.name.trim()) meta.alias = st.name.trim();
+    const nm = st.name.trim();                                    // "johannsen" → "Johannsen"; "de Vries" stays as typed
+    if (nm) meta.alias = nm === nm.toLowerCase() ? nm.replace(/(^|[\s-])\S/g, c => c.toUpperCase()) : nm;
     if (st.picked.size) meta.focus = [...st.picked].sort().map(title).join(", ");
     if (prof.ok) await MS.api("PUT", "/api/vault/doc/profile", { meta, body: prof.data.body, version: prof.data.version });
     if (start) MS.startGettingToKnow([...st.picked].sort().map(title));
