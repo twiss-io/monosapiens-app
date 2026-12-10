@@ -7,16 +7,14 @@
   const today = () => new Date().toISOString().slice(0, 10);
 
   /* ============================== onboarding ============================== */
-  const AREAS = [["Health", "heart"], ["Mind", "brain"], ["Learning", "bookopen"], ["Career", "briefcase"], ["Finance", "stack"], ["Productivity", "layers"],
-                 ["Lifestyle", "leaf"], ["Environment", "home"], ["Creativity", "palette"], ["Relationships", "heartpulse"], ["Social", "users"], ["Spirituality", "lotus"]];
-  const GOALS = [["Grow my business / projects", "trend"], ["Improve health & energy", "heart"], ["Learn a new skill", "bookopen"],
-                 ["Be more productive", "layers"], ["Strengthen key relationships", "users"]];
-  const NODES = [["Calendar", "calendar", "calendar", 25, 16], ["Tasks", "checksq", "tasks", 50, 6], ["Files", "folder", "knowledge/files", 75, 16],
-                 ["Email", "mail", "plugins/connectors", 13, 42], ["CRM", "users", "plugins/connectors", 87, 42], ["Projects", "clipboard", "projects", 27, 72],
-                 ["Finance", "stack", "plugins/connectors", 50, 82], ["Knowledge", "book", "knowledge", 73, 72]];
-  const PILOT = [["Plan my day", "calendar", 15, 14], ["Turn ideas into actions", "zap", 72, 14], ["Follow up on my projects", "checksq", 9, 47],
-                 ["Keep me accountable", "bars", 78, 47], ["Find and summarise insights", "search", 13, 80], ["Connect the dots across my work", "compass", 75, 80]];
-  let st = { step: 0, areas: new Set(["Health", "Learning", "Productivity", "Relationships"]), goals: new Set([0, 1, 2]), custom: "" };
+  // First open: welcome → what to call you → where to start (the 12 pillars, nothing pre-picked) → "Let's get to
+  // know you", which hands over to the agent in chat: one question at a time, answers filed into the pillars
+  // (skill ms-onboarding). Only what the person enters is saved. Home keeps a "continue" nudge until it's done.
+  const PILLARS = [["01", "Faith", "compass"], ["02", "Identity", "eye"], ["03", "Health", "heart"], ["04", "Time", "clock"],
+                   ["05", "People", "users"], ["06", "Learning", "bookopen"], ["07", "Career", "briefcase"], ["08", "Brand", "award"],
+                   ["09", "Work", "trend"], ["10", "Finance", "stack"], ["11", "Lifestyle", "leaf"], ["12", "Legacy", "tree"]];
+  const STEPS = 3;
+  let st = { step: 0, name: "", picked: new Set() };
 
   function host() {
     let d = document.getElementById("onb");
@@ -27,70 +25,69 @@
     const c = document.querySelector("#onb .onbCard"); if (!c) return;
     c.style.transform = `scale(${Math.min(innerWidth / 1700, innerHeight / 1050, 0.85)})`;   // a modest card, never edge to edge
   }
-  function dots(n) { return `<div class="onbDots">${[0, 1, 2, 3, 4].map(i => `<i class="${i === n ? "on" : ""}"></i>`).join("")}</div>`; }
-  function foot(back, next, label) {
-    return `<div class="onbFoot">${back ? `<button class="onbBack" data-back>← Back</button>` : "<span></span>"}${dots(Math.min(st.step, 4))}
+  function dots(n) { return `<div class="onbDots">${[0, 1, 2, 3].map(i => `<i class="${i === n ? "on" : ""}"></i>`).join("")}</div>`; }
+  function foot(back, label) {
+    return `<div class="onbFoot">${back ? `<button class="onbBack" data-back>← Back</button>` : "<span></span>"}${dots(st.step)}
       <button class="onbBtn" data-next>${esc(label || "Next")} →</button></div>`;
   }
+  const title = id => { const p = (typeof LIFE !== "undefined" && LIFE && LIFE.pillars || []).find(x => x.id === id); return p ? p.title : PILLARS.find(x => x[0] === id)[1]; };
 
   function render() {
-    const s = st.step, top = s === 0 ? `<div class="onbTop"><span></span><span data-skip>Skip</span></div>`
-      : `<div class="onbTop"><span>Step ${s === 5 ? 6 : s} of 6</span><span data-skip>Skip</span></div>`;
+    const s = st.step, top = `<div class="onbTop"><span>${s ? `Step ${s} of ${STEPS}` : ""}</span><span data-skip>Skip</span></div>`;
     let body = "";
     if (s === 0) body = `<div class="onbWelcome"><h1>Welcome to <b>Monosapiens<span style="color:var(--gold1)">✦</span></b></h1>
-        <div class="onbTag">Your AI Life &amp; Business Operating System</div>
-        <p>Bring your life, work and ecosystem into one intelligent command centre.</p></div>
-        <img class="onbAvatarBig" src="${AVATAR}" alt="">` + foot(false, true, "Get Started");
-    if (s === 1) body = `<h2>Unify Your World</h2><div class="sub">Connect the apps, data and tools you use daily.</div>
-        <div class="onbHub"><svg class="lines">${NODES.map(n => `<line x1="50%" y1="50%" x2="${n[3]}%" y2="${n[4]}%" stroke="rgba(255,200,120,.35)" stroke-width="1.5"/>`).join("")}</svg>
-        <div class="center">${ic("layers")}</div>${NODES.map(n => `<div class="onbNode" style="left:${n[3]}%;top:${n[4]}%" data-go="${n[2]}">${ic(n[1])}${n[0]}</div>`).join("")}</div>
-        <p class="sub" style="font-size:13px;margin-top:8px">Tap any to set it up now, or later from Plugins and Settings.</p>` + foot(true, true);
-    if (s === 2) body = `<h2>Build Your Personal OS</h2><div class="sub">Choose your focus areas. You can update anytime.</div>
-        <div class="onbGrid">${AREAS.map(([n, i]) => `<div class="onbArea${st.areas.has(n) ? " on" : ""}" data-area="${n}">${ic(i)}${n}</div>`).join("")}</div>` + foot(true, true);
-    if (s === 3) body = `<h2>Set Your Goals</h2><div class="sub">Tell Monosapiens what you want to achieve in the next 30 / 90 days.</div>
-        <div class="onbGoals">${GOALS.map(([g, i], k) => `<div class="onbGoal${st.goals.has(k) ? " on" : ""}" data-goal="${k}"><span class="bx">${st.goals.has(k) ? "✓" : ""}</span>${ic(i)}${esc(g)}</div>`).join("")}
-          <div class="onbGoal${st.custom ? " on" : ""}"><span class="bx">${st.custom ? "✓" : ""}</span>${ic("dot")}<input data-custom placeholder="Other (custom)" value="${esc(st.custom)}"></div></div>
-        <img class="onbSide" src="${AVATAR}" alt="">` + foot(true, true);
-    if (s === 4) body = `<h2>Meet Your AI Co-Pilot</h2><div class="sub">Monosapiens understands your context, plans, and works with you to get things done.</div>
-        <div class="onbPilot"><img src="${AVATAR}" alt="">${PILOT.map(([t, i, x, y]) => `<div class="onbBubble" style="left:${x}%;top:${y}%">${ic(i)}${esc(t)}</div>`).join("")}</div>` + foot(true, true);
-    if (s === 5) body = `<h2>You're All Set! 🎉</h2><div class="sub">Monosapiens is ready. Start your journey, level up and unlock more capabilities over time.</div>
-        <div class="onbDone"><div class="onbLevel"><div class="who"><img src="${AVATAR}" alt=""><div><b>Level 1</b>Explorer</div></div>
-          <div class="mBar" style="margin-top:12px"><i style="width:2%"></i></div><small style="float:right;color:var(--dim);margin-top:4px">0 / 300 XP</small>
-          <h4>Next Unlocks</h4>${[["zap", "AI Automations"], ["bars", "Advanced Analytics"], ["cube", "More Integrations"]].map(([i, t]) => `<div class="un">${ic(i)}${t}</div>`).join("")}</div>
-          <div class="onbIsland">🏝️</div></div>` + foot(true, true, "Enter Monosapiens");
+        <div class="onbTag">Your AI chief of staff, for your whole life</div>
+        <p>Tell me about your life, by voice or typing. I file what matters into your 12 pillars, connect the dots, and help you keep them in balance.</p></div>
+        <img class="onbAvatarBig" src="${AVATAR}" alt="">` + foot(false, "Get started");
+    if (s === 1) body = `<h2>What should I call you?</h2><div class="sub">A first name or a nickname.</div>
+        <div style="display:flex;justify-content:center;margin-top:40px"><input class="onbName" data-name value="${esc(st.name)}" placeholder="Your name"
+          style="font:500 22px Inter;padding:14px 20px;width:360px;border-radius:14px;border:1px solid rgba(255,214,160,.35);background:rgba(0,0,0,.25);color:var(--txt);text-align:center"></div>
+        <img class="onbSide" src="${AVATAR}" alt="">` + foot(true);
+    if (s === 2) body = `<h2>Where do you want to start?</h2><div class="sub">Pick the parts of your life we'll talk about first, or none and I'll suggest. You can cover the rest any time.</div>
+        <div class="onbGrid">${PILLARS.map(([id, n, i]) => `<div class="onbArea${st.picked.has(id) ? " on" : ""}" data-pillar="${id}">${ic(i)}${n}</div>`).join("")}</div>` + foot(true);
+    if (s === 3) body = `<h2>Let's get to know you</h2><div class="sub">I'll ask one question at a time, in chat. Answer by typing or with the mic, as short as you like.
+          Every answer goes straight into your pillars, and you can stop whenever you want; I'll pick up where we left off.</div>
+        <div class="onbPilot"><img src="${AVATAR}" alt="">${[["Who you are", "eye", 15, 14], ["What you're aiming for", "compass", 72, 14],
+          ["This season of life", "calendar", 9, 47], ["The people who matter", "users", 78, 47], ["Your health and time", "heart", 13, 80], ["Work and money", "stack", 75, 80]]
+          .map(([t, i, x, y]) => `<div class="onbBubble" style="left:${x}%;top:${y}%">${ic(i)}${esc(t)}</div>`).join("")}</div>
+        <div class="onbFoot"><button class="onbBack" data-back>← Back</button>${dots(3)}
+          <span style="display:flex;gap:10px"><button class="onbBack" data-later>Later</button><button class="onbBtn" data-start>Start now →</button></span></div>`;
     const d = host();
     d.innerHTML = `<div class="onbCard">${top}${body}</div>`;
     d.classList.add("on"); fit();
-    d.querySelector("[data-skip]").onclick = () => finish(true);
-    const back = d.querySelector("[data-back]"); if (back) back.onclick = () => { st.step = st.step === 5 ? 4 : st.step - 1; render(); };
-    d.querySelector("[data-next]").onclick = () => (st.step === 5 ? finish(false) : (st.step++, render()));
-    d.querySelectorAll("[data-area]").forEach(a => (a.onclick = () => { st.areas.has(a.dataset.area) ? st.areas.delete(a.dataset.area) : st.areas.add(a.dataset.area); render(); }));
-    d.querySelectorAll("[data-goal]").forEach(g => (g.onclick = () => { const k = +g.dataset.goal; st.goals.has(k) ? st.goals.delete(k) : st.goals.add(k); render(); }));
-    const cu = d.querySelector("[data-custom]"); if (cu) cu.oninput = () => (st.custom = cu.value);
-    d.querySelectorAll("[data-go]").forEach(n => (n.onclick = () => n.classList.toggle("on")));
+    d.querySelector("[data-skip]").onclick = () => finish(false);
+    const back = d.querySelector("[data-back]"); if (back) back.onclick = () => { st.step--; render(); };
+    const next = d.querySelector("[data-next]"); if (next) next.onclick = () => { st.step++; render(); };
+    const nm = d.querySelector("[data-name]"); if (nm) { nm.oninput = () => (st.name = nm.value); nm.focus();
+      nm.onkeydown = e => { if (e.key === "Enter") { st.step++; render(); } }; }
+    d.querySelectorAll("[data-pillar]").forEach(a => (a.onclick = () => { const id = a.dataset.pillar; st.picked.has(id) ? st.picked.delete(id) : st.picked.add(id); render(); }));
+    const later = d.querySelector("[data-later]"); if (later) later.onclick = () => finish(false);
+    const startB = d.querySelector("[data-start]"); if (startB) startB.onclick = () => finish(true);
   }
 
-  async function finish(skipped) {
+  async function finish(start) {
     host().classList.remove("on");
     const prof = await MS.api("GET", "/api/vault/doc/profile");
-    const meta = { onboarded: today() };
-    if (!skipped) meta.focus = [...st.areas].join(", ");
+    const meta = { onboarded: today() };                      // only what the person actually entered
+    if (st.name.trim()) meta.alias = st.name.trim();
+    if (st.picked.size) meta.focus = [...st.picked].sort().map(title).join(", ");
     if (prof.ok) await MS.api("PUT", "/api/vault/doc/profile", { meta, body: prof.data.body, version: prof.data.version });
-    if (!skipped) {
-      const goals = [...st.goals].map(k => GOALS[k][0]).concat(st.custom.trim() ? [st.custom.trim()] : []);
-      const se = await MS.api("GET", "/api/vault/doc/current-season");
-      if (se.ok && goals.length) {
-        const body = (se.data.body || "# Current season\n").replace(/\s*$/, "\n") + "\n## Goals (next 30 / 90 days)\n" + goals.map(g => `- [ ] ${g}`).join("\n") + "\n";
-        await MS.api("PUT", "/api/vault/doc/current-season", { body, version: se.data.version });
-      }
-      MS.toast("You're set. Monosapiens knows your focus areas and goals.");
-    }
+    if (start) MS.startGettingToKnow([...st.picked].sort().map(title));
+    else MS.toast("Whenever you're ready: the card on Home picks up getting to know you.");
   }
 
-  MS.onboarding = () => { st.step = 0; render(); };
+  /** Hand over to the agent: it leads the conversation with ms-onboarding. Used by the welcome and Home's nudge. */
+  MS.startGettingToKnow = (pillars) => {
+    const where = pillars && pillars.length ? `Start with ${pillars.join(", ")}.` : "Start wherever you think matters most.";
+    const text = `Let's get to know each other: lead my onboarding. ${where} One question at a time; I'll answer and you file it.`;
+    if (location.hash && location.hash !== "#/" && location.hash !== "#") MS.go("/");
+    setTimeout(() => { if (typeof sendChat === "function") sendChat(text); else MS.ask(text); }, 400);
+  };
+
+  MS.onboarding = () => { st = { step: 0, name: "", picked: new Set() }; render(); };
   let autoShown = false;
   addEventListener("resize", fit);
-  // first run: no onboarded date in the profile yet
+  // first open: no onboarded date in the profile yet (and the HUD code already entered)
   setTimeout(async () => {
     const r = await MS.api("GET", "/api/vault/doc/profile");
     if (r.ok && !autoShown && !(r.data.meta || {}).onboarded && !document.getElementById("onb")?.classList.contains("on")
