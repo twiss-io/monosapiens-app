@@ -12,6 +12,16 @@ that does the thinking, tools, memory and scheduling.
 
 > **Install:** download or build **Monosapiens Setup.app** and double-click it. See **[docs/INSTALL.md](docs/INSTALL.md)**.
 
+## Guides
+
+| Guide | For |
+|---|---|
+| **[Install guide](docs/INSTALL.md)** | Installing with Monosapiens Setup or the command line, permissions, updating, uninstalling, troubleshooting |
+| **[Visuals guide](docs/VISUALS.md)** | Builders restyling the web HUD (dashboard) or the Unity app: where everything is, theme colours, art, trying changes, screenshots |
+| [How Monosapiens works](docs/how-monosapiens-works.html) | The whole system explained, page by page |
+| [Pillar map](docs/pillar-map.html) | The 12 pillars, what each keeps and how they connect |
+| [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Known issues](docs/known-issues.md) | Endpoints and protocols; fixes |
+
 ---
 
 ## What's what
