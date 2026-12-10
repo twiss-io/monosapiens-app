@@ -14,6 +14,24 @@ that does the thinking, tools, memory and scheduling.
 
 ---
 
+## What's what
+
+Monosapiens is a few separate pieces. One **backend** does all the work; the **front ends** are just screens on
+top of it, and you can use any of them, or several at once: they share the same conversation, memory and vault.
+
+| Piece | What it is | Where it lives | How you run it |
+|---|---|---|---|
+| **Backend** | The engine. **Hermes Agent** (the AI: model, tools, memory, scheduled jobs) with the **Monosapiens profile** (its personality, 9 skills, the plugin with 12 tools), the **voice server** (FastAPI: speech in and out, the settings and data API, live updates), and **your vault** (plain Markdown files). | `server/`, `profile/`; installed to `~/.monosapiens/app`, `~/.hermes`, `~/monosapiens` | Runs by itself in the background and starts at login (three launchd services). Nothing to open. |
+| **Web HUD** (the "dashboard") | The main app: Home, Chat, Life OS and the 12 pillar pages, Chronicle, Business, Projects, Calendar, Tasks, People, Knowledge, Automations, Plugins, Agent Guild, Settings. Plain HTML/JS, no build step. | `server/hud/` on **`main`** | Served by the voice server: open `http://localhost:8765/hud/` (or `https://<this-mac>:8766/` from another device) and enter your HUD code. |
+| **Unity app** | A native Mac app with the same screens in a game-style look (Unity 6, UI Toolkit). Optional; a second front end on the same backend. | `unity/` on the **`v1-unity`** branch only (`v1-unity` = `main` + `unity/`) | Build `unity/` with Unity 6000.3 (`Monosapiens.EditorTools.Setup.BuildMac`) → `unity/Builds/Monosapiens.app`, then open it. Needs the backend running. |
+| **Hermes dashboard** | Hermes's own settings pages (models, keys, MCP, channels, skills, plugins, jobs, logs…). | part of Hermes | Settings → Everything in Hermes in either front end opens it (through the HUD's :9443 proxy). |
+| **Monosapiens Setup** | The installer app: installs the backend, signs you in to an AI, and walks you through Google, Telegram, your Mac's apps and your preferences. | `app/` → `dist/Monosapiens Setup.app` | Double-click to install; open it again any time to change connections. |
+| **Telegram** | Talk to Monosapiens from your phone. | your Telegram bot (set up in Setup) | Message your bot. Same conversation as the HUD. |
+| Extras | Push-to-talk client (Windows/Linux, wake word) and a GPU speech worker for another machine on your network. | `client/`, `worker/` | Optional. |
+
+So: install the backend once (Setup does it), then use the web HUD, the Unity app, voice and Telegram as you
+like. They're interchangeable views of one Monosapiens.
+
 ## What it does
 
 - **One conversation, everywhere.** The HUD in your browser, voice (push to talk), and Telegram on your phone
@@ -92,7 +110,7 @@ docs/            install guide, explainers, architecture, troubleshooting
 client/ worker/  optional push-to-talk client and GPU speech worker
 ```
 
-Branches: `main` (this, the web HUD) · `v1-unity` (main plus the native Unity app).
+Branches: `main` (backend + web HUD + Setup) · `v1-unity` (`main` plus the Unity app in `unity/`).
 
 ## Development
 
