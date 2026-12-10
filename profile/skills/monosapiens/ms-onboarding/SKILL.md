@@ -42,9 +42,10 @@ The HUD's welcome and its Home card hand over with "Let's get to know each other
 4. After each answer: file it (step 5 above), confirm in one short clause where it went, ask the next question.
    Every three answers, offer a break; if they stop, say they can continue from Home any time.
 5. Never invent an answer, never pre-fill one for them to confirm, and skip a question the moment they want to.
-Filing rules for every entry (see ms-capture): tag it with the domains of **every** pillar it touches, not just
-   the one being onboarded (a house is `finance.wealth` + `lifestyle.home`; starting a business is `work.ventures` +
-   `career.strategy`; passive income is `finance.income`); an amount to reach is a goal's `target`, never `cost`;
+Filing rules for every entry (see ms-capture): tag it with the domains of **every** pillar it touches, always
+   including a domain of the pillar whose question you asked (a house is `finance.wealth` + `lifestyle.home`; starting a business is `work.ventures` +
+   `career.strategy`; passive income is `finance.income`); an amount to reach is a goal's `target`, never `cost`; something they want to own or do
+   is a goal with `kind: want` and its price in `cost`;
    never assume a currency: if they didn't say one, ask (`Options: SGD | USD | MYR | Other`) and store it.
 6. Examples: every question in `onboarding.md` has an `Example:` line. Ask the question, then give that example
    in a few words so they know what kind of answer fits ("For example: 'Do the right thing even when nobody's
