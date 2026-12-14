@@ -10,7 +10,7 @@ def old_vault(root: Path) -> Path:
     v = root / "monosapiens"
     files = {
         "vault.yaml": "structure: 1\nname: monosapiens\n",
-        "Home.md": "# Home\n",
+        "Home.md": "# Monosapiens vault\n\nOne folder per pillar. Open this folder in Obsidian to browse it.\n",
         "index.md": "# Index\n", "SCHEMA.md": "# Schema\n", "log.md": "# Log\n", "attention.md": "# Attention\n",
         "00-core/tasks.md": "# Tasks\n",
         "02-identity/README.md": "---\nwhy: x\n---\n", "02-identity/_overview.md": "see [[02-identity/_overview|Identity]]\n",
@@ -43,6 +43,7 @@ def test_migrates_moves_relinks_and_backs_up(tmp_path):
     assert "[[pillars/10-finance/_overview]]" in (v / "library/goals/buy-a-house.md").read_text()
     assert "[[pillars/02-identity/_overview|Identity]]" in (v / "pillars/02-identity/_overview.md").read_text()
     assert "[[02-identity/_overview]]" in (v / "raw/chat/2026-12-10.md").read_text()   # raw is never edited
+    assert "**library/**" in (v / "Home.md").read_text()
 
 
 def test_running_twice_changes_nothing(tmp_path):

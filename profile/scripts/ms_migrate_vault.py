@@ -88,6 +88,10 @@ def migrate(vault: str | Path, backup: bool = True) -> dict:
         if (vault / name).exists():
             _move(vault / name, vault / ".system" / name)
 
+    home, stock = vault / "Home.md", Path(__file__).resolve().parents[1] / "vault-template" / "Home.md"
+    if home.exists() and stock.exists() and "One folder per pillar." in home.read_text(encoding="utf-8"):
+        home.write_text(stock.read_text(encoding="utf-8"), encoding="utf-8")   # the stock page, never one they wrote
+
     y = vault / ".system" / "vault.yaml"
     y.write_text(re.sub(r"(?m)^structure:.*$", "structure: 2", y.read_text(encoding="utf-8")), encoding="utf-8")
 
