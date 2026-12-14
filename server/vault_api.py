@@ -84,7 +84,7 @@ def single_line(s: str) -> str:
     return s.strip()
 
 
-# ---------------------------------------------------------------- tasks (00-core/tasks.md)
+# ---------------------------------------------------------------- tasks (pillars/00-core/tasks.md)
 # - [ ] text #Tag +Project ⭐   (trailing tokens in any order)
 
 _TASK = re.compile(r"^- \[( |x|X)\] (.*)$")
@@ -175,7 +175,7 @@ def delete_task(text: str, task_id: int, expect: str | None = None) -> str:
     return nl.join(lines)
 
 
-# ---------------------------------------------------------------- people (05-people/people/<slug>.md)
+# ---------------------------------------------------------------- people (library/people/<slug>.md)
 
 PERSON_KEYS = ("type", "name", "circle", "last_met", "updated")
 
@@ -325,7 +325,7 @@ def schedule_words(expr: str) -> str:
     return e
 
 
-# ---------------------------------------------------------------- business (00-core/ecosystem.md)
+# ---------------------------------------------------------------- business (pillars/00-core/ecosystem.md)
 # ## Group | subtitle   then   - item   (what Home's Ecosystem card reads)
 
 def _sections(text: str) -> tuple[str, list[tuple[str, list[str]]]]:
@@ -364,7 +364,7 @@ def render_ecosystem(original: str, groups: list[dict], today: date) -> str:
     return "\n".join(parts).rstrip("\n") + "\n"
 
 
-# ---------------------------------------------------------------- projects (00-core/projects.md)
+# ---------------------------------------------------------------- projects (pillars/00-core/projects.md)
 # ## Name | todo|doing|done   then   - note      Tasks join a project with a +Project-Name tag.
 
 STATUSES = ("todo", "doing", "done")
@@ -465,15 +465,20 @@ NOTE_FOLDER = re.compile(r"^(\d{2}-[a-z0-9-]+|inbox)$")
 RESERVED = {"readme", "onboarding"}
 
 
+def note_dir(vault: Path, folder: str) -> Path:
+    """A note folder id (`01-faith` or `inbox`) to its place on disk (pillars/01-faith, inbox)."""
+    return vault / folder if folder == "inbox" else vault / "pillars" / folder
+
+
 def note_path(vault: Path, folder: str, title: str) -> Path:
-    if not NOTE_FOLDER.match(folder or "") or not (vault / folder).is_dir():
+    if not NOTE_FOLDER.match(folder or "") or not note_dir(vault, folder).is_dir():
         raise KeyError(folder)
     base = slug(title)
     if base in RESERVED:
         base += "-note"
-    p, n = vault / folder / f"{base}.md", 2
+    p, n = note_dir(vault, folder) / f"{base}.md", 2
     while p.exists():
-        p, n = vault / folder / f"{base}-{n}.md", n + 1
+        p, n = note_dir(vault, folder) / f"{base}-{n}.md", n + 1
     return p
 
 
@@ -481,7 +486,7 @@ def existing_note(vault: Path, folder: str, name: str) -> Path:
     # _overview is a pillar's wiki page (the AI keeps its own section; the rest is yours to edit)
     if not NOTE_FOLDER.match(folder or "") or not (name == "_overview" or re.fullmatch(r"[a-z0-9-]{1,80}", name or "")) or name.lower() in RESERVED:
         raise KeyError(name)
-    p = vault / folder / f"{name}.md"
+    p = note_dir(vault, folder) / f"{name}.md"
     if not p.is_file():
         raise KeyError(name)
     return p

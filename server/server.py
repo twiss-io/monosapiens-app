@@ -1171,7 +1171,7 @@ async def system_status() -> JSONResponse:
             "hermes": {"running": bool(m), "pid": int(m.group(1)) if m else None},
             "telegram": {"connected": connections.telegram_connected(env)},
             "voice": {"running": True, "uptime_s": int(time.time() - _STARTED)},
-            "vault": {"path": _vault(), "ok": (Path(_vault()) / "vault.yaml").exists()},
+            "vault": {"path": _vault(), "ok": (Path(_vault()) / ".system" / "vault.yaml").exists()},
             "errors": _tail(PROFILE_LOGS / "errors.log", 15, r"ERROR|WARNING|Traceback|failed")
                       + _tail(VOICE_LOG, 8, r"(?i)error|traceback|failed"),
         }
@@ -1866,7 +1866,7 @@ async def watch_ledger() -> None:
         while True:
             v = Path(_vault())
             sig = tuple((f.stat().st_mtime if f.exists() else 0) for f in
-                        (v / ".system" / "xp-ledger.jsonl", v / ".cache" / "calendar-today.json", v / "00-core" / "tasks.md"))
+                        (v / ".system" / "xp-ledger.jsonl", v / ".cache" / "calendar-today.json", v / "pillars" / "00-core" / "tasks.md"))
             if last is not None and sig != last:
                 for client in list(WS_CLIENTS):
                     try:
@@ -2053,7 +2053,7 @@ def _stt_terms() -> list[str]:
     """Names from the vault (people, orgs, projects) so Soniox spells them right."""
     v = Path(_vault())
     names = []
-    for folder in ("05-people/people", "orgs", "goals", "habits"):
+    for folder in ("library/people", "library/orgs", "library/goals", "library/habits"):
         d = v / folder
         if d.is_dir():
             names += [f.stem.replace("-", " ").title() for f in d.glob("*.md") if not f.name.startswith("_")]

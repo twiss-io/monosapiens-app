@@ -185,7 +185,7 @@ def test_onboarding_parse_and_answer():
 
 
 def test_note_name_and_path_safety(tmp_path):
-    (tmp_path / "03-health").mkdir()
+    (tmp_path / "pillars/03-health").mkdir(parents=True, exist_ok=True)
     assert va.note_path(tmp_path, "03-health", "My Sleep Plan!").name == "my-sleep-plan.md"
     with pytest.raises(KeyError):
         va.note_path(tmp_path, "../etc", "x")

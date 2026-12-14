@@ -986,7 +986,7 @@ function renderLists(L){
   $("eco").innerHTML=(L.ecosystem||[]).map((g,i)=>i===0&&!g.items.length
     ?`<div class="eco ap"><span class="apl">${esc(g.name.split(" ").map(w=>w[0]).join("").slice(0,2))}</span><div><b>${esc(g.name)}</b><small>${esc(g.sub)}</small></div>${ic("arrow")}</div>`
     :`<div class="eco"><h4>${ic(["calendar","leaf","layers"][i%3])}${esc(g.name)}</h4><div class="grid ${g.items.length<=2?"c2":"c4"}">${g.items.map(x=>`<span>${esc(x)}</span>`).join("")}</div></div>`).join("")
-    ||`<div class="empty">Add your businesses to 00-core/ecosystem.md.</div>`;
+    ||`<div class="empty">Add your businesses to pillars/00-core/ecosystem.md.</div>`;
   renderActivity(L); renderEvents(L); renderDock(L);
 }
 function renderActivity(L){

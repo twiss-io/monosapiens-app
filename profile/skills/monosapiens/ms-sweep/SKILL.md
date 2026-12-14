@@ -35,8 +35,8 @@ the person saying it again live).
 ## 3. File each fact (follow `ms-capture`: entities through `entity_upsert`, story in notes)
 - Re-read the target file first. If the vault already says it (same meaning), skip it: no write, no XP.
 - People, orgs, money, projects and goals become entities (`entity_get` first, then `entity_upsert`/`entity_link`).
-- New businesses or ventures also go in `00-core/ecosystem.md` (`## Group | subtitle`, `- item`).
-- A change of direction or life aim goes in `00-core/north-star.md`, in their words.
+- New businesses or ventures also go in `pillars/00-core/ecosystem.md` (`## Group | subtitle`, `- item`).
+- A change of direction or life aim goes in `pillars/00-core/north-star.md`, in their words.
 - Write the person's words; mark anything inferred as `(inferred)`.
 - Bump `updated:` on each pillar README you touched.
 
@@ -49,12 +49,12 @@ they never earn XP, so never call `log_event` for them.
 
 ## 5. Tidy memory
 For each memory entry that is a life fact and is now in the vault, replace it (`memory` patch)
-with a pointer of at most one line, e.g. "Family details: 05-people/people/". Leave preferences
+with a pointer of at most one line, e.g. "Family details: library/people/". Leave preferences
 and ways of working alone. Then keep one entry that starts `Season:` with the focus pillars from
-`00-core/current-season.md` and the first line of `00-core/north-star.md`; update it if they changed.
+`pillars/00-core/current-season.md` and the first line of `pillars/00-core/north-star.md`; update it if they changed.
 
 ## 6. Maintain the wiki (judgement the 15-minute pass can't do)
-- Read `attention.md` and each pillar's `_overview.md` whose entries changed today (`log.md` lists today's changes).
+- Read `.system/attention.md` and each pillar's `_overview.md` whose entries changed today (`.system/log.md` lists today's changes).
 - For each of those pillars, rewrite its "What we know" with `wiki_note` (target = pillar id): 3 to 6 bullets that
   synthesise the entries, each citing them as [[id]] and their raw sources. Only what the entries and sources say.
 - Look for contradictions between pages (two different employers for the same role, a goal marked done that a later

@@ -122,10 +122,10 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     r = APIRouter()
 
     def tasks_file() -> Path:
-        return vault_dir() / "00-core" / "tasks.md"
+        return vault_dir() / "pillars" / "00-core" / "tasks.md"
 
     def people_dir() -> Path:
-        return vault_dir() / "05-people" / "people"
+        return vault_dir() / "library" / "people"
 
     def person_file(pid: str) -> Path:
         if not re.fullmatch(r"[a-z0-9-]{1,80}", pid or ""):
@@ -136,7 +136,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         return f
 
     def touch_pillar(folder: str) -> None:
-        readme = vault_dir() / folder / "README.md"
+        readme = vault_dir() / "pillars" / folder / "README.md"
         text, v = va.read_versioned(readme)
         if text:
             try:
@@ -510,10 +510,10 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
 
     # ---------------------------------------------------------- business + projects
     def eco_file() -> Path:
-        return vault_dir() / "00-core" / "ecosystem.md"
+        return vault_dir() / "pillars" / "00-core" / "ecosystem.md"
 
     def proj_file() -> Path:
-        return vault_dir() / "00-core" / "projects.md"
+        return vault_dir() / "pillars" / "00-core" / "projects.md"
 
     @r.get("/api/vault/business")
     @guarded
@@ -601,9 +601,9 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
 
     # ---------------------------------------------------------- Life OS
     def pillar_dir(pid: str) -> Path:
-        if not va.PILLAR_DIR.match(pid or "") or pid.startswith("00-") or not (vault_dir() / pid / "README.md").is_file():
+        if not va.PILLAR_DIR.match(pid or "") or pid.startswith("00-") or not (vault_dir() / "pillars" / pid / "README.md").is_file():
             raise KeyError(pid)
-        return vault_dir() / pid
+        return vault_dir() / "pillars" / pid
 
     @r.get("/api/onboarding/questions")
     @guarded
@@ -611,7 +611,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         """Every pillar's onboarding questions with their choices and example, so the HUD can show them under the
         agent's question even when the agent leaves them out."""
         out = []
-        for d in sorted(vault_dir().glob("[0-9][0-9]-*")):
+        for d in sorted((vault_dir() / "pillars").glob("[0-9][0-9]-*")):
             f = d / "onboarding.md"
             if d.name.startswith("00-") or not f.is_file():
                 continue
@@ -625,7 +625,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def pillars_list():
         pct = {k: (v.get("pct", 0) if isinstance(v, dict) else v) for k, v in (await call_pct(pillar_pct)).items()}
         out = []
-        for d in sorted(vault_dir().glob("[0-9][0-9]-*")):
+        for d in sorted((vault_dir() / "pillars").glob("[0-9][0-9]-*")):
             if d.name.startswith("00-") or not (d / "README.md").is_file():
                 continue
             meta, _ = va.split_front(va.read_versioned(d / "README.md")[0])
@@ -676,7 +676,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def doc_get(name: str):
         if name not in CORE_DOCS:
             raise KeyError(name)
-        text, v = va.read_versioned(vault_dir() / "00-core" / f"{name}.md")
+        text, v = va.read_versioned(vault_dir() / "pillars" / "00-core" / f"{name}.md")
         meta, body = va.split_front(text)
         return ok(meta=meta, body=body, version=v)
 
@@ -685,7 +685,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def doc_put(name: str, request: Request):
         if name not in CORE_DOCS:
             raise KeyError(name)
-        b, f = await request.json(), vault_dir() / "00-core" / f"{name}.md"
+        b, f = await request.json(), vault_dir() / "pillars" / "00-core" / f"{name}.md"
         text, _ = va.read_versioned(f)
         meta = {k: v for k, v in (b.get("meta") or {}).items() if re.fullmatch(r"[a-z_]{1,30}", k)}
         new = va.set_front(text or f"---\ntype: {name}\n---\n", meta, today())
@@ -724,7 +724,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @guarded
     async def notes_list():
         out = []
-        for f in sorted(vault_dir().glob("[0-9][0-9]-*/*.md")) + sorted((vault_dir() / "inbox").glob("*.md")):
+        for f in sorted(vault_dir().glob("pillars/[0-9][0-9]-*/*.md")) + sorted((vault_dir() / "inbox").glob("*.md")):
             if f.stem.lower() in va.RESERVED or f.parent.name.startswith("00-"):
                 continue
             meta, body = va.split_front(va.read_versioned(f)[0])

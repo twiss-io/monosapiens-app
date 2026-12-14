@@ -13,11 +13,13 @@ from swr import Stale  # noqa: E402
 
 @pytest.fixture
 def vault(tmp_path):
-    (tmp_path / "vault.yaml").write_text("name: test\n")
-    (tmp_path / "00-core").mkdir()
-    (tmp_path / "00-core" / "tasks.md").write_text("# Tasks\n\n- [ ] Call bank #Finance\n")
-    (tmp_path / "05-people" / "people").mkdir(parents=True)
-    (tmp_path / "05-people" / "README.md").write_text("---\nwhy: x\nupdated: 2026-01-01\n---\n")
+    (tmp_path / ".system").mkdir(exist_ok=True)
+    (tmp_path / ".system/vault.yaml").write_text("name: test\n")
+    (tmp_path / "pillars/00-core").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "pillars/00-core" / "tasks.md").write_text("# Tasks\n\n- [ ] Call bank #Finance\n")
+    (tmp_path / "library" / "people").mkdir(parents=True)
+    (tmp_path / "pillars/05-people").mkdir(parents=True)
+    (tmp_path / "pillars/05-people" / "README.md").write_text("---\nwhy: x\nupdated: 2026-01-01\n---\n")
     return tmp_path
 
 
@@ -32,21 +34,21 @@ def test_task_crud_via_api(client, vault):
     r = client.get("/api/vault/tasks").json()
     v, tid = r["version"], r["tasks"][0]["id"]
     r = client.patch(f"/api/vault/tasks/{tid}", json={"done": True, "version": v})
-    assert r.status_code == 200 and "- [x] Call bank #Finance" in (vault / "00-core/tasks.md").read_text()
+    assert r.status_code == 200 and "- [x] Call bank #Finance" in (vault / "pillars/00-core/tasks.md").read_text()
     r = client.post("/api/vault/tasks", json={"title": "Pay rent", "tags": ["Finance"], "version": r.json()["version"]})
     assert r.status_code == 200
     tasks = client.get("/api/vault/tasks").json()
     new = [t for t in tasks["tasks"] if t["text"] == "Pay rent"][0]
     r = client.delete(f"/api/vault/tasks/{new['id']}", params={"version": tasks["version"]})
-    assert r.status_code == 200 and "Pay rent" not in (vault / "00-core/tasks.md").read_text()
+    assert r.status_code == 200 and "Pay rent" not in (vault / "pillars/00-core/tasks.md").read_text()
 
 
 def test_stale_version_gets_409_and_file_untouched(client, vault):
     v = client.get("/api/vault/tasks").json()["version"]
-    (vault / "00-core/tasks.md").write_text("# Tasks\n\n- [ ] Agent wrote this one\n")
+    (vault / "pillars/00-core/tasks.md").write_text("# Tasks\n\n- [ ] Agent wrote this one\n")
     r = client.post("/api/vault/tasks", json={"title": "Page edit", "version": v})
     assert r.status_code == 409 and r.json()["message"] == "Updated elsewhere; reloaded."
-    assert "Page edit" not in (vault / "00-core/tasks.md").read_text()
+    assert "Page edit" not in (vault / "pillars/00-core/tasks.md").read_text()
 
 
 def test_bad_input_is_400(client):
@@ -61,12 +63,12 @@ def test_person_create_edit_delete_moves_to_trash(client, vault):
     p = client.get("/api/vault/people/sarah-lee").json()
     assert p["circle"] == "work"
     r = client.put("/api/vault/people/sarah-lee", json={**p, "last_met": "2026-12-01"})
-    assert r.status_code == 200 and "last_met: 2026-12-01" in (vault / "05-people/people/sarah-lee.md").read_text()
-    assert "updated: 2026-01-01" not in (vault / "05-people/README.md").read_text()
+    assert r.status_code == 200 and "last_met: 2026-12-01" in (vault / "library/people/sarah-lee.md").read_text()
+    assert "updated: 2026-01-01" not in (vault / "pillars/05-people/README.md").read_text()
     v = client.get("/api/vault/people/sarah-lee").json()["version"]
     assert client.delete("/api/vault/people/sarah-lee", params={"version": v}).status_code == 200
-    assert not (vault / "05-people/people/sarah-lee.md").exists()
-    assert (vault / "05-people/people/.trash/sarah-lee.md").exists()
+    assert not (vault / "library/people/sarah-lee.md").exists()
+    assert (vault / "library/people/.trash/sarah-lee.md").exists()
     assert [x["id"] for x in client.get("/api/vault/people").json()["people"]] == []
 
 
@@ -312,7 +314,7 @@ def test_business_get_put(client, vault):
     d = client.get("/api/vault/business").json()
     assert d["ventures"] == []
     r = client.put("/api/vault/business", json={"ventures": [{"name": "Twiss", "subtitle": "Studio", "items": ["Torchweb"]}], "version": d["version"]})
-    assert r.status_code == 200 and "## Twiss | Studio\n- Torchweb" in (vault / "00-core/ecosystem.md").read_text()
+    assert r.status_code == 200 and "## Twiss | Studio\n- Torchweb" in (vault / "pillars/00-core/ecosystem.md").read_text()
 
 
 def test_projects_crud_and_retag(client, vault):
@@ -325,20 +327,20 @@ def test_projects_crud_and_retag(client, vault):
     p = d["projects"][0]
     assert p["tag"] == "Website-relaunch" and [t["text"] for t in p["tasks"]] == ["Write copy"]
     r = client.patch(f"/api/vault/projects/{p['id']}", json={"name": "Site v2", "status": "done", "version": d["version"]})
-    assert r.status_code == 200 and "+Site-v2" in (vault / "00-core/tasks.md").read_text()
+    assert r.status_code == 200 and "+Site-v2" in (vault / "pillars/00-core/tasks.md").read_text()
     d = client.get("/api/vault/projects").json()
     assert d["projects"][0]["status"] == "done"
     assert client.delete(f"/api/vault/projects/0", params={"version": d["version"]}).status_code == 200
-    assert "+Site-v2" not in (vault / "00-core/tasks.md").read_text() and client.get("/api/vault/projects").json()["projects"] == []
+    assert "+Site-v2" not in (vault / "pillars/00-core/tasks.md").read_text() and client.get("/api/vault/projects").json()["projects"] == []
 
 
 @pytest.fixture
 def lifevault(vault):
-    for d in ("03-health", "inbox", "journal"):
-        (vault / d).mkdir(exist_ok=True)
-    (vault / "03-health" / "README.md").write_text("---\ntype: pillar\nid: 03\ntitle: Health & Longevity\nwhy: \ngoals: \ncurrent_state: \nupdated: \n---\n# Health\n")
-    (vault / "03-health" / "onboarding.md").write_text("---\ntype: onboarding\nupdated: \n---\n- Q: Sleep?\n  A: \n")
-    (vault / "00-core" / "north-star.md").write_text("---\ntype: north-star\nupdated: \n---\n# North star\n")
+    for d in ("pillars/03-health", "inbox", "journal"):
+        (vault / d).mkdir(parents=True, exist_ok=True)
+    (vault / "pillars/03-health" / "README.md").write_text("---\ntype: pillar\nid: 03\ntitle: Health & Longevity\nwhy: \ngoals: \ncurrent_state: \nupdated: \n---\n# Health\n")
+    (vault / "pillars/03-health" / "onboarding.md").write_text("---\ntype: onboarding\nupdated: \n---\n- Q: Sleep?\n  A: \n")
+    (vault / "pillars/00-core" / "north-star.md").write_text("---\ntype: north-star\nupdated: \n---\n# North star\n")
     return vault
 
 
@@ -346,15 +348,15 @@ def test_pillar_get_put(client, lifevault):
     p = client.get("/api/vault/pillars/03-health").json()
     assert p["title"] == "Health & Longevity" and p["onboarding"] == [{"q": "Sleep?", "a": ""}]
     r = client.put("/api/vault/pillars/03-health", json={"why": "Energy", "answers": ["7 hours"], "version": p["version"], "onboarding_version": p["onboarding_version"]})
-    assert r.status_code == 200 and "why: Energy" in (lifevault / "03-health/README.md").read_text()
-    assert "A: 7 hours" in (lifevault / "03-health/onboarding.md").read_text()
+    assert r.status_code == 200 and "why: Energy" in (lifevault / "pillars/03-health/README.md").read_text()
+    assert "A: 7 hours" in (lifevault / "pillars/03-health/onboarding.md").read_text()
     assert client.get("/api/vault/pillars/99-nope").status_code == 404
 
 
 def test_core_doc_and_journal(client, lifevault):
     d = client.get("/api/vault/doc/north-star").json()
     assert client.put("/api/vault/doc/north-star", json={"body": "# North star\n\nBuild things that last.\n", "version": d["version"]}).status_code == 200
-    assert "Build things that last." in (lifevault / "00-core/north-star.md").read_text()
+    assert "Build things that last." in (lifevault / "pillars/00-core/north-star.md").read_text()
     assert client.get("/api/vault/doc/../../etc").status_code == 404
     j = client.get("/api/vault/journal/2026-12-07").json()
     assert j["body"] == "" and client.put("/api/vault/journal/2026-12-07", json={"body": "Good day.", "version": j["version"]}).status_code == 200
@@ -370,7 +372,7 @@ def test_notes_crud_and_move(client, lifevault):
     assert [(n["id"], n["title"]) for n in notes] == [("inbox/idea", "Idea")]
     n = client.get("/api/vault/notes/inbox/idea").json()
     assert client.post("/api/vault/notes/inbox/idea/move", json={"to": "03-health", "version": n["version"]}).json()["id"] == "03-health/idea"
-    assert (lifevault / "03-health/idea.md").exists() and not (lifevault / "inbox/idea.md").exists()
+    assert (lifevault / "pillars/03-health/idea.md").exists() and not (lifevault / "inbox/idea.md").exists()
     n = client.get("/api/vault/notes/03-health/idea").json()
     assert client.delete("/api/vault/notes/03-health/idea", params={"version": n["version"]}).status_code == 200
     assert client.get("/api/vault/notes/03-health/README").status_code == 404
@@ -488,7 +490,7 @@ def test_task_patch_with_wrong_expect_is_409(client, vault):
     d = client.get("/api/vault/tasks").json()
     tid = d["tasks"][0]["id"]
     r = client.patch(f"/api/vault/tasks/{tid}", json={"done": True, "expect": "Something else", "version": d["version"]})
-    assert r.status_code == 409 and "- [ ] Call bank" in (vault / "00-core/tasks.md").read_text()
+    assert r.status_code == 409 and "- [ ] Call bank" in (vault / "pillars/00-core/tasks.md").read_text()
 
 
 def test_project_rename_with_stale_version_keeps_task_tags(client, vault):
@@ -497,7 +499,7 @@ def test_project_rename_with_stale_version_keeps_task_tags(client, vault):
     tv = client.get("/api/vault/tasks").json()["version"]
     client.post("/api/vault/tasks", json={"title": "Copy", "project": "Site", "version": tv})
     r = client.patch("/api/vault/projects/0", json={"name": "Site v2", "version": "stale"})
-    assert r.status_code == 409 and "+Site" in (vault / "00-core/tasks.md").read_text() and "+Site-v2" not in (vault / "00-core/tasks.md").read_text()
+    assert r.status_code == 409 and "+Site" in (vault / "pillars/00-core/tasks.md").read_text() and "+Site-v2" not in (vault / "pillars/00-core/tasks.md").read_text()
 
 
 def test_calendar_edit_uses_update_not_delete(vault):
@@ -575,7 +577,7 @@ def test_approval_body_speaks_hermes_choice_vocabulary():
 def test_entities_routes_and_people_save_keeps_orgs(client, vault):
     import entities as ents
     ents.upsert(vault, "org", "Twiss", {"kind": "employer"})
-    ppl = vault / "05-people" / "people"
+    ppl = vault / "library" / "people"
     ppl.mkdir(parents=True, exist_ok=True)
     pid = client.post("/api/vault/people", json={"name": "Clarissa", "circle": "work"}).json()["id"]
     ents.link(vault, "Clarissa", "orgs", "Twiss")

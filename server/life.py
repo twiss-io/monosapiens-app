@@ -15,6 +15,24 @@ import os
 import re
 from pathlib import Path
 
+# Vault layout (structure 2). The root stays small: Home.md, pillars/, library/, journal/, inbox/, raw/.
+#   pillars/   the 12 pillar folders (overview, card, questions, notes) and 00-core (profile, tasks, projects)
+#   library/   every entry, one folder per type (schema.json `folder`)
+#   .system/   Monosapiens' own files: vault.yaml, SCHEMA.md, index.md, log.md, attention.md, templates/, ledgers
+PILLARS_DIR = "pillars"
+CORE = "pillars/00-core"
+SYSTEM = ".system"
+
+
+def pillar_dir(v, folder: str) -> Path:
+    """A pillar's folder: `01-faith` -> <vault>/pillars/01-faith."""
+    return Path(v) / PILLARS_DIR / folder
+
+
+def is_vault(v) -> bool:
+    return (Path(v) / SYSTEM / "vault.yaml").exists()
+
+
 PILLARS = [
     ("01", "01-faith", "Faith & Inner Compass", "direction"),
     ("02", "02-identity", "Personal Identity & Life Vision", "clarity"),
@@ -207,14 +225,14 @@ def _entry_counts(v: Path) -> dict:
         if e.get("unconfirmed"):        # AI guesses count once confirmed
             continue
         for p in e["pillars"]:
-            if not e["path"].startswith(folders[p["id"]] + "/"):
+            if not e["path"].startswith(f"{PILLARS_DIR}/{folders[p['id']]}/"):
                 out[p["id"]] = out.get(p["id"], 0) + 1
     return out
 
 
 def _tasks(v: Path) -> list[dict]:
     out = []
-    for line in _read(v / "00-core" / "tasks.md").splitlines():
+    for line in _read(v / CORE / "tasks.md").splitlines():
         m = re.match(r"^\s*-\s*\[( |x|X)\]\s*(.+)$", line)
         if not m:
             continue
@@ -238,7 +256,7 @@ def _tasks(v: Path) -> list[dict]:
 
 def _ecosystem(v: Path) -> list[dict]:
     groups, cur = [], None
-    for line in _read(v / "00-core" / "ecosystem.md").splitlines():
+    for line in _read(v / CORE / "ecosystem.md").splitlines():
         if line.startswith("## "):
             title, _, sub = line[3:].partition("|")
             cur = {"name": title.strip(), "sub": sub.strip(), "items": []}
@@ -259,14 +277,14 @@ def _json(p: Path, default):
 def snapshot(vault: str | Path | None = None, today: dt.date | None = None) -> dict:
     v = Path(vault) if vault else vault_path()
     today = today or dt.date.today()
-    if not (v / "vault.yaml").exists():
+    if not is_vault(v):
         return {"ok": False, "error": f"No Monosapiens vault at {v}", "vault": str(v)}
     events = _ledger(v)
     xp, priced = _price(events)
     counts = _entry_counts(v)
     pillars = []
     for pid, folder, title, gives in PILLARS:
-        c = _completeness(v / folder, today, counts.get(pid, 0))
+        c = _completeness(pillar_dir(v, folder), today, counts.get(pid, 0))
         lv = level_for(xp[pid])
         pillars.append({"id": pid, "folder": folder, "title": title, "gives": gives,
                         "pct": c["pct"], "parts": c["parts"], "answered": c["answered"], "total": c["total"],
@@ -274,7 +292,7 @@ def snapshot(vault: str | Path | None = None, today: dt.date | None = None) -> d
                         "notes": c["notes"], "updated": c["updated"], "onboarded": c["onboarded"],
                         "xp": xp[pid], **lv})
     total_xp = sum(xp.values())
-    profile, _ = _front(_read(v / "00-core" / "profile.md"))
+    profile, _ = _front(_read(v / CORE / "profile.md"))
     return {
         "ok": True, "vault": str(v), "today": today.isoformat(),
         "person": {"alias": profile.get("alias", ""), "initials": profile.get("initials", ""),

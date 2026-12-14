@@ -20,12 +20,12 @@ D = date(2026, 12, 10)
 @pytest.fixture
 def vault(tmp_path):
     v = tmp_path / "vault"
-    (v / "05-people" / "people").mkdir(parents=True)
-    (v / "01-faith").mkdir()
-    (v / "03-health").mkdir()
-    (v / ".system").mkdir()
-    (v / "05-people" / "people" / "xavier.md").write_text("---\ntype: person\nname: Xavier\ncircle: inner\n---\n# Xavier\n")
-    (v / "01-faith" / "onboarding.md").write_text(
+    (v / "library" / "people").mkdir(parents=True)
+    (v / "pillars/01-faith").mkdir(parents=True, exist_ok=True)
+    (v / "pillars/03-health").mkdir(parents=True, exist_ok=True)
+    (v / ".system").mkdir(parents=True, exist_ok=True)
+    (v / "library" / "people" / "xavier.md").write_text("---\ntype: person\nname: Xavier\ncircle: inner\n---\n# Xavier\n")
+    (v / "pillars/01-faith" / "onboarding.md").write_text(
         "---\ntype: onboarding\n---\n# Onboarding\n\n- Q: Do you practise a religion or faith? Which one?\n  A: \n"
         "  Example: Christianity\n  Creates: value (belief)\n- Q: What do you believe in that guides your hardest decisions?\n  A: \n")
     return v
@@ -70,9 +70,9 @@ def test_apply_files_entries_people_first_notes_and_the_onboarding_answer(vault)
     assert names.index("Jake") < names.index("Badminton with Xavier")         # the link target is filed first
     ev = next(f for f in out["filed"] if f["type"] == "event")
     assert {"03", "04", "05"} <= set(ev["pillars"])
-    assert "Melbourne" in (vault / "05-people/people/xavier.md").read_text()
-    assert "Prefers morning workouts" in (vault / "03-health/notes.md").read_text()
-    assert "  A: Christianity" in (vault / "01-faith/onboarding.md").read_text()
+    assert "Melbourne" in (vault / "library/people/xavier.md").read_text()
+    assert "Prefers morning workouts" in (vault / "pillars/03-health/notes.md").read_text()
+    assert "  A: Christianity" in (vault / "pillars/01-faith/onboarding.md").read_text()
     assert out["questions"] == ["Which currency was the court?"]
     assert entities.Index(vault).problems == []
 

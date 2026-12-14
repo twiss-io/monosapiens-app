@@ -53,7 +53,7 @@ NOTE_BODIES = {"career-milestones": """- 2026 – now · AP × TWISS × Esperanz
 - 2014 · TWISS — Founded a brand and technology studio #brand #technology #design
 """}
 for folder, (ans, card, notes, ago) in SHAPE.items():
-    f = dest / folder
+    f = dest / "pillars" / folder
     ob = (f / "onboarding.md").read_text()
     n = 0
 
@@ -74,16 +74,16 @@ for folder, (ans, card, notes, ago) in SHAPE.items():
         body = NOTE_BODIES.get(slug, "Sample note for the demo vault.\n")
         (f / f"{slug}.md").write_text(f"---\ntitle: {title}\nupdated: {today - dt.timedelta(days=rnd.randint(0, 6))}\n---\n# {title}\n\n{body}")
 
-(dest / "00-core/profile.md").write_text(
+(dest / "pillars/00-core/profile.md").write_text(
     "---\ntype: profile\nalias: Jeremy\ninitials: JT\ntimezone: Asia/Singapore\nsetup: done\nonboarding: in-progress\n"
     f"updated: {today}\nonboarded: {today - dt.timedelta(days=60)}\nfocus: Health, Learning, Productivity, Relationships\n"
     "achievements: first-steps, consistent\n---\n# Profile\n\nGroup CEO, Axcel Partners. Builds platforms, scales teams.\n")
-(dest / "00-core/north-star.md").write_text("---\ntype: north-star\n" f"updated: {today}\n" "---\n# North star\n\n"
+(dest / "pillars/00-core/north-star.md").write_text("---\ntype: north-star\n" f"updated: {today}\n" "---\n# North star\n\n"
     "Unify health, technology, brand and financial innovation across the ecosystem, and build things that outlast me.\n")
-(dest / "00-core/current-season.md").write_text("---\ntype: season\n" f"updated: {today}\n" "---\n# Current season\n\n"
+(dest / "pillars/00-core/current-season.md").write_text("---\ntype: season\n" f"updated: {today}\n" "---\n# Current season\n\n"
     "Focus pillars: Work, Health, People\n\n## Goals (next 30 / 90 days)\n- [ ] Close the SuperCane retainer\n- [x] Ship ESPE AI feature list v2\n"
     "- [ ] Train 4x a week\n- [ ] Reconnect with 5 key people\n")
-(dest / "00-core/projects.md").write_text("""# Projects
+(dest / "pillars/00-core/projects.md").write_text("""# Projects
 
 ## SuperCane Vending Platform | doing
 - P2 progress +6%. Membership module in UAT.
@@ -105,7 +105,8 @@ PEOPLE = [("Xavier Wong", "work", 1, "Co-founder, TWISS. Prefers short decks."),
           ("Clarissa Lim", "work", 12, "Brand strategist for TWISS."), ("Tony Chen", "investors", 20, "Investor, Esperanza."),
           ("Mei Mei", "family", 2, "Sister. Christmas plans."), ("Sheeba Rao", "friends", 40, "Master nutritionist; gym buddy."),
           ("Jeremy Teo", "work", 3, "Group CEO, Axcel Partners."), ("Vy Nguyen", "work", 9, "Finance lead, SuperCane.")]
-pdir = dest / "05-people" / "people"
+pdir = dest / "library" / "people"
+pdir.mkdir(parents=True, exist_ok=True)
 for name, circle, ago, note in PEOPLE:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     (pdir / f"{slug}.md").write_text(f"---\ntype: person\nname: {name}\ncircle: {circle}\nlast_met: {today - dt.timedelta(days=ago)}\n"
@@ -121,7 +122,7 @@ for back, line in enumerate(["Good day. Closed the ESPE scope with Tony.", "Lunc
                              "Calls all day. Need more focus time.", "Biohackk rebrand workshop.", "Quiet Sunday. Planned the week."]):
     d = today - dt.timedelta(days=back)
     (dest / "journal" / f"{d}.md").write_text(f"---\ntype: journal\ndate: {d}\nupdated: {d}\n---\nCheck-in: feeling good.\n\n{line}\n")
-(dest / "00-core/tasks.md").write_text("""---
+(dest / "pillars/00-core/tasks.md").write_text("""---
 type: tasks
 updated: {d}
 ---
@@ -139,7 +140,7 @@ updated: {d}
 - [ ] Renew passport #Admin
 - [x] Gym: legs day #Health
 """.format(d=today))
-(dest / "00-core/ecosystem.md").write_text("""---
+(dest / "pillars/00-core/ecosystem.md").write_text("""---
 type: ecosystem
 ---
 # Ecosystem

@@ -43,7 +43,7 @@ for id in ca1e5c000001 3c1f0e000001; do last=$(hermes -p monosapiens cron list 2
 
 echo "== wiki and live updates"
 hermes -p monosapiens cron run 3c1f0e000001 2>&1 | grep -q succeeded; ok "wiki pass runs" $?
-for f in index.md SCHEMA.md attention.md 07-career/_overview.md; do [ -s ~/monosapiens/$f ]; ok "vault has $f" $?; done
+for f in .system/index.md .system/SCHEMA.md .system/attention.md pillars/07-career/_overview.md; do [ -s ~/monosapiens/$f ]; ok "vault has $f" $?; done
 cd ~/.monosapiens/app/server && .venv/bin/python - "$T" <<'PY'
 import asyncio,json,sys,os,pathlib,websockets
 async def main():

@@ -125,7 +125,7 @@ def _today_chat() -> str:
 
 def entity_upsert(args: dict, **kw) -> str:
     """Write through the schema. Every write cites a source (today's chat transcript unless one is given)
-    and is recorded in log.md."""
+    and is recorded in .system/log.md."""
     fields = dict(args.get("fields") or {})
     if not args.get("restated"):
         why = fg.blocked(life.vault_path(), args.get("type", ""), args.get("name", ""), fields)
@@ -145,16 +145,16 @@ def entity_upsert(args: dict, **kw) -> str:
 
 
 def wiki_note(args: dict, **kw) -> str:
-    """Replace the AI-written section of a pillar overview ("What we know") or of attention.md (contradictions)."""
+    """Replace the AI-written section of a pillar overview ("What we know") or of .system/attention.md (contradictions)."""
     target, text = str(args.get("target", "")), str(args.get("text", "")).strip()
     v = life.vault_path()
     if target == "attention":
-        path = v / "attention.md"
+        path = v / ".system" / "attention.md"
     else:
         folder = next((f for p, f, *_ in life.PILLARS if p == target[:2]), None)
         if not folder:
             return json.dumps({"error": "target must be a pillar id 01-12 or 'attention'"})
-        path = v / folder / "_overview.md"
+        path = life.pillar_dir(v, folder) / "_overview.md"
     if not path.exists():
         wiki.run(v)
     old = path.read_text(encoding="utf-8")

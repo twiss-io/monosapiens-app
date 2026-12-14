@@ -1,5 +1,5 @@
 /* Business page, laid out as docs/design-refs/business-ecosystem.png ("Ecosystem Command Centre").
-   Live: ventures (00-core/ecosystem.md) around the avatar, active projects with task progress, alerts (starred
+   Live: ventures (pillars/00-core/ecosystem.md) around the avatar, active projects with task progress, alerts (starred
    tasks, failing automations), people by circle. Empty until a source is connected: revenue, pipeline. */
 MS.route("business", {
   mount(el) {

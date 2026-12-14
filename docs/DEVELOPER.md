@@ -164,7 +164,7 @@ flowchart TB
 | `server/server.py` | FastAPI app: voice pipeline (STT → Hermes → TTS), `/ws`, settings, connections, providers, updates, backup, the dashboard proxy, caches |
 | `server/pages_api.py` | The data API for pages: vault, entities, pillars, chats, automations, memory, MCP, plugins, calendar |
 | `server/entities.py` + `schema.json` | The entity model: load, index, links both ways, pillars with reasons, measures, validated writes |
-| `server/wiki.py` | The wiki layer: raw transcripts, index, SCHEMA.md, pillar overviews, lint → attention.md, log.md |
+| `server/wiki.py` | The wiki layer: raw transcripts, `.system/` index, SCHEMA.md, pillar overviews, lint → attention.md, log.md |
 | `server/forget.py` | Forgetting: delete, unlink, blank words, record, block re-filing |
 | `server/life.py` | The game snapshot: pillars' % known, XP, levels, streaks, the XP ledger |
 | `server/vault_api.py` | File-level vault helpers: notes, people cards, tasks, projects, safe writes with versions |
@@ -275,8 +275,8 @@ gantt
   ms-backup (script)                 :23:55, 3m
 ```
 
-- **ms-wiki** exports new thread rows to `raw/chat/YYYY-MM-DD.md`, regenerates `index.md`, `SCHEMA.md` and each
-  pillar's `_overview.md` (keeping the AI block), and lints into `attention.md`. No model calls; silent when
+- **ms-wiki** exports new thread rows to `raw/chat/YYYY-MM-DD.md`, regenerates `.system/index.md`, `.system/SCHEMA.md` and each
+  pillar's `_overview.md` (keeping the AI block), and lints into `.system/attention.md`. No model calls; silent when
   nothing changed.
 - **ms-nightly-sweep** (agent, skill `ms-sweep`): reads the last 26 hours of memory, the thread and chat
   sessions; files what chat missed; writes each pillar's "What we know" and the contradictions list with
@@ -415,15 +415,23 @@ catch-up cadence; money per month by kind; counts per pillar.
 
 ```
 ~/monosapiens/
-  00-core/         tasks.md, projects.md (## Name | status sections), north-star.md, current-season.md, profile
-  01-faith … 12-legacy/   each: README (the pillar card + onboarding answers), _overview.md (wiki page), notes
-  05-people/people/       one file per person (frontmatter + "Notes from meetings")
-  orgs/ roles/ values/ goals/ habits/ events/YYYY/ money/ skills/ credentials/ … one folder per type, _template.md each
-  raw/chat/YYYY-MM-DD.md  what was said, by day (never edited except [forgotten])
+  Home.md                 the one page to open; explains the folders
+  pillars/
+    00-core/              tasks.md, projects.md (## Name | status sections), north-star.md, current-season.md, profile
+    01-faith … 12-legacy/ each: README (the pillar card), onboarding.md (questions + answers), _overview.md (wiki page,
+                          lists every entry tagged to the pillar), notes.md and other notes
+  library/                every entry, one folder per type, made when the first entry lands:
+                          people/ orgs/ roles/ values/ goals/ habits/ events/YYYY/ money/ skills/ credentials/ …
   journal/ inbox/         daily journal; anything dropped in
-  index.md SCHEMA.md attention.md log.md   the wiki's generated pages
-  .system/        xp-ledger.jsonl, forgotten.jsonl, raw-state.json
+  raw/chat/YYYY-MM-DD.md  what was said, by day (never edited except [forgotten]); raw/imports/
+  .system/                vault.yaml (structure: 2), index.md SCHEMA.md attention.md log.md (the wiki's generated
+                          pages), templates/<type>.md, xp-ledger.jsonl, forgotten.jsonl, raw-state.json, filer.json
 ```
+
+Entries are stored once, in `library/`, and reach every pillar they touch through tags and links, so pillar folders
+never hold copies. Vaults made before December 2026 (structure 1, everything at the root) are moved into this layout
+by `profile/scripts/ms_migrate_vault.py`, which install and update run; it backs the vault up first and never
+deletes anything.
 
 An entry is a Markdown file with YAML-ish frontmatter (`key: value`, lists as `["[[link]]", …]`) and a body for
 the story. Writes are atomic (temp file + rename) and versioned where the HUD edits (compare-and-swap; a stale

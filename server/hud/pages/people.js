@@ -1,5 +1,5 @@
 /* People page: "Your Party" (docs/design-refs/game-moments.png) with Relationship Insights, and the contact
-   list (all-pages-grid.png People tile). Cards live in 05-people/people/, the same ones Monosapiens keeps. */
+   list (all-pages-grid.png People tile). Cards live in library/people/, the same ones Monosapiens keeps. */
 MS.route("people", {
   mount(el, params) {
     const esc = MS.esc, ic = n => MS.icon(n);

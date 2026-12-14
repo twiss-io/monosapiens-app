@@ -17,7 +17,7 @@ one pillar that needs care (`life_status`), the streak. Four sentences.
 every 7th streak day also log `streak_bonus`.
 
 **Weekly review** (Sunday): each pillar in one line, the weakest two, next week's focus
-into `00-core/current-season.md`. Log `weekly_review`.
+into `pillars/00-core/current-season.md`. Log `weekly_review`.
 
 The brief and check-in cron jobs ship disabled. Turn them on only when the person asks,
 after confirming the time.

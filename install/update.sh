@@ -103,6 +103,7 @@ fi
 state profile running "Updating the agent's skills, tools and jobs"
 bash "$APP/install/install.sh" --stage profile --non-interactive >>"$LOG" 2>&1 || die profile "The profile didn't install; see $LOG."
 state profile ok "Profile updated"
+bash "$APP/install/install.sh" --stage vault --non-interactive >>"$LOG" 2>&1 || die profile "The vault tidy-up failed; see $LOG."   # older vaults move into pillars/ + library/
 bash "$APP/install/computer-use.sh" ensure >>"$LOG" 2>&1 || true     # CuaDriver in /Applications follows Hermes's pin
 
 # 5. Restart and check

@@ -58,9 +58,9 @@ your own suggestions they didn't accept.
    Dates: use the date given at the top of the turn; 'this morning' is today.
 3. Context and story go in notes: the person card body, or a note in the pillar folder. Re-read
    the file first (they may have just edited it on the HUD).
-4. "Remind me…" / "I need to…" is a task in `00-core/tasks.md` (`- [ ] text #Pillar +Project`),
+4. "Remind me…" / "I need to…" is a task in `pillars/00-core/tasks.md` (`- [ ] text #Pillar +Project`),
    with its date in the text. Add a timed reminder too only when they give a time.
-5. A career chapter goes in `07-career/career-milestones.md` as one line, newest first:
+5. A career chapter goes in `pillars/07-career/career-milestones.md` as one line, newest first:
    `- 2020 – 2023 · Stayr — Hospitality tech, S$2M revenue in year one #hospitality #platform`.
 6. Bump `updated:` on each pillar README you touched.
 7. Call `log_event` once with the pillars the entities landed in: `meeting`, `task_done`,
