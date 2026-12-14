@@ -13,11 +13,11 @@ D = date(2026, 12, 9)
 
 @pytest.fixture
 def vault(tmp_path):
-    (tmp_path / "05-people" / "people").mkdir(parents=True)
-    (tmp_path / "00-core").mkdir()
-    (tmp_path / "05-people" / "people" / "renae.md").write_text(
+    (tmp_path / "library" / "people").mkdir(parents=True)
+    (tmp_path / "pillars/00-core").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "library" / "people" / "renae.md").write_text(
         "---\ntype: person\nname: Renae\ncircle: work\nlast_met: \nupdated: 2026-12-01\n---\n# Renae\n\n- Head of Talent\n")
-    (tmp_path / "00-core" / "projects.md").write_text(
+    (tmp_path / "pillars/00-core" / "projects.md").write_text(
         "# Projects\n\n## AP personal-branding | doing\n- Pillar: 08 Branding\n- Resume submitted\n")
     return tmp_path
 
@@ -41,7 +41,7 @@ def test_org_tree_people_and_money_get_pillars_with_reasons(vault):
 def test_person_file_keeps_body_and_unknown_fields_and_lists_grow(vault):
     E.upsert(vault, "org", "Biohackk", {"kind": "client"}, today=D)
     E.upsert(vault, "org", "Twiss", {"kind": "employer"}, today=D)
-    p = vault / "05-people" / "people" / "renae.md"
+    p = vault / "library" / "people" / "renae.md"
     p.write_text(p.read_text().replace("circle: work", "circle: work\nfavourite: tea"))
     E.link(vault, "Renae", "orgs", "Biohackk")
     E.link(vault, "Renae", "orgs", "Twiss")
@@ -64,7 +64,7 @@ def test_projects_live_in_projects_md_and_link(vault):
     E.upsert(vault, "org", "Axcel Partners", {"kind": "group"}, today=D)
     E.upsert(vault, "project", "AP personal-branding", {"org": "Axcel Partners", "people": ["Renae"]})
     E.upsert(vault, "project", "Glimpse", {"status": "todo", "pillars": ["06"]})
-    text = (vault / "00-core" / "projects.md").read_text()
+    text = (vault / "pillars/00-core" / "projects.md").read_text()
     assert "## AP personal-branding | doing\n- People: [[renae]]\n- Org: [[axcel-partners]]\n- Pillar: 08 Branding" in text
     assert "## Glimpse | todo\n- Pillar: 06 Learning" in text
     i = E.Index(vault)
@@ -77,7 +77,7 @@ def test_names_resolve_by_name_slug_or_link_and_broken_links_are_reported(vault)
     E.upsert(vault, "org", "Mei's Bakery", {"kind": "client"}, today=D)
     i = E.Index(vault)
     assert i.find("[[mei-s-bakery]]")["name"] == "Mei's Bakery" == i.find("mei's bakery")["name"]
-    p = vault / "05-people" / "people" / "renae.md"
+    p = vault / "library" / "people" / "renae.md"
     p.write_text(p.read_text().replace("circle: work", 'circle: work\norgs: ["[[ghost-co]]"]'))
     assert E.Index(vault).problems == ["person Renae: orgs → 'ghost-co' is not a known org"]
 
@@ -95,7 +95,7 @@ def test_one_event_reaches_every_pillar_it_touches(vault):
     assert set(why) == {"01", "03", "04", "05", "10", "11"}
     assert why["04"] == ["time: 120"] and why["10"] == ["cost: 15"] and why["01"] == ["via Health is the foundation"]
     assert "domain: Movement" in why["03"] and why["11"] == ["via Badminton"]
-    assert ev["path"] == "events/2026/2026-12-08-badminton-with-renae.md"
+    assert ev["path"] == "library/events/2026/2026-12-08-badminton-with-renae.md"
     m = i.measures(today=date(2026, 12, 9))
     assert m["hours_by_pillar"]["03"] == 2.0 and m["hours_by_category"] == {"health": 2.0}
 
@@ -104,7 +104,7 @@ def test_time_budget_people_rhythm_and_money_tiers(vault):
     E.upsert(vault, "time_budget", "Final semester", {"season": "Aug-Dec 2026", "status": "active",
              "hours": {"sleep": 49, "health": 6, "family": 8, "work_delivery": 50}}, today=D)
     E.upsert(vault, "person", "Mum", {"circle": "family", "cadence": "weekly"}, today=D)
-    p = vault / "05-people" / "people" / "renae.md"
+    p = vault / "library" / "people" / "renae.md"
     p.write_text(p.read_text().replace("last_met: ", "last_met: 2026-12-05\ncadence: monthly"))
     E.upsert(vault, "money", "Rent", {"kind": "expense", "tier": "needs", "amount": 1200, "frequency": "monthly"}, today=D)
     E.upsert(vault, "money", "Gym", {"kind": "expense", "tier": "lifestyle", "amount": 30, "frequency": "weekly"}, today=D)
@@ -112,7 +112,7 @@ def test_time_budget_people_rhythm_and_money_tiers(vault):
     assert m["budget"] == {"name": "Final semester", "hours": {"sleep": 49, "health": 6, "family": 8, "work_delivery": 50}, "total": 113}
     assert [x["name"] for x in m["people_overdue"]] == ["Mum"]
     assert m["money_per_month"] == {"needs": 1200, "lifestyle": 130.0}
-    assert "- sleep: 49" in (vault / "time" / "final-semester.md").read_text()
+    assert "- sleep: 49" in (vault / "library/time" / "final-semester.md").read_text()
 
 
 def test_schema_refuses_unknown_domains_missing_dates_and_bad_dates(vault):
@@ -143,7 +143,7 @@ def test_ai_guesses_stay_out_of_the_numbers_until_confirmed(vault):
     E.confirm(vault, "org", "Biohackk", today=D)
     i = E.Index(vault)
     assert "unconfirmed" not in i.context("Biohackk") and i.measures(today=D)["count_by_pillar"]["09"] == 1
-    assert "confirmed: 2026-12-09" in (vault / "orgs" / "biohackk.md").read_text()
+    assert "confirmed: 2026-12-09" in (vault / "library/orgs" / "biohackk.md").read_text()
 
 
 def test_a_whole_life_fills_all_twelve_pillars_from_the_real_template(tmp_path):

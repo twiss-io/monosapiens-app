@@ -4,8 +4,8 @@
                 raw/imports/ (CVs, recordings, documents). inbox/files/ and journal/ are raw too.
                 The AI reads them and never edits them; entries cite them in `sources`.
   the wiki      entity pages (server/entities.py) plus a generated overview per pillar (NN-x/_overview.md),
-                index.md (every page, one line each), log.md (append-only), attention.md (lint).
-  the schema    server/schema.json, rendered as SCHEMA.md in the vault.
+                .system/index.md (every page, one line each), .system/log.md (append-only), .system/attention.md (lint).
+  the schema    server/schema.json, rendered as .system/SCHEMA.md in the vault.
 
 Everything here is code, no model calls: cheap enough to run every 15 minutes. The parts that need judgement
 (the "What we know" synthesis on each pillar overview, contradictions) are written by the nightly sweep
@@ -41,9 +41,9 @@ def _write(path: Path, text: str) -> bool:
 
 
 def log(vault: Path, kind: str, text: str, when: datetime | None = None) -> None:
-    """Append one line-headed entry to log.md: `## [YYYY-MM-DD HH:MM] kind | text`."""
+    """Append one line-headed entry to .system/log.md: `## [YYYY-MM-DD HH:MM] kind | text`."""
     when = when or datetime.now()
-    p = Path(vault) / "log.md"
+    p = Path(vault) / ".system" / "log.md"
     if not p.exists():
         p.write_text("# Log\n\nAppend-only record of what changed in the vault and why. Newest at the bottom.\n", encoding="utf-8")
     with p.open("a", encoding="utf-8") as f:
@@ -111,7 +111,7 @@ def build_index(idx: E.Index) -> str:
     for pid, name in sorted(s["pillars"].items()):
         folder = next(f for p, f, *_ in _pillars() if p == pid)
         n = sum(1 for e in idx.entities if any(p["id"] == pid for p in e["pillars"]))
-        out.append(f"- [[{folder}/_overview|{pid} {s['pillar_model'][pid]['title']}]] · {n} entries")
+        out.append(f"- [[pillars/{folder}/_overview|{pid} {s['pillar_model'][pid]['title']}]] · {n} entries")
     for tname, tdef in s["types"].items():
         items = [e for e in idx.entities if e["type"] == tname]
         if not items:
@@ -153,7 +153,7 @@ def build_overview(idx: E.Index, pid: str, existing: str = "") -> str:
         out += ["_Nothing yet._", ""]
     out += [f"## Connected pillars ({len(pg['links'])} of 11)", ""]
     folders = {p: f for p, f, *_ in _pillars()}
-    out += [f"- [[{folders[l['pillar']]}/_overview|{l['name']}]] through {', '.join(l['via'][:6])}" for l in pg["links"]] or ["_None yet._"]
+    out += [f"- [[pillars/{folders[l['pillar']]}/_overview|{l['name']}]] through {', '.join(l['via'][:6])}" for l in pg["links"]] or ["_None yet._"]
     out += ["", "## Card and questions", "", "[[README]] · [[onboarding]]", ""]
     return "\n".join(out)
 
@@ -236,33 +236,33 @@ def build_attention(found: dict, existing: str = "") -> str:
 # ---------------------------------------------------------------- one pass
 def run(vault: str | Path, thread: Path = THREAD, today: date | None = None) -> dict:
     vault = Path(vault)
-    if not (vault / "vault.yaml").exists():
+    if not (vault / ".system" / "vault.yaml").exists():
         return {"ok": False, "error": f"No Monosapiens vault at {vault}"}
     days = export_chat(vault, thread)
     if days:
         log(vault, "raw", f"chat transcript updated: {', '.join(f'[[raw/chat/{d}]]' for d in days)}")
     idx = E.Index(vault)
     changed = []
-    if _write(vault / "index.md", build_index(idx)):
-        changed.append("index.md")
-    if _write(vault / "SCHEMA.md", build_schema_doc(idx.schema)):
-        changed.append("SCHEMA.md")
+    if _write(vault / ".system" / "index.md", build_index(idx)):
+        changed.append(".system/index.md")
+    if _write(vault / ".system" / "SCHEMA.md", build_schema_doc(idx.schema)):
+        changed.append(".system/SCHEMA.md")
     for pid, folder, *_ in _pillars():
-        p = vault / folder / "_overview.md"
+        p = vault / "pillars" / folder / "_overview.md"
         try:
             old = p.read_text(encoding="utf-8")
         except OSError:
             old = ""
         if _write(p, build_overview(idx, pid, old)):
-            changed.append(f"{folder}/_overview.md")
+            changed.append(f"pillars/{folder}/_overview.md")
     found = lint(idx, today)
-    att = vault / "attention.md"
+    att = vault / ".system" / "attention.md"
     try:
         old = att.read_text(encoding="utf-8")
     except OSError:
         old = ""
     if _write(att, build_attention(found, old)):
-        changed.append("attention.md")
+        changed.append(".system/attention.md")
     return {"ok": True, "raw_days": days, "changed": changed, "lint": {k: len(v) for k, v in found.items()}}
 
 

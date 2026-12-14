@@ -13,8 +13,8 @@ Onboarding builds the context the AI works from, in this order (ask, don't assum
 1. **Who they are**: personality results they know (MBTI, Enneagram, DISC) → `assessment`. Metaphysics (BaZi,
    numerology) only if they bring it up, as kind `compass`: a tool for timing and risk, never an anchor.
 2. **North star**: lifelong goals as declarations of who they will be ("I am extremely healthy…"), ideally one per
-   pillar → `goal` with horizon `life` and `statement`. Also keep `00-core/north-star.md` in their words.
-3. **Current season**: what chapter of life this is and what it's for → `00-core/current-season.md`, plus `role`s.
+   pillar → `goal` with horizon `life` and `statement`. Also keep `pillars/00-core/north-star.md` in their words.
+3. **Current season**: what chapter of life this is and what it's for → `pillars/00-core/current-season.md`, plus `role`s.
 4. **History**: the chapters of their life so far, what each taught them and where their skills come from → `chapter`.
 5. **Pillar by pillar**: each pillar's five questions in `onboarding.md` (the framework's, from the schema's
    pillar_model). Write the answer on the `  A:` line in their words AND create **every** entry the answer contains,
@@ -35,7 +35,7 @@ The HUD's welcome and its Home card hand over with "Let's get to know each other
 "ask me the next onboarding question". Then you lead:
 1. First time: one short line on how it works (one question at a time, answers go into their pillars, stop
    whenever), then the first question. No lists of what's coming.
-2. Where to start: the pillars they named (also in `00-core/profile.md` → `focus`); otherwise the order above
+2. Where to start: the pillars they named (also in `pillars/00-core/profile.md` → `focus`); otherwise the order above
    (who they are → north star → season → history), then the pillars with the fewest answers (`life_status`).
 3. Resuming: check `life_status` and the pillar's `onboarding.md` for what's answered; never re-ask an answered
    question; say in a few words where you're picking up ("Next: Health, 2 of 5.").

@@ -1,5 +1,5 @@
 /* Projects page, laid out as docs/design-refs/projects-portfolio.png: portfolio strip, My Projects, project graph,
-   detail panel; plus the To do / Doing / Done board. Data: 00-core/projects.md + tasks tagged +Project. */
+   detail panel; plus the To do / Doing / Done board. Data: pillars/00-core/projects.md + tasks tagged +Project. */
 MS.route("projects", {
   mount(el, params) {
     const esc = MS.esc, ic = n => MS.icon(n);

@@ -388,7 +388,11 @@ stage_whisper() {
 }
 
 stage_vault() {
-  if [ -f "$VAULT/vault.yaml" ]; then { done_ "Vault already at $VAULT."; return; }; fi
+  if [ -f "$VAULT/.system/vault.yaml" ]; then { done_ "Vault already at $VAULT."; return; }; fi
+  if [ -f "$VAULT/vault.yaml" ]; then   # an older vault: tidy it into pillars/ and library/ (backs up first)
+    MONOSAPIENS_VAULT="$VAULT" "$VENV/bin/python" "$REPO/profile/scripts/ms_init_vault.py" >>"$LOG" 2>&1 || { fail "Vault tidy-up failed. See $LOG."; return; }
+    done_ "Vault at $VAULT tidied into pillars/ and library/."; return
+  fi
   if [ -e "$VAULT" ] && [ -n "$(ls -A "$VAULT" 2>/dev/null)" ]; then
     local aside="$VAULT-before-monosapiens-$(date +%Y%m%d-%H%M)"
     if [ "${MS_MOVE_OLD_VAULT:-}" = 1 ] || ask "$VAULT already exists and isn't a Monosapiens vault. Move it to $(basename "$aside") (nothing is deleted)?"; then

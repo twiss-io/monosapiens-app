@@ -8,7 +8,7 @@ the person's message and the question they were answering; the reply isn't slowe
   3. puts notes on the person's page (or the pillar's notes.md), and an onboarding answer on its A: line;
   4. records what it filed and what it needs to ask in .system/filer.json; the next turn's context carries them, so
      Monosapiens can say what it filed and ask the questions.
-Everything is logged to log.md and earns one capture event in the XP ledger.
+Everything is logged to .system/log.md and earns one capture event in the XP ledger.
 """
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def _onboarding_question(v: Path, asked: str) -> tuple[Path, int, str, str] | No
         return None
     have = set(re.findall(r"[a-z0-9]{4,}", asked.lower()))
     best, score = None, 0.0
-    for f in sorted(v.glob("[0-9][0-9]-*/onboarding.md")):
+    for f in sorted((v / life.PILLARS_DIR).glob("[0-9][0-9]-*/onboarding.md")):
         text = f.read_text(encoding="utf-8")
         for i, m in enumerate(re.finditer(r"^- Q: (.*)\n\s+A:(.*)$", text, re.M)):
             w = set(re.findall(r"[a-z0-9]{4,}", m.group(1).lower()))
@@ -102,7 +102,7 @@ def _note(v: Path, idx, note: dict, today: str) -> str:
             path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n" + line + "\n", encoding="utf-8")
             return p["name"]
     pid = (note.get("pillars") or ["inbox"])[0]
-    folder = next(iter(v.glob(f"{pid}-*")), None) if pid != "inbox" else None
+    folder = next(iter((v / life.PILLARS_DIR).glob(f"{pid}-*")), None) if pid != "inbox" else None
     path = (folder / "notes.md") if folder else (v / "inbox" / "notes.md")
     path.parent.mkdir(parents=True, exist_ok=True)
     head = "" if path.exists() else f"# Notes\n\nThings you said that don't fit an entry, by day.\n\n"

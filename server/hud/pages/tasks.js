@@ -1,5 +1,5 @@
 /* Tasks page, laid out as the Tasks tile in docs/design-refs/all-pages-grid.png: a Today ring with counts on the
-   left, the list with tabs on the right. Same file and safety checks as before (00-core/tasks.md, version + text). */
+   left, the list with tabs on the right. Same file and safety checks as before (pillars/00-core/tasks.md, version + text). */
 MS.route("tasks", {
   mount(el) {
     const esc = MS.esc, ic = n => MS.icon(n);

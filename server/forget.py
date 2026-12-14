@@ -188,8 +188,8 @@ def forget(vault: str | Path, *, entities: list | None = None, fields: list | No
         if dropped:
             ledger.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
             redacted += dropped
-    # log.md keeps the record of the forgetting, not links to what's gone
-    log = vault / "log.md"
+    # .system/log.md keeps the record of the forgetting, not links to what's gone
+    log = vault / ".system" / "log.md"
     if log.exists() and gone:
         txt = log.read_text(encoding="utf-8")
         for g in gone:
