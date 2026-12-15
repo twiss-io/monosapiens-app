@@ -735,6 +735,19 @@ ALLOWED_ORIGIN_HOSTS = {"jarvis.local", "jarvis", "localhost", "127.0.0.1"}
 ALLOWED_ORIGIN_HOSTS |= set((CFG.get("security") or {}).get("extra_origin_hosts") or [])
 
 
+def _remote_hosts() -> set:
+    """This Mac's Tailscale name, when "use from anywhere" is on (install/remote.sh writes it)."""
+    try:
+        h = str(json.loads((Path.home() / ".monosapiens" / "remote.json").read_text()).get("host") or "").strip().lower()
+    except (OSError, ValueError, AttributeError):
+        return set()
+    return {h} if h.endswith(".ts.net") else set()
+
+
+REMOTE_HOSTS = _remote_hosts()
+ALLOWED_ORIGIN_HOSTS |= REMOTE_HOSTS
+
+
 def hud_token() -> str | None:
     env_name = (CFG.get("security") or {}).get("hud_token_env", "JARVIS_HUD_TOKEN")
     return os.environ.get(env_name) or None
@@ -755,7 +768,7 @@ async def api_auth_middleware(request: Request, call_next):
     # The login cookie also rides along on requests from other apps on this machine (other
     # localhost ports count as the same site), so writes must come from the HUD's own page.
     if (request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS")
-            and not connections.write_allowed(request.headers.get("origin"), request.headers.get("host", ""))):
+            and not connections.write_allowed(request.headers.get("origin"), request.headers.get("host", ""), REMOTE_HOSTS)):
         return Response(status_code=403, content="writes must come from the HUD")
     resp = await call_next(request)
     # The HUD page itself is never kept stale: an open tab picks up updates on a normal reload.
@@ -1523,7 +1536,7 @@ async def chat_approvals_list() -> JSONResponse:
 @app.post("/api/chat/approvals/{aid}")
 async def chat_approvals_answer(aid: str, request: Request) -> JSONResponse:
     # A person answers from the HUD page; a script holding the code (the agent included) may not.
-    if not connections.person_write_allowed(request.headers.get("origin"), request.headers.get("host", "")):
+    if not connections.person_write_allowed(request.headers.get("origin"), request.headers.get("host", ""), REMOTE_HOSTS):
         return JSONResponse({"ok": False, "message": "Answer approvals from the HUD."}, status_code=403)
     decision = str((await request.json()).get("decision") or "deny")
     res = await _answer_chat_approval(aid, decision)

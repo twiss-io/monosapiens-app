@@ -133,3 +133,16 @@ def test_approval_answers_only_come_from_the_hud_page():
     assert cn.person_write_allowed("http://127.0.0.1:8765", "127.0.0.1:8765")
     assert not cn.person_write_allowed(None, "127.0.0.1:8765")
     assert not cn.person_write_allowed("http://127.0.0.1:9999", "127.0.0.1:8765")
+
+
+def test_remote_hud_through_tailscale_may_write_but_lookalikes_may_not():
+    from connections import write_allowed, person_write_allowed
+    r = {"mac.tail1234.ts.net"}
+    assert write_allowed("https://mac.tail1234.ts.net", "127.0.0.1:443", r)        # Tailscale forwards; Host names this Mac
+    assert write_allowed("https://mac.tail1234.ts.net:9443", "127.0.0.1:9443", r)
+    assert person_write_allowed("https://mac.tail1234.ts.net", "127.0.0.1:443", r)
+    assert not write_allowed("http://mac.tail1234.ts.net", "127.0.0.1:443", r)      # never plain http
+    assert not write_allowed("https://evil.ts.net", "127.0.0.1:443", r)
+    assert not write_allowed("https://mac.tail1234.ts.net.evil.com", "127.0.0.1:443", r)
+    assert not write_allowed("https://mac.tail1234.ts.net", "127.0.0.1:443")         # off unless turned on
+    assert write_allowed("https://jarvis.local", "jarvis.local", r)                 # the HUD at home still works

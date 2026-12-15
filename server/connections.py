@@ -118,14 +118,19 @@ def key_rows(env_text: str, names: list) -> list:
     return [{"name": n, "set": bool(env_get(env_text, n))} for n in names]
 
 
-def write_allowed(origin, host: str) -> bool:
-    """A browser write must come from the HUD's own page: same host and port. Requests without an
-    Origin (command line, the push-to-talk client) still need the HUD access code."""
+def write_allowed(origin, host: str, remote_hosts=()) -> bool:
+    """A browser write must come from the HUD's own page: same host and port, or the HUD opened from another
+    device through Tailscale (https://<this-mac>.<tailnet>.ts.net, which Tailscale forwards here, so the Host
+    header can name this Mac instead). Requests without an Origin (command line, the push-to-talk client) still
+    need the HUD access code."""
     if origin is None:
         return True
     from urllib.parse import urlparse
     try:
-        return bool(host) and urlparse(origin).netloc.lower() == host.lower()
+        u = urlparse(origin)
+        if u.scheme == "https" and (u.hostname or "").lower() in {h.lower() for h in remote_hosts} and u.port in (None, 443, 9443):
+            return True
+        return bool(host) and u.netloc.lower() == host.lower()
     except ValueError:
         return False
 
@@ -145,11 +150,11 @@ def ws_auth_ok(origin, cookie_token: str, query_token: str, token, allowed_hosts
     return any(t and hmac.compare_digest(str(t), str(token)) for t in (cookie_token, query_token))
 
 
-def person_write_allowed(origin, host: str) -> bool:
+def person_write_allowed(origin, host: str, remote_hosts=()) -> bool:
     """Writes that stand for a person's decision (answering an approval) must come from the HUD page
     itself: a browser Origin on this host and port. Unlike write_allowed, a request with no Origin (a
     script holding the code) is refused."""
-    return origin is not None and write_allowed(origin, host)
+    return origin is not None and write_allowed(origin, host, remote_hosts)
 
 
 def speech_ready(vid: str, has_key: bool) -> bool:

@@ -63,6 +63,8 @@ like. They're interchangeable views of one Monosapiens.
 - **Your Mac's apps.** It opens apps and websites for you; with two macOS switches it can act inside them
   (Mail, Notes, Safari…). Every action asks first. Apple Notes, Reminders, Messages, Find My and Maps have
   their own skills; Gmail, Calendar and Drive go through Google.
+- **From anywhere.** Open your HUD from another computer or your phone on any wifi, privately through
+  Tailscale (only your own devices can reach it; nothing goes on the public internet).
 - **Voice.** Speech to text on your Mac (Whisper) or streamed to Soniox; spoken replies with ElevenLabs.
 - **Every setting in one place.** All of Hermes (models, keys, MCP servers, channels, skills, plugins,
   scheduled jobs…) through its dashboard, plus Monosapiens' own: voice, speech, notifications and quiet
@@ -97,7 +99,7 @@ The short version (details, the command-line route, uninstalling: **[docs/INSTAL
 1. Build the installer once: `app/build.sh` → `dist/Monosapiens Setup.app` (needs the Xcode command-line tools).
 2. Double-click **Monosapiens Setup**. It installs Python, Hermes, the Monosapiens profile, the voice server
    and the vault, then signs you in to an AI (Claude, ChatGPT, an API key, or Nous Portal's free tier).
-3. Follow the guided pages: AI models → Google → Telegram → Your Mac's apps → Preferences (all skippable).
+3. Follow the guided pages: AI models → Google → Telegram → Your Mac's apps → From anywhere → Preferences (all skippable).
 4. **Open Monosapiens** (`https://localhost:8766/`), paste the HUD code it copied for you, and onboard.
 
 Requirements: macOS 14 or later (Apple Silicon tested), ~5 GB free, an internet connection during install.

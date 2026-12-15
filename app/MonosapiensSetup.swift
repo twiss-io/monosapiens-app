@@ -69,7 +69,7 @@ struct ModelPick: Decodable, Equatable { var provider: String; var model: String
 
 @MainActor
 final class Installer: ObservableObject {
-    enum Phase { case welcome, installing, signin, finished, failed, telegram, google, prefs, apps }
+    enum Phase { case welcome, installing, signin, finished, failed, telegram, google, prefs, apps, remote }
     enum GoogleStatus: Equatable { case checking, guide, file, signingIn, paste, done, failed }
     enum TelegramStatus: Equatable { case starting, scan, token, waitStart, done, failed }
     enum SignInStatus: Equatable { case choosing, working, needsPaste, checking }
@@ -85,11 +85,12 @@ final class Installer: ObservableObject {
     // Your preferences (saved through the voice server's settings API; all editable later in Settings)
     // After a fresh install, Setup walks one page per step; each page's Done/Skip moves on.
     @Published var guided = false
-    let flow: [Phase] = [.signin, .google, .telegram, .apps, .prefs]
+    let flow: [Phase] = [.signin, .google, .telegram, .apps, .remote, .prefs]
     var stepIndex: Int? { guided ? flow.firstIndex(of: phase) : nil }
     func stepTitle(_ p: Phase) -> String {
         switch p { case .signin: return "AI models"; case .google: return "Google"; case .telegram: return "Telegram"
-                   case .apps: return "Your Mac's apps"; case .prefs: return "Preferences"; default: return "" }
+                   case .apps: return "Your Mac's apps"; case .remote: return "From anywhere"
+                   case .prefs: return "Preferences"; default: return "" }
     }
     /// Leave the current page: the next step when guided, else back to the Ready screen.
     func advance() {
@@ -102,6 +103,7 @@ final class Installer: ObservableObject {
         case .google: connectGoogle()
         case .telegram: connectTelegram()
         case .apps: openApps()
+        case .remote: openRemote()
         case .prefs: openPrefs()
         default: phase = p
         }
@@ -111,6 +113,13 @@ final class Installer: ObservableObject {
     @Published var appsReady = false
     @Published var appsBusy = false
     @Published var appsMsg = ""
+    // Use from anywhere (Tailscale): install → log in → turn on; checked every two seconds while the page is open
+    @Published var rmInstalled = false
+    @Published var rmSignedIn = false
+    @Published var rmReady = false
+    @Published var rmURL = ""
+    @Published var rmBusy = false
+    @Published var rmMsg = ""
     @Published var prefStt = "local"
     @Published var sonioxKey = ""
     @Published var quietOn = true
@@ -219,8 +228,10 @@ final class Installer: ObservableObject {
     // MARK: Your Mac's apps (computer use)
     // Opening apps and websites needs nothing; acting inside apps needs CuaDriver switched on in two System Settings
     // lists. Each has its own button; the page checks both every two seconds while it's open.
-    private func runAppsScript(_ args: [String]) async -> [String: Any] {
-        let script = appDir.appendingPathComponent("install/computer-use.sh").path, env = hermesEnv
+    private func runAppsScript(_ args: [String]) async -> [String: Any] { await runJSONScript("install/computer-use.sh", args) }
+    /// Run one of install/*.sh and read its last line as JSON.
+    private func runJSONScript(_ name: String, _ args: [String]) async -> [String: Any] {
+        let script = appDir.appendingPathComponent(name).path, env = hermesEnv
         return await Task.detached { () -> [String: Any] in
             let p = Process(), out = Pipe()
             p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script] + args; p.environment = env
@@ -258,6 +269,48 @@ final class Installer: ObservableObject {
             let d = await runAppsScript(["open", which])
             appsBusy = false; applyApps(d)
         }
+    }
+
+    // MARK: Use from anywhere (Tailscale)
+    // A private network between the person's own devices: the HUD gets https://<mac>.<tailnet>.ts.net with a real
+    // certificate, reachable only from devices signed in to their Tailscale. Nothing goes on the public internet.
+    @MainActor private func applyRemote(_ d: [String: Any]) {
+        rmInstalled = (d["installed"] as? Bool) ?? false
+        rmSignedIn = (d["signed_in"] as? Bool) ?? false
+        rmReady = (d["ready"] as? Bool) ?? false
+        rmURL = (d["url"] as? String) ?? ""
+        if let msg = d["message"] as? String, !rmBusy { rmMsg = msg }
+    }
+    func refreshRemoteStatus() {
+        if dryRun { return }
+        Task { @MainActor in applyRemote(await runJSONScript("install/remote.sh", ["status"])) }
+    }
+    func openRemote() {
+        phase = .remote; refreshRemoteStatus()
+        Task { @MainActor in
+            while phase == .remote {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if phase == .remote && !dryRun && !rmBusy { applyRemote(await runJSONScript("install/remote.sh", ["status"])) }
+            }
+        }
+    }
+    func remoteAction(_ which: String) {
+        if dryRun || rmBusy { return }
+        rmBusy = true
+        rmMsg = ["get": "Opening the App Store… install Tailscale, then open it.",
+                 "signin": "Opening Tailscale… log in from its icon in the menu bar.",
+                 "enable": "Turning on access from anywhere…", "disable": "Turning it off…"][which] ?? ""
+        Task { @MainActor in
+            let d = await runJSONScript("install/remote.sh", [which])
+            if let link = d["needs_url"] as? String, let u = URL(string: link), !link.isEmpty { NSWorkspace.shared.open(u) }
+            rmBusy = false
+            if d["installed"] == nil { if let msg = d["message"] as? String { rmMsg = msg } ; refreshRemoteStatus() }
+            else { applyRemote(d) }
+        }
+    }
+    func copyRemoteURL() {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(rmURL, forType: .string)
+        rmMsg = "Copied. Open it on your other device and enter your HUD access code."
     }
 
     func refreshGoogleStatus() {
@@ -1283,6 +1336,9 @@ struct DoneView: View {
                         title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps (optional)",
                         subtitle: m.appsBusy ? m.appsMsg : (m.appsReady ? "Each action inside an app still asks you first."
                                   : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.openApps() }
+            ConnectCard(icon: "globe", done: m.rmReady,
+                        title: m.rmReady ? "Reachable from your other devices" : "Use from anywhere (optional)",
+                        subtitle: m.rmReady ? m.rmURL : "Open your HUD from another computer or your phone, on any wifi. Private, through Tailscale.") { m.openRemote() }
             ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
                         title: m.prefsSaved ? "Preferences saved" : "Your preferences",
                         subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
@@ -1291,7 +1347,7 @@ struct DoneView: View {
             Button("Show install log") { m.openLog() }.buttonStyle(.link).foregroundColor(.dim)
             Spacer()
         }.padding(.horizontal, 40).padding(.vertical, 26)
-        .onAppear { m.refreshGoogleStatus(); m.refreshAppsStatus() }
+        .onAppear { m.refreshGoogleStatus(); m.refreshAppsStatus(); m.refreshRemoteStatus() }
     }
 }
 
@@ -1485,6 +1541,54 @@ struct AppsView: View {
             Text(m.appsReady ? "All set." : "In System Settings, switch on CuaDriver. Not in the list? Click +, then choose Applications → CuaDriver. This page notices by itself.")
                 .font(.system(size: 11.5)).foregroundColor(m.appsReady ? .mint : .dim).multilineTextAlignment(.center)
             GoldButton(title: m.appsReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+            Spacer()
+        }.padding(.horizontal, 40)
+    }
+}
+
+struct RemoteView: View {
+    @ObservedObject var m: Installer
+    private func step(_ n: Int, _ title: String, _ sub: String, on: Bool, enabled: Bool, button: String, _ which: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: on ? "checkmark.circle.fill" : "\(n).circle")
+                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .mint : (enabled ? .gold : .dim))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
+                Text(on ? "Done." : sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if !on {
+                Button(button) { m.remoteAction(which) }.buttonStyle(.borderedProminent).tint(.gold)
+                    .disabled(!enabled || m.rmBusy)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.mint : Color.gold).opacity(0.25)))
+        .opacity(enabled || on ? 1 : 0.55)
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "globe").font(.system(size: 34)).foregroundColor(.gold).padding(.top, 22)
+            Text("Use Monosapiens from anywhere").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
+            Text("Open your HUD from another computer or your phone, on any wifi. Tailscale links your own devices privately: nothing goes on the public internet, and your HUD access code still applies. Install Tailscale on the other device too, with the same login.")
+                .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
+            step(1, "Install Tailscale", "Free for personal use, from the App Store.", on: m.rmInstalled, enabled: true,
+                 button: "Get Tailscale", "get")
+            step(2, "Log in", "Open Tailscale and log in from its icon in the menu bar.", on: m.rmSignedIn, enabled: m.rmInstalled,
+                 button: "Open Tailscale", "signin")
+            step(3, "Turn on", "Gives this Mac a private https address for the HUD.", on: m.rmReady, enabled: m.rmSignedIn,
+                 button: "Turn on", "enable")
+            if m.rmReady {
+                HStack(spacing: 8) {
+                    Text(m.rmURL).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundColor(.ink).textSelection(.enabled)
+                    Button("Copy") { m.copyRemoteURL() }.buttonStyle(.bordered)
+                }
+            }
+            Text(m.rmMsg + (m.rmReady ? " Keep this Mac awake (plugged in) so it can answer." : ""))
+                .font(.system(size: 11.5)).foregroundColor(m.rmReady ? .mint : .dim).multilineTextAlignment(.center)
+            GoldButton(title: m.rmReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+            if m.rmReady { Button("Turn off") { m.remoteAction("disable") }.buttonStyle(.link).foregroundColor(.dim) }
             Spacer()
         }.padding(.horizontal, 40)
     }
@@ -1824,8 +1928,12 @@ struct RootView: View {
                 }
             case .prefs: PrefsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
             case .apps: AppsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
+            case .remote: RemoteView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
             case .finished: DoneView(m: m).transition(.scale(scale: 0.95).combined(with: .opacity))
-                .onAppear {   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
+                .onAppear {
+                    if ProcessInfo.processInfo.environment["MS_AUTOREMOTE"] == "1" && !m.rmReady {   // test hook
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { m.openRemote() }
+                    }   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
                     if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "1" && m.tgStatus == .starting {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectTelegram() }
                     }
