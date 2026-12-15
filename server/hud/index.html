@@ -1097,8 +1097,8 @@ function cxRemoteCard(){
   const step=!R.installed?btn("get","1 · Get Tailscale",1):!R.signed_in?btn("signin","2 · Open Tailscale to log in",1):!R.ready?btn("enable","3 · Turn on",1)
     :`${btn("copy","Copy address",1)}${btn("disable","Turn off")}`;
   return `<div class="cxCard"><div class="cxTop"><span class="di" style="background:#2f9e8f">${ic("compass")}</span><div><b>Use from anywhere</b><small>Open your HUD from another computer or your phone, on any wifi. Private through Tailscale: only devices signed in to your Tailscale can reach it, and your HUD code still applies.</small></div><span class="cxState${R.ready?" on":""}">${state}</span></div>
-    ${R.ready?`<div class="cxRow"><code style="font-size:13px;user-select:all">${esc(R.url||"")}</code></div>`:""}
-    <div class="cxRow"><small id="cxRmMsg" style="color:var(--dim)">${esc(R.message||"")}${R.ready?" Keep this Mac awake (plugged in) so it can answer.":" Install Tailscale on your other device too, with the same login."}</small></div>
+    ${R.ready?`<div class="cxRow"><code style="font-size:13px;user-select:all;grid-column:1/-1">${esc(R.url||"")}</code></div>`:""}
+    <div class="cxRow"><small id="cxRmMsg" style="color:var(--dim);grid-column:1/-1">${esc(R.message||"")}${R.ready?" Keep this Mac awake (plugged in) so it can answer.":" Install Tailscale on your other device too, with the same login."}</small></div>
     <div class="cxBtns">${step}</div></div>`;
 }
 function cxRender(){
@@ -1121,7 +1121,7 @@ function cxRender(){
       <button class="sw${TG.copy_desk?" on":""}" id="cxTgCopy" title="${TG.copy_desk?"On":"Off"}"></button></div>`:""}
     <div class="cxBtns"><button class="btn${TG.connected?"":" gold"}" data-setup="telegram">${TG.connected?"Change bot":"Connect Telegram"}</button></div></div>
   <div class="cxCard"><div class="cxTop"><span class="di" style="background:#7a5cff">${ic("cube")}</span><div><b>Your Mac's apps</b><small>Monosapiens opens apps and websites for you any time. To act inside them (click, type, read the screen) it needs two macOS switches; each action still asks you first.</small></div>${state((CX.apps||{}).ready,"Allowed","Not yet")}</div>
-    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim)">${esc((CX.apps||{}).message||"")} Not in the list? Click + and choose Applications → CuaDriver.</small></div>
+    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim);grid-column:1/-1">${esc((CX.apps||{}).message||"")} Not in the list? Click + and choose Applications → CuaDriver.</small></div>
     <div class="cxBtns"><button class="btn${(CX.apps||{}).accessibility?"":" gold"}" data-perm="accessibility">${(CX.apps||{}).accessibility?"✓ Accessibility":"1 · Open Accessibility"}</button>
       <button class="btn${(CX.apps||{}).screen_recording?"":" gold"}" data-perm="screen-recording" ${(CX.apps||{}).accessibility?"":"disabled"}>${(CX.apps||{}).screen_recording?"✓ Screen Recording":"2 · Open Screen Recording"}</button></div></div>
   ${cxRemoteCard()}
