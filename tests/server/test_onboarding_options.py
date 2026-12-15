@@ -59,3 +59,11 @@ def test_every_pillar_asks_the_frameworks_questions_and_says_what_each_creates()
         for q in va.parse_onboarding(text):
             m = next(x for x in model if x[0] == q["q"])
             assert q.get("options", []) == (m[2] if len(m) > 2 else [])
+
+
+def test_pillar_cards_use_the_framework_titles():
+    sys.path.insert(0, str(ROOT / "server"))
+    import life
+    for pid, folder, title, _ in life.PILLARS:
+        meta, _ = va.split_front((ROOT / "profile/vault-template/pillars" / folder / "README.md").read_text())
+        assert meta["title"] == title, folder

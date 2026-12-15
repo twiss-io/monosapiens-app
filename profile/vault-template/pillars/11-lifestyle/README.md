@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 11
-title: Lifestyle & Fulfilment
+title: Lifestyle, Recreation & Material
 gives: fulfilment
 why: 
 goals: 

@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 05
-title: People & Relationships
+title: Family, People & Relationships
 gives: access
 why: 
 goals: 

@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 08
-title: Branding & Authority
+title: Personal Branding & Authority
 gives: visibility
 why: 
 goals: 

@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 06
-title: Learning & Development
+title: Personal Development & Capability Stack
 gives: skill
 why: 
 goals: 

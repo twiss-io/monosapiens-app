@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 04
-title: Time & Energy
+title: Time & Energy Mastery
 gives: allocation
 why: 
 goals: 
