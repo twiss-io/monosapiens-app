@@ -1128,7 +1128,9 @@ function cxRender(){
   <div class="cxNote">${CX.setup_app?"Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself.":"Open Monosapiens Setup once from Finder so this page can open it for you."}</div>`;
   hydrateIcons($("cx"));
   $("cx").querySelectorAll("[data-remote]").forEach(b=>b.onclick=async()=>{ const msg=$("cxRmMsg"), a=b.dataset.remote;
-    if(a==="copy"){ try{ await navigator.clipboard.writeText((CX.remote||{}).url||""); msg.textContent="Copied. Open it on your other device and enter your HUD code."; }catch{ msg.textContent=(CX.remote||{}).url||""; } return; }
+    if(a==="copy"){ const code=decodeURIComponent((document.cookie.match(/(?:^|; )jarvis_token=([^;]*)/)||[])[1]||"");
+      const link=((CX.remote||{}).url||"").replace(/\/$/,"")+"/hud/"+(code?"#code="+encodeURIComponent(code):"");
+      try{ await navigator.clipboard.writeText(link); msg.textContent=code?"Copied, with your access code inside. Open it on your other device: it logs in by itself. Keep this link private.":"Copied. Open it on your other device and enter your HUD code."; }catch{ msg.textContent=link; } return; }
     if(a==="disable"&&!await MS.confirm("Turn off access from your other devices? Monosapiens restarts for a moment.")) return;
     b.disabled=true; const r=await cxPost("/api/connections/remote",{action:a}); msg.textContent=r.message||"";
     let n=0; const t=setInterval(()=>{ cxLoad(true,true); if(++n>60)clearInterval(t); },3000); });
@@ -1662,6 +1664,8 @@ window.summonPanel=summonPanel; window.dismissAllPanels=dismissAllPanels;
   requestAnimationFrame(tick);
 })();
 /* ============================== auth gate ========================== */
+/* A link from "Copy address" carries the code after # (never sent to the server): keep it, then hide it. */
+{ const m=location.hash.match(/^#code=([^&]+)/); if(m){ document.cookie=`jarvis_token=${m[1]}; path=/; max-age=31536000; samesite=lax${location.protocol==="https:"?"; secure":""}`; history.replaceState(null,"",location.pathname+location.search); } }
 /* Opened by its plain-http tailnet address (…ts.net:8765)? Go to the secure one Turn on made:
    the code's cookie is Secure, and the microphone only works over https. */
 if(location.protocol==="http:"&&/\.ts\.net$/i.test(location.hostname)) location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}${location.hash}`);
