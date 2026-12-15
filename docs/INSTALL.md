@@ -43,7 +43,11 @@ starts by itself at login.
    4. **Your Mac's apps**: two buttons, **Accessibility** then **Screen Recording**. Each opens its System
       Settings screen; switch on **CuaDriver** there (not in the list? click **+** and choose
       Applications → CuaDriver). The page sees each switch by itself.
-   5. **Preferences**: speech (this Mac or Soniox + key), quiet hours, morning brief, evening check-in,
+   5. **From anywhere**: open your HUD from another computer or your phone, on any wifi. Three buttons:
+      **Get Tailscale** (App Store, free), **Open Tailscale** (log in from its menu-bar icon), **Turn on**. You get
+      a private address like `https://your-mac.tailnet.ts.net`; install Tailscale on the other device with the
+      same login and open it there. The first time, Tailscale may ask you to click **Enable** for HTTPS.
+   6. **Preferences**: speech (this Mac or Soniox + key), quiet hours, morning brief, evening check-in,
       desktop alerts, nightly backup.
 7. **Open Monosapiens.** Setup copies your **HUD code** to the clipboard and opens the HUD.
 
@@ -83,6 +87,7 @@ Installing from a git checkout also lets **Update** pull from it.
 | Google | Settings → Models & connections → Connect Google | your own Desktop OAuth client |
 | Telegram | Settings → Models & connections → Connect Telegram | |
 | Your Mac's apps | Settings → Models & connections → Your Mac's apps | Accessibility + Screen Recording for **CuaDriver** (Hermes's computer-use helper, in /Applications); every action asks first |
+| From anywhere | Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD (443) and its dashboard proxy (9443) at `https://<mac>.<tailnet>.ts.net`; only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
 | Everything else in Hermes | Settings → Everything in Hermes | models, MCP, channels, skills, plugins, jobs, logs… |
 
 Opening apps and websites needs no permission. Acting inside apps (click, type, read the screen) needs the two
@@ -106,7 +111,8 @@ Monosapiens.
 - **After a restart** all three services start at login. Open the HUD again; nothing else to do.
 - **Restart by hand:** Settings → System, or `~/.monosapiens/app/install/restart.sh` (`restart.sh voice`
   restarts only the voice server).
-- **Update:** Settings → System → Updates → **Update now**, or `~/.monosapiens/app/install/update.sh`
+- **Update:** a bar says **Update available** once a day's check finds one (from `twiss-io/monosapiens-app`,
+  `main`; needs a GitHub sign-in with access). **Update** opens Settings → System → Updates → **Update now**, or `~/.monosapiens/app/install/update.sh`
   (`--check` only reports). It never moves Hermes past the version Monosapiens was tested with.
 - **Uninstall:** `~/.monosapiens/app/install/uninstall.sh` (or `install/uninstall.sh` in the repo). It backs up
   first to `~/monosapiens-backup-<date>/` and keeps your vault; `--vault` moves the vault into the backup too,
@@ -121,6 +127,7 @@ Monosapiens.
 | HUD says Hermes is restarting / doesn't answer | `~/.monosapiens/app/install/restart.sh` |
 | "Port 8765 is in use" | another voice server is running; re-run with `MS_REPLACE_PORT=1` or stop it |
 | Your Mac's apps stays "not yet" | System Settings → Privacy & Security → Accessibility / Screen Recording: switch on CuaDriver; if it's on but not seen: `tccutil reset Accessibility com.trycua.driver`, `tccutil reset ScreenCapture com.trycua.driver`, then the buttons again |
+| From anywhere: the address doesn't open | the other device must be signed in to the same Tailscale; this Mac must be awake; `remote.sh status` says what's missing; "Turn on" again after enabling HTTPS in Tailscale |
 | Google sign-in won't finish | make sure the client file is a **Desktop app** client and the consent screen lists you as a test user |
 | Check everything | `~/.monosapiens/app/install/check.sh` runs the live checks and prints PASS/FAIL |
 

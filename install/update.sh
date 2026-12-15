@@ -14,8 +14,12 @@ APP="$MS_HOME/app"
 STATE="$MS_HOME/update.json"
 LOG="$HOME/Library/Logs/monosapiens-update.log"
 PROFILE="${MS_PROFILE:-monosapiens}"
-ORIGIN_URL="https://github.com/JohannsenLum/monosapiens.git"
+# Updates come from the team repo, whatever the local checkout calls its own remotes. Private: the Mac needs a GitHub
+# sign-in with access (gh auth login, or Git's keychain). MS_ORIGIN_URL overrides it.
+ORIGIN_URL="${MS_ORIGIN_URL:-https://github.com/twiss-io/monosapiens-app.git}"
 BRANCH="${MS_BRANCH:-main}"
+UPSTREAM="refs/remotes/monosapiens/$BRANCH"
+fetch_upstream() { git -C "$SRC" fetch -q "$ORIGIN_URL" "+refs/heads/$BRANCH:$UPSTREAM"; }
 export PATH="$HOME/.local/bin:$MS_HOME/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 
 # Where the code comes from: a git checkout recorded at install time, else our own clone.
@@ -42,19 +46,21 @@ hermes_latest() { hermes update --check 2>/dev/null | sed -nE 's/.*release avail
 older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }   # is $1 older than $2
 
 if [ "${1:-}" = "--check" ]; then
-  behind=""; commit=""; date=""; dirty=0
+  behind=""; commit=""; date=""; dirty=0; latest_commit=""
   if [ -d "$SRC/.git" ]; then
-    git -C "$SRC" fetch -q origin "$BRANCH" 2>/dev/null
-    behind="$(git -C "$SRC" rev-list --count "HEAD..origin/$BRANCH" 2>/dev/null)"
+    fetch_upstream 2>/dev/null
+    behind="$(git -C "$SRC" rev-list --count "HEAD..$UPSTREAM" 2>/dev/null)"
+    latest_commit="$(git -C "$SRC" rev-parse --short "$UPSTREAM" 2>/dev/null)"
     commit="$(git -C "$SRC" rev-parse --short HEAD)"; date="$(git -C "$SRC" log -1 --format=%cs)"
     [ -n "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] && dirty=1
   fi
   installed="$(cat "$APP/.version" 2>/dev/null)"
   latest="$(hermes_latest)"; [ -z "$latest" ] && latest="$(hermes_installed)"
   python3 -c 'import json,sys; a=sys.argv[1:]; print(json.dumps({"ok": True,
-    "monosapiens": {"source": a[0], "commit": a[1], "date": a[2], "behind": int(a[3] or 0), "dirty": a[4]=="1", "installed": a[5]},
+    "monosapiens": {"source": a[0], "commit": a[1], "date": a[2], "behind": int(a[3] or 0), "dirty": a[4]=="1", "installed": a[5],
+                    "latest": a[9], "from": a[10]},
     "hermes": {"installed": a[6], "tested": a[7], "latest": a[8]}}))' \
-    "$SRC" "$commit" "$date" "${behind:-0}" "$dirty" "$installed" "$(hermes_installed)" "$(hermes_tested)" "$latest"
+    "$SRC" "$commit" "$date" "${behind:-0}" "$dirty" "$installed" "$(hermes_installed)" "$(hermes_tested)" "$latest" "$latest_commit" "$ORIGIN_URL"
   exit 0
 fi
 
@@ -67,8 +73,8 @@ if [ ! -d "$SRC/.git" ]; then
   git clone -q --branch "$BRANCH" "$ORIGIN_URL" "$SRC" >>"$LOG" 2>&1 || die code "Couldn't download Monosapiens (is GitHub reachable and signed in?)."
 fi
 [ -n "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] && die code "The code folder ($SRC) has unsaved changes; commit or stash them first."
-git -C "$SRC" fetch -q origin "$BRANCH" >>"$LOG" 2>&1 || die code "Couldn't reach GitHub."
-git -C "$SRC" checkout -q "$BRANCH" >>"$LOG" 2>&1 && git -C "$SRC" merge -q --ff-only "origin/$BRANCH" >>"$LOG" 2>&1 \
+fetch_upstream >>"$LOG" 2>&1 || die code "Couldn't reach GitHub (is this Mac signed in with access to the Monosapiens repo?)."
+git -C "$SRC" checkout -q "$BRANCH" >>"$LOG" 2>&1 && git -C "$SRC" merge -q --ff-only "$UPSTREAM" >>"$LOG" 2>&1 \
   || die code "Couldn't move to the latest code (local commits that aren't on GitHub?)."
 state code ok "Code at $(git -C "$SRC" rev-parse --short HEAD)"
 

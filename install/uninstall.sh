@@ -42,6 +42,10 @@ for l in com.monosapiens.voice com.monosapiens.dashboard com.monosapiens.update;
   launchctl bootout "gui/$U/$l" 2>/dev/null; rm -f "$HOME/Library/LaunchAgents/$l.plist"
 done
 
+echo "• Turning off access from other devices (Tailscale itself stays; it's your app)"
+for p in 443 9443; do /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https="$p" off >/dev/null 2>&1; done
+rm -f "$HOME/.monosapiens/remote.json"
+
 echo "• Removing the computer-use helper (CuaDriver) and its two macOS switches"
 pkill -f CuaDriver 2>/dev/null
 if [ -d /Applications/CuaDriver.app ]; then          # reset while the app is still there, or macOS can't find it

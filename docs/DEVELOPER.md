@@ -322,6 +322,16 @@ flowchart LR
 Hermes leaves `computer_use` out of the API server's toolset; the installer adds it
 (`platform_toolsets.api_server: [hermes-api-server, computer_use]`) so the HUD and voice have it.
 
+### 4.6b Using it from anywhere (Tailscale)
+
+`install/remote.sh enable` asks Tailscale (installed and logged in by the person) to serve the HUD's two TLS ports
+at this Mac's tailnet name: `https://<mac>.<tailnet>.ts.net` → `https+insecure://127.0.0.1:443`, and `:9443` → the
+Hermes-dashboard proxy. Tailscale holds a real certificate for the name, so the microphone works with no warning.
+Only devices on the person's tailnet can reach it. The name goes into `~/.monosapiens/remote.json`; the voice server
+reads it at start and adds it to the WebSocket origin list and to `connections.write_allowed` (https only, that exact
+name), since Tailscale forwards the request and the Host header can name this Mac instead. The HUD access code still
+applies. `remote.sh disable` (and uninstall) stops serving and deletes the file. The Mac must be awake.
+
 ### 4.7 Changing a setting
 
 ```mermaid
@@ -343,10 +353,12 @@ flowchart TB
   S[Monosapiens Setup] --> C[copy install/ server/ profile/ → ~/.monosapiens/app]
   C --> ST[install.sh stages:<br/>preflight · uv · python · packages · hermes · profile · model · gateway ·<br/>config · voice · certs · whisper · vault · service · verify]
   ST --> SI[Sign in to an AI]
-  SI --> GD[Guided pages: AI models · Google · Telegram · Mac apps · Preferences]
+  SI --> GD[Guided pages: AI models · Google · Telegram · Mac apps · From anywhere · Preferences]
   GD --> OPEN[Open the HUD]
+  DC[Daily check: update.sh --check<br/>fetch twiss-io/monosapiens-app main] --> NB[HUD bar: Update available<br/>+ one desktop alert]
+  NB --> UP
   UP[Settings → Update now] --> J["launchd job: update.sh"]
-  J --> G1[git pull the source]
+  J --> G1[fast-forward the source to the Twiss repo's main]
   G1 --> G2[rsync into ~/.monosapiens/app]
   G2 --> G3{Hermes older than<br/>install/hermes-version?}
   G3 -- "yes, and that's the latest" --> HU[hermes update]
