@@ -132,7 +132,7 @@
 
       /* Every Hermes setting, in Hermes's own dashboard (kept current by Hermes), proxied by the HUD on :9443. */
       function hermesTab() {
-        const base = `https://${location.hostname}:9443`;
+        const base = `https://${location.hostname}:${location.port === "8443" ? 9444 : 9443}`;
         const P = [["models", "Models", "Main, voice-free, background and mixture-of-agents models; reasoning; cost"], ["env", "Keys & logins", "Every provider's API key and OAuth sign-in, secrets"],
           ["mcp", "MCP servers", "Add by URL or command, OAuth, test connection, per-server tools"], ["channels", "Channels", "Telegram, WhatsApp, Slack, Discord, Signal, email… live status"],
           ["pairing", "Pairing", "Approve who can message your agent on each channel"], ["webhooks", "Webhooks", "Let other apps trigger your agent"],

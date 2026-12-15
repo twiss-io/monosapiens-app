@@ -120,7 +120,7 @@ def key_rows(env_text: str, names: list) -> list:
 
 def write_allowed(origin, host: str, remote_hosts=()) -> bool:
     """A browser write must come from the HUD's own page: same host and port, or the HUD opened from another
-    device through Tailscale (https://<this-mac>.<tailnet>.ts.net, which Tailscale forwards here, so the Host
+    device through Tailscale (https://<this-mac>.<tailnet>.ts.net:8443, its dashboard proxy on :9444, which Tailscale forwards here, so the Host
     header can name this Mac instead). Requests without an Origin (command line, the push-to-talk client) still
     need the HUD access code."""
     if origin is None:
@@ -128,7 +128,7 @@ def write_allowed(origin, host: str, remote_hosts=()) -> bool:
     from urllib.parse import urlparse
     try:
         u = urlparse(origin)
-        if u.scheme == "https" and (u.hostname or "").lower() in {h.lower() for h in remote_hosts} and u.port in (None, 443, 9443):
+        if u.scheme == "https" and (u.hostname or "").lower() in {h.lower() for h in remote_hosts} and u.port in (8443, 9444):
             return True
         return bool(host) and u.netloc.lower() == host.lower()
     except ValueError:

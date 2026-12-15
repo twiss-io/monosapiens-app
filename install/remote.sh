@@ -4,7 +4,9 @@
 #   remote.sh status     one JSON line: installed, signed_in, https, serving, url, message
 #   remote.sh get        open the Mac App Store page for Tailscale
 #   remote.sh signin     open Tailscale (its menu-bar icon → Log in)
-#   remote.sh enable     serve the HUD (443) and its Hermes-dashboard proxy (9443) at https://<this-mac>.<tailnet>.ts.net
+#   remote.sh enable     serve the HUD at https://<this-mac>.<tailnet>.ts.net:8443 (→ local 443) and its Hermes-dashboard
+#                        proxy at :9444 (→ local 9443). Not 443/9443 themselves: Tailscale's listener would take those
+#                        ports from the voice server the next time it restarts.
 #                        with a real certificate, allow that name in the voice server, restart it.
 #                        If the tailnet hasn't turned on HTTPS certificates yet: {"needs_url": …} to click once.
 #   remote.sh disable    stop serving and forget the name
@@ -14,7 +16,9 @@ export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 LOG="$HOME/Library/Logs/monosapiens-install.log"
 APPDIR="${MS_APP_DIR:-$HOME/.monosapiens/app}"
 STATE="$HOME/.monosapiens/remote.json"          # {"host": "<name>.ts.net"}: read by the voice server at start
-PORTS="443 9443"                                  # the HUD and its Hermes-dashboard proxy, same ports remotely
+MAP="8443:443 9444:9443"                          # tailnet port : local port (the HUD, its Hermes-dashboard proxy)
+PORTS="8443 9444"
+OLD_PORTS="443 9443"                              # what the first version served; cleared so the HUD gets its ports back
 
 ts() {
   local c
@@ -50,7 +54,7 @@ try:
 except (OSError, ValueError):
     saved = ""
 ready = serving and host and saved == host
-url = f"https://{host}" if host else ""
+url = f"https://{host}:8443" if host else ""
 msg = ("Open " + url + " on any of your devices signed in to Tailscale." if ready else
        "Signed in. Next: turn on access from anywhere." if running and https else
        "Signed in. Next: Turn on (the first time, Tailscale opens a page: click Enable for HTTPS)." if running else
@@ -73,10 +77,13 @@ enable() {
   local host out p pid
   host="$(ts status --json 2>/dev/null | python3 -c 'import json,sys;print(((json.load(sys.stdin).get("Self") or {}).get("DNSName") or "").rstrip("."))' 2>/dev/null)"
   [ -n "$host" ] || { echo '{"ready":false,"message":"Log in to Tailscale first."}'; return 1; }
-  for p in $PORTS; do
+  for p in $OLD_PORTS; do ts serve --https="$p" off >>"$LOG" 2>&1 || true; done
+  local m local_port
+  for m in $MAP; do
+    p="${m%%:*}"; local_port="${m##*:}"
     # `serve` waits for a click when the tailnet hasn't enabled HTTPS yet: give it a few seconds, then hand the link back
     out="$(mktemp)"
-    ts serve --bg --yes --https="$p" "https+insecure://127.0.0.1:$p" >"$out" 2>&1 &
+    ts serve --bg --yes --https="$p" "https+insecure://127.0.0.1:$local_port" >"$out" 2>&1 &
     pid=$!
     for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
     if kill -0 "$pid" 2>/dev/null; then
@@ -105,7 +112,7 @@ enable() {
 }
 
 disable() {
-  if installed; then for p in $PORTS; do ts serve --https="$p" off >>"$LOG" 2>&1 || true; done; fi
+  if installed; then for p in $PORTS $OLD_PORTS; do ts serve --https="$p" off >>"$LOG" 2>&1 || true; done; fi
   save_host ""
   echo '{"ready":false,"message":"Access from other devices is off."}'
 }
