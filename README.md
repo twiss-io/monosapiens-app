@@ -106,6 +106,11 @@ Requirements: macOS 14 or later (Apple Silicon tested), ~5 GB free, an internet 
 
 ## Updating
 
+Monosapiens checks the Twiss repo for a new version once a day. When there is one, the HUD shows a small
+**Update available** bar (and one desktop alert, if alerts are on); nothing installs by itself. Pushing to
+`main` on `twiss-io/monosapiens-app` is what reaches people. The Mac needs a GitHub sign-in with access to the
+repo (it's private).
+
 Settings → System → **Update now**: pulls the new Monosapiens, moves Hermes to the version this release was
 tested with (`install/hermes-version`), refreshes the profile, restarts and checks. Or run
 `~/.monosapiens/app/install/update.sh`.

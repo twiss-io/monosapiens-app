@@ -355,8 +355,10 @@ flowchart TB
   ST --> SI[Sign in to an AI]
   SI --> GD[Guided pages: AI models · Google · Telegram · Mac apps · Preferences]
   GD --> OPEN[Open the HUD]
+  DC[Daily check: update.sh --check<br/>fetch twiss-io/monosapiens-app main] --> NB[HUD bar: Update available<br/>+ one desktop alert]
+  NB --> UP
   UP[Settings → Update now] --> J["launchd job: update.sh"]
-  J --> G1[git pull the source]
+  J --> G1[fast-forward the source to the Twiss repo's main]
   G1 --> G2[rsync into ~/.monosapiens/app]
   G2 --> G3{Hermes older than<br/>install/hermes-version?}
   G3 -- "yes, and that's the latest" --> HU[hermes update]

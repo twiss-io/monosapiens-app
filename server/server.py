@@ -1343,6 +1343,32 @@ async def update_check(refresh: int = 0) -> JSONResponse:
     return JSONResponse(data)
 
 
+@app.get("/api/update/notice")
+async def update_notice_get() -> JSONResponse:
+    """Cheap: never contacts GitHub (the daily check below does)."""
+    try:
+        if json.loads((MS_HOME / "update.json").read_text()).get("status") == "running":
+            return JSONResponse({"ok": True, "available": False, "running": True})
+    except (OSError, ValueError):
+        pass
+    return JSONResponse({**connections.update_notice(_UPDATES.data), "checked": _UPDATES.ts or None})
+
+
+@app.on_event("startup")
+async def _daily_update_check() -> None:
+    """Look for an update a few minutes after start, then once a day. Installing it is always the person's choice."""
+    async def loop() -> None:
+        await asyncio.sleep(180)
+        while True:
+            try:
+                _UPDATES.invalidate()
+                await _UPDATES.get()
+            except Exception as exc:   # offline, GitHub down: try again tomorrow
+                print(f"update check failed: {exc}", flush=True)
+            await asyncio.sleep(24 * 3600)
+    asyncio.get_running_loop().create_task(loop())
+
+
 @app.post("/api/update")
 async def update_start() -> JSONResponse:
     """Run install/update.sh as its own launchd job, so it keeps going while it restarts this server."""

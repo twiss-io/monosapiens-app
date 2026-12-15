@@ -205,3 +205,13 @@ def open_setup(screen: str) -> bool:
         return False
     # -n: a fresh window on that screen even if Setup is already open somewhere
     return subprocess.run(["/usr/bin/open", "-n", "-a", app, "--args", *args], timeout=15).returncode == 0
+
+
+def update_notice(data) -> dict:
+    """What Home shows from the last update check: is a new Monosapiens (or the Hermes it was tested with) waiting?
+    Never for a code folder with local edits (a developer's checkout): update.sh would refuse it anyway."""
+    m, h = (data or {}).get("monosapiens") or {}, (data or {}).get("hermes") or {}
+    hermes_due = bool(h.get("installed") and h.get("tested") and h["installed"] != h["tested"])
+    available = bool(data and data.get("ok")) and not m.get("dirty") and ((m.get("behind") or 0) > 0 or hermes_due)
+    return {"ok": True, "available": available, "behind": m.get("behind") or 0,
+            "version": m.get("latest") or h.get("tested") or ""}

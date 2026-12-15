@@ -111,7 +111,8 @@ Monosapiens.
 - **After a restart** all three services start at login. Open the HUD again; nothing else to do.
 - **Restart by hand:** Settings → System, or `~/.monosapiens/app/install/restart.sh` (`restart.sh voice`
   restarts only the voice server).
-- **Update:** Settings → System → Updates → **Update now**, or `~/.monosapiens/app/install/update.sh`
+- **Update:** a bar says **Update available** once a day's check finds one (from `twiss-io/monosapiens-app`,
+  `main`; needs a GitHub sign-in with access). **Update** opens Settings → System → Updates → **Update now**, or `~/.monosapiens/app/install/update.sh`
   (`--check` only reports). It never moves Hermes past the version Monosapiens was tested with.
 - **Uninstall:** `~/.monosapiens/app/install/uninstall.sh` (or `install/uninstall.sh` in the repo). It backs up
   first to `~/monosapiens-backup-<date>/` and keeps your vault; `--vault` moves the vault into the backup too,
