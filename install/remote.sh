@@ -52,7 +52,8 @@ except (OSError, ValueError):
 ready = serving and host and saved == host
 url = f"https://{host}" if host else ""
 msg = ("Open " + url + " on any of your devices signed in to Tailscale." if ready else
-       "Signed in. Next: turn on access from anywhere." if running else
+       "Signed in. Next: turn on access from anywhere." if running and https else
+       "Signed in. Next: Turn on (the first time, Tailscale opens a page: click Enable for HTTPS)." if running else
        "Open Tailscale and log in." if not st else "Log in to Tailscale (its icon in the menu bar).")
 if st.get("BackendState") == "Stopped":
     msg = "Tailscale is switched off. Switch it on from its menu-bar icon."
@@ -82,6 +83,7 @@ enable() {
       kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
       cat "$out" >>"$LOG"
       local link; link="$(grep -Eo 'https://login\.tailscale\.com/[^ ]+' "$out" | head -1)"; rm -f "$out"
+      [ -n "$link" ] && open "$link"
       printf '{"ready":false,"needs_url":"%s","message":"Tailscale needs HTTPS turned on for your network: click Enable on the page that opened, then press Turn on again."}\n' "$link"
       return 2
     fi
@@ -90,6 +92,7 @@ enable() {
     if [ "$rc" != 0 ]; then
       local link; link="$(grep -Eo 'https://login\.tailscale\.com/[^ ]+' "$out" | head -1)"; rm -f "$out"
       if [ -n "$link" ]; then
+        open "$link"
         printf '{"ready":false,"needs_url":"%s","message":"Tailscale needs HTTPS turned on for your network: click Enable on the page that opened, then press Turn on again."}\n' "$link"
         return 2
       fi
