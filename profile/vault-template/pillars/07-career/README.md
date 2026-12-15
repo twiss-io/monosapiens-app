@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 07
-title: Career & Profession
+title: Professional & Career Architecture
 gives: credibility
 why: 
 goals: 

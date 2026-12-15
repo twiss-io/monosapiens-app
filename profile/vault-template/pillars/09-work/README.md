@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 09
-title: Work & Opportunity
+title: Work, Business & Opportunities
 gives: opportunity
 why: 
 goals: 

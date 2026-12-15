@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 02
-title: Identity & Life Vision
+title: Personal Identity & Life Vision
 gives: clarity
 why: 
 goals: 

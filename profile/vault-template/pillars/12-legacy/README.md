@@ -1,7 +1,7 @@
 ---
 type: pillar
 id: 12
-title: Legacy & Stewardship
+title: Legacy, Stewardship & Succession
 gives: meaning
 why: 
 goals: 
