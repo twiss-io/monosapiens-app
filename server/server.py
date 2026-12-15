@@ -1154,7 +1154,7 @@ app.include_router(PAGES)
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); _APPS.warm(); PROVIDERS.cache.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); _APPS.warm(); _REMOTE.warm(); PROVIDERS.cache.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1736,6 +1736,28 @@ async def connections_apps(request: Request) -> JSONResponse:
     return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
 
 
+_REMOTE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "remote.sh"), "status"], timeout=30),
+                ttl=60.0, good=lambda d: bool(d) and "installed" in d)
+
+
+@app.post("/api/connections/remote")
+async def connections_remote(request: Request) -> JSONResponse:
+    """Use from anywhere (Tailscale): {action: get|signin|enable|disable}. enable/disable restart this server, so they
+    run on their own and the page reconnects; get/signin just open an app."""
+    action = str((await request.json()).get("action") or "")
+    if action not in ("get", "signin", "enable", "disable"):
+        return JSONResponse({"ok": False, "message": "Unknown action."}, status_code=400)
+    cmd = ["/bin/bash", str(INSTALL_DIR / "remote.sh"), action]
+    if action in ("enable", "disable"):
+        log = open(Path.home() / "Library/Logs/monosapiens-install.log", "a")
+        subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+        return JSONResponse({"ok": True, "message": "Turning on… Monosapiens restarts for a moment; this card updates by itself."
+                             if action == "enable" else "Turning off… Monosapiens restarts for a moment."})
+    r = await asyncio.to_thread(connections.run_json, cmd, 30)
+    _REMOTE.invalidate(); _REMOTE.warm()
+    return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
+
+
 _GOOGLE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "connect-google.sh"), "status", "--json"], timeout=40),
                 ttl=30.0, good=lambda d: isinstance(d, dict))
 
@@ -1755,13 +1777,14 @@ def _connections_status(models_data: dict, google: dict) -> dict:
         "setup_app": bool(connections.setup_app()),
         "stt": {"provider": (CFG.get("stt") or {}).get("provider") or "local", "soniox_key": bool(_soniox_key())},
         "apps": _APPS.data or {"ready": False, "message": "Checking…"},
+        "remote": _REMOTE.data or {"installed": False, "ready": False, "message": "Checking…"},
     }
 
 
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
     if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
-        for c, age in ((_MODELS, 20), (_GOOGLE, 20), (_APPS, 2)):     # the permission switches update every few seconds
+        for c, age in ((_MODELS, 20), (_GOOGLE, 20), (_APPS, 2), (_REMOTE, 3)):     # the permission switches update every few seconds
             if time.time() - c.ts > age:
                 c.warm()
     models, google = await _MODELS.get(), await _GOOGLE.get()

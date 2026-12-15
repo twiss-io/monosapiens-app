@@ -87,7 +87,7 @@ Installing from a git checkout also lets **Update** pull from it.
 | Google | Settings → Models & connections → Connect Google | your own Desktop OAuth client |
 | Telegram | Settings → Models & connections → Connect Telegram | |
 | Your Mac's apps | Settings → Models & connections → Your Mac's apps | Accessibility + Screen Recording for **CuaDriver** (Hermes's computer-use helper, in /Applications); every action asks first |
-| From anywhere | Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD (443) and its dashboard proxy (9443) at `https://<mac>.<tailnet>.ts.net`; only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
+| From anywhere | Settings → Models & connections → Use from anywhere, Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD (443) and its dashboard proxy (9443) at `https://<mac>.<tailnet>.ts.net`; only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
 | Everything else in Hermes | Settings → Everything in Hermes | models, MCP, channels, skills, plugins, jobs, logs… |
 
 Opening apps and websites needs no permission. Acting inside apps (click, type, read the screen) needs the two

@@ -302,7 +302,6 @@ final class Installer: ObservableObject {
                  "enable": "Turning on access from anywhere…", "disable": "Turning it off…"][which] ?? ""
         Task { @MainActor in
             let d = await runJSONScript("install/remote.sh", [which])
-            if let link = d["needs_url"] as? String, let u = URL(string: link), !link.isEmpty { NSWorkspace.shared.open(u) }
             rmBusy = false
             if d["installed"] == nil { if let msg = d["message"] as? String { rmMsg = msg } ; refreshRemoteStatus() }
             else { applyRemote(d) }

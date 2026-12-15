@@ -1090,6 +1090,17 @@ function cxSubs(){ return CX?.models?.subscriptions||[]; }
 function cxOpts(list,sel,extra){ return (extra||"")+list.map(([v,t])=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(t)}</option>`).join(""); }
 const REC_MODEL={anthropic:"claude-opus-5-5","openai-codex":"gpt-6.2-sol","openai-api":"gpt-6.2-sol",openrouter:"anthropic/claude-opus-5.5"};
 function cxModelOpts(prov,sel){ const m=(cxSubs().find(s=>s.provider===prov)?.models)||[]; return cxOpts(m.map(x=>[x,x===REC_MODEL[prov]?`${x} (recommended)`:x]),sel); }
+/* Use from anywhere (Tailscale): one step at a time, then the address with Copy and Turn off. */
+function cxRemoteCard(){
+  const R=CX.remote||{}, state=R.ready?"On":R.signed_in?"Almost":R.installed?"Log in":"Off";
+  const btn=(a,label,gold)=>`<button class="btn${gold?" gold":""}" data-remote="${a}">${label}</button>`;
+  const step=!R.installed?btn("get","1 · Get Tailscale",1):!R.signed_in?btn("signin","2 · Open Tailscale to log in",1):!R.ready?btn("enable","3 · Turn on",1)
+    :`${btn("copy","Copy address",1)}${btn("disable","Turn off")}`;
+  return `<div class="cxCard"><div class="cxTop"><span class="di" style="background:#2f9e8f">${ic("compass")}</span><div><b>Use from anywhere</b><small>Open your HUD from another computer or your phone, on any wifi. Private through Tailscale: only devices signed in to your Tailscale can reach it, and your HUD code still applies.</small></div><span class="cxState${R.ready?" on":""}">${state}</span></div>
+    ${R.ready?`<div class="cxRow"><code style="font-size:13px;user-select:all;grid-column:1/-1">${esc(R.url||"")}</code></div>`:""}
+    <div class="cxRow"><small id="cxRmMsg" style="color:var(--dim);grid-column:1/-1">${esc(R.message||"")}${R.ready?" Keep this Mac awake (plugged in) so it can answer.":" Install Tailscale on your other device too, with the same login."}</small></div>
+    <div class="cxBtns">${step}</div></div>`;
+}
 function cxRender(){
   const M=CX.models||{}, T=M.typing||{}, V=M.voice||{}, subs=cxSubs(), E=CX.elevenlabs||{}, G=CX.google||{}, TG=CX.telegram||{};
   const subOpts=sel=>cxOpts(subs.map(s=>[s.provider,s.label]),sel);
@@ -1110,11 +1121,17 @@ function cxRender(){
       <button class="sw${TG.copy_desk?" on":""}" id="cxTgCopy" title="${TG.copy_desk?"On":"Off"}"></button></div>`:""}
     <div class="cxBtns"><button class="btn${TG.connected?"":" gold"}" data-setup="telegram">${TG.connected?"Change bot":"Connect Telegram"}</button></div></div>
   <div class="cxCard"><div class="cxTop"><span class="di" style="background:#7a5cff">${ic("cube")}</span><div><b>Your Mac's apps</b><small>Monosapiens opens apps and websites for you any time. To act inside them (click, type, read the screen) it needs two macOS switches; each action still asks you first.</small></div>${state((CX.apps||{}).ready,"Allowed","Not yet")}</div>
-    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim)">${esc((CX.apps||{}).message||"")} Not in the list? Click + and choose Applications → CuaDriver.</small></div>
+    <div class="cxRow"><small id="cxAppsMsg" style="color:var(--dim);grid-column:1/-1">${esc((CX.apps||{}).message||"")} Not in the list? Click + and choose Applications → CuaDriver.</small></div>
     <div class="cxBtns"><button class="btn${(CX.apps||{}).accessibility?"":" gold"}" data-perm="accessibility">${(CX.apps||{}).accessibility?"✓ Accessibility":"1 · Open Accessibility"}</button>
       <button class="btn${(CX.apps||{}).screen_recording?"":" gold"}" data-perm="screen-recording" ${(CX.apps||{}).accessibility?"":"disabled"}>${(CX.apps||{}).screen_recording?"✓ Screen Recording":"2 · Open Screen Recording"}</button></div></div>
+  ${cxRemoteCard()}
   <div class="cxNote">${CX.setup_app?"Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself.":"Open Monosapiens Setup once from Finder so this page can open it for you."}</div>`;
   hydrateIcons($("cx"));
+  $("cx").querySelectorAll("[data-remote]").forEach(b=>b.onclick=async()=>{ const msg=$("cxRmMsg"), a=b.dataset.remote;
+    if(a==="copy"){ try{ await navigator.clipboard.writeText((CX.remote||{}).url||""); msg.textContent="Copied. Open it on your other device and enter your HUD code."; }catch{ msg.textContent=(CX.remote||{}).url||""; } return; }
+    if(a==="disable"&&!await MS.confirm("Turn off access from your other devices? Monosapiens restarts for a moment.")) return;
+    b.disabled=true; const r=await cxPost("/api/connections/remote",{action:a}); msg.textContent=r.message||"";
+    let n=0; const t=setInterval(()=>{ cxLoad(true,true); if(++n>60)clearInterval(t); },3000); });
   $("cx").querySelectorAll("[data-perm]").forEach(b=>b.onclick=async()=>{ const msg=$("cxAppsMsg"); b.disabled=true;
     msg.textContent="Opening System Settings: switch on CuaDriver. This card updates by itself.";
     const r=await cxPost("/api/connections/apps",{which:b.dataset.perm}); msg.textContent=r.message||"";
