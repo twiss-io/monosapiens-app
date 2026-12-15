@@ -1662,10 +1662,13 @@ window.summonPanel=summonPanel; window.dismissAllPanels=dismissAllPanels;
   requestAnimationFrame(tick);
 })();
 /* ============================== auth gate ========================== */
+/* Opened by its plain-http tailnet address (…ts.net:8765)? Go to the secure one Turn on made:
+   the code's cookie is Secure, and the microphone only works over https. */
+if(location.protocol==="http:"&&/\.ts\.net$/i.test(location.hostname)) location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}${location.hash}`);
 (async function checkAuth(){ try{ const r=await fetch("/api/usage"); if(r.status===401){$("pinGate").style.display="flex";$("pinInput").focus()} }catch{} })();
 $("pinBtn").onclick=async()=>{
   const v=$("pinInput").value.trim(); if(!v)return;
-  document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; secure; samesite=lax`;
+  document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; samesite=lax${location.protocol==="https:"?"; secure":""}`;
   const r=await fetch("/api/usage"); if(r.status===401){$("pinMsg").textContent="ACCESS DENIED";$("pinInput").value="";return}
   location.reload();
 };
