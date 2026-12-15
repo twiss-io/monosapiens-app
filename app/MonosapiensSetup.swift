@@ -272,7 +272,7 @@ final class Installer: ObservableObject {
     }
 
     // MARK: Use from anywhere (Tailscale)
-    // A private network between the person's own devices: the HUD gets https://<mac>.<tailnet>.ts.net with a real
+    // A private network between the person's own devices: the HUD gets https://<mac>.<tailnet>.ts.net:8443 with a real
     // certificate, reachable only from devices signed in to their Tailscale. Nothing goes on the public internet.
     @MainActor private func applyRemote(_ d: [String: Any]) {
         rmInstalled = (d["installed"] as? Bool) ?? false

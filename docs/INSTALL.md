@@ -45,7 +45,7 @@ starts by itself at login.
       Applications → CuaDriver). The page sees each switch by itself.
    5. **From anywhere**: open your HUD from another computer or your phone, on any wifi. Three buttons:
       **Get Tailscale** (App Store, free), **Open Tailscale** (log in from its menu-bar icon), **Turn on**. You get
-      a private address like `https://your-mac.tailnet.ts.net`; install Tailscale on the other device with the
+      a private address like `https://your-mac.tailnet.ts.net:8443`; install Tailscale on the other device with the
       same login and open it there. The first time, Tailscale may ask you to click **Enable** for HTTPS.
    6. **Preferences**: speech (this Mac or Soniox + key), quiet hours, morning brief, evening check-in,
       desktop alerts, nightly backup.
@@ -87,7 +87,7 @@ Installing from a git checkout also lets **Update** pull from it.
 | Google | Settings → Models & connections → Connect Google | your own Desktop OAuth client |
 | Telegram | Settings → Models & connections → Connect Telegram | |
 | Your Mac's apps | Settings → Models & connections → Your Mac's apps | Accessibility + Screen Recording for **CuaDriver** (Hermes's computer-use helper, in /Applications); every action asks first |
-| From anywhere | Settings → Models & connections → Use from anywhere, Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD (443) and its dashboard proxy (9443) at `https://<mac>.<tailnet>.ts.net`; only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
+| From anywhere | Settings → Models & connections → Use from anywhere, Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD at `https://<mac>.<tailnet>.ts.net:8443` and its dashboard proxy at `:9444` (not 443/9443, which the HUD itself listens on); only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
 | Everything else in Hermes | Settings → Everything in Hermes | models, MCP, channels, skills, plugins, jobs, logs… |
 
 Opening apps and websites needs no permission. Acting inside apps (click, type, read the screen) needs the two

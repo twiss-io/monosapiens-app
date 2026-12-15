@@ -43,7 +43,7 @@ for l in com.monosapiens.voice com.monosapiens.dashboard com.monosapiens.update;
 done
 
 echo "• Turning off access from other devices (Tailscale itself stays; it's your app)"
-for p in 443 9443; do /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https="$p" off >/dev/null 2>&1; done
+for p in 8443 9444 443 9443; do /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https="$p" off >/dev/null 2>&1; done
 rm -f "$HOME/.monosapiens/remote.json"
 
 echo "• Removing the computer-use helper (CuaDriver) and its two macOS switches"

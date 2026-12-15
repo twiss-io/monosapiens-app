@@ -325,8 +325,9 @@ Hermes leaves `computer_use` out of the API server's toolset; the installer adds
 ### 4.6b Using it from anywhere (Tailscale)
 
 `install/remote.sh enable` asks Tailscale (installed and logged in by the person) to serve the HUD's two TLS ports
-at this Mac's tailnet name: `https://<mac>.<tailnet>.ts.net` → `https+insecure://127.0.0.1:443`, and `:9443` → the
-Hermes-dashboard proxy. Tailscale holds a real certificate for the name, so the microphone works with no warning.
+at this Mac's tailnet name: `https://<mac>.<tailnet>.ts.net:8443` → `https+insecure://127.0.0.1:443`, and `:9444` → the
+Hermes-dashboard proxy (not 443/9443 themselves: Tailscale's listener there takes the ports from the voice server at
+its next restart). Tailscale holds a real certificate for the name, so the microphone works with no warning.
 Only devices on the person's tailnet can reach it. The name goes into `~/.monosapiens/remote.json`; the voice server
 reads it at start and adds it to the WebSocket origin list and to `connections.write_allowed` (https only, that exact
 name), since Tailscale forwards the request and the Host header can name this Mac instead. The HUD access code still

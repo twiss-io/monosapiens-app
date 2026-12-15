@@ -1608,7 +1608,7 @@ addEventListener("keydown",e=>{
 });
 
 /* ---- pop-up viewer (Hermes dashboard via the 9443 proxy) ---- */
-const DASH_PROXY=`https://${location.hostname}:9443`;
+const DASH_PROXY=`https://${location.hostname}:${location.port==="8443"?9444:9443}`;   // from elsewhere, Tailscale serves it on 9444
 function openView(name,path){ $("viewerTitle").textContent=name; $("viewerIframe").src=DASH_PROXY+path; $("viewer").classList.add("open"); }
 function closeView(){ $("viewer").classList.remove("open"); $("viewerIframe").src="about:blank"; }
 $("viewerClose").onclick=closeView;
