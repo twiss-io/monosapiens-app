@@ -353,7 +353,7 @@ flowchart TB
   S[Monosapiens Setup] --> C[copy install/ server/ profile/ → ~/.monosapiens/app]
   C --> ST[install.sh stages:<br/>preflight · uv · python · packages · hermes · profile · model · gateway ·<br/>config · voice · certs · whisper · vault · service · verify]
   ST --> SI[Sign in to an AI]
-  SI --> GD[Guided pages: AI models · Google · Telegram · Mac apps · Preferences]
+  SI --> GD[Guided pages: AI models · Google · Telegram · Mac apps · From anywhere · Preferences]
   GD --> OPEN[Open the HUD]
   DC[Daily check: update.sh --check<br/>fetch twiss-io/monosapiens-app main] --> NB[HUD bar: Update available<br/>+ one desktop alert]
   NB --> UP
