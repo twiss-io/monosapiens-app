@@ -1102,7 +1102,7 @@ function cxRemoteCard(){
     <div class="cxBtns">${step}</div></div>`;
 }
 function cxCfCard(){
-  const C=CX.cloudflare||{}, state=C.ready?"On":C.signed_in?"Almost":C.installed?"Sign in":"Off";
+  const C=CX.cloudflare||{}, state=C.ready?"On":C.signed_in?"Almost":C.installed?"Set up":"Off";
   const btn=(a,label,gold)=>`<button class="btn${gold?" gold":""}" data-cf="${a}">${label}</button>`;
   const step=!C.installed?btn("get","1 · Get Cloudflare's tunnel app",1):!C.signed_in?btn("signin","2 · Sign in to Cloudflare",1)
     :!C.ready?btn("enable","3 · Turn on",1):`${btn("copy","Copy address",1)}${btn("disable","Turn off")}`;
