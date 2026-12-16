@@ -46,6 +46,11 @@ echo "• Turning off access from other devices (Tailscale itself stays; it's yo
 for p in 8443 9444 443 9443; do /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https="$p" off >/dev/null 2>&1; done
 rm -f "$HOME/.monosapiens/remote.json"
 
+echo "• Stopping your own domain's tunnel (Cloudflare). The tunnel and DNS records stay in your Cloudflare account"
+launchctl bootout "gui/$U/com.monosapiens.cloudflared" 2>/dev/null
+rm -f "$HOME/Library/LaunchAgents/com.monosapiens.cloudflared.plist" "$HOME/.monosapiens/cloudflare.json"
+rm -rf "$HOME/.monosapiens/cloudflare"
+
 echo "• Removing the computer-use helper (CuaDriver) and its two macOS switches"
 pkill -f CuaDriver 2>/dev/null
 if [ -d /Applications/CuaDriver.app ]; then          # reset while the app is still there, or macOS can't find it
