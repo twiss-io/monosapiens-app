@@ -64,7 +64,8 @@ like. They're interchangeable views of one Monosapiens.
   (Mail, Notes, Safari…). Every action asks first. Apple Notes, Reminders, Messages, Find My and Maps have
   their own skills; Gmail, Calendar and Drive go through Google.
 - **From anywhere.** Open your HUD from another computer or your phone on any wifi, privately through
-  Tailscale (only your own devices can reach it; nothing goes on the public internet).
+  Tailscale (only your own devices can reach it; nothing goes on the public internet), or at your own address
+  like `hud.yourdomain.com` through your own Cloudflare account (nothing to install on the other computer).
 - **Voice.** Speech to text on your Mac (Whisper) or streamed to Soniox; spoken replies with ElevenLabs.
 - **Every setting in one place.** All of Hermes (models, keys, MCP servers, channels, skills, plugins,
   scheduled jobs…) through its dashboard, plus Monosapiens' own: voice, speech, notifications and quiet

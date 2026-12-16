@@ -159,3 +159,16 @@ def test_update_notice_only_when_something_new_is_waiting():
     assert update_notice({**base, "hermes": {"installed": "0.9.0", "tested": "1.0.0"}})["available"] is True
     assert update_notice({**new, "monosapiens": {**new["monosapiens"], "dirty": True}})["available"] is False
     assert update_notice(None)["available"] is False and update_notice({"ok": False})["available"] is False
+
+
+def test_remote_hud_through_your_own_domain_may_write_but_lookalikes_may_not():
+    from connections import write_allowed
+    r = {"hud.example.com", "hud-dash.example.com"}
+    assert write_allowed("https://hud.example.com", "127.0.0.1:443", r)          # Cloudflare Tunnel, default port
+    assert write_allowed("https://hud-dash.example.com", "127.0.0.1:9443", r)
+    assert write_allowed("https://hud.example.com:443", "127.0.0.1:443", r)
+    assert not write_allowed("https://hud.example.com:8443", "127.0.0.1:443", r)  # Tailscale's ports are for ts.net only
+    assert not write_allowed("http://hud.example.com", "127.0.0.1:443", r)
+    assert not write_allowed("https://evil.example.com", "127.0.0.1:443", r)
+    assert not write_allowed("https://hud.example.com.evil.com", "127.0.0.1:443", r)
+    assert not write_allowed("https://hud.example.com", "127.0.0.1:443")         # off unless turned on

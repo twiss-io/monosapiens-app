@@ -333,6 +333,25 @@ reads it at start and adds it to the WebSocket origin list and to `connections.w
 name), since Tailscale forwards the request and the Host header can name this Mac instead. The HUD access code still
 applies. `remote.sh disable` (and uninstall) stops serving and deletes the file. The Mac must be awake.
 
+### 4.6c Your own domain (Cloudflare Tunnel)
+
+For computers that can't run Tailscale. Each person uses their own Cloudflare account and a domain in it; nothing is
+shared between installs. `install/cloudflare.sh get` downloads cloudflared to `~/.monosapiens/bin` (refused unless
+signed by Cloudflare's Developer ID, team `68WVV388M8`); `signin` runs `cloudflared tunnel login`, which opens
+Cloudflare to pick the domain and leaves `~/.cloudflared/cert.pem`; `enable HOST` creates (or reuses) the tunnel
+`monosapiens-<LocalHostName>`, routes `HOST` and its sibling `<first-label>-dash.<rest>` (same certificate level as
+HOST, so Universal SSL covers it) to it with `--overwrite-dns`, writes `~/.monosapiens/cloudflare/config.yml`
+(HOST → `https://127.0.0.1:443`, the dash name → `:9443`, both `noTLSVerify`, self-signed here) and the LaunchAgent
+`com.monosapiens.cloudflared`. HOST must have a subdomain (`hud.example.com`, not `example.com`).
+
+The tunnel connects out, so no port is taken and nothing clashes with the voice server. Both names go into
+`~/.monosapiens/cloudflare.json`; the server adds them to the WebSocket origins and to `write_allowed` (https, default
+port only). In the HUD, `DASH_PROXY` becomes `https://<first-label>-dash.<rest>` on a port-less name with 3+ labels,
+and `msSetCode` sets the code's cookie for the parent domain so the dashboard name receives it too. Unlike Tailscale
+this is on the public internet: the HUD code is the only lock Monosapiens adds, so the card points to Cloudflare
+Access (an email login) in the person's Zero Trust dashboard. `disable` and uninstall stop the tunnel and forget the
+name; the tunnel and DNS records stay in the person's Cloudflare account.
+
 ### 4.7 Changing a setting
 
 ```mermaid

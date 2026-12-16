@@ -1101,6 +1101,17 @@ function cxRemoteCard(){
     <div class="cxRow"><small id="cxRmMsg" style="color:var(--dim);grid-column:1/-1">${esc(R.message||"")}${R.ready?" Keep this Mac awake (plugged in) so it can answer.":" Install Tailscale on your other device too, with the same login."}</small></div>
     <div class="cxBtns">${step}</div></div>`;
 }
+function cxCfCard(){
+  const C=CX.cloudflare||{}, state=C.ready?"On":C.signed_in?"Almost":C.installed?"Set up":"Off";
+  const btn=(a,label,gold)=>`<button class="btn${gold?" gold":""}" data-cf="${a}">${label}</button>`;
+  const step=!C.installed?btn("get","1 · Get Cloudflare's tunnel app",1):!C.signed_in?btn("signin","2 · Sign in to Cloudflare",1)
+    :!C.ready?btn("enable","3 · Turn on",1):`${btn("copy","Copy address",1)}${btn("disable","Turn off")}`;
+  return `<div class="cxCard"><div class="cxTop"><span class="di" style="background:#f38020">${ic("compass")}</span><div><b>Your own domain (Cloudflare)</b><small>Open your HUD at an address like hud.yourdomain.com from any computer, nothing to install there. Uses your own Cloudflare account and a domain in it. It is on the public internet: your HUD code is the lock, so also add Cloudflare Access (an email login) in your Cloudflare dashboard.</small></div><span class="cxState${C.ready?" on":""}">${state}</span></div>
+    ${C.signed_in&&!C.ready?`<div class="cxRow"><label>Address</label><input id="cxCfHost" placeholder="hud.yourdomain.com" value="${esc(C.host||"")}" style="grid-column:span 2" autocomplete="off" spellcheck="false"></div>`:""}
+    ${C.ready?`<div class="cxRow"><code style="font-size:13px;user-select:all;grid-column:1/-1">${esc(C.url||"")}</code></div>`:""}
+    <div class="cxRow"><small id="cxCfMsg" style="color:var(--dim);grid-column:1/-1">${esc(C.message||"")}</small></div>
+    <div class="cxBtns">${step}${C.ready?`<a class="btn" href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener">Add an email login (Access)</a>`:""}</div></div>`;
+}
 function cxRender(){
   const M=CX.models||{}, T=M.typing||{}, V=M.voice||{}, subs=cxSubs(), E=CX.elevenlabs||{}, G=CX.google||{}, TG=CX.telegram||{};
   const subOpts=sel=>cxOpts(subs.map(s=>[s.provider,s.label]),sel);
@@ -1125,6 +1136,7 @@ function cxRender(){
     <div class="cxBtns"><button class="btn${(CX.apps||{}).accessibility?"":" gold"}" data-perm="accessibility">${(CX.apps||{}).accessibility?"✓ Accessibility":"1 · Open Accessibility"}</button>
       <button class="btn${(CX.apps||{}).screen_recording?"":" gold"}" data-perm="screen-recording" ${(CX.apps||{}).accessibility?"":"disabled"}>${(CX.apps||{}).screen_recording?"✓ Screen Recording":"2 · Open Screen Recording"}</button></div></div>
   ${cxRemoteCard()}
+  ${cxCfCard()}
   <div class="cxNote">${CX.setup_app?"Google, Telegram and new sign-ins open Monosapiens Setup, since they need a browser or your phone. This page updates by itself.":"Open Monosapiens Setup once from Finder so this page can open it for you."}</div>`;
   hydrateIcons($("cx"));
   $("cx").querySelectorAll("[data-remote]").forEach(b=>b.onclick=async()=>{ const msg=$("cxRmMsg"), a=b.dataset.remote;
@@ -1134,6 +1146,14 @@ function cxRender(){
     if(a==="disable"&&!await MS.confirm("Turn off access from your other devices? Monosapiens restarts for a moment.")) return;
     b.disabled=true; const r=await cxPost("/api/connections/remote",{action:a}); msg.textContent=r.message||"";
     let n=0; const t=setInterval(()=>{ cxLoad(true,true); if(++n>60)clearInterval(t); },3000); });
+  $("cx").querySelectorAll("[data-cf]").forEach(b=>b.onclick=async()=>{ const msg=$("cxCfMsg"), a=b.dataset.cf, C=CX.cloudflare||{};
+    if(a==="copy"){ try{ await navigator.clipboard.writeText(C.url||""); msg.textContent="Copied. Open it on any computer and enter your HUD code."; }catch{ msg.textContent=C.url||""; } return; }
+    const host=($("cxCfHost")||{}).value?.trim()||"";
+    if(a==="enable"&&!host){ msg.textContent="Type the address to use first, for example hud.yourdomain.com."; return; }
+    if(a==="disable"&&!await MS.confirm("Turn off your domain? It stops reaching this Mac. Monosapiens restarts for a moment.")) return;
+    b.disabled=true; msg.textContent=a==="get"?"Downloading…":a==="signin"?"Opening Cloudflare…":"Working…";
+    const r=await cxPost("/api/connections/cloudflare",{action:a,host}); msg.textContent=r.message||"";
+    let n=0; const t=setInterval(()=>{ cxLoad(true,true); if(++n>100)clearInterval(t); },3000); });
   $("cx").querySelectorAll("[data-perm]").forEach(b=>b.onclick=async()=>{ const msg=$("cxAppsMsg"); b.disabled=true;
     msg.textContent="Opening System Settings: switch on CuaDriver. This card updates by itself.";
     const r=await cxPost("/api/connections/apps",{which:b.dataset.perm}); msg.textContent=r.message||"";
@@ -1610,7 +1630,9 @@ addEventListener("keydown",e=>{
 });
 
 /* ---- pop-up viewer (Hermes dashboard via the 9443 proxy) ---- */
-const DASH_PROXY=`https://${location.hostname}:${location.port==="8443"?9444:9443}`;   // from elsewhere, Tailscale serves it on 9444
+const DASH_PROXY=location.port===""&&location.hostname.split(".").length>=3&&!/\.(ts\.net|local)$/i.test(location.hostname)&&!/^[\d.]+$/.test(location.hostname)
+  ? `https://${location.hostname.replace(/^([^.]+)\./,"$1-dash.")}`                       // your own domain: hud-dash.example.com
+  : `https://${location.hostname}:${location.port==="8443"?9444:9443}`;                     // from elsewhere, Tailscale serves it on 9444
 function openView(name,path){ $("viewerTitle").textContent=name; $("viewerIframe").src=DASH_PROXY+path; $("viewer").classList.add("open"); }
 function closeView(){ $("viewer").classList.remove("open"); $("viewerIframe").src="about:blank"; }
 $("viewerClose").onclick=closeView;
@@ -1664,15 +1686,20 @@ window.summonPanel=summonPanel; window.dismissAllPanels=dismissAllPanels;
   requestAnimationFrame(tick);
 })();
 /* ============================== auth gate ========================== */
+/* On your own domain (Cloudflare) the dashboard proxy is a sibling name, hud-dash.example.com, so the code's
+   cookie is set for the parent domain to reach both. Tailscale and this Mac use one name with different ports. */
+function msCustomDomain(){ const h=location.hostname; return location.protocol==="https:"&&!location.port&&h.split(".").length>=3&&!/\.(ts\.net|local)$/i.test(h)&&!/^[\d.]+$/.test(h); }
+function msSetCode(v){ const dom=msCustomDomain()?"; domain="+location.hostname.split(".").slice(1).join("."):"";
+  document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; samesite=lax${dom}${location.protocol==="https:"?"; secure":""}`; }
 /* A link from "Copy address" carries the code after # (never sent to the server): keep it, then hide it. */
-{ const m=location.hash.match(/^#code=([^&]+)/); if(m){ document.cookie=`jarvis_token=${m[1]}; path=/; max-age=31536000; samesite=lax${location.protocol==="https:"?"; secure":""}`; history.replaceState(null,"",location.pathname+location.search); } }
+{ const m=location.hash.match(/^#code=([^&]+)/); if(m){ msSetCode(decodeURIComponent(m[1])); history.replaceState(null,"",location.pathname+location.search); } }
 /* Opened by its plain-http tailnet address (…ts.net:8765)? Go to the secure one Turn on made:
    the code's cookie is Secure, and the microphone only works over https. */
 if(location.protocol==="http:"&&/\.ts\.net$/i.test(location.hostname)) location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}${location.hash}`);
 (async function checkAuth(){ try{ const r=await fetch("/api/usage"); if(r.status===401){$("pinGate").style.display="flex";$("pinInput").focus()} }catch{} })();
 $("pinBtn").onclick=async()=>{
   const v=$("pinInput").value.trim(); if(!v)return;
-  document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; samesite=lax${location.protocol==="https:"?"; secure":""}`;
+  msSetCode(v);
   const r=await fetch("/api/usage"); if(r.status===401){$("pinMsg").textContent="ACCESS DENIED";$("pinInput").value="";return}
   location.reload();
 };

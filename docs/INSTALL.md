@@ -88,6 +88,7 @@ Installing from a git checkout also lets **Update** pull from it.
 | Telegram | Settings → Models & connections → Connect Telegram | |
 | Your Mac's apps | Settings → Models & connections → Your Mac's apps | Accessibility + Screen Recording for **CuaDriver** (Hermes's computer-use helper, in /Applications); every action asks first |
 | From anywhere | Settings → Models & connections → Use from anywhere, Setup → From anywhere, or `~/.monosapiens/app/install/remote.sh enable` / `disable` / `status` | Tailscale serves the HUD at `https://<mac>.<tailnet>.ts.net:8443` and its dashboard proxy at `:9444` (not 443/9443, which the HUD itself listens on); only your own Tailscale devices can reach it; the name is kept in `~/.monosapiens/remote.json` |
+| Your own domain | Settings → Models & connections → Your own domain (Cloudflare), or `~/.monosapiens/app/install/cloudflare.sh get` / `signin` / `enable hud.yourdomain.com` / `disable` / `status` | Each person uses their own Cloudflare account: `signin` opens Cloudflare to pick a domain (`~/.cloudflared/cert.pem`); `enable` creates the tunnel `monosapiens-<mac>`, points `hud.yourdomain.com` (HUD, local 443) and `hud-dash.yourdomain.com` (dashboard proxy, local 9443) at it, and runs it at login (`com.monosapiens.cloudflared`). Public internet: the HUD code is the lock; add Cloudflare Access (an email login) in the Cloudflare dashboard. Name kept in `~/.monosapiens/cloudflare.json` |
 | Everything else in Hermes | Settings → Everything in Hermes | models, MCP, channels, skills, plugins, jobs, logs… |
 
 Opening apps and websites needs no permission. Acting inside apps (click, type, read the screen) needs the two
@@ -127,6 +128,7 @@ Monosapiens.
 | HUD says Hermes is restarting / doesn't answer | `~/.monosapiens/app/install/restart.sh` |
 | "Port 8765 is in use" | another voice server is running; re-run with `MS_REPLACE_PORT=1` or stop it |
 | Your Mac's apps stays "not yet" | System Settings → Privacy & Security → Accessibility / Screen Recording: switch on CuaDriver; if it's on but not seen: `tccutil reset Accessibility com.trycua.driver`, `tccutil reset ScreenCapture com.trycua.driver`, then the buttons again |
+| Your own domain: the address doesn't open | `cloudflare.sh status`; the domain must be in the Cloudflare account you signed in with; this Mac must be awake; the tunnel's log is `~/Library/Logs/monosapiens-cloudflared.log` |
 | From anywhere: the address doesn't open | the other device must be signed in to the same Tailscale; this Mac must be awake; `remote.sh status` says what's missing; "Turn on" again after enabling HTTPS in Tailscale |
 | Google sign-in won't finish | make sure the client file is a **Desktop app** client and the consent screen lists you as a test user |
 | Check everything | `~/.monosapiens/app/install/check.sh` runs the live checks and prints PASS/FAIL |

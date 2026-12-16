@@ -736,12 +736,16 @@ ALLOWED_ORIGIN_HOSTS |= set((CFG.get("security") or {}).get("extra_origin_hosts"
 
 
 def _remote_hosts() -> set:
-    """This Mac's Tailscale name, when "use from anywhere" is on (install/remote.sh writes it)."""
-    try:
-        h = str(json.loads((Path.home() / ".monosapiens" / "remote.json").read_text()).get("host") or "").strip().lower()
-    except (OSError, ValueError, AttributeError):
-        return set()
-    return {h} if h.endswith(".ts.net") else set()
+    """The names this HUD is opened by from elsewhere: this Mac's Tailscale name (install/remote.sh writes it) and
+    your own domain plus its dashboard sibling (install/cloudflare.sh), when those are on."""
+    def saved(name: str, *keys: str) -> set:
+        try:
+            d = json.loads((Path.home() / ".monosapiens" / name).read_text())
+            return {str(d.get(k) or "").strip().lower() for k in keys} - {""}
+        except (OSError, ValueError, AttributeError):
+            return set()
+    hosts = {h for h in saved("remote.json", "host") if h.endswith(".ts.net")}
+    return hosts | {h for h in saved("cloudflare.json", "host", "dash") if h.count(".") >= 2 and not h.endswith(".ts.net")}
 
 
 REMOTE_HOSTS = _remote_hosts()
@@ -1154,7 +1158,7 @@ app.include_router(PAGES)
 @app.on_event("startup")
 async def warm_slow_lookups() -> None:
     """Ask Hermes for skills, status and connectors once at startup, so the first page visit is instant."""
-    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); _APPS.warm(); _REMOTE.warm(); PROVIDERS.cache.warm()
+    _PLUGINS.warm(); _HSTATUS.warm(); PAGES.warm(); _PILLAR_PCT.warm(); _MODELS.warm(); _GOOGLE.warm(); _APPS.warm(); _REMOTE.warm(); _CLOUDFLARE.warm(); PROVIDERS.cache.warm()
 
 
 # ------------------------------------------------ Settings page: system health, restarts, keys
@@ -1736,6 +1740,31 @@ async def connections_apps(request: Request) -> JSONResponse:
     return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
 
 
+_CLOUDFLARE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "cloudflare.sh"), "status"], timeout=30),
+                    ttl=60.0, good=lambda d: bool(d) and "installed" in d)
+
+
+@app.post("/api/connections/cloudflare")
+async def connections_cloudflare(request: Request) -> JSONResponse:
+    """Your own domain (Cloudflare Tunnel): {action: get|signin|enable|disable, host}. enable/disable restart this
+    server, so they run on their own and the page reconnects; get downloads cloudflared, signin opens Cloudflare."""
+    body = await request.json()
+    action, host = str(body.get("action") or ""), str(body.get("host") or "").strip()
+    if action not in ("get", "signin", "enable", "disable"):
+        return JSONResponse({"ok": False, "message": "Unknown action."}, status_code=400)
+    if action == "enable" and not re.fullmatch(r"[A-Za-z0-9.-]{3,253}", host):
+        return JSONResponse({"ok": False, "message": "Type a full address, for example hud.yourdomain.com."})
+    cmd = ["/bin/bash", str(INSTALL_DIR / "cloudflare.sh"), action] + ([host] if action == "enable" else [])
+    if action in ("enable", "disable"):
+        log = open(Path.home() / "Library/Logs/monosapiens-install.log", "a")
+        subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+        return JSONResponse({"ok": True, "message": "Turning on… Cloudflare points your address here, then Monosapiens restarts for a moment."
+                             if action == "enable" else "Turning off… Monosapiens restarts for a moment."})
+    r = await asyncio.to_thread(connections.run_json, cmd, 360)
+    _CLOUDFLARE.invalidate(); _CLOUDFLARE.warm()
+    return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
+
+
 _REMOTE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "remote.sh"), "status"], timeout=30),
                 ttl=60.0, good=lambda d: bool(d) and "installed" in d)
 
@@ -1778,13 +1807,14 @@ def _connections_status(models_data: dict, google: dict) -> dict:
         "stt": {"provider": (CFG.get("stt") or {}).get("provider") or "local", "soniox_key": bool(_soniox_key())},
         "apps": _APPS.data or {"ready": False, "message": "Checking…"},
         "remote": _REMOTE.data or {"installed": False, "ready": False, "message": "Checking…"},
+        "cloudflare": _CLOUDFLARE.data or {"installed": False, "ready": False, "message": "Checking…"},
     }
 
 
 @app.get("/api/connections")
 async def connections_status(refresh: int = 0) -> JSONResponse:
     if refresh:                       # "refresh" = refresh in the background (at most every 20 s); answer from the cache now
-        for c, age in ((_MODELS, 20), (_GOOGLE, 20), (_APPS, 2), (_REMOTE, 3)):     # the permission switches update every few seconds
+        for c, age in ((_MODELS, 20), (_GOOGLE, 20), (_APPS, 2), (_REMOTE, 3), (_CLOUDFLARE, 3)):     # the permission switches update every few seconds
             if time.time() - c.ts > age:
                 c.warm()
     models, google = await _MODELS.get(), await _GOOGLE.get()
