@@ -29,6 +29,16 @@ running() { launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q "state =
 saved() { python3 -c 'import json,sys
 try: print(json.load(open(sys.argv[1])).get(sys.argv[2],""))
 except Exception: print("")' "$STATE" "$1"; }
+# The id of this Mac's tunnel NAME, or "". cloudflared marks a live tunnel's deleted_at with Go's zero time
+# (0001-01-01…), so only a real date counts as deleted.
+tunnel_id() {
+  cf tunnel list --output json --name "$1" 2>>"$LOG" | python3 -c 'import json,sys
+raw=sys.stdin.read(); i=raw.find("[")
+try: ts=json.loads(raw[i:]) if i>=0 else []
+except ValueError: ts=[]
+live=[t for t in ts or [] if t.get("name")==sys.argv[1] and str(t.get("deleted_at") or "0001").startswith("0001")]
+print(live[0]["id"] if live else "")' "$1" 2>/dev/null
+}
 dash_of() { local h="$1"; echo "${h%%.*}-dash.${h#*.}"; }   # hud.example.com → hud-dash.example.com (same certificate level)
 
 status() {
@@ -97,12 +107,12 @@ enable() {
   dash="$(dash_of "$host")"
   name="monosapiens-$(scutil --get LocalHostName 2>/dev/null | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-' | cut -c1-40)"
   [ "$name" = "monosapiens-" ] && name="monosapiens-mac"
-  id="$(cf tunnel list --output json --name "$name" 2>>"$LOG" | python3 -c 'import json,sys
-d=[t for t in json.load(sys.stdin) if not t.get("deleted_at")]; print(d[0]["id"] if d else "")' 2>/dev/null)"
+  id="$(tunnel_id "$name")"
   if [ -z "$id" ]; then
-    cf tunnel create "$name" >>"$LOG" 2>&1 || { j ready "" message "Cloudflare couldn't create the tunnel. See the install log."; return 1; }
-    id="$(cf tunnel list --output json --name "$name" 2>>"$LOG" | python3 -c 'import json,sys
-d=[t for t in json.load(sys.stdin) if not t.get("deleted_at")]; print(d[0]["id"] if d else "")' 2>/dev/null)"
+    local err; err="$(cf tunnel create "$name" 2>&1)"; local rc=$?; printf '%s\n' "$err" >>"$LOG"
+    [ $rc = 0 ] || printf %s "$err" | grep -qi "already exists" \
+      || { j ready "" message "Cloudflare couldn't create the tunnel: $(printf %s "$err" | grep -iE 'err|fail' | tail -1 | cut -c1-160)"; return 1; }
+    id="$(tunnel_id "$name")"
   fi
   creds="$HOME/.cloudflared/$id.json"
   [ -n "$id" ] && [ -f "$creds" ] || { j ready "" message "This Mac lacks the tunnel's key (made on another Mac?). Delete the tunnel $name in Cloudflare, then Turn on again."; return 1; }
