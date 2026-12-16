@@ -142,7 +142,11 @@
           ["analytics", "Analytics", "Tokens, cost and activity over time"], ["logs", "Logs", "Gateway, agent and error logs"],
           ["system", "System", "Update Hermes, backup and restore, memory reset, hooks, debug report"], ["profiles", "Profiles", "The monosapiens profile and any others"], ["files", "Files", "Files your agent can see"]];
         pg.body.innerHTML = `<div class="cx"><p class="ckNote" style="margin-bottom:10px">Every Hermes setting, in Hermes's own dashboard (profile <b>monosapiens</b> is preselected). It opens in a new tab through the HUD's secure proxy; accept the certificate the first time.</p>
-          ${P.map(([r, t, d]) => `<div class="cxCard"><div class="cxTop"><div><b>${esc(t)}</b><br><small style="color:var(--dim)">${esc(d)}</small></div><a class="mPill" href="${base}/${r}" target="_blank" rel="noopener">Open →</a></div></div>`).join("")}</div>`;
+          ${P.map(([r, t, d]) => `<div class="cxCard"><div class="cxTop"><div><b>${esc(t)}</b><br><small style="color:var(--dim)">${esc(d)}</small></div><a class="mPill" data-dash="/${r}" href="${base}/${r}" target="_blank" rel="noopener">Open →</a></div></div>`).join("")}</div>`;
+        if (typeof dashURL === "function") pg.body.querySelectorAll("[data-dash]").forEach(a => a.onclick = e => {
+          e.preventDefault(); const w = window.open("", "_blank"); if (w) w.opener = null;   // opened now, so it is not blocked as a pop-up
+          dashURL(a.dataset.dash).then(u => { if (w) w.location = u; else location.href = u; });
+        });
       }
 
       /* Monosapiens's own settings (voice server, HUD, vault): server.yaml through /api/settings/app. */
