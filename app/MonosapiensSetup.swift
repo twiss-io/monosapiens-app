@@ -120,6 +120,14 @@ final class Installer: ObservableObject {
     @Published var rmURL = ""
     @Published var rmBusy = false
     @Published var rmMsg = ""
+    // Your own domain (Cloudflare Tunnel), the other way to reach the HUD from elsewhere: install/cloudflare.sh
+    @Published var rmMode = "tailscale"        // which one the From anywhere page shows: tailscale | cloudflare
+    @Published var cfInstalled = false
+    @Published var cfSignedIn = false
+    @Published var cfReady = false
+    @Published var cfURL = ""
+    @Published var cfHost = ""
+    @Published var cfMsg = ""
     @Published var prefStt = "local"
     @Published var sonioxKey = ""
     @Published var quietOn = true
@@ -281,18 +289,56 @@ final class Installer: ObservableObject {
         rmURL = (d["url"] as? String) ?? ""
         if let msg = d["message"] as? String, !rmBusy { rmMsg = msg }
     }
+    @MainActor private func applyCloudflare(_ d: [String: Any]) {
+        cfInstalled = (d["installed"] as? Bool) ?? false
+        cfSignedIn = (d["signed_in"] as? Bool) ?? false
+        cfReady = (d["ready"] as? Bool) ?? false
+        cfURL = (d["url"] as? String) ?? ""
+        if let h = d["host"] as? String, !h.isEmpty, cfHost.isEmpty { cfHost = h }
+        if let msg = d["message"] as? String, !rmBusy { cfMsg = msg }
+    }
     func refreshRemoteStatus() {
         if dryRun { return }
-        Task { @MainActor in applyRemote(await runJSONScript("install/remote.sh", ["status"])) }
+        Task { @MainActor in
+            applyRemote(await runJSONScript("install/remote.sh", ["status"]))
+            applyCloudflare(await runJSONScript("install/cloudflare.sh", ["status"]))
+        }
     }
     func openRemote() {
-        phase = .remote; refreshRemoteStatus()
+        phase = .remote
+        Task { @MainActor in                       // open on whichever one is already on
+            applyRemote(await runJSONScript("install/remote.sh", ["status"]))
+            applyCloudflare(await runJSONScript("install/cloudflare.sh", ["status"]))
+            if cfReady && !rmReady { rmMode = "cloudflare" }
+        }
         Task { @MainActor in
             while phase == .remote {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                if phase == .remote && !dryRun && !rmBusy { applyRemote(await runJSONScript("install/remote.sh", ["status"])) }
+                if phase == .remote && !dryRun && !rmBusy {
+                    if rmMode == "cloudflare" { applyCloudflare(await runJSONScript("install/cloudflare.sh", ["status"])) }
+                    else { applyRemote(await runJSONScript("install/remote.sh", ["status"])) }
+                }
             }
         }
+    }
+    func cloudflareAction(_ which: String) {
+        if dryRun || rmBusy { return }
+        let host = cfHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        if which == "enable" && host.isEmpty { cfMsg = "Type the address to use first, for example hud.yourdomain.com."; return }
+        rmBusy = true
+        cfMsg = ["get": "Downloading Cloudflare's tunnel app…",
+                 "signin": "Opening Cloudflare in your browser… pick your domain, then press Authorize.",
+                 "enable": "Pointing \(host) at this Mac… this takes about a minute.", "disable": "Turning it off…"][which] ?? ""
+        Task { @MainActor in
+            let d = await runJSONScript("install/cloudflare.sh", which == "enable" ? [which, host] : [which])
+            rmBusy = false
+            if d["installed"] == nil { if let msg = d["message"] as? String { cfMsg = msg } ; refreshRemoteStatus() }
+            else { applyCloudflare(d) }
+        }
+    }
+    func copyCloudflareURL() {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(cfURL, forType: .string)
+        cfMsg = "Copied. Open it on any computer and enter your HUD access code."
     }
     func remoteAction(_ which: String) {
         if dryRun || rmBusy { return }
@@ -1335,9 +1381,10 @@ struct DoneView: View {
                         title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps (optional)",
                         subtitle: m.appsBusy ? m.appsMsg : (m.appsReady ? "Each action inside an app still asks you first."
                                   : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.openApps() }
-            ConnectCard(icon: "globe", done: m.rmReady,
-                        title: m.rmReady ? "Reachable from your other devices" : "Use from anywhere (optional)",
-                        subtitle: m.rmReady ? m.rmURL : "Open your HUD from another computer or your phone, on any wifi. Private, through Tailscale.") { m.openRemote() }
+            ConnectCard(icon: "globe", done: m.rmReady || m.cfReady,
+                        title: m.rmReady || m.cfReady ? "Reachable from your other devices" : "Use from anywhere (optional)",
+                        subtitle: m.rmReady || m.cfReady ? [m.rmURL, m.cfURL].filter { !$0.isEmpty }.joined(separator: " · ")
+                            : "Open your HUD from another computer or your phone, on any wifi: privately with Tailscale, or at your own domain with Cloudflare.") { m.openRemote() }
             ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
                         title: m.prefsSaved ? "Preferences saved" : "Your preferences",
                         subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
@@ -1547,17 +1594,20 @@ struct AppsView: View {
 
 struct RemoteView: View {
     @ObservedObject var m: Installer
-    private func step(_ n: Int, _ title: String, _ sub: String, on: Bool, enabled: Bool, button: String, _ which: String) -> some View {
+    private var cf: Bool { m.rmMode == "cloudflare" }
+    private func step<Extra: View>(_ n: Int, _ title: String, _ sub: String, on: Bool, enabled: Bool, button: String, _ which: String,
+                                   @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
         HStack(spacing: 12) {
             Image(systemName: on ? "checkmark.circle.fill" : "\(n).circle")
                 .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .mint : (enabled ? .gold : .dim))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
                 Text(on ? "Done." : sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
+                if !on { extra() }
             }
             Spacer()
             if !on {
-                Button(button) { m.remoteAction(which) }.buttonStyle(.borderedProminent).tint(.gold)
+                Button(button) { cf ? m.cloudflareAction(which) : m.remoteAction(which) }.buttonStyle(.borderedProminent).tint(.gold)
                     .disabled(!enabled || m.rmBusy)
             }
         }
@@ -1566,28 +1616,51 @@ struct RemoteView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.mint : Color.gold).opacity(0.25)))
         .opacity(enabled || on ? 1 : 0.55)
     }
+    private var ready: Bool { cf ? m.cfReady : m.rmReady }
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "globe").font(.system(size: 34)).foregroundColor(.gold).padding(.top, 22)
+        VStack(spacing: 12) {
+            Image(systemName: "globe").font(.system(size: 30)).foregroundColor(.gold).padding(.top, 16)
             Text("Use Monosapiens from anywhere").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
-            Text("Open your HUD from another computer or your phone, on any wifi. Tailscale links your own devices privately: nothing goes on the public internet, and your HUD access code still applies. Install Tailscale on the other device too, with the same login.")
-                .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
-            step(1, "Install Tailscale", "Free for personal use, from the App Store.", on: m.rmInstalled, enabled: true,
-                 button: "Get Tailscale", "get")
-            step(2, "Log in", "Open Tailscale and log in from its icon in the menu bar.", on: m.rmSignedIn, enabled: m.rmInstalled,
-                 button: "Open Tailscale", "signin")
-            step(3, "Turn on", "Gives this Mac a private https address for the HUD.", on: m.rmReady, enabled: m.rmSignedIn,
-                 button: "Turn on", "enable")
-            if m.rmReady {
+            Picker("", selection: $m.rmMode) {
+                Text("Tailscale · private").tag("tailscale")
+                Text("Your own domain · Cloudflare").tag("cloudflare")
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+                .onChange(of: m.rmMode) { _ in m.refreshRemoteStatus() }
+            if cf {
+                Text("Open your HUD at an address like hud.yourdomain.com from any computer, with nothing to install there. Uses your own Cloudflare account and a domain in it. It is on the public internet: your HUD access code is the lock, so also add Cloudflare Access (an email login) in your Cloudflare dashboard.")
+                    .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
+                step(1, "Get Cloudflare's tunnel app", "One download, signed by Cloudflare.", on: m.cfInstalled, enabled: true,
+                     button: "Get it", "get")
+                step(2, "Sign in to Cloudflare", "Your browser opens Cloudflare: pick your domain, then press Authorize.", on: m.cfSignedIn,
+                     enabled: m.cfInstalled, button: "Sign in", "signin")
+                step(3, "Choose the address and turn on", "A name under your domain. This Mac's HUD answers there.", on: m.cfReady,
+                     enabled: m.cfSignedIn, button: "Turn on", "enable") {
+                    TextField("hud.yourdomain.com", text: $m.cfHost).textFieldStyle(.plain)
+                        .font(.system(size: 13, design: .monospaced)).foregroundColor(.ink)
+                        .padding(.horizontal, 8).padding(.vertical, 5).frame(maxWidth: 260)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+                        .disabled(!m.cfSignedIn)
+                }
+            } else {
+                Text("Open your HUD from another computer or your phone, on any wifi. Tailscale links your own devices privately: nothing goes on the public internet, and your HUD access code still applies. Install Tailscale on the other device too, with the same login.")
+                    .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
+                step(1, "Install Tailscale", "Free for personal use, from the App Store.", on: m.rmInstalled, enabled: true,
+                     button: "Get Tailscale", "get")
+                step(2, "Log in", "Open Tailscale and log in from its icon in the menu bar.", on: m.rmSignedIn, enabled: m.rmInstalled,
+                     button: "Open Tailscale", "signin")
+                step(3, "Turn on", "Gives this Mac a private https address for the HUD.", on: m.rmReady, enabled: m.rmSignedIn,
+                     button: "Turn on", "enable")
+            }
+            if ready {
                 HStack(spacing: 8) {
-                    Text(m.rmURL).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundColor(.ink).textSelection(.enabled)
-                    Button("Copy") { m.copyRemoteURL() }.buttonStyle(.bordered)
+                    Text(cf ? m.cfURL : m.rmURL).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundColor(.ink).textSelection(.enabled)
+                    Button("Copy") { cf ? m.copyCloudflareURL() : m.copyRemoteURL() }.buttonStyle(.bordered)
                 }
             }
-            Text(m.rmMsg + (m.rmReady ? " Keep this Mac awake (plugged in) so it can answer." : ""))
-                .font(.system(size: 11.5)).foregroundColor(m.rmReady ? .mint : .dim).multilineTextAlignment(.center)
-            GoldButton(title: m.rmReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
-            if m.rmReady { Button("Turn off") { m.remoteAction("disable") }.buttonStyle(.link).foregroundColor(.dim) }
+            Text((cf ? m.cfMsg : m.rmMsg) + (ready ? " Keep this Mac awake (plugged in) so it can answer." : ""))
+                .font(.system(size: 11.5)).foregroundColor(ready ? .mint : .dim).multilineTextAlignment(.center)
+            GoldButton(title: m.rmReady || m.cfReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+            if ready { Button("Turn off") { cf ? m.cloudflareAction("disable") : m.remoteAction("disable") }.buttonStyle(.link).foregroundColor(.dim) }
             Spacer()
         }.padding(.horizontal, 40)
     }
