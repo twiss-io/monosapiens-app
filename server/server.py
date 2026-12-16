@@ -2049,8 +2049,42 @@ _STRIP_HEADERS = {"x-frame-options", "content-security-policy", "content-length"
                   "transfer-encoding", "connection", "content-encoding"}
 
 
+# On your own domain the proxy is a separate name (hud-dash.example.com), and the HUD's code cookie stays on the HUD's
+# own name (never the parent domain: every site under it would receive the code). The HUD hands the proxy a one-time
+# ticket instead: GET /api/dash-ticket (code required) → open hud-dash…/__ms_login?ticket=…&next=/path, which sets
+# the proxy's own cookie and redirects.
+_DASH_TICKETS: dict[str, float] = {}
+
+
+@app.get("/api/dash-ticket")
+async def dash_ticket() -> JSONResponse:
+    import secrets
+    now = time.time()
+    for k in [k for k, exp in _DASH_TICKETS.items() if exp < now]:
+        _DASH_TICKETS.pop(k, None)
+    t = secrets.token_urlsafe(32)
+    _DASH_TICKETS[t] = now + 60
+    return JSONResponse({"ticket": t})
+
+
+def _dash_ticket_ok(ticket: str) -> bool:
+    exp = _DASH_TICKETS.pop(ticket or "", None)   # single use
+    return exp is not None and exp >= time.time()
+
+
 @dash_app.middleware("http")
 async def dash_auth_middleware(request: Request, call_next):
+    if request.url.path == "/__ms_login":
+        token = hud_token()
+        if not _dash_ticket_ok(request.query_params.get("ticket", "")):
+            return Response(status_code=401, content="this link has expired: open it again from the HUD")
+        nxt = request.query_params.get("next") or "/"
+        if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+            nxt = "/"
+        resp = RedirectResponse(nxt, status_code=303)
+        if token:
+            resp.set_cookie("jarvis_token", token, max_age=31536000, path="/", secure=True, httponly=True, samesite="lax")
+        return resp
     if not _request_authed(request):
         return Response(status_code=401, content="jarvis auth required")
     return await call_next(request)

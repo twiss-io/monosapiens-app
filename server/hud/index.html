@@ -1633,7 +1633,15 @@ addEventListener("keydown",e=>{
 const DASH_PROXY=location.port===""&&location.hostname.split(".").length>=3&&!/\.(ts\.net|local)$/i.test(location.hostname)&&!/^[\d.]+$/.test(location.hostname)
   ? `https://${location.hostname.replace(/^([^.]+)\./,"$1-dash.")}`                       // your own domain: hud-dash.example.com
   : `https://${location.hostname}:${location.port==="8443"?9444:9443}`;                     // from elsewhere, Tailscale serves it on 9444
-function openView(name,path){ $("viewerTitle").textContent=name; $("viewerIframe").src=DASH_PROXY+path; $("viewer").classList.add("open"); }
+/* On your own domain the dashboard proxy is another name with its own cookie: reach it through a one-time ticket. */
+const DASH_OWN_NAME=!DASH_PROXY.includes(`//${location.hostname}:`);
+async function dashURL(path){
+  if(!DASH_OWN_NAME) return DASH_PROXY+path;
+  try{ const r=await fetch("/api/dash-ticket",{cache:"no-store"}); const {ticket}=await r.json();
+    return `${DASH_PROXY}/__ms_login?ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(path||"/")}`; }
+  catch{ return DASH_PROXY+path; }
+}
+async function openView(name,path){ $("viewerTitle").textContent=name; $("viewer").classList.add("open"); $("viewerIframe").src=await dashURL(path); }
 function closeView(){ $("viewer").classList.remove("open"); $("viewerIframe").src="about:blank"; }
 $("viewerClose").onclick=closeView;
 $("viewerPop").onclick=()=>{window.open($("viewerIframe").src,"_blank");closeView()};
@@ -1686,11 +1694,8 @@ window.summonPanel=summonPanel; window.dismissAllPanels=dismissAllPanels;
   requestAnimationFrame(tick);
 })();
 /* ============================== auth gate ========================== */
-/* On your own domain (Cloudflare) the dashboard proxy is a sibling name, hud-dash.example.com, so the code's
-   cookie is set for the parent domain to reach both. Tailscale and this Mac use one name with different ports. */
-function msCustomDomain(){ const h=location.hostname; return location.protocol==="https:"&&!location.port&&h.split(".").length>=3&&!/\.(ts\.net|local)$/i.test(h)&&!/^[\d.]+$/.test(h); }
-function msSetCode(v){ const dom=msCustomDomain()?"; domain="+location.hostname.split(".").slice(1).join("."):"";
-  document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; samesite=lax${dom}${location.protocol==="https:"?"; secure":""}`; }
+/* The code's cookie stays on this exact name (never a parent domain, which would hand it to every site under it). */
+function msSetCode(v){ document.cookie=`jarvis_token=${encodeURIComponent(v)}; path=/; max-age=31536000; samesite=lax${location.protocol==="https:"?"; secure":""}`; }
 /* A link from "Copy address" carries the code after # (never sent to the server): keep it, then hide it. */
 { const m=location.hash.match(/^#code=([^&]+)/); if(m){ msSetCode(decodeURIComponent(m[1])); history.replaceState(null,"",location.pathname+location.search); } }
 /* Opened by its plain-http tailnet address (…ts.net:8765)? Go to the secure one Turn on made:
