@@ -92,9 +92,13 @@ try{
     await label.waitFor();
     assert.ok((await label.innerText()).trim().length);
     await label.click();
+    const quick=page.locator('#quickModels');
+    await quick.locator('[role=menuitemradio]').first().waitFor({timeout:22000});
+    assert.ok(await page.locator('#modelPicker').isHidden());
+    assert.equal(await label.getAttribute('aria-expanded'),'true');
+    await quick.locator('.quickSettings').click();
     await page.locator('#modelPicker #planModel').waitFor({timeout:22000});
-    const count=await page.locator('#planModel option').count();
-    assert.ok(count);
+    assert.ok(await page.locator('#planModel option').count());
     const plans=page.locator('#modelPicker [data-provider="openai-codex"]');
     if((await plans.innerText()).includes('Connected')){
      await plans.click();
@@ -103,7 +107,7 @@ try{
     }
     await page.locator('#cancelPlan').click();
     assert.ok(await page.locator('#dialog .wfLog').isVisible());
-    console.log('Connected plan picker and model label verified without applying changes',width);
+    console.log('Connected model dropdown and plan settings verified without applying changes',width);
    }
    await close();
    await click('timeline');

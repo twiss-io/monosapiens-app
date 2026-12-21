@@ -84,7 +84,8 @@ for(const width of [390,1440,320,1024]){
    form.left>=-1&&form.right<=view.width+1&&form.bottom<=view.height+view.offsetTop+1;
  });
  await page.goto(base+'?open=chat');
- await log.waitFor();await input.waitFor();await mic.waitFor();await fits();
+ await log.waitFor();await input.waitFor();await form.locator('[data-voice]').waitFor();await fits();
+ assert(await mic.isHidden(),'Only the conversation control should appear before editing');
  assert.equal(await log.locator('article').count(),initialCount);
  assert.equal(await page.evaluate(()=>window.tracks.length),0);
  await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -97,6 +98,7 @@ for(const width of [390,1440,320,1024]){
  // Keep the keyboard and message history on screen together. Enter must
  // not send during composition, or for a normal phone keyboard return.
  await press(input);
+ await mic.waitFor();assert(await form.locator('[data-voice]').isHidden());
  if(phone){await keyboard(width===320?355:405);await fits()}
  await input.fill('A shorter version, please.');
  if(phone){

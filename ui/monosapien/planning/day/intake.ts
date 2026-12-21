@@ -73,7 +73,7 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
    row('meeting',icon('sound',22),'Meeting','Record audio or import a transcript')+
    row('rec-scan',cardGlyph,'Name card','Scan and review a new contact')+
    '<div class="iaQuick">'+option('rec-addNote',icon('note',19),'Note')+option('rec-addTask',icon('check',19),'Task')+
-   option('rec-addPerson',icon('plus',19),'Contact')+option('rec-journal',icon('pen',19),'Journal')+'</div>'+
+   option('rec-addPerson',icon('plus',19),'Contact')+option(isNative()?'journal-message':'rec-journal',icon('pen',19),'Journal')+'</div>'+
    '</div>','Capture','intake');
   const board=document.querySelector<HTMLElement>('#dialog .iaBoard')!;
   const accept=(files?:FileList|null)=>{

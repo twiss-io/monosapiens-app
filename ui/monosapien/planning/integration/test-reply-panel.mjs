@@ -19,15 +19,48 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
  const messages=[{role:'user',via:'hud',content:'Are we live?'},{role:'assistant',via:'hud',content:short}];
  const api={'/api/life':{person:{alias:'Jeremy',timezone:'Asia/Singapore'},chatModels:{typing:'gpt-6.3-astra',voice:'gpt-6.3-astra'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar',pct:0})),activity:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},'/api/calendar':{connected:false,events:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}};
- let sent=0;
+ let sent=0,writes=0,day='',saved='A line I wrote earlier.\n',version='1';
+ const news='I finished my first leadership course.';
+ const warm='Congratulations! What’s one thing you’d like to try with your team?';
+ const live='I got promoted today.';
+ await page.addInitScript(()=>{
+  localStorage.setItem('ms.interaction.quick','on');
+  localStorage.setItem('ms.interaction.speak','off');
+  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+   const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination(),tone=ctx.createOscillator();
+   tone.connect(dest);tone.start();await ctx.resume();
+   const track=dest.stream.getAudioTracks()[0],stop=track.stop.bind(track);
+   track.stop=()=>{stop();if(ctx.state!=='closed')void ctx.close()};
+   return dest.stream
+  }})
+ });
+ let voiceFrames=0;
+ await page.routeWebSocket(/.*/,ws=>ws.onMessage(packet=>{
+  if(typeof packet!=='string'){voiceFrames++;return}
+  if(JSON.parse(packet).type==='stop'){
+   ws.send(JSON.stringify({type:'transcript',text:'Add to my journal. '+live}));
+   ws.send(JSON.stringify({type:'done',timing:{response_text:'Congratulations on the promotion! How are you celebrating?'}}))
+  }
+ }));
  await page.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url()),path=url.pathname;
   const ok=data=>r.fulfill({headers:{'X-Monosapiens-Native':'windows'},json:{ok:true,...data}});
   if(url.origin==='https://cockpit.invalid'){
    if(path==='/hud/cockpit/')return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
    if(req.method()==='GET'&&api[path])return ok(api[path]);
+   if(path==='/api/vault/journal')return ok({days:[day]});
+   if(/^\/api\/vault\/journal\/\d{4}-\d\d-\d\d$/.test(path)){
+    day=path.split('/').pop();
+    if(req.method()==='GET')return ok({body:saved,version,day});
+    if(req.method()==='PUT'){
+     const body=req.postDataJSON();
+     assert.equal(body.version,version);assert(body.body.startsWith(saved));
+     saved=body.body;version=String(++writes+1);
+     return ok({version})
+    }
+   }
    if(req.method()==='POST'&&path==='/api/chat'){
-    const text=++sent===1?short:long;
+    const text=++sent===1?short:sent===2?long:warm;
     if(sent===1)api['/api/vault/people'].people.push({id:'test1',name:'Mei'});
     messages.push({role:'user',via:'hud',content:req.postDataJSON().input},{role:'assistant',via:'hud',content:text});
     return ok({text})
@@ -100,7 +133,41 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await el('.dcHeader [data-act="tools-all"]').click();
  await el('#dialog [data-act="timeline"]').click();
  await el('#timelinePanel').waitFor();
+ await el('#dialog button[data-act="close"]').click();
  assert.equal(sent,2);assert.deepEqual(errors,[]);
+ assert(await el('#dcSpeak').isVisible());assert(await el('#dcDictate').isHidden());
+ await el('#dcComposer .dcAttach').click();
+ await el('[data-act=journal-message]').click();
+ assert.equal(await el('#dcInput').inputValue(),'Journal: ');
+ assert(await el('#dcSpeak').isHidden());assert(await el('#dcDictate').isVisible());
+ await send('Journal: '+news);await el('.answerWrap.entrySaved').waitFor();
+ assert.equal(saved,'A line I wrote earlier.\n\n'+news+'\n');
+ assert.equal(await el('.answerReading').innerText(),warm);
+ assert.match(await el('.answerTag').innerText(),/learning/i);
+ await fits();await snap('journal');
+ const stage=await el('#dcStage').boundingBox(),pane=await el('.answerWrap').boundingBox();
+ assert(phone?pane.y+pane.height<=stage.y+2:pane.x>stage.x+stage.width*.8);
+ await el('.entryLink').click();await el('#dialog textarea[name=body]').waitFor();
+ assert.equal(await el('#dialog textarea[name=body]').inputValue(),saved);
+ await el('#dialog button[data-act="close"]').click();
+ await send('I just completed my degree.');
+ await el('.canJournal .entryLink').waitFor();assert.equal(writes,1);
+ await el('.entryLink').click();await el('.entrySaved').waitFor();
+ assert.equal(writes,2);
+ await el('.returnToday').click();
+ await el('#dcSpeak').click();
+ if(await el('.voiceWelcome').isVisible())await el('[data-act=start]').click();
+ await el('[data-act=finish]').waitFor();
+ await page.waitForFunction(()=>document.querySelector('#phone').dataset.voice==='listen');
+ for(let attempt=0;attempt<60&&!voiceFrames;attempt++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(voiceFrames>0);assert.equal(writes,2);
+ await el('[data-act=finish]').click();
+ await el('.answerWrap.entrySaved').waitFor();
+ assert.equal(writes,3);assert(saved.endsWith(live+'\n'));
+ assert.match(await el('.answerTag').innerText(),/career/i);
+ await snap('voice-journal');
+ await page.goto(base+'?open=reply');await el('.answerReading#sentence').waitFor();
+ assert.equal(writes,3);assert.deepEqual(errors,[]);
  await page.close();console.log('PASS reply, expand, history, chat and dismiss',width)
 }
 }finally{await browser.close()}

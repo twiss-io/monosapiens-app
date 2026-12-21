@@ -8,7 +8,7 @@ const subscription='openai-codex',claude='hermes-anthropic',route='/api/chat/mod
 let selected:Models={};
 const pretty=(id:string)=>id==='qwen3.5-4b-instruct'?'Qwen 3.5 4B Instruct':id==='qwen2.5-1.5b-instruct'?'Qwen 2.5 1.5B Instruct':
  id.replace(/^gpt-/,'GPT-').replace(/-(codex|astra|sol|terra|luna)\b/g,(_,tier)=>' '+tier[0].toUpperCase()+tier.slice(1)).replace(/-900k$/,' · 900K');
-export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" aria-controls="modelPicker" data-plan hidden><span></span>'+icon('down',12)+'</button>';
+export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" aria-controls="quickModels" aria-expanded="false" data-model-menu hidden><span></span>'+icon('down',12)+'</button>';
 export const setupPlan='<button type="button" id="arrivalPlan" data-plan aria-haspopup="dialog"><span>AI plan</span><b></b>'+icon('chev',16)+'</button>';
 
 export function modelLabels(models?:Models){
@@ -27,12 +27,172 @@ export function modelLabels(models?:Models){
  if(hint)hint.textContent=selected.typing?pretty(selected.typing):'Choose a model'
 }
 
-export function planPicker({api,local,enabled,changed}:Access){
+const privacy=(provider:string)=>provider===claude?'Anthropic will receive your messages and relevant context. Usage outside your plan may cost extra.':
+ provider===subscription?'ChatGPT will receive your messages and relevant context. Your subscription limits apply.':
+ 'This model runs on your Windows PC. It can reply without an AI subscription.';
+async function catalog(api:Access['api']):Promise<Catalog>{
+ const result=await api(route);
+ if(!Array.isArray(result.options)||!result.chatModels)throw Error();
+ return result
+}
+async function selectModel(api:Access['api'],provider:string,model:string):Promise<Models>{
+ const result=await api(route,'POST',{provider,model,confirm:true});
+ if(result.chatModels?.typing!==model||result.chatModels.voice!==model)throw Error();
+ return result.chatModels
+}
+
+// A transparent backdrop gives the compact picker native focus and light
+// dismissal without closing Main Chat or sending a half-written message.
+function quickModels({api,enabled,changed}:Access,settings:()=>void){
+ const menu=document.createElement('dialog');
+ menu.id='quickModels';menu.setAttribute('aria-label','Choose a model for text and voice');
+ document.body.append(menu);
+ let anchor:HTMLButtonElement|undefined,revision=0,saving=false;
+ const viewport=window.visualViewport;
+ function position(){
+  if(!anchor||!menu.open)return;
+  const r=anchor.getBoundingClientRect();
+  const bar=anchor.closest('#dcComposer,.chatEntry')?.getBoundingClientRect()||r;
+  const x=viewport?.offsetLeft||0,y=viewport?.offsetTop||0,w=viewport?.width||innerWidth,h=viewport?.height||innerHeight;
+  // Clear the entire composer when possible, even after a keyboard resize.
+  const start=bar.top-y>160?bar.top:r.top;
+  const above=start-y-18,below=y+h-bar.bottom-18;
+  const up=above>=Math.min(348,below);
+  menu.style.width=Math.min(274,w-20)+'px';
+  menu.style.maxHeight=Math.max(0,Math.min(348,h-20,Math.max(132,up?above:below)))+'px';
+  const left=Math.max(bar.left,Math.min(r.left+(r.width-menu.offsetWidth)/2,bar.right-menu.offsetWidth));
+  const top=up?start-8-menu.offsetHeight:bar.bottom+8;
+  menu.style.left=Math.max(x+10,Math.min(left,x+w-10-menu.offsetWidth))+'px';
+  menu.style.top=Math.max(y+10,Math.min(top,y+h-10-menu.offsetHeight))+'px'
+ }
+ const resize=new ResizeObserver(position);
+ function close(){
+  revision++;saving=false;
+  resize.disconnect();
+  window.removeEventListener('resize',position);
+  viewport?.removeEventListener('resize',position);
+  viewport?.removeEventListener('scroll',position);
+  anchor?.setAttribute('aria-expanded','false');anchor=undefined;
+  if(menu.open)menu.close();
+  menu.replaceChildren()
+ }
+ menu.oncancel=e=>{e.preventDefault();if(!saving)close()};
+ menu.onclick=e=>{
+  if(e.target!==menu||saving)return;
+  const rect=menu.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)close()
+ };
+ menu.onkeydown=e=>{
+  e.stopPropagation();
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+  const rows=Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+  if(!rows.length)return;
+  e.preventDefault();
+  const at=rows.indexOf(document.activeElement as HTMLButtonElement);
+  const next=e.key==='Home'?0:e.key==='End'?rows.length-1:(at+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length;
+  for(const row of rows)row.tabIndex=row===rows[next]?0:-1;
+  rows[next].focus()
+ };
+ function status(text:string,retry=false){
+  menu.innerHTML='<div class="modelMessage" role="status"></div>';
+  menu.firstElementChild!.textContent=text;
+  if(retry){
+   const button=document.createElement('button');
+   button.type='button';button.textContent='Check again';button.className='quickRetry';
+   button.onclick=()=>void load();menu.append(button);button.focus()
+  }
+  position()
+ }
+ async function save(provider:string,model:string){
+  if(saving||!enabled())return;
+  const id=++revision;
+  saving=true;status('Switching to '+pretty(model)+'…');
+  try{
+   const result=await selectModel(api,provider,model);
+   if(revision!==id)return;
+   modelLabels(result);close();changed()
+  }catch{
+   if(revision!==id)return;
+   saving=false;status('Couldn’t confirm the change. Check the current model before trying again.',true)
+  }
+ }
+ function confirm(data:Catalog,provider:string,model:string){
+  menu.innerHTML='<div class="quickConfirm"><strong></strong><p></p><div><button type="button">Back</button><button type="button">Use model</button></div></div>';
+  menu.querySelector('strong')!.textContent=pretty(model);
+  menu.querySelector('p')!.textContent=privacy(provider)+' This applies to text and voice on all devices.';
+  const [back,apply]=menu.querySelectorAll('button');
+  back.onclick=()=>list(data);apply.onclick=()=>void save(provider,model);
+  position();back.focus({preventScroll:true})
+ }
+ function list(data:Catalog){
+  menu.innerHTML='<div class="quickRows" role="menu" aria-label="Available models"></div>'+
+   '<div class="quickFooter"><span>Text &amp; voice</span><button type="button" class="quickSettings">AI plan settings'+icon('chev',13)+'</button></div>';
+  menu.querySelector<HTMLButtonElement>('.quickSettings')!.onclick=()=>{close();settings()};
+  const rows=menu.firstElementChild!;
+  const groups=[...data.options].sort((a,b)=>Number(b.provider===data.current?.provider)-Number(a.provider===data.current?.provider));
+  for(const {provider,models} of groups){
+   if(!models.length||!['local',subscription,claude].includes(provider))continue;
+   const group=document.createElement('div'),heading=document.createElement('div');
+   const name=provider===claude?'Claude':provider===subscription?'ChatGPT':'On this PC';
+   group.setAttribute('role','group');group.setAttribute('aria-label',name);
+   heading.className='modelGroup';
+   heading.textContent=name+(provider===subscription&&data.codexOffline?' · Offline list':'');
+   group.append(heading);rows.append(group);
+   for(const model of models){
+    const current=provider===data.current?.provider&&model===data.current.model;
+    const row=document.createElement('button');
+    row.type='button';row.tabIndex=-1;row.setAttribute('role','menuitemradio');row.setAttribute('aria-checked',String(current));
+    row.innerHTML='<span></span>'+(current?icon('tick',16):'');
+    row.firstElementChild!.textContent=pretty(model);
+    row.onclick=()=>{
+     if(current&&data.chatModels.voice===model){close();return}
+     // The endpoint changes both modes. A new provider or an existing
+     // separate voice choice needs an explicit explanation before saving.
+     if(provider!==data.current?.provider||data.chatModels.voice!==data.chatModels.typing)confirm(data,provider,model);
+     else void save(provider,model)
+    };
+    group.append(row)
+   }
+  }
+  if(!rows.childElementCount)rows.innerHTML='<div class="modelMessage">No models available. Check your AI plan.</div>';
+  position();
+  const current=menu.querySelector<HTMLButtonElement>('[aria-checked="true"]')||menu.querySelector('button')!;
+  current.tabIndex=0;current.focus({preventScroll:true});current.scrollIntoView({block:'nearest'})
+ }
+ async function load(){
+  const id=++revision;
+  status('Checking available models…');
+  try{
+   const data=await catalog(api);
+   if(id!==revision)return;
+   modelLabels(data.chatModels);list(data)
+  }catch{
+   if(id===revision)status('Couldn’t load models. Your choice is unchanged.',true)
+  }
+ }
+ document.addEventListener('click',e=>{
+  const button=(e.target as Element).closest<HTMLButtonElement>('[data-model-menu]');
+  if(!button||button.disabled||e.defaultPrevented||!enabled()||menu.open)return;
+  anchor=button;anchor.setAttribute('aria-expanded','true');
+  menu.showModal();resize.observe(menu);resize.observe(button);
+  if(button.form)resize.observe(button.form);
+  window.addEventListener('resize',position);
+  viewport?.addEventListener('resize',position);
+  viewport?.addEventListener('scroll',position);
+  void load()
+ });
+ return {close,active:()=>menu.open}
+}
+
+export function planPicker(access:Access){
+ const {api,local,enabled,changed}=access;
+ const quick=quickModels(access,()=>void open());
  const panel=document.createElement('dialog');
  panel.id='modelPicker';panel.setAttribute('aria-labelledby','pickerTitle');
  document.body.append(panel);
  let generation=0,poll=0,busy=false;
  function close(){
+  quick.close();
   generation++;clearTimeout(poll);busy=false;
   if(panel.open)panel.close();
   panel.replaceChildren()
@@ -84,9 +244,7 @@ export function planPicker({api,local,enabled,changed}:Access){
      'Connect ChatGPT once in Monosapien on your Windows PC. Then check again here.';
     apply.textContent=pending?'Cancel sign-in':'Sign in with ChatGPT'
    }else{
-    info.textContent=p===claude?'Anthropic will receive your messages and relevant context. Usage outside your plan may cost extra.':
-     cloud?'ChatGPT will receive your messages and relevant context. Your subscription limits apply.':
-     'This model runs on your Windows PC. It can reply without an AI subscription.';
+    info.textContent=privacy(p);
     const update=()=>{
      const same=data.current?.provider===provider&&data.current.model===choose.value&&data.chatModels.voice===choose.value;
      apply.textContent=same?'Keep current model':p===claude?'Use Claude':cloud?'Use ChatGPT':'Use this model';
@@ -99,9 +257,8 @@ export function planPicker({api,local,enabled,changed}:Access){
    clearTimeout(poll);
    options.hidden=true;check.hidden=apply.hidden=true;notice.textContent='Checking available models…';
    try{
-    const result=await api(route);
+    const result=await catalog(api);
     if(!live())return;
-    if(!Array.isArray(result.options)||!result.chatModels)throw Error();
     data=result;modelLabels(data.chatModels);
     const third=buttons.find(b=>b.dataset.provider===claude)!;
     third.hidden=!ids(claude).length;
@@ -144,10 +301,9 @@ export function planPicker({api,local,enabled,changed}:Access){
    if(data.current?.provider===provider&&data.current.model===model&&data.chatModels.voice===model){close();return}
    lock(true);notice.textContent='Saving your choice…';
    try{
-    const result=await api(route,'POST',{provider,model,confirm:true});
+    const result=await selectModel(api,provider,model);
     if(!live())return;
-    if(result.chatModels?.typing!==model||result.chatModels.voice!==model)throw Error();
-    modelLabels(result.chatModels);close();changed()
+    modelLabels(result);close();changed()
    }catch{
     if(live()){
      lock(false);notice.textContent='Couldn’t confirm the change. Check your models before trying again.';check.hidden=false
@@ -156,5 +312,5 @@ export function planPicker({api,local,enabled,changed}:Access){
   };
   await load(preferPlan?subscription:'')
  }
- return {open,close,active:()=>panel.open}
+ return {open,close,active:()=>panel.open||quick.active()}
 }

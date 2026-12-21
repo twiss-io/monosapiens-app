@@ -1,7 +1,7 @@
 import {icon} from './craft';
 import {waves} from './composer';
 import {caption,modelLabels} from './modelPicker';
-import {makeDictation} from './dictate';
+import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
 import {makeLiveVoice} from './liveVoice';
 import {directMic,pulse,spokenReplies} from './feedback';
 import type {mountFigure} from './originalSculpture';
@@ -124,8 +124,8 @@ export function makeMainChat(ui:Context){
   function controls(){
    const has=!!input.value.trim(),busy=waiting||ui.busy();
    submit.hidden=!has;submit.disabled=!has||busy;
-   mic.hidden=!ui.native();mic.disabled=busy;
-   voice.hidden=has;voice.disabled=busy;
+   mic.hidden=!ui.native()||(!has&&document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
+   voice.hidden=has||!mic.hidden;voice.disabled=busy;
    consent.hidden=mode!=='intro';entry.hidden=mode!=='idle';
    record.hidden=mode!=='dictate'&&mode!=='voice';
    form.toggleAttribute('data-speaking',mode==='voice'||mode==='intro');
@@ -166,6 +166,8 @@ export function makeMainChat(ui:Context){
    paint(messages)
   }
   input.value=field.value;
+  input.onfocus=controls;
+  form.addEventListener('focusout',()=>setTimeout(()=>{if(valid()&&mode==='idle')controls()},140),{signal});
   input.oninput=()=>{if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
   input.onkeydown=ev=>{
    if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ev.keyCode===229)return;
@@ -213,12 +215,12 @@ export function makeMainChat(ui:Context){
   let from=0,to=0;
   const dictation=makeDictation({
    api:ui.api,level,
-   state(state,sec){
+   state(state,sec,part,total){
     if(state==='idle'){idle();return}
     if(state==='opening')return;
     stop.disabled=state!=='listening';stop.hidden=state==='processing';
-    meter.textContent=state==='processing'?'Transcribing…':sec>=60?'Tap ✓ to transcribe':'Dictating · '+elapsed(sec);
-    if(!sec||state==='processing'||sec>=60)fig.react(state==='processing'?'think':sec>=60?'idle':'listen')
+    meter.textContent=dictationStatus(state,sec,part,total);
+    if(!sec||state==='processing'||sec>=DICTATION_SECONDS)fig.react(state==='processing'?'think':sec>=DICTATION_SECONDS?'idle':'listen')
    },
    result(text){
     if(!valid())return;
@@ -279,7 +281,7 @@ export function makeMainChat(ui:Context){
    if(ui.native()&&directMic()){startVoice();return}
    mode='intro';notice('');
    get('.chatConsent p').textContent=(ui.remote()?'Audio stays in this browser until you send it to your PC. ':'Your microphone streams to the voice service while you speak. ')+
-    'Tap ↑ to send. The transcript stays in this chat.'+(ui.native()?(spokenReplies()?' Replies play aloud.':' Replies appear as text.'):'');
+    'Speak for up to 90 seconds, then tap ↑. The transcript stays in this chat.'+(ui.native()?' For up to 5 minutes, tap the text field and use the mic.':'');
    controls();get('[data-start]').focus({preventScroll:true})
   };
   get('[data-start]').onclick=startVoice;

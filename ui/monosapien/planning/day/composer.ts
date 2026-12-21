@@ -1,4 +1,4 @@
-import {makeDictation} from './dictate';
+import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
 import {icon as i} from './craft';
 import {pulse} from './feedback';
 import {caption} from './modelPicker';
@@ -51,7 +51,8 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   cap.hidden=!editing||active;cap.setAttribute('aria-expanded',String(wide));
   cap.setAttribute('aria-label',wide?'Collapse message':'Expand message');
   if(cap.dataset.wide!==String(wide)){cap.innerHTML=expand(wide);cap.dataset.wide=String(wide)}
-  mic.hidden=!canDictate()||active;mic.disabled=input.disabled;
+  mic.hidden=!editing||!canDictate()||active;mic.disabled=input.disabled;
+  talk.hidden=!mic.hidden||active;
   model.disabled=input.disabled||active;
   talk.disabled=active||input.disabled;
   send.hidden=!editing||active;send.disabled=!has||input.disabled||active;
@@ -80,15 +81,15 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
    first.style.height=Math.round(3+Math.min(1,Math.sqrt(v))*23)+'px';
    first.parentElement!.append(first);bars.push(first)
   },
-  state(state,sec){
+  state(state,sec,part,total){
    active=state!=='idle';phone.classList.toggle('dcRecording',active);
    phone.querySelectorAll('#firstMeeting button').forEach((button:HTMLButtonElement)=>button.disabled=active);
    form.classList.toggle('isRecording',active);
    record.hidden=!active;keys.hidden=active;input.readOnly=active;
    ok.disabled=state!=='listening';ok.hidden=state==='processing';
-   timer.textContent=state==='opening'?'Opening microphone…':state==='processing'?'Transcribing…':sec>=60?'1:00 · Tap ✓ to transcribe':'Dictating · 0:'+String(Math.floor(sec)).padStart(2,'0');
+   timer.textContent=dictationStatus(state,sec,part,total);
    if(state==='opening'){bars.forEach(b=>b.style.height='3px');pulse('ready')}
-   fig.react(state==='listening'&&sec<60?'listen':state==='processing'?'think':'idle');
+   fig.react(state==='listening'&&sec<DICTATION_SECONDS?'listen':state==='processing'?'think':'idle');
    update();
    if(state==='opening')el('dcDictateCancel').focus({preventScroll:true})
   },
@@ -105,11 +106,12 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   },
   error(text){if(available())message(text)}
  });
- mic.onclick=()=>{
+ function dictate(){
   if(!canDictate()||!available()||active||input.disabled)return;
   guide.quiet();message();from=input.selectionStart;to=input.selectionEnd;original=input.value;
   wide=false;input.blur();enabled=false;update();void dictation.start()
- };
+ }
+ mic.onclick=dictate;
  ok.onclick=()=>dictation.finish();
  el('dcDictateCancel').onclick=()=>{dictation.cancel();input.focus({preventScroll:true})};
  cap.onpointerdown=e=>e.preventDefault();
@@ -130,5 +132,5 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   if(measured!==input.clientWidth){measured=input.clientWidth;size()}
  }).observe(input);
  layout();update();
- return {update,active:()=>active,stop(){dictation.cancel();message();cancelEdit()},release:cancelEdit}
+ return {update,dictate,active:()=>active,stop(){dictation.cancel();message();cancelEdit()},release:cancelEdit}
 }

@@ -69,3 +69,43 @@
  #modelPicker[open]{animation:planIn .27s cubic-bezier(.19,.8,.2,1)}
  @keyframes planIn{from{opacity:.1;transform:translateY(10px) scale(.98)}}
 }
+/* The model list floats next to its own composer in both workspaces. */
+#phone .chatModel[aria-expanded=true]{background:#f7d6a812;color:#ffebcf}
+#phone .chatModel[aria-expanded=true] svg{transform:rotate(180deg)}
+#quickModels{
+ position:fixed;inset:auto;margin:0;max-width:none;overflow:auto;overscroll-behavior:contain;
+ padding:5px;border-radius:19px;border:1px solid transparent;color:#edece9;
+ background:linear-gradient(155deg,#2d2b2b,#19191c 46%,#161619) padding-box,
+  linear-gradient(135deg,#a39987,#484749 38%,#39393a 73%,#8c8172) border-box;
+ box-shadow:inset 0 1px 5px #fff1,0 16px 46px #0009,0 4px 16px #0004;
+ font:400 14px/1.4 Manrope,sans-serif;scrollbar-width:thin
+}
+#quickModels::backdrop{background:transparent}
+#quickModels[open]{display:flex;flex-direction:column}
+#quickModels .quickRows{min-height:64px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#quickModels button{min-height:40px;flex:none;border-radius:11px}
+#quickModels button:focus-visible{outline:1px solid #d4b892;outline-offset:-2px}
+#quickModels .modelGroup{padding:10px 11px 5px;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:#b9b4ac}
+#quickModels [role=menuitemradio]{width:100%;padding:7px 11px;justify-content:space-between;text-align:left;overflow-wrap:anywhere}
+#quickModels [role=menuitemradio] svg{flex:none}
+#quickModels [aria-checked=true]{background:linear-gradient(110deg,#ebca9324,#ebca930e);color:#f4d9b3}
+#quickModels .quickFooter{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px;margin-top:5px;padding:0 0 0 10px;border-top:1px solid #ffffff1a;color:#b9b6b1}
+#quickModels .quickSettings{gap:4px;color:#e4c7a2;padding:0 10px}
+#quickModels .modelMessage{padding:14px 11px;color:#d8d3cc;font-size:13px;overflow-wrap:anywhere}
+#quickModels .quickRetry{color:#e9c89d;background:#ffffff0a}
+#quickModels .quickConfirm{padding:12px 10px 8px;overflow-wrap:anywhere}
+#quickModels .quickConfirm strong{font-weight:500;color:#f6dfbd}
+#quickModels .quickConfirm p{margin:7px 0 12px;color:#d5d2cc;font-size:13px;line-height:1.55}
+#quickModels .quickConfirm div{display:flex;align-items:center;justify-content:space-between}
+#quickModels .quickConfirm button{padding:0 15px}
+#quickModels .quickConfirm button:last-child{background:var(--iris);color:#171617;border-radius:21px}
+@media(hover:hover){
+ #quickModels button:not([aria-checked=true]):hover{background-color:#ffffff0c}
+}
+@media(pointer:coarse){
+ #quickModels button{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #quickModels[open]{animation:quickIn .16s ease-out}
+ @keyframes quickIn{from{opacity:0;transform:translateY(3px)}}
+}

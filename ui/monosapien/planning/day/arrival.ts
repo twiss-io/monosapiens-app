@@ -53,7 +53,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    input.value=name;at('#arrivalError').textContent='Check your name before continuing.';input.focus({preventScroll:true})
   },
   error:text=>{if(at('#arrivalError'))at('#arrivalError').textContent=text}
- });
+ },60);
  function stopOrbit(){
   clearTimeout(launchTimer);phone.classList.remove('arrOrbit');
   home.querySelectorAll('.wakeSign').forEach(key=>key.classList.remove('wakeSign'))

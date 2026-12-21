@@ -20,6 +20,7 @@ import {arrival,firstVisit} from './arrival';
 import {openDevices} from './devices';
 import {pairCompanion} from './companion';
 import {makeReplyPanel} from './replyPanel';
+import {appendJournal,journalIntent} from './journalCapture';
 import {acknowledgement} from './respond';
 import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
@@ -80,7 +81,9 @@ host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Mono
  '<div class="dcRight"><section id="dcFollow"></section><section id="dcActions"></section></div></div><footer id="dcActivity"></footer>';
 $('dcStage').append(visual);host.querySelector('.dcTime')!.append($('sky'));
 const assets=(window as any).pictures;
-const answer=makeReplyPanel(host);
+const answer=makeReplyPanel(host,()=>{
+ if(dialog.hidden&&!locked&&(!voiceActive||phone.dataset.voice==='think'))fig.react('confirm')
+});
 $('fallback').style.backgroundImage='url('+assets['F-home.png']+')';
 const fig=mountFigure($('sculpture') as HTMLCanvasElement,assets);
 // Keep the twelve original engravings, using their light strokes as opacity.
@@ -185,12 +188,12 @@ function login(signingOut=false){
  say('Open the dashboard to sign in.','refresh');
  show('Sign in first',tone('Use your existing Monosapien sign-in in the dashboard, then return here.')+hud('','Sign in to Monosapien')+main('refresh','Reconnect'),'Private workspace')
 }
-async function api(path:string,method='GET',payload?:object){
+async function api(path:string,method='GET',payload?:object,signal?:AbortSignal){
  const started=sessionEpoch;
  if(preview)throw Error('This is a read-only sample day.');
  if(!path.startsWith('/api/'))throw Error('Unavailable endpoint.');
  const r=await fetch(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
-  ...(method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
+  ...(signal?{signal}:method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
   ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}).catch(err=>{
    if(session&&started===sessionEpoch&&isRemote()&&err?.name==='SessionExpired'&&!locked)login();
    throw err
@@ -223,7 +226,7 @@ async function api(path:string,method='GET',payload?:object){
 }
 function status(s:string){$('status').textContent=s;phone.dataset.source=s}
 function say(text:string,key='thread'){
- if(reply&&text===reply&&key==='thread')answer.show(text);
+ if(reply&&text===reply&&key==='thread')answer.show(text,lastQuestion);
  else answer.status(text,key,typed)
 }
 let savedAction='',savedUntil=0;
@@ -544,7 +547,7 @@ async function latestReply(){
   lastQuestion=prior?.role==='user'?String(prior.content||''):'';
   via=latest.via==='voice'?'voice':'hud';
   // A historical reply has no before/after snapshot. Don't infer any changes.
-  reply=latest.content;answer.show(reply)
+  reply=latest.content;answer.show(reply,lastQuestion)
  }catch{if(stillHere())say('Open chat to check your last reply.','chat-main')}
 }
 function launch(key:Destination){
@@ -611,10 +614,19 @@ async function submit(){
  if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
  guide.end();composer.release();
  if(walkthrough?.question(text))return;
- if(brief.present(text)){field.value='';inputState();return}
+ if(!journalIntent(text)&&brief.present(text)){field.value='';inputState();return}
  if(preview){tour.ask();return}
  if(fixture){show('Test vault',tone('The agent is offline in this test. You can file a real record in the temporary vault.')+main('rec-addNote','Create note'),'Conversation');return}
  await sendText(text,false)
+}
+// Only newly submitted words can start a write. Never replay this from
+// history, partial speech, a cancelled recording or an assistant's response.
+function beginReply(text:string){
+ const token=sessionEpoch,day=localDates(zone)(new Date());
+ const intent=!preview&&!fixture&&!localTrial?journalIntent(text):null;
+ answer.begin(text,intent?{...intent,day,
+  save:()=>appendJournal(api,day,intent.body,()=>token===sessionEpoch&&!locked)
+ }:undefined)
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
@@ -622,7 +634,9 @@ async function sendText(text:string,inline:boolean){
  const sessionAtStart=sessionEpoch;
  stopChecking();savedAction='';pulse('sent');
  via='hud';lastQuestion=text;reply='';field.value='';typed=true;field.disabled=true;inputState();
- $('checkChanges').hidden=true;fig.react('think');say('Thinking…');
+ $('checkChanges').hidden=true;fig.react('think');
+ if(!inline)beginReply(text);
+ say('Thinking…');
  const patient=window.setTimeout(()=>{
   if(typed&&!locked&&nativeRemote())say('Still waiting. You can check our conversation here.')
  },13000);
@@ -696,9 +710,9 @@ function microphone(state:string){
    if(reply)say(reply);
   }
   voicePrior=null;
-  if(!preview&&voiceReady&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'&&brief.present(lastQuestion,voiceViews)){
+  if(!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'&&brief.present(lastQuestion,voiceViews)){
    phone.classList.add('voiceReveal')
-  }else if(voiceReady&&readSilently&&dialog.hidden&&!field.value&&!locked&&!typed&&!document.hidden)thread();
+  }
   voiceReady=false;voiceViews=[];return
  }
  fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
@@ -715,7 +729,12 @@ const dictation=!preview?null:makeSampleVoice({
 const voice=makeLiveVoice({
  openView:meta=>voiceViews.push(Number(meta.id)-1),
  phase:microphone,level:v=>{fig.presence(v);stage.level(v)},output:v=>{if(v>.01)voiceAudible=true;fig.output(v);stage.level(v)},
- transcript:(text,final)=>{if(final){lastQuestion=text;via='voice'}stage.transcript(text)},
+ transcript:(text,final)=>{
+  if(final&&text.trim()&&!locked&&!voicePrior&&!lastQuestion){
+   lastQuestion=text;via='voice';beginReply(text)
+  }
+  stage.transcript(text)
+ },
  recording:stage.recording,progress:stage.progress,
  reply:text=>{voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
  error:message=>{
@@ -820,18 +839,31 @@ function handle(k:string){
    if(native){
     const example=tasks.some(t=>!t.done)?'What needs my attention today?':'Show me the twelve pillars.';
     show('Let’s talk.', '<div class="voiceExample"><small>Try asking</small><p>“'+example+'”</p></div>'+
-     tone('Speak in English for up to 90 seconds. Tap the arrow to send, or × to discard.')+
+     tone('Speak for up to 90 seconds. Tap ↑ to send or × to discard. To keep a reflection, start with “Add to my journal…”')+
      '<p class="voicePrivacy">'+i('shield',17)+'<span>'+(nativeRemote()?'The audio stays in your browser until you send it to your Windows PC.':'Your microphone streams to the voice service on this PC.')+' Your transcript is saved with the conversation.</span></p>'+
      '<div class="answerMode" role="group" aria-label="Reply to this voice message">'+
      '<span>Reply with</span><label><input type="radio" name="speakMode" value="speak" '+(spokenReplies()?'checked':'')+'>'+i('mic',16)+'Voice & text</label>'+
      '<label><input type="radio" name="speakMode" value="silent" '+(!spokenReplies()?'checked':'')+'>'+i('note',16)+'Text only</label></div>'+
      main('start','Start listening','mic')+
+     small('dictate-long','Dictate up to 5 minutes and review','pen')+
      '<label class="vRemember"><input type="checkbox" id="quickNext">Start with one tap next time</label>'+
      small('compose','Type instead','pen'),'Microphone off','voiceWelcome');break
    }
    if(fixture){show('Voice in the test vault',tone('This vault is isolated. Your microphone and the live agent are off.')+small('rec-addNote','Write a note','pen'),'Voice');break}
    show('Talk to Monosapien',tone(localTrial?'Speak in English for up to 90 seconds, then tap the arrow. Your transcript and saved records stay in a test vault on this PC. No messages are sent.':'When you start, the microphone streams to your configured voice service for transcription. Tap the arrow to submit your words or close to cancel.')+
     (localTrial?tone('“'+localExample+'”'):'')+main('start','Start listening','mic')+small('compose','Type instead'),localTrial?'Local voice':'Voice');break;
+  case 'dictate-long':
+   if(!typed&&native){close();composer.dictate()}
+   break;
+  case 'journal-message':
+   if(!typed&&native){
+    const existing=field.value;
+    if(existing.length+9>field.maxLength){intake.open('Shorten your draft a little before adding it to your journal.');return}
+    close();
+    if(!/^journal\s*:/i.test(existing))field.value='Journal: '+existing;
+    inputState();field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
+   }
+   break;
   case 'start':
    if(typed)break;
    readSilently=native&&(dialog.querySelector<HTMLInputElement>('[name=speakMode]:checked')?.value|| (spokenReplies()?'speak':'silent'))==='silent';
