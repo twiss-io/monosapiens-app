@@ -70,6 +70,7 @@ export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSett
    ['guide-measures','Measures','sliders','time budget money overdue confirm review'],
    ['tools-chronicle','Activity history','history','chronicle milestones level streak xp check ins']
   ];
+  if(guided)planning.unshift(['meet','Guided onboarding','star','start continue setup pillar questions course progress get to know me']);
   if(release)planning.unshift(['timeline','Timeline','time','day date schedule activity today']);
   const setup:Tool[]=[
    local?['cc-connections','AI models','star','provider account chatgpt keys voice background connections']:
@@ -77,6 +78,7 @@ export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSett
    release?['widgets','Browser shortcuts','open','widgets bookmark link home screen phone']:['widgets','Widgets & shortcuts','open','apple iphone android mac island widgets'],
    ['guide','Replay welcome','reset','tour onboarding introduction start again']
   ];
+  if(local&&guided)planning.push(['focus','Focus insights','time','screen time activity tracking monitor distractions windows blocks concentration']);
   if(local)setup.unshift(['devices','Paired devices','shield','mobile phone pair qr code remove access']);
   if(!trial&&!remote)setup.push(['queue','Approvals','shield','requests permissions']);
   const groups:Group[]=[

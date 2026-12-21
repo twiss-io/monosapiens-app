@@ -53,6 +53,27 @@
 }
 .sc-focus button.sc-focusEnd{color:#efe8df;background:transparent;border:1px solid #fff4e735}
 .sc-focus :is(button,summary):focus-visible{outline:2px solid var(--sc-focus-gold);outline-offset:2px}
+.scActivity{
+ background:linear-gradient(130deg,#dcc8a410,#ffffff04);border:1px solid #e4d8bb28;
+ padding:13px 14px 10px;margin:12px 0;border-radius:16px;min-width:0;
+ color:#f5f1ea;overflow-wrap:anywhere;text-align:left;font:400 14px/1.42 Hanken,Manrope,system-ui,sans-serif
+}
+.scActivity .scActivityTitle,.scActivity .scActivityButtons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.scActivity .scActivityTitle strong{font-size:15px;font-weight:550;color:#f6f2eb}
+.scActivity .scActivityTitle span{margin-left:auto;color:#c4c0ba;font-size:12px}
+.scActivity[data-enabled=true] .scActivityTitle span{color:#edce9d}
+.scActivity p:is(.scActivityInfo,.scActivityState,.scActivityInsight){
+ margin:6px 0;color:#c7c2bb;line-height:1.45;font-size:13px;letter-spacing:0
+}
+.scActivity p.scActivityState{color:#eed1a4}
+.scActivity p.scActivityInsight{border-top:1px solid #fff2;padding-top:9px;color:#f6f1e7}
+.scActivity .scActivityInsight:empty,.scActivity .scActivityButtons button[hidden]{display:none}
+.scActivity .scActivityButtons button{
+ min-height:44px;padding:5px 13px;background:#f1d2a411;color:#f0dbb8;border-radius:22px;
+ border:1px solid #e9d8b23d;cursor:pointer;font:inherit;font-size:13px;line-height:1.3
+}
+.scActivity .scActivityButtons button:focus-visible{outline:2px solid #efd4a7;outline-offset:2px}
+.scActivity .scActivityButtons button:disabled{opacity:.65;cursor:default}
 @media(hover:hover){
  .sc-focus .sc-focusPrimary:hover{filter:brightness(1.08)}
  .sc-focus .sc-focusEnd:hover{background:#ffffff09}

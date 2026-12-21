@@ -44,6 +44,7 @@ try{
   const book={version:'tasks-v1',tasks:[{...unrelated}]};
   const chats={main:{id:'main',title:'Main'},chats:[]};
   const api={
+   '/api/native/focus-activity':{enabled:false,active:false,records:[]},
    '/api/life':{person:{alias:'Jeremy',timezone:zone},today:day,activity:[],
     pillars:titles.map((title,i)=>({id:String(i+1).padStart(2,'0'),title,pct:0}))},
    '/api/calendar':{connected:true,source:'windows-local',events:[
@@ -98,6 +99,7 @@ try{
   const expectWrites=(...ops)=>assert.deepEqual(writes.map(w=>w.op),ops);
   await page.goto(host+entry+'?open=coach');
   await page.locator('#phone[data-source="Windows vault"]').waitFor();
+  await page.locator('.jr [data-j=manual]').click();
   await field('goal').waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await field('goal').fill(goal);
@@ -193,6 +195,7 @@ try{
   await snapshot('progress');
 
   await action('add').click();
+  await page.locator('.jr [data-j=manual]').click();
   await field('goal').fill(health);
   await field('pillar').selectOption({label:'Health'});
   await action('build').click();

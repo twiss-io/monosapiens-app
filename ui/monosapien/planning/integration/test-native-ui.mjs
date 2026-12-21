@@ -83,11 +83,17 @@ try{
    console.log('Encrypted playback probe passed at',width)
   }
   const click=action=>page.locator('[data-act="'+action+'"]:visible').first().click();
-  const close=()=>page.locator('#dialog button[data-act="close"]').click();
+  const close=()=>page.locator('#dialog button[data-act="close"]:visible').click();
   const tool=async action=>{await click('tools-all');await chooseTool(page,action)};
   if(release){
+   await page.goto(origin+'/?open=meet');
+   await page.locator('.jr[data-turn=invitation] [data-j=chapters]').click({timeout:16000});
+   await page.locator('.jr[data-turn=course] [data-j=chapter-1]').click();
+   await page.locator('.jr[data-turn=course-question],.jr[data-turn=course-recap]').first().waitFor({timeout:16000});
+   await close();
+   await page.locator('#visual #silk').waitFor({state:'attached'});
    await page.goto(origin+'/?open=coach');
-   await page.locator('.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
+   await page.locator('.jr[data-turn=goal-intake],.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
    await close();
    await page.goto(origin+'/?open=tools');
    await page.locator('.ltCoach').waitFor();
@@ -150,7 +156,7 @@ try{
    await pill.waitFor();
    const index=Number((await pill.getAttribute('data-act')).split('-').at(-1));
    await pill.click();
-   await page.locator('.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
+   await page.locator('.jr[data-turn=goal-intake],.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
    const selected=page.locator('.coachSheet .sc [name=pillar]');
    if(await selected.count())assert.equal(await selected.inputValue(),['Faith','Identity','Health','Time','People','Learning','Career','Brand','Work','Finance','Lifestyle','Legacy'][index]);
    await close();

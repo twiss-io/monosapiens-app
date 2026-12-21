@@ -10,6 +10,7 @@ import {makeDictation} from './dictate';
 import {pulse} from './feedback';
 import {guideFor,amount,distance,checkpoint} from './coachPillars';
 import {mountFocus} from './coachFocus';
+import {mountFocusActivity,recommendedFocus} from './focusActivity';
 import {canReserve,reserveFocus} from './coachCalendar';
 import timerStyle from './coachFocus.css?inline';
 import styles from './coach.css?inline';
@@ -17,7 +18,7 @@ import styles from './coach.css?inline';
 type Options={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,
  escape:(value:string)=>string,handle:(action:string)=>void,refresh:()=>unknown,
- local:()=>boolean,zone:()=>string|undefined,name:()=>string,fig:{react:(s:'confirm'|'think'|'listen'|'idle')=>void,presence:(v:number)=>void}
+ local:()=>boolean,zone:()=>string|undefined,name:()=>string,begin:(n?:number)=>void,fig:{react:(s:'confirm'|'think'|'listen'|'idle')=>void,presence:(v:number)=>void}
 };
 const dateLabel=(s:string)=>dayText(s,{day:'numeric',month:'short'});
 const between=(a:string,b:string)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
@@ -34,11 +35,11 @@ function stream(){
  return '<svg class="scSilk" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">'+Array.from({length:19},(_,i)=>
   '<path d="M-8 '+(34+i*3)+' C105 '+(55-i*5)+' 142 '+(128-i*2)+' 225 '+(53-i*.8)+' S335 '+(10+i*5)+' 425 '+(45+i*2)+'" fill="none" stroke="currentColor" stroke-width=".7" opacity="'+(.2+.38*Math.sin(i/19*Math.PI))+'"/>').join('')+'</svg>'
 }
-export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}:Options){
+export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,begin}:Options){
  const css=document.createElement('style');css.textContent=styles+timerStyle;document.head.append(css);
  let leave:undefined|(()=>boolean),dirty:undefined|(()=>boolean);
- function open(pillar?:number){
-  show('Your season','<aside class="scSide"></aside><section class="sc" aria-label="Season coach"><p role="status">Opening your plan…</p></section>','Plan with me','coachSheet');
+ function open(pillar?:number,manual=false){
+  show('Your season','<aside class="scSide"></aside><section class="sc" aria-label="Your season"><p role="status">Opening your plan…</p></section>','Plan with me','coachSheet');
   const root=document.querySelector<HTMLElement>('#dialog .coachSheet .sc')!;
   const sheet=root.closest<HTMLElement>('.sheet')!,title=sheet.querySelector<HTMLElement>('h2')!;
   const eyebrow=sheet.querySelector<HTMLElement>('.eyebrow')!;
@@ -140,7 +141,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
   }
   function reality(){
    const g=guideFor(draft);
-   page('reality','Start where you are.', 'Season coach  /  02   of   04',
+   page('reality','Start where you are.', 'Your season  /  02   of   04',
     scDates()+'<p class="scLead">I’ll build around your life as it is. Share only what feels useful.</p>'+
     label('now',g[0],draft.now||'',220,draft.pillar==='Finance'?'Income, profit or cash flow?':'Where I’m starting')+
     label('routine',g[1],draft.routine||'',220,'What already works')+
@@ -166,7 +167,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
   function path(){
    const gap=distance(draft),half=shiftDay(draft.start,draft.weeks*7/2-1);
    const custom=draft.pillar==='Time'?'Plan one focus session. If you start the timer, you can compare this page’s visible time with time away.':draft.pillar==='Health'?'Keep a short note about a meal, movement or rest. Decide what’s useful to record.':guideFor(draft)[3]+'.';
-   page('path','A rhythm you can keep.', 'Season coach  /  03   of   04',
+   page('path','A rhythm you can keep.', 'Your season  /  03   of   04',
     scDates()+(gap?'<p class="scLead">'+e(gap)+'</p>':'')+
     '<div class="scRoute"><small>This week</small><p>'+e(draft.week)+'</p><small>'+(half<today?'At your next review':'By '+dateLabel(half))+'</small><p>'+e(custom)+' Compare with your starting point.</p><small>By '+dateLabel(endOf(draft))+'</small><p>'+e(draft.to&&draft.measure?draft.measure+' · target '+draft.to:draft.goal)+'</p></div>'+
     optionalPick('window','When do you have room for this?',['Any time','Morning','Afternoon','Evening'],draft.window)+
@@ -237,7 +238,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    const existing=!!original&&!archive;
    const first=name();
    const notes=doc.body.split('<!-- monosapien-season -->')[0].replace(/^# Current season\s*/i,'').replace(/^Focus pillars:\s*$/im,'').trim();
-   page('setup',existing?'Adjust your season':'What matters most?', 'Season coach  /  01   of   04',
+   page('setup',existing?'Adjust your season':'What matters most?', 'Your season  /  01   of   04',
     crest()+'<p class="scLead">'+(first?e(first)+', what':'What')+' would you be proud to have done by <strong id="scBy">'+dateLabel(endOf(draft))+'</strong>?</p>'+
     (!existing&&!archive&&notes?'<details class="scNotes"><summary>Your existing season notes</summary><p>'+e(mini(notes,800))+'</p></details>':'')+
     '<label class="scField">One goal<textarea name="goal" maxlength="360" rows="2" placeholder="In your own words, what do you want to change?">'+e(draft.goal)+'</textarea></label>'+
@@ -289,19 +290,29 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    const free=slot();time=calendarKnown?free.start:'';
    const field=get<HTMLInputElement>('[name=time]');field.disabled=false;field.value=time;timeline()
   }
+  let insight:Awaited<ReturnType<typeof recommendedFocus>>=null;
   function plan(){
-   page('plan','Make room for it.', 'Season coach  /  04   of   04',
+   page('plan','Make room for it.', 'Your season  /  04   of   04',
     '<div class="scGoal">'+gem(focusId(),46)+'<div><small>'+e(draft.pillar)+' · by '+dateLabel(endOf(draft))+'</small><b>'+e(draft.goal)+'</b></div></div>'+
     '<p class="scLead">'+(step?'Here’s a starting point. Make it yours.':'What would move you one step closer?')+'</p>'+
     label('week','This week I want to…',draft.week,200)+label('step','My next step',step,180,'One action I can finish in a sitting')+
     '<div class="scAsk">'+action('ask','Ask my coach for ideas','scQuiet','star')+'<p class="scHint">'+topicHint+'</p></div>'+
     '<div class="scAdvice" hidden></div>'+
     '<div class="scField">How much time do you have?'+chips('minutes',[15,25,45,60],draft.minutes,'min')+'</div>'+
+    '<div class="scRecommended" hidden></div>'+
     '<div class="scWhen"><label class="scField">Day<input name="day" type="date" min="'+today+'" max="'+endOf(draft)+'" value="'+selected+'"></label>'+
     '<label class="scField">Start time<input name="time" type="time" value="'+time+'"></label></div>'+
     '<section class="scTime" aria-live="polite"></section>'+status+
     main('save','Save season & task')+'<p class="scHint">This adds a priority in Tasks. It won’t change your calendar.</p>'+action('back','Back to goal'));
-   void schedule()
+   void schedule();
+   insight=null;
+   const offer=get('.scRecommended');
+   if(local()&&[3,5,6,7,8].includes(focusId()))void recommendedFocus(api,date(new Date())).then(signal=>{
+    if(!offer.isConnected||!signal?.minutes||!signal.window)return;
+    insight=signal;offer.hidden=false;
+    offer.innerHTML='<p class="scHint">'+e(signal.description)+'</p>'+
+     action('use-focus','Try '+signal.minutes+' min · '+signal.window.toLowerCase(),'scQuiet','time')
+   })
   }
   function showAdvice(){
    const box=get('.scAdvice'),advice=suggestions(feedback);
@@ -335,7 +346,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    }).join('');
    const row=(t:FocusTask)=>'<div class="scTask"><div><small>'+e(taskDay(t)===today?'Today':taskDay(t)?dayText(taskDay(t)):'Any day')+'</small><p>'+e(t.text)+'</p></div><button type="button" data-sc="finish" data-id="'+Number(t.id)+'" aria-label="Mark done, '+e(t.text)+'">'+icon('check',15)+'Mark done</button></div>';
    page('home',ended?'Season in review':open.length?'Your next step.':done?'A little progress.':'Your week ahead.',
-    'Season coach  /  Week '+(index+1)+' of '+draft.weeks,
+    'Your season  /  Week '+(index+1)+' of '+draft.weeks,
     chooser()+crest()+'<h3>'+e(draft.goal)+'</h3>'+(draft.why?'<p class="scWhy">'+e(draft.why)+'</p>':'')+
     '<div class="scReview"><small>'+((draft.weekOf||draft.start)===start?'This week':'Target for week of '+dateLabel(draft.weekOf||draft.start))+'</small><p>'+e(draft.week)+'</p><div class="scDays">'+daysRow+'</div>'+
     '<p class="scHint">'+(week.length?'Steps completed · '+done+' of '+week.length:ended?'Your season has ended.':'Plan a small step for this week.')+'</p></div>'+
@@ -346,7 +357,8 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
     (draft.tag!==primary().tag&&!ended?action('promote','Make this my main focus','scQuiet','star'):'')+
     summary()+'<div class="scTimer"></div><div class="scFoot">'+(ended?'':action('edit','Edit season'))+action('reflect','Reflect in journal')+(ended?'':action('new','New season'))+'</div>'+
     (others.length?'<section class="scOthers"><small>Also on your list</small>'+others.map(t=>'<button type="button" data-sc="task" data-id="'+Number(t.id)+'">'+e(t.text)+icon('next',15)+'</button>').join('')+'</section>':''))
-   disposeFocus=mountFocus(get('.scTimer'),draft.minutes,note=>checkIn(note))
+   disposeFocus=mountFocus(get('.scTimer'),draft.minutes,note=>checkIn(note),
+    local()?(host,notify)=>mountFocusActivity(host,{api,local,today:()=>date(new Date())},clockNow,notify):undefined)
   }
   async function complete(id:number){
    const task=owns().find(t=>t.id===id&&!t.done);
@@ -434,6 +446,11 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    if(k==='mic'){if(dictate.active())dictate.finish();else void dictate.start();return}
    if(k==='cancel-mic'){dictate.cancel();return}
    if(dictate.active()){message('Finish or discard the recording first.');return}
+   if(k==='use-focus'&&insight?.minutes&&insight.window){
+    sync();edited=true;draft.window=insight.window;draft.minutes=insight.minutes;
+    root.querySelectorAll<HTMLButtonElement>('[data-sc=minutes]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.number)===draft.minutes)));
+    get('.scRecommended').hidden=true;void schedule();return
+   }
    if(k==='weeks'||k==='minutes'){
     edited=true;
     b.parentElement!.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
@@ -461,6 +478,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    if(k==='finish')void complete(Number(b.dataset.id));
    if(k==='home'&&(!edited||window.confirm('Discard these edits and return to your saved season?')))home();
    if(k==='next'){step='';plannedGoal=draft.goal;plannedPillar=draft.pillar;selected=nextDay();plan();get('[name=step]').focus({preventScroll:true})}
+   if(k==='add'&&!manual){begin();return}
    if(k==='new'||k==='add'){
     const nextPillar=k==='new'?draft.pillar:names.find(n=>!plans().some(s=>s.pillar===n));
     if(!nextPillar)return;
@@ -472,15 +490,15 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig}
    if(k==='reflect')handle('rec-journal');
    if(k==='task')handle('rec-task-'+Number(b.dataset.id));
    if(k==='tasks')handle('rec-tasks');
-   if(k==='retry')open(pillar);
+   if(k==='retry')open(pillar,manual);
    if(k==='notes')handle('guide-current-season')
   };
   void store.read().then(result=>{
    if(!alive())return;
-   doc=result.doc;book=result.book;original=pillar===undefined?primary():plans().find(p=>p.pillar===names[pillar]);
-   if(original)home();else setup()
+   doc=result.doc;book=result.book;original=pillar===undefined?(manual?undefined:primary()):plans().find(p=>p.pillar===names[pillar]);
+   if(original)home();else if(manual)setup();else begin(pillar)
   }).catch(()=>{
-   if(alive())page('error','Let’s reconnect.', 'Season coach','<p class="scLead">I couldn’t open your current season and tasks. Check your connection or review the original notes.</p>'+main('retry','Try again')+action('notes','Open season notes'))
+   if(alive())page('error','Let’s reconnect.', 'Your season','<p class="scLead">I couldn’t open your current season and tasks. Check your connection or review the original notes.</p>'+main('retry','Try again')+action('notes','Open season notes'))
   })
  }
  return {open,canLeave:()=>leave?.()??true,dirty:()=>dirty?.()??false}

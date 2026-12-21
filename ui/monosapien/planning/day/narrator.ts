@@ -18,7 +18,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
   restore?.();restore=undefined
  }
  async function read(button:HTMLElement,line:string,rate=cadenceState().rate){
-  const notice=button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
+  const notice=button.closest('.jr')?.querySelector<HTMLElement>('.jrAlert')||button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
   if(active){stop();return}
   const saved=button.innerHTML,original=button.getAttribute('aria-label');
   const set=(s:string)=>{if(notice)notice.textContent=s};

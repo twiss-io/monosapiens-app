@@ -2,9 +2,11 @@ type Mode='idle'|'running'|'paused'|'ended';
 const clock=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
 const duration=(s:number)=>[s>=60?Math.floor(s/60)+' min':'',s%60||!s?s%60+' sec':''].filter(Boolean).join(' ');
 
-// Visibility describes this tab, never what the person is doing. No data leaves
-// this component until the user asks to review a draft.
-export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string)=>void):()=>void{
+type Activity={ready:()=>boolean,start:(seconds:number)=>void,stop:()=>void,dispose:()=>void};
+// Tab visibility stays in this draft. Optional Windows app timing runs
+// independently and only after opt-in and an explicit timer gesture.
+export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string)=>void,
+ connect?:(host:HTMLElement,notify:()=>void)=>Activity):()=>void{
  const length=Number.isInteger(minutes)&&minutes>0&&minutes<=120?minutes:25;
  const target=length*60_000;
  root.innerHTML='<details class="sc-focus">'+
@@ -16,7 +18,8 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
    '<div class="sc-focusTrack" aria-hidden="true"><i></i><i></i></div>'+
    '<div class="sc-focusStats"><div>Tab visible<b></b></div><div>Tab hidden<b></b></div></div>'+
    '<p class="sc-focusHint"></p>'+
-   '<div class="sc-focusActions"><button class="sc-focusPrimary" type="button"></button>'+
+  '<div class="sc-focusConsent"></div>'+
+  '<div class="sc-focusActions"><button class="sc-focusPrimary" type="button"></button>'+
    '<button class="sc-focusEnd" type="button" hidden></button></div>'+
   '</div></details>';
  const get=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
@@ -26,6 +29,7 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
  const values=panel.querySelectorAll('b'),bars=panel.querySelectorAll<HTMLElement>('.sc-focusTrack i');
  let mode:Mode='idle',disposed=false,handle:number|undefined,last=0,hidden=false;
  let elapsed=0,away=0;
+ let activity:Activity|undefined;
  function report(){
   const seconds=Math.floor(elapsed/1000);
   const hiddenSeconds=Math.min(seconds,Math.round(away/1000));
@@ -46,17 +50,19 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
   const idle=mode==='idle',running=mode==='running',ended=mode==='ended';
   panel.toggleAttribute('data-session',!idle);
   status.textContent=idle?'Ready':running?'Remaining':ended?'Elapsed':'Paused';
-  primary.textContent=idle?'Start timer':running?'Pause':ended?'Review':'Resume';
+  const withApp=activity?.ready()&&target-elapsed>=60_000;
+  primary.textContent=running?'Pause':ended?'Review':(idle?'Start timer':'Resume')+(withApp?' + app timing':'');
   end.hidden=idle;
   end.textContent=ended?'Discard':'End';
   hint.textContent=idle?'Counts time this tab is visible or hidden. No screen content is read.':
-   ended?'Review a draft before saving. Nothing has been saved yet.':
+   ended?'Review or discard your timer note. App timing is managed separately.':
    'Pauses don’t count. Leaving the coach clears this timer.';
   renderTime()
  }
  function stop(){
   window.clearTimeout(handle);handle=undefined;
-  document.removeEventListener('visibilitychange',tick)
+  document.removeEventListener('visibilitychange',tick);
+  activity?.stop()
  }
  function finish(){
   stop();mode='ended';render()
@@ -77,6 +83,16 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
    handle=window.setTimeout(tick,Math.ceil(1000-elapsed%1000))
   }
  }
+ function pause(){
+  if(disposed||mode!=='running')return;
+  tick();if(elapsed>=target||disposed)return;
+  stop();mode='paused';render()
+ }
+ panel.ontoggle=()=>{
+  if(!panel.open){pause();return}
+  if(connect&&!activity)activity=connect(get('.sc-focusConsent'),render)
+ };
+ window.addEventListener('pagehide',pause);
  primary.onclick=()=>{
   if(disposed)return;
   if(mode==='ended'){
@@ -85,11 +101,9 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
     'A focus session of less than a second.';
    onReview(note);return
   }
-  if(mode==='running'){
-   tick();if(elapsed>=target||disposed)return;
-   stop();mode='paused';render();return
-  }
+  if(mode==='running'){pause();return}
   mode='running';last=performance.now();hidden=document.hidden;
+  activity?.start((target-elapsed)/1000);
   document.addEventListener('visibilitychange',tick);
   render();tick()
  };
@@ -104,7 +118,9 @@ export function mountFocus(root:HTMLElement,minutes:number,onReview:(note:string
  };
  function dispose(){
   if(disposed)return;
-  disposed=true;stop();primary.onclick=end.onclick=null;panel.remove()
+  disposed=true;window.removeEventListener('pagehide',pause);
+  panel.ontoggle=null;activity?.dispose();activity=undefined;stop();
+  primary.onclick=end.onclick=null;panel.remove()
  }
  render();return dispose
 }

@@ -2,6 +2,7 @@ import {makeBriefStage} from './briefStage';
 import {makeSampleVoice} from './sampleVoice';
 import {release} from './release';
 import {makeCoach} from './coach';
+import {makeConversation} from './conversation';
 import {sessions} from './session';
 import {hudUrl,forwardHudBookmark} from './adminRoutes';
 import {preview,standalone,guided,startAt,now as sceneTime,showcaseData,makeTour} from './showcase';
@@ -139,6 +140,7 @@ let sessionEpoch=0;
 const session=release?sessions({show,main,small,tone,escape,native:()=>native,remote:isRemote,lock:login,
  retry:()=>handle('refresh'),canLeave:()=>!typed&&!voiceActive&&canLeave()&&(!field.value.trim()||confirm('Sign out and discard your unsent message?'))}):null;
 function close(){
+ journey.dispose();
  walkthrough?.silence();
  speech.stop();
  brief.end();
@@ -194,6 +196,7 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal)
  if(preview)throw Error('This is a read-only sample day.');
  if(!path.startsWith('/api/'))throw Error('Unavailable endpoint.');
  const r=await fetch(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
+  ...(path==='/api/native/focus-activity'&&method==='POST'&&(payload as any)?.action==='stop'?{keepalive:true}:{}),
   ...(signal?{signal}:method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
   ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}).catch(err=>{
    if(session&&started===sessionEpoch&&isRemote()&&err?.name==='SessionExpired'&&!locked)login();
@@ -243,7 +246,10 @@ function filed(label:string,action=''){
 const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
  isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,profileZone:()=>zone};
 const intake=makeIntake({...components,icon:i,field});
-const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig});
+const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
+ begin:(n?:number)=>journey.open('goal',n)});
+const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,
+ manual:n=>coach.open(n,true),details:n=>studio.action('guide-'+String(n+1).padStart(2,'0')),finish:()=>{close();void refresh()}});
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
  snapshot:()=>({life,tasks,activity,events,people,fixture,timeFor,clock})
@@ -278,7 +284,7 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
- if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave())return false;
+ if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
  if(!unsavedMeeting())return true;
  return window.confirm(meeting?.path
   ?'Discard the unsaved meeting note? The recording has already been uploaded.'
@@ -287,7 +293,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty())))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty()||journey.dirty())))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
@@ -560,7 +566,7 @@ function launch(key:Destination){
   case 'voice':handle('voice-offer');break;
   case 'write':compose();break;
   case 'chat':handle('chat-main');break;
-  case 'coach':handle('coach');break;
+  case 'focus':case 'meet':case 'goal':case 'coach':handle(key);break;
   case 'chats':handle('tools-chat');break;
   case 'tools':handle('tools-all');break;
   case 'reply':void latestReply();break;
@@ -761,6 +767,13 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
+ if(k==='focus'){
+  if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
+   if(windowsSettings())journey.open('focus');
+   else say('Manage focus tracking in Monosapiens on your PC.','coach')
+  }
+  return
+ }
  if(k==='devices'){
   if(windowsSettings())openDevices();
   else say('Open Monosapiens from the launcher on your PC to pair a phone.');
@@ -768,10 +781,17 @@ function handle(k:string){
  }
  if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
  if(!voiceActive&&!typed&&day.action(k))return;
- if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach'].includes(k))){
+ if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach','meet','goal'].includes(k))){
   guide.end();composer.release();if(k==='talk')k='voice-offer'
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
+ if(native&&release&&!fixture&&!localTrial&&(k==='meet'||k==='guide-resume'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
+  if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
+   if(brief.inPanel())brief.end();
+   journey.open(k==='goal'?'goal':'course',/^guide-\d+$/.test(k)?Number(k.slice(6))-1:undefined)
+  }
+  return
+ }
  if(k==='coach'||/^coach-(?:[0-9]|1[01])$/.test(k)){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
    if(native&&release&&!fixture&&!localTrial){

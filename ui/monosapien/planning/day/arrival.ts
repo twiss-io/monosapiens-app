@@ -138,8 +138,8 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     finally{busy=false}
    }
   }else{
-   detail.innerHTML=title(label)+'<p class="arrLead arrInvitation"><span class="arrPromise">Your life, in twelve pillars.</span><span class="arrQuestion">What’s on your mind?</span></p>'+
-    '<div class="arrSuggestions">'+(release&&!sample?'<button data-act="coach">'+icon('rise',17)+'Plan my season</button>':'<button data-act="brief-today">'+icon('rise',17)+'Show my day</button>')+
+   detail.innerHTML=title(label)+'<p class="arrLead arrInvitation"><span class="arrPromise">Your life, in twelve pillars.</span><span class="arrQuestion">'+(release&&!sample?'I’ll guide you, one question at a time.':'What’s on your mind?')+'</span></p>'+
+    '<div class="arrSuggestions">'+(release&&!sample?'<button data-act="meet">'+icon('star',17)+'Let’s onboard you</button>':'<button data-act="brief-today">'+icon('rise',17)+'Show my day</button>')+
     (devices?.()?'<button class="arrPair" data-act="devices"><svg width="14" height="19" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="1" width="11" height="18" rx="3"/><path d="M5 16h4"/></svg>Pair your phone</button>':'<button data-act="brief-gallery">'+icon('star',16)+'Explore pillars</button>')+'</div>';
    field.placeholder='Type a thought…';
    if(!still()){

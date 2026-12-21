@@ -8,7 +8,10 @@ const choices={
  chat:['Chat','note','Main chat'],
  chats:['All chats','chat','Recent days and topics'],
  tools:['All tools','star','All tools'],
- coach:['Plan my day','rise','Season coach'],
+ coach:['Plan my day','rise','Your season'],
+ focus:['Focus insights','time','Focus insights'],
+ meet:['Onboarding','star','Guided onboarding'],
+ goal:['Set a goal','rise','Plan a new goal'],
  reply:['Last reply','note','Read the last reply'],
  settings:['Settings','shield','Settings'],
  devices:['Devices','shield','Paired devices'],
@@ -44,8 +47,8 @@ export function makeShortcuts({show,btn,escape,launch,assets,remote,windowsSetti
    const label=platforms[index];
    const rootURL=new URL(location.pathname,location.origin);
    const link=(action:string)=>{rootURL.search='?open='+action;return rootURL.href};
-   const modes=(Object.keys(choices) as Destination[]).filter(k=>k!=='widgets'&&
-    (!['models','providers','settings','devices'].includes(k)||windowsSettings()));
+   const modes=(Object.keys(choices) as Destination[]).filter(k=>k!=='widgets'&&(release||!['meet','goal'].includes(k))&&
+    (!['focus','models','providers','settings','devices'].includes(k)||windowsSettings()));
    const introduction=release?
     '<p class="widgetLead">Copy a link to the part of Monosapiens you use most. Open it in your browser and save it as a bookmark.</p>':
     '<div class="deviceTabs" role="group" aria-label="Preview a device">'+platforms.map((name,n)=>'<button type="button" data-device="'+n+'" aria-pressed="'+(n===index)+'">'+name+'</button>').join('')+'</div>'+

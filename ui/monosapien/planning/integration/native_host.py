@@ -176,6 +176,8 @@ def open_ticket(hud):
 class LocalAccess:
     """Additional origin, loopback and single-use PC sign-in checks around the upstream app."""
     def __init__(self, app, hud):
+        from focus_activity import FocusActivity
+        self.focus_activity = FocusActivity(BASE)
         self.app, self.hud = app, hud
         self.used = {}
         self.sessions = {}
@@ -227,6 +229,8 @@ class LocalAccess:
             if scope["method"] != "POST" or req.headers.get("origin") != ORIGIN:
                 return await JSONResponse({"ok": False}, 403, headers=HEADER)(scope, receive, send)
             self.sessions.pop(req.cookies.get(COOKIE, ""), None)
+            if self.focus_activity.current and not self.focus_activity.authorized():
+                self.focus_activity.cancel()
             response = JSONResponse({"ok": True}, headers=HEADER)
             response.delete_cookie(COOKIE, httponly=True, samesite="strict")
             return await response(scope, receive, send)
@@ -249,8 +253,14 @@ else document.querySelector('p').textContent='This link expired. Open Monosapien
             return await FileResponse(COCKPIT, media_type="text/html", headers={**HEADER,
                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})(scope, receive, send)
 
-        expires = self.sessions.get(req.cookies.get(COOKIE, ""), 0)
+        sid = req.cookies.get(COOKIE, "")
+        expires = self.sessions.get(sid, 0)
         local_session = expires > time.time()
+        if path == "/api/native/focus-activity":
+            # Never accept the remote relay's HUD code for local screen use.
+            response = await self.focus_activity.handle(
+                scope, receive, ORIGIN, lambda: self.sessions.get(sid, 0) > time.time())
+            return await response(scope, receive, send)
         if path == "/api/calendar" or path.startswith("/api/calendar/"):
             scope = dict(scope)
             scope["monosapien.local_browser"] = local_session

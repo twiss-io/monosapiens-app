@@ -88,7 +88,7 @@ export function makeLifeStudio(ctx){
      if(!meta.onboarded)data.onboarded=life().today||new Date().toISOString().slice(0,10);
     }
     return api(endpoint,'PUT',{version:d.version,body:get('body'),meta:data})
-   },()=>{if(resume){void refresh();resumeSetup()}else filed(name)}));
+   },()=>{if(resume){void refresh();handle('guide-resume')}else filed(name)}));
    const intro=profile?field('alias','What should I call you?',meta.alias)+field('timezone','Time zone',meta.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone)+
     title('Where would you like to start?')+'<div class="lsSelect">'+names.map((t,n)=>{
      const name=pInfo(n).title||t;

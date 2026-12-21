@@ -42,6 +42,7 @@ if(connected){
   pictures.guided=true;
   pictures.walkVoice=[1,2,3,4].map(n=>read('demo-voice/'+n+'.mp3').toString('base64'));
  }
+ pictures.horizon='data:image/png;base64,'+read('journey-horizon.png').toString('base64');
  pictures.wire=asset('figure/F-wire.png','image/png');
  pictures.encounter=read('encounter-warm.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));

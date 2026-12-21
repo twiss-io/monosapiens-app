@@ -28,7 +28,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (release?item('chat-main','Main chat','Your messages and spoken conversations','chev',icon('mic',18)):'')+
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
  item('guide-profile',alias?escape(alias):'What should I call you?',escape([life.person?.timezone,'Name, focus and personal context'].filter(Boolean).join(' · ')),'chev',icon('pen',18))+
- item('guide-resume','Get to know me',completed?completed+' answers saved · Continue at your pace':'Choose a pillar and answer one question','chev',icon('star',19))+
+ item('guide-resume',release&&native?'Guided onboarding':'Get to know me',completed?completed+' answers saved · Continue at your pace':'I’ll guide you through your twelve pillars','chev',icon('star',19))+
  item('rec-memory','What I remember','Review and edit personal details and preferences','chev',icon('note',18))+
  item('widgets',release?'Browser shortcuts':'Widgets & shortcuts',release?'Save a direct link to a favorite view':'iPhone, Android and Mac','chev',icon('open',18))+
  item('recall-history','Our conversations','Revisit your words and my replies','chev',icon('time',18))+
