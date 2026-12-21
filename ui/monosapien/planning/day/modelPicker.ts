@@ -241,7 +241,7 @@ export function planPicker(access:Access){
    if(!models.length){
     info.textContent=!cloud?'No local model is available on this PC.':local()?
      'Sign in with your ChatGPT account in the browser on this PC. Return here to choose a model.':
-     'Connect ChatGPT once in Monosapien on your Windows PC. Then check again here.';
+     'Connect ChatGPT once in Monosapiens on your Windows PC. Then check again here.';
     apply.textContent=pending?'Cancel sign-in':'Sign in with ChatGPT'
    }else{
     info.textContent=privacy(p);

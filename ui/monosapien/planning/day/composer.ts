@@ -6,10 +6,10 @@ import {caption} from './modelPicker';
 export const waves='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-13v8M21 10v4"/></svg>';
 const expand=(close=false)=>'<svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+(close?'M10.6 2v5h5M2.4 11h5v5':'M10.6 2h5v5M2.4 11v5h5')+'"/></svg>';
 export const composerHTML=(btn)=>'<form id="dcComposer" aria-label="Message">'+
- '<textarea id="dcInput" rows="1" aria-label="Message Monosapien" placeholder="What’s on your mind?" maxlength="6000" inputmode="text" enterkeyhint="enter" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>'+
+ '<textarea id="dcInput" rows="1" aria-label="Message Monosapiens" placeholder="What’s on your mind?" maxlength="6000" inputmode="text" enterkeyhint="enter" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>'+
  '<button type="button" id="dcExpand" aria-label="Expand message" aria-expanded="false">'+expand()+'</button>'+
  '<div class="dcComposeKeys">'+btn('capture',i('plus',24),'dcAttach','Add a photo, file or record')+caption+
- '<button type="button" id="dcSpeak" data-act="talk" aria-label="Talk to Monosapien">'+waves+'<span>Voice chat</span></button>'+
+ '<button type="button" id="dcSpeak" data-act="talk" aria-label="Talk to Monosapiens">'+waves+'<span>Voice chat</span></button>'+
  '<span id="dcCount"></span>'+
  '<button type="button" id="dcDictate" title="Dictate into your message" aria-label="Dictate into your message" hidden>'+i('mic',23)+'</button>'+
  '<button type="button" data-act="send" aria-label="Send message" id="dcSend" disabled>'+i('send',23)+'</button></div>'+

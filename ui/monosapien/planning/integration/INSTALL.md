@@ -1,4 +1,4 @@
-# Monosapien cockpit for Mac
+# Monosapiens cockpit for Mac
 
 This package adds a desktop and mobile view to the [existing Mac server](https://github.com/twiss-io/monosapiens-app/commit/9e441d84755f0601f164a20e4d10f9ebeeb692a9). It uses that Mac’s vault and sessions. It contains no account settings or personal records.
 

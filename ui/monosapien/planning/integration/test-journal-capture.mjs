@@ -8,6 +8,7 @@ for(const [text,body,focus=''] of [
  ['Dear journal, that was a wonderful day.','that was a wonderful day.'],
  ['Journal: That was unexpected.','That was unexpected.'],
  ['Hey Monosapien, add to my journal that I got promoted!','I got promoted!','Career'],
+ ['Hey Monosapiens, add to my journal that I got promoted!','I got promoted!','Career'],
  ['Could you please log this in my journal: I passed the exam.', 'I passed the exam.','Learning'],
  ['I earned my MBA. Log this in my journal, please.','I earned my MBA.','Learning'],
  ['I just got promoted log this in my journal','I just got promoted','Career'],

@@ -128,7 +128,7 @@ def _rows(server, cfg):
         if k in ("hermes.voice_provider", "hermes.voice_model"):
             continue
         row["readonly"] = k in _FIXED
-        row["help"] = _FIXED.get(k) or _HELP.get(k) or row["help"].replace("Monosapiens", "Monosapien")
+        row["help"] = _FIXED.get(k) or _HELP.get(k) or row["help"]
         row["restart"] = False
         rows.append(row)
     return rows
@@ -712,7 +712,7 @@ def _classic_settings(text):
       }
 
       ''')
-    return text.replace("this Mac", "this PC").replace("Monosapiens", "Monosapien")
+    return text.replace("this Mac", "this PC")
 
 
 def _classic_plugins(text):

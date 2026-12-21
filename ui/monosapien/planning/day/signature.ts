@@ -3,6 +3,7 @@ import {preview, sample, panelFor, now as sceneTime} from './showcase';
 import {icon,names} from './craft';
 import {makePillarNotes,noteLabels} from './pillarNotes';
 import {pulse} from './feedback';
+import {release} from './release';
 
 const id=(n:number)=>String(n+1).padStart(2,'0');
 const amount=(v:number)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:2});
@@ -281,6 +282,7 @@ export function signatureStudio(ctx){
    return '<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+(instrument||focus(n,data,detail,extra))+'</div>'+
     (preview?explore:'<div class="psActions">'+btn(key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),icon('pen',16)+'<span>'+e(label)+'</span>','psPrimary')+
       btn('guide-'+number,icon('edit',16)+'<span>Goals & answers</span>','psSecondary')+'</div>')+
+    (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
     (!preview&&detail?.goals&&![0,1,6,10].includes(n)?'<div class="psGoal">'+caption('My goal')+line(detail.goals)+'</div>':'')+
     (entries.length?head('Filed here · '+entries.length)+records:'')+

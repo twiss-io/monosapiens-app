@@ -33,7 +33,7 @@ function candidate(dir){
  files.forEach((bytes,i)=>{
   const record=artifacts.find(a=>a.artifact===names[i]);
   requireThat(record&&record.bytes===bytes.length&&record.sha256===hash(bytes),'Build or manifest mismatch for '+names[i]);
-  requireThat(bytes.includes('<title>Monosapien · Cockpit</title>')&&
+  requireThat(bytes.includes('<title>Monosapiens · Cockpit</title>')&&
    !bytes.includes('View sample')&&!bytes.includes('Sample day')&&!bytes.includes('"showcase":true'),
    'Only a release client can be staged.');
  });

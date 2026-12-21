@@ -43,7 +43,7 @@ function noteDate(stamp:string){
 }
 const folderLabel=(folder:string)=>folder==='inbox'?'Inbox':folder.replace(/^\d\d-/,'').replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
 const rawn=(row:Exchange)=>row.channel==='Voice'?'Voice transcript':row.channel==='Typed'?'Original text':row.channel==='Telegram'?'Telegram message':'Your message';
-const noteBody=(row:Exchange)=>['Conversation · '+row.channel+(row.date?' · '+row.date:''),rawn(row),row.user,'Monosapien reply',row.reply,
+const noteBody=(row:Exchange)=>['Conversation · '+row.channel+(row.date?' · '+row.date:''),rawn(row),row.user,'Monosapiens reply',row.reply,
  ...(row.receipts.length?['Filing receipts',row.receipts.join('\n')]:[])].join('\n\n');
 
 // Only split on known section boundaries in our own note formats. Keep an
@@ -60,7 +60,7 @@ function splitNote(body:string):Section[]{
  const parts=text.split('\n\n');
  let label='',value='';
  const done=()=>{
-  if(label&&value)blocks.push({label,text:value,response:label==='Monosapien reply'||label==='Summary'});
+  if(label&&value)blocks.push({label,text:value,response:label==='Monosapiens reply'||label==='Summary'});
   label=value=''
  };
  for(const [i,part] of parts.entries()){
@@ -73,7 +73,7 @@ function splitNote(body:string):Section[]{
    done();blocks.push({label:file[1],text:path});continue
   }
   if(accepted.test(part)&&(!label||value)){
-   done();label=part.replace(/^Monosapiens? reply$/, 'Monosapien reply');continue
+   done();label=part.replace(/^Monosapiens? reply$/, 'Monosapiens reply');continue
   }
   if(!label)return [{label:'Saved note',text:body}];
   value+=(value?'\n\n':'')+part
@@ -93,7 +93,7 @@ export function makeRecall({api,show,btn,escape:e,icon,mark,current,compose,getD
   receipts:Array.isArray(v?.filed)?v.filed.filter((s:unknown)=>typeof s==='string'&&s.trim()):[]
  });
  function open(which:Page='history',noteId=''){
-  show('Looking back','<div id="rrRoot"></div>','Monosapien','rrSheet');
+  show('Looking back','<div id="rrRoot"></div>','Monosapiens','rrSheet');
   const slot=document.getElementById('rrRoot')!;
   const sheet=slot.closest('.rrSheet') as HTMLElement;
   const title=sheet.querySelector<HTMLElement>('#sheetTitle')!;
@@ -263,7 +263,7 @@ export function makeRecall({api,show,btn,escape:e,icon,mark,current,compose,getD
    const hint=row.transient?'<p class="rrHint">'+(row.pending?'A reply is still pending.':'This exchange hasn’t been confirmed in history.')+'</p>':'';
    return '<article class="dcSpeech rrTurn">'+hint+
     (row.user?section({label:rawn(row),text:row.user}):'')+
-    (row.reply?section({label:row.transient?'On this device':'Monosapien reply',text:row.reply,response:!row.transient}):row.pending?'':'<p class="rrHint">No reply recorded.</p>')+
+    (row.reply?section({label:row.transient?'On this device':'Monosapiens reply',text:row.reply,response:!row.transient}):row.pending?'':'<p class="rrHint">No reply recorded.</p>')+
     (row.receipts.length?section({label:'Filing receipts',text:row.receipts.join('\n')}):'')+
     '</article>'
   }
@@ -287,7 +287,7 @@ export function makeRecall({api,show,btn,escape:e,icon,mark,current,compose,getD
     const valid=!!(v.user&&v.reply&&!v.transient);
     const changes=v.recent&&current().changes;
     context=valid?noteBody(v):'';
-    set('Our conversation',v.date||'Monosapien',back+
+    set('Our conversation',v.date||'Monosapiens',back+
      '<div id="turns">'+renderExchange(v)+'</div>'+
      '<div class="rrActions">'+(valid?keepButton(v):'')+
       (v.transient||!v.reply?block('reload',icon('reset',16)+'Check again'):'')+

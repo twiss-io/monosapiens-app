@@ -1,5 +1,6 @@
 // Read-only PC check. This exercises the remote build with the real native
 // backend and encrypted packets in memory, without starting or using a Site.
+import {chooseTool} from './choose-tool.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
@@ -83,8 +84,17 @@ try{
   }
   const click=action=>page.locator('[data-act="'+action+'"]:visible').first().click();
   const close=()=>page.locator('#dialog button[data-act="close"]').click();
-  const tool=async action=>{await click('tools-all');await page.locator('#dialog .ltTile[data-act="'+action+'"]').click()};
+  const tool=async action=>{await click('tools-all');await chooseTool(page,action)};
   if(release){
+   await page.goto(origin+'/?open=coach');
+   await page.locator('.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
+   await close();
+   await page.goto(origin+'/?open=tools');
+   await page.locator('.ltCoach').waitFor();
+   await chooseTool(page,'tools-chat');
+   await page.locator('.chatDirectory').waitFor();
+   await close();
+   console.log('Read-only season, tools and chat directory opened at',width);
    await page.goto(origin+'/?open=chat');
    await page.locator('#dialog .wfLog').waitFor();
    if(process.argv.includes('--models')){
@@ -135,7 +145,16 @@ try{
   assert.equal(await page.locator('#brTrack .brPlate').count(),12);
   await page.locator('#brView').click();
   await page.locator('.psSheet').waitFor();
-  await click('brief-back');await page.locator('#brDone').click();
+  if(release){
+   const pill=page.locator('.psSheet .scPillar');
+   await pill.waitFor();
+   const index=Number((await pill.getAttribute('data-act')).split('-').at(-1));
+   await pill.click();
+   await page.locator('.coachSheet .sc [name=goal],.coachSheet .sc [data-sc=next],.coachSheet .sc [data-sc=new]').first().waitFor({timeout:16000});
+   const selected=page.locator('.coachSheet .sc [name=pillar]');
+   if(await selected.count())assert.equal(await selected.inputValue(),['Faith','Identity','Health','Time','People','Learning','Career','Brand','Work','Finance','Lifestyle','Legacy'][index]);
+   await close();
+  }else{await click('brief-back');await page.locator('#brDone').click()}
   await tool('tools-settings');await click('cc-appearance');await page.locator('[name=reading]').waitFor();await close();
   await tool('cc-connections');await page.locator('.ccLine').first().waitFor();await close();
   await tool('calendar');await page.locator('.wfHint').first().waitFor();await close();

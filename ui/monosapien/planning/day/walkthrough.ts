@@ -97,7 +97,7 @@ export function makeWalkthrough({show,btn,close,field,fig,host,assets,refresh,ha
   silence();
   if(k==='tour-intro'||k==='guide-profile'){intro();return true}
   if(k==='talk'||k==='capture'||k==='recall-history'||k==='thread'&&!sampleDue()){
-   panel('Try an example',k==='capture'?'Keep a thought':'Ask Monosapien',
+   panel('Try an example',k==='capture'?'Keep a thought':'Ask Monosapiens',
     subtitle('This sample works without a microphone or uploads. Choose a question below, or type “Show me my day” on the home screen.')+
     (sampleDue()?go('receipt','What did I save about Maya?'):go('morning','What’s next?'))+
     (sampleDue()?'':go('after','Try a sample voice note','walkAlt'))+go('gallery','See my 12 pillars','walkAlt'));return true

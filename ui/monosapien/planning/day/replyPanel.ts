@@ -64,12 +64,12 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
  const close=pick('.returnToday') as HTMLButtonElement,changes=pick('#checkChanges');
  const wrap=document.createElement('section');
  wrap.className='answerWrap';wrap.hidden=true;
- wrap.setAttribute('aria-label','Reply from Monosapien');
+ wrap.setAttribute('aria-label','Reply from Monosapiens');
  wrap.innerHTML='<div class="answerHead"><h2>Reply</h2>'+
   '<button type="button" class="answerCopy" aria-label="Copy reply" title="Copy reply"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></svg></button></div>'+
   '<div class="answerOrigin"><div class="answerTag"></div><div class="answerQuestion"></div>'+
   '<div class="entryState" role="status"></div><button type="button" class="entryLink" hidden></button></div>'+
-  '<div class="answerBy"><span>Monosapien</span><div class="answerCrest" aria-hidden="true"><canvas width="384" height="72"></canvas></div></div>'+
+  '<div class="answerBy"><span>Monosapiens</span><div class="answerCrest" aria-hidden="true"><canvas width="384" height="72"></canvas></div></div>'+
   '<div class="answerReading replyProse" aria-live="polite" aria-atomic="true" role="region" aria-label="Reply"></div>'+
   '<div class="answerFoot"><button type="button" class="answerMore" hidden></button>'+
   '<button type="button" class="answerChat" data-act="chat-main">Open chat'+icon('next',16)+'</button></div>'+
@@ -140,7 +140,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   function journal(){
    wrap.classList.add('withJournal');
    at('h2').textContent='Journal';
-   wrap.setAttribute('aria-label','Journal and reply from Monosapien')
+   wrap.setAttribute('aria-label','Journal and reply from Monosapiens')
   }
   async function save(){
    if(id!==generation||link.disabled)return;
@@ -170,7 +170,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   clear();
   line.hidden=true;shortcut.removeAttribute('id');shortcut.textContent='';
   body.id='sentence';wrap.className='answerWrap';wrap.hidden=false;
-  wrap.setAttribute('aria-label','Reply from Monosapien');
+  wrap.setAttribute('aria-label','Reply from Monosapiens');
   at('h2').textContent='Reply';
   head.append(changes,copy,close);
   origin.hidden=!prompt;question.textContent=prompt;tag.textContent='You';

@@ -1,6 +1,7 @@
 """Give Hermes narrow access to the same versioned task operations as the cockpit."""
 from datetime import date
 from http.client import HTTPConnection
+from pathlib import Path
 import json
 import re
 from .filing_guard import guard_passive_filing
@@ -59,16 +60,53 @@ def save_task(args,**kw):
         return json.dumps({"error":"Could not verify the task. Check Tasks before retrying."})
 
 
+_COACH_REQUEST = re.compile(
+    r"^(?:(?:hey|hi|hello) )?(?:monosapiens? )?(?:please )?"
+    r"(?:(?:can|could|would|will) you |let's |i (?:want|need) (?:(?:you )?to )?)?(?:please )?"
+    r"(?:coach me|(?:be|act as) my (?:\w+ )?coach|(?:help me )?(?:set|break down|prioriti[sz]e) (?:my |a |some )?goals?"
+    r"|(?:help me )?(?:start|begin|set up|plan) (?:my |a |the )?(?:(?:first|next|new) )?season"
+    r"|(?:help planning|(?:help me )?plan) (?:for )?(?:my (?:day|week)|today|tomorrow|this week|next week"
+    r"|(?:(?:my|the) )?next \d{1,2} weeks)"
+    r"|(?:help me )?(?:review|reflect on) (?:my (?:progress|goals?|day|week|season)|today|this week)"
+    r"|what should i focus on (?:today|tomorrow|this week))\b"
+)
+
+
+def _coaching_context(message):
+    # API-server toolsets are deliberately narrow on Windows. Read one fixed
+    # distribution skill only on a direct request, never a user-selected path.
+    if not isinstance(message, str):
+        return ""
+    text = re.sub(r'^\[note: your previous spoken reply was cut off by the user after you said: "[^\r\n]*"\]\r?\n',
+                  "", message, count=1)
+    text = " ".join(text.casefold().replace("’", "'").replace(",", " ").split())
+    if not _COACH_REQUEST.match(text):
+        return ""
+    skill = Path(__file__).resolve().parents[2] / "skills/monosapiens/ms-coach/SKILL.md"
+    try:
+        if skill.resolve() != skill or skill.stat().st_size > 16384:
+            return ""
+        content = skill.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return ""
+    header, divider, body = content.partition("\n---\n")
+    if not divider or not header.startswith("---\n") or "name: ms-coach" not in header.splitlines():
+        return ""
+    return body.strip()
+
+
 def _context(platform="", **kw):
     # When this plugin registered first, the sibling filer is available only now.
     guard_passive_filing()
     if platform=="api_server":
-        return {"context":("On this Windows PC, contact, meeting and other facts in the message are already being "
-                           "filed in the background. Do not repeat them with entity_upsert. For an explicit task, "
-                           "reminder or follow-up request, use save_task once, with the date if specified. "
-                           "Only confirm the task after the tool reports saved. Use list_tasks for open tasks. "
-                           "Never promise alerts, messages, bookings or external calendar changes. "
-                           "Answer briefly. If an operation fails, explain what remains instead of repeating it.")}
+        context = ("On this Windows PC, contact, meeting and other facts in the message are already being "
+                   "filed in the background. Do not repeat them with entity_upsert. For an explicit task, "
+                   "reminder or follow-up request, use save_task once, with the date if specified. "
+                   "Only confirm the task after the tool reports saved. Use list_tasks for open tasks. "
+                   "Never promise alerts, messages, bookings or external calendar changes. "
+                   "Answer briefly. If an operation fails, explain what remains instead of repeating it.")
+        coach = _coaching_context(kw.get("user_message"))
+        return {"context":context + ("\n\n" + coach if coach else "")}
 
 
 def register(ctx):

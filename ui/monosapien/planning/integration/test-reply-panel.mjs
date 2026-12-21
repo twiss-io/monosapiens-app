@@ -1,4 +1,5 @@
 // Render only synthetic responses. No real prompts, accounts or microphone.
+import {chooseTool} from './choose-tool.mjs';
 import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -131,7 +132,7 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await el('#timelinePanel').waitFor();
  await el('#dialog button[data-act="close"]').click();
  await el('.dcHeader [data-act="tools-all"]').click();
- await el('#dialog [data-act="timeline"]').click();
+ await chooseTool(page,'timeline');
  await el('#timelinePanel').waitFor();
  await el('#dialog button[data-act="close"]').click();
  assert.equal(sent,2);assert.deepEqual(errors,[]);

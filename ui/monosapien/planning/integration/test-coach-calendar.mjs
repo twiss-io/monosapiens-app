@@ -1,0 +1,81 @@
+// Synthetic calendars only. Load the real day-boundary utility without the preview UI.
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+const hooks=registerHooks({resolve(name,context,next){
+ if(name==='./showcase'&&context.parentURL.endsWith('/dayContext.ts'))
+  return next('data:text/javascript,export const now=()=>new Date()',context);
+ return next(name==='./dayContext'?'./dayContext.ts':name,context)
+}});
+const {canReserve,reserveFocus}=await import('../day/coachCalendar.ts');
+hooks.deregister();
+
+const input={day:'2099-06-01',time:'09:30',title:'Focus · Read chapter 1',minutes:25,zone:'Asia/Singapore',local:true};
+const empty={source:'windows-local',editable:true,connected:false,events:[]};
+const event={id:'original',title:input.title,start:'2099-06-01T01:30:00+00:00',end:'2099-06-01T01:55:00+00:00',all_day:false};
+const query='/api/calendar?'+new URLSearchParams({start:'2099-05-31T16:00:00.000Z',end:'2099-06-01T16:00:00.000Z'});
+function fixture(before=empty,after=row=>row,lost=false){
+ const calls=[];
+ let written;
+ const api=async(path,method='GET',data)=>{
+  calls.push({path,method,data});
+  if(method==='POST'){
+   written={...event,id:data.request_id};
+   if(lost)throw Error('Response lost');
+   return {id:written.id}
+  }
+  return written?{...empty,events:[after(written)]}:before
+ };
+ return {calls,run:(change={})=>reserveFocus(api,{...input,...change})}
+}
+assert(canReserve(empty,true));
+assert(!canReserve(empty,false));
+for(const change of [{source:'google',connected:true},{editable:false},{source:undefined},{ok:false}]){
+ const data={...empty,...change};
+ assert(!canReserve(data,true));
+ const f=fixture(data);
+ await assert.rejects(f.run(),/Windows app/);
+ assert.equal(f.calls.length,1)
+}
+for(const change of [{local:false},{day:'2099-02-29'},{time:'23:35'},{time:'9:15'},{minutes:0},
+ {title:' '},{title:'x'.repeat(251)},{zone:'Missing/Timezone'},
+ {zone:'America/New_York',day:'2099-03-08',time:'02:00'},
+ {zone:'America/New_York',day:'2099-11-01',time:'01:30'}]){
+ const f=fixture();
+ await assert.rejects(f.run(change));
+ assert.equal(f.calls.length,0,JSON.stringify(change))
+}
+for(const lost of [false,true]){
+ const f=fixture({...empty,events:[{...event,start:'2099-06-01T00:00:00Z',end:event.start},
+  {...event,start:event.end,end:'2099-06-01T03:00:00Z'}]},undefined,lost);
+ assert.equal(await f.run(),'saved');
+ assert.deepEqual(f.calls.map(c=>[c.method,c.path]),[['GET',query],['POST','/api/calendar'],['GET',query]]);
+ const {request_id,...data}=f.calls[1].data;
+ assert.match(request_id,/^[0-9a-f-]{36}$/);
+ assert.deepEqual(data,{source:'windows-local',title:input.title,tz:input.zone,all_day:false,
+  start:input.day+'T09:30',end:input.day+'T09:55'});
+ assert.equal(await f.run(),'existing');
+ assert.equal(f.calls.length,4)
+}
+for(const change of [
+ {events:[{...event,title:'Another event'}]},
+ {events:[{...event,source:'google',readonly:true}]},
+ {events:[{all_day:true,start:'2099-05-31',end:'2099-06-02'}]},
+ {events:[{...event,end:'invalid'}]}, {events:null},
+ {google:{connected:true,message:'Google Calendar could not refresh.'}}
+]){
+ const f=fixture({...empty,...change});
+ await assert.rejects(f.run());
+ assert.deepEqual(f.calls.map(c=>c.method),['GET'])
+}
+{
+ const f=fixture();
+ await assert.rejects(f.run({day:'2000-01-01'}),/passed/);
+ assert.equal(f.calls.length,1)
+}
+for(const after of [row=>({...row,id:'wrong'}),row=>({...row,title:'Edited'}),row=>({...row,end:row.start}),
+ ()=>{throw Error('Lost the readback')} ]){
+ const f=fixture(empty,after);
+ await assert.rejects(f.run(),/confirm/);
+ assert.equal(f.calls.length,3)
+}
+console.log('PASS approved desktop calendar writes, profile times, overlaps, lost responses and duplicate detection')

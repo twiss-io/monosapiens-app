@@ -40,7 +40,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  item('cc-appearance','Reading size','Adjust the text in panels','chev',icon('open',18))+
  '</div><p id="optionStatus" role="status"></p>'+
  (!release&&native?btn('tour-open','View sample day'+icon('chev',15),'link'):''),
- 'Monosapien','personalSpace');
+ 'Monosapiens','personalSpace');
  const status=document.querySelector<HTMLElement>('#optionStatus')!;
  for(const b of document.querySelectorAll<HTMLButtonElement>('.personalSwitch')){
   b.onclick=()=>{

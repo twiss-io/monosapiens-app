@@ -11,7 +11,8 @@ const review=path.join(root,'release-review');
 const history=path.join(review,'preview-history');
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const names=['Monosapiens-Connected.html','Monosapiens-Remote.html'];
-const bytes=version=>names.map(name=>Buffer.from('<title>Monosapien · Cockpit</title>'+version+' '+name));
+// A previously installed singular title must still roll back intact.
+const bytes=version=>names.map(name=>Buffer.from('<title>'+(version===1?'Monosapien':'Monosapiens')+' · Cockpit</title>'+version+' '+name));
 const dirs=(dir,files)=>files.forEach((buf,i)=>writeFileSync(path.join(dir,names[i]),buf));
 const id=files=>hash(files.map(hash).join(':'));
 const stage=(action,opts={})=>stagePreview(root,action,{trusted:[id(bytes(1))],...opts});

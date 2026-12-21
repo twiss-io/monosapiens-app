@@ -139,7 +139,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   status.textContent=listen?'Listening':wait?'Thinking…':speak?'Speaking':'Opening microphone…';
   const name=first();
   const req=speak&&transcript?requestFor(transcript,{people:[]}):null;
-  const headline=req?.overview?'Your day.':req?.gallery?'Twelve pillars.':req?.ids.length===1?'Your '+names[req.ids[0]].toLowerCase()+'.':'Monosapien';
+  const headline=req?.overview?'Your day.':req?.gallery?'Twelve pillars.':req?.ids.length===1?'Your '+names[req.ids[0]].toLowerCase()+'.':'Monosapiens';
   title.textContent=listen?('I’m listening'+(name&&name.length<=14?', '+name:'')+'.'):wait?(preview?'One moment.':'Let me think.'):speak?headline:'One moment.';
   detail.textContent=wait?'Microphone off':speak?'Speaking  ·  Mic off':'Voice';
   if(listen){

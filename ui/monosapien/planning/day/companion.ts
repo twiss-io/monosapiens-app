@@ -43,7 +43,7 @@ async function authorize(){
  modal.setAttribute('aria-labelledby','companionTitle');
  modal.setAttribute('aria-describedby','companionLead');
  modal.innerHTML='<div class="pairFrame">'+
-  '<header>'+mark+'Monosapien</header>'+
+  '<header>'+mark+'Monosapiens</header>'+
   '<div class="pairBody"><div class="pairPortrait" aria-hidden="true"></div>'+
   '<section><div aria-live="polite"><h1 id="companionTitle" tabindex="-1">Connecting…</h1>'+
   '<p id="companionLead">Checking this device with your PC.</p></div>'+
@@ -119,7 +119,7 @@ async function authorize(){
   send.disabled=retry.disabled=replace.disabled=code.disabled=label.disabled=true;
   if(body)send.textContent='Requesting…';
   try{
-   if(typeof pair!=='function')throw Error('Reopen your private Monosapien link to connect.');
+   if(typeof pair!=='function')throw Error('Reopen your private Monosapiens link to connect.');
    const state=body?await pair('request',body):await pair('status');
    if(state.status==='paired'||(allowLegacy&&state.status==='unpaired'&&state.required===false)){
     const url=new URL(location.href);

@@ -50,10 +50,10 @@ const css=['ui','welcome','card','meeting','memo','dining','desktop','insights',
 let shell=read('shell.html','utf8');
 let app=js;
 if(release){
- shell=shell.replace('Monosapien phone prototype','Monosapien').replace('>A day in the life<','>Monosapien<').replace('Thursday &nbsp; / &nbsp; 17 December','Today');
+ shell=shell.replace('Monosapiens phone prototype','Monosapiens').replace('>A day in the life<','>Monosapiens<').replace('Thursday &nbsp; / &nbsp; 17 December','Today');
  // A bookmark for fictional data must never silently switch into a writable account.
  app=`if(new URLSearchParams(location.search).get('view')==='showcase'){
- document.body.innerHTML='<main style="max-width:28rem;margin:20vh auto;padding:24px;font:18px/1.5 system-ui;color:#eee"><h1>Monosapien</h1><p>This link is no longer available.</p><a style="color:#eddbc0" href="./">Open my personal workspace</a></main>';
+ document.body.innerHTML='<main style="max-width:28rem;margin:20vh auto;padding:24px;font:18px/1.5 system-ui;color:#eee"><h1>Monosapiens</h1><p>This link is no longer available.</p><a style="color:#eddbc0" href="./">Open my personal workspace</a></main>';
  }else{${js}}`;
 }
 const style=release?css.split('\n').filter(line=>!line.includes('[data-source="Test vault"]')&&!line.includes('[data-source="Local trial"]')).join('\n'):css;
@@ -62,9 +62,9 @@ const notices=['../../cockpit/node_modules/three/LICENSE','../../cockpit/public/
 const reader=site||remote||showcase?'':'<script type="application/json" id="readerData">'+read('scan/pack.json','utf8')+'</script>';
 const page=html.replace('</body>',()=>reader+'<script type="text/plain" id="licenses">'+notices+'</script></body>');
 if(guided){
- write('../Monosapiens-Guided.html',page.replace('Monosapien · A day in the life','Monosapien · Guided demo'));
+ write('../Monosapiens-Guided.html',page.replace('Monosapiens · A day in the life','Monosapiens · Guided demo'));
 }else if(connected){
- const client=page.replace("connect-src 'none'","connect-src 'self'").replace("script-src 'unsafe-inline'","script-src blob: 'unsafe-inline'").replace("Monosapien · A day in the life","Monosapien · Cockpit");
+ const client=page.replace("connect-src 'none'","connect-src 'self'").replace("script-src 'unsafe-inline'","script-src blob: 'unsafe-inline'").replace("Monosapiens · A day in the life","Monosapiens · Cockpit");
  if(showcase)write('../Monosapiens-Gallery.html',page.replace('<script>window.pictures={','<script>window.pictures={"gallery":true,'));
  if(release){
   mkdirSync(destination,{recursive:true});

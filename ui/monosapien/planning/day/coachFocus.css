@@ -1,0 +1,64 @@
+/* A timer belongs to the current coach session. Never pin it over other pages. */
+.sc-focus{
+ --sc-focus-gold:var(--scGold,#e6c498);--sc-focus-grey:#bbbcc7;
+ margin:14px 0 8px;border-block:1px solid var(--scLine,#ffffff20);
+ color:var(--scInk,#f5f1ea);font-size:14px;font-variant-numeric:tabular-nums
+}
+.sc-focus summary{
+ display:flex;gap:9px;align-items:center;min-height:48px;cursor:pointer;list-style:none
+}
+.sc-focus summary::-webkit-details-marker{display:none}
+.sc-focus summary svg{color:var(--sc-focus-gold);flex:none}
+.sc-focus summary i{
+ flex:none;width:7px;height:7px;transform:rotate(45deg);margin:0 4px 4px;
+ border:solid #c6bfb5;border-width:0 1px 1px 0
+}
+.sc-focus[open] summary i{transform:rotate(225deg);margin:4px 4px 0}
+.sc-focusSummary{margin-left:auto;color:var(--sc-focus-gold);font-size:13px}
+.sc-focus[open][data-session] .sc-focusSummary{visibility:hidden}
+.sc-focusPanel{
+ background:radial-gradient(ellipse 75% 65% at 13% 0%,#e3be8715,transparent);
+ border-radius:16px;padding:14px 12px;margin:0 0 6px
+}
+.sc-focusTop,.sc-focusStats,.sc-focusActions{display:flex;gap:12px;justify-content:space-between;align-items:center}
+.sc-focusClock{
+ font:300 clamp(37px,5.5vw,48px)/1.08 Hanken,Manrope,system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;letter-spacing:-.052em
+}
+.sc-focusStatus{font-size:13px;color:var(--sc-focus-gold)}
+.sc-focusTrack{
+ display:flex;position:relative;overflow:hidden;height:7px;border-radius:8px;
+ margin:14px 0 11px;background:#ffffff17
+}
+.sc-focusTrack::after{
+ content:'';position:absolute;inset:0;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 1px),#141316a8 calc(5% - 1px) 5%)
+}
+.sc-focusTrack i:first-child,.sc-focusStats div:first-child::before{background:var(--sc-focus-gold)}
+.sc-focusTrack i:last-child,.sc-focusStats div:last-child::before{background:var(--sc-focus-grey)}
+.sc-focusStats{font-size:12px;color:#c8c2bc}
+.sc-focusStats div::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;vertical-align:2px;margin-right:6px}
+.sc-focusStats b{display:block;font-size:17px;font-weight:400;letter-spacing:-.015em;color:#f0e9e1}
+.sc-focusStats div:last-child{text-align:right}
+.sc-focus p.sc-focusHint{font-size:12px;color:#c4beb6;line-height:1.45;margin:12px 0;text-wrap:pretty}
+.sc-focus .sc-focusActions{gap:8px}
+.sc-focus .sc-focusActions button{
+ font:inherit;font-size:14px;min-height:44px;cursor:pointer;
+ flex:1;padding:4px 8px;border-radius:25px
+}
+.sc-focus .sc-focusActions button[hidden]{display:none}
+.sc-focus button.sc-focusPrimary{
+ color:#24201d;font-weight:550;border:1px solid #ffefd783;
+ background:linear-gradient(110deg,#c5bcb1,#f6f3ee 48%,#e0d5c8)
+}
+.sc-focus button.sc-focusEnd{color:#efe8df;background:transparent;border:1px solid #fff4e735}
+.sc-focus :is(button,summary):focus-visible{outline:2px solid var(--sc-focus-gold);outline-offset:2px}
+@media(hover:hover){
+ .sc-focus .sc-focusPrimary:hover{filter:brightness(1.08)}
+ .sc-focus .sc-focusEnd:hover{background:#ffffff09}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sc-focus summary i,.sc-focusTrack i{transition:transform .2s,width .32s}
+ .sc-focus[open] .sc-focusPanel{animation:sc-focus-open .25s ease-out}
+ @keyframes sc-focus-open{from{opacity:.3;transform:translateY(-3px)}}
+}

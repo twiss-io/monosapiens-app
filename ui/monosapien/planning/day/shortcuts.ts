@@ -3,9 +3,12 @@ import {pulse} from './feedback';
 import {release} from './release';
 
 const choices={
- voice:['Speak','mic','Talk to Monosapien'],
+ voice:['Speak','mic','Talk to Monosapiens'],
  write:['Write','pen','Start typing'],
  chat:['Chat','note','Main chat'],
+ chats:['All chats','chat','Recent days and topics'],
+ tools:['All tools','star','All tools'],
+ coach:['Plan my day','rise','Season coach'],
  reply:['Last reply','note','Read the last reply'],
  settings:['Settings','shield','Settings'],
  devices:['Devices','shield','Paired devices'],
@@ -44,17 +47,17 @@ export function makeShortcuts({show,btn,escape,launch,assets,remote,windowsSetti
    const modes=(Object.keys(choices) as Destination[]).filter(k=>k!=='widgets'&&
     (!['models','providers','settings','devices'].includes(k)||windowsSettings()));
    const introduction=release?
-    '<p class="widgetLead">Copy a link to the part of Monosapien you use most. Open it in your browser and save it as a bookmark.</p>':
+    '<p class="widgetLead">Copy a link to the part of Monosapiens you use most. Open it in your browser and save it as a bookmark.</p>':
     '<div class="deviceTabs" role="group" aria-label="Preview a device">'+platforms.map((name,n)=>'<button type="button" data-device="'+n+'" aria-pressed="'+(n===index)+'">'+name+'</button>').join('')+'</div>'+
     '<div class="widgetSpace" data-device-kind="'+index+'">'+
      '<div class="wPlate'+(island?' wIsland':'')+'">'+
      '<div class="wTop"><button type="button" class="wSculpt" data-act="quick-welcome" aria-label="Replay welcome"><img alt=""></button>'+
-      (island?'':'<button type="button" data-act="quick-today"><small>Monosapien</small><b>Your day</b></button>'+launchBtn('gallery'))+
+      (island?'':'<button type="button" data-act="quick-today"><small>Monosapiens</small><b>Your day</b></button>'+launchBtn('gallery'))+
      '</div><div class="wRow">'+(['voice','write','capture','history'] as const).map((a,n)=>launchBtn(a,!n,island)).join('')+'</div></div>'+
      '<span>Interactive preview · '+label+'</span></div>'+
      '<p class="widgetLead">'+(island?'A floating control strip for your Mac, just below the menu bar.':index===2?'A desktop widget with shortcuts to your private workspace.':'Four shortcuts on your home screen. Your messages stay inside the app.')+' Try a button in the preview.</p>'+
      '<details class="widgetGuide"><summary>Set up on '+(island?'your Mac':label)+'</summary>'+
-      '<p>'+(index===1?'Install the Android test app. Touch and hold a free spot on your home screen, then choose Widgets and Monosapien.':index===3?'Open the Mac companion and enable its floating capsule from the menu bar.':index===2?'Build the Mac companion in Xcode. Open it once, then choose Monosapien in Edit Widgets on your desktop.':'Build and install the iPhone companion in Xcode. Open it once, then add Monosapien in your Home Screen’s widget gallery.')+'</p>'+
+      '<p>'+(index===1?'Install the Android test app. Touch and hold a free spot on your home screen, then choose Widgets and Monosapiens.':index===3?'Open the Mac companion and enable its floating capsule from the menu bar.':index===2?'Build the Mac companion in Xcode. Open it once, then choose Monosapiens in Edit Widgets on your desktop.':'Build and install the iPhone companion in Xcode. Open it once, then add Monosapiens in your Home Screen’s widget gallery.')+'</p>'+
       '<p>The companion is a separate test app. A browser shortcut works without it.</p></details>';
    content.innerHTML=introduction+
      '<div class="widgetBookmark"><label>'+(release?'Open directly to':'Browser shortcut')+'<select id="widgetTarget">'+modes.map(a=>'<option value="'+a+'" '+(a===initial?'selected':'')+'>'+choices[a][2]+'</option>').join('')+'</select></label>'+

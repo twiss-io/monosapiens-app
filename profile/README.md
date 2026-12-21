@@ -6,7 +6,7 @@ XP and streaks, and the 3D HUD in `server/hud/`.
 | Part | Where |
 |---|---|
 | Personality | `SOUL.md` |
-| Skills (9) | `skills/monosapiens/` |
+| Skills (10) | `skills/monosapiens/` |
 | Tools: `hud_open`, `hud_close`, `hud_display`, `hud_dismiss`, `log_event`, `life_status`, `entity_get`, `entity_upsert`, `entity_link`, `pillar_view` | `plugins/monosapiens/` |
 | Entity schema (people, orgs, projects, money, goals) | `plugins/monosapiens/schema.json` (copy of `server/schema.json`) |
 | Vault template (12 pillars) | `vault-template/` |

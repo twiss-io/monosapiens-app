@@ -1,5 +1,6 @@
 // Run from the repo root after building the isolated connected release candidate.
 // node planning/integration/test-timeline-release.mjs [--screenshots]
+import {chooseTool} from './choose-tool.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -167,7 +168,7 @@ try{
    await close();await greeting();
    if(mobile){
     await page.locator('#desktop [data-act="tools-all"]').click();
-    await page.locator('#dialog [data-act="tools-chronicle"]').click()
+    await chooseTool(page,'tools-chronicle')
    }else await footer.locator('[data-act="activity"]').click();
    const chron=page.locator('#dialog .chronPicker');
    await chron.locator('[data-pick="previous"]').click();

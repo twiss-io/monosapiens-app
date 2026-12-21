@@ -434,13 +434,13 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    if(next!==date&&dayId.test(next))handle('rec-day-'+next);
   })
  }
- const memoryTitles={user:'About you',memory:'Notes for Monosapien'};
+ const memoryTitles={user:'About you',memory:'Notes for Monosapiens'};
  type Target=keyof typeof memoryTitles;
  async function memory(view:HTMLElement){
   const data:Record<Target,string[]>=await api('/api/memory');
   if(!active(view))return;
   const rows=(['user','memory'] as const).flatMap(target=>data[target].map(content=>({content,target})));
-  list(view,help(!release&&isTrial()?'These entries are stored in this PC’s trial vault.':'Keep personal context and instructions for Monosapien here.')+
+  list(view,help(!release&&isTrial()?'These entries are stored in this PC’s trial vault.':'Keep personal context and instructions for Monosapiens here.')+
    pair(small('rec-about','About you','plus'),small('rec-instruction','Agent note','plus')),
    rows.map(({target,content},j)=>item('rec-memoryEdit-'+j,e(content),memoryTitles[target],'chev',icon(target==='user'?'star':'note',19))),
    'Add a preference or a note to get started.','memory',[
@@ -460,7 +460,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
  async function memoryForm(view:HTMLElement,target:Target,old?:string){
   const editing=old!==undefined,path='/api/memory';
   const back=small('rec-memory','All memories','back');
-  form(view,'rec-memory',area('content',memoryTitles[target],old,7)+help(target==='user'?'Keep details such as how you like to be addressed.':'Describe how you prefer Monosapien to work with you.'),
+  form(view,'rec-memory',area('content',memoryTitles[target],old,7)+help(target==='user'?'Keep details such as how you like to be addressed.':'Describe how you prefer Monosapiens to work with you.'),
    editing?'Save changes':'Remember this',back,value=>{
     const content=value('content').trim();
     if(!content)throw Error('Write something to remember.');

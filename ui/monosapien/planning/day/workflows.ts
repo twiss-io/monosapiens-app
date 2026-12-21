@@ -28,7 +28,7 @@ type Venture={name:string,subtitle:string,items:string[]};
 type Business={version:string,ventures:Venture[]};
 type Job={id:string,name:string,prompt:string,script?:string,schedule:string,schedule_words:string,enabled:boolean,
   deliver:string,last_run_at?:string,next_run_at?:string,last_status?:string,last_error?:string,skills?:string[],preset?:Partial<Fields>};
-type Topic={id:string,title:string,messages?:number,updated?:number};
+import {chatDirectory,chatTimestamp,jumpToChatMessage,type ChatIndex,type ChatTarget,type Topic} from './chatDirectory';
 type Entry={id:string,title:string,start:string,end:string,all_day:boolean,location?:string,description?:string,version?:string};
 const PROJECTS='/api/vault/projects',TASKS='/api/vault/tasks',BUSINESS='/api/vault/business';
 const CAL='/api/calendar',JOBS='/api/automations',CHATS='/api/chats';
@@ -76,7 +76,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
   const button=(text:string,fn:Go,glyph='',cls='wfChip')=>btn(on(fn),(glyph?icon(glyph,16):'')+e(text),cls);
   const plus=(text:string,fn:Go)=>button(text,fn,'plus','wfChip wfAdd');
   const del=(fn:Go)=>button('Delete',fn,'','wfDanger');
-  const ask=(question:string)=>compose?button('Ask Monosapien',()=>compose(question),'pen'):'';
+  const ask=(question:string)=>compose?button('Ask Monosapiens',()=>compose(question),'pen'):'';
   const row=(title:string,sub:string,fn:Go,lead='',extra='')=>btn(on(fn),lead+'<span><b>'+e(title)+'</b><small>'+e(sub)+'</small>'+extra+'</span>'+icon('chev',16),'wfRow');
   const label=(s:string)=>'<h3>'+e(s)+'</h3>';
   const hint=(s:string)=>'<p class="wfHint">'+e(s)+'</p>';
@@ -451,7 +451,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
         const p=presetFor(j),script=!!(j?.script&&!j.prompt);
         const form=editor((j?'Edit ':'New ')+(draft?'draft':'automation'),j?()=>detail(j):list,
           disclosure+input('name','Name',j?.name,'text','required maxlength="80"')+
-          (script?hint('This automation uses a built-in script.'):area('prompt','What should Monosapien do?',j?.prompt,'required placeholder="Review today’s meetings and flag anything I should prepare."'))+
+          (script?hint('This automation uses a built-in script.'):area('prompt','What should Monosapiens do?',j?.prompt,'required placeholder="Review today’s meetings and flag anything I should prepare."'))+
           select('kind','Repeat',{daily:'Every day',weekdays:'Weekdays',weekly:'Weekly',every:'At intervals',cron:'Custom schedule'},p.kind)+
           pair(select('day','Day',days,p.day||'mon'),input('time','Time',p.time||'09:00','time','required'))+
           input('minutes','Interval in minutes',p.minutes||'30','number','min="1" max="720" required')+
@@ -471,12 +471,17 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
     });
   }
 
-  function chats(open=''){
+  function chats(open='',index:ChatIndex={topics:false,query:'',limit:30}){
     read('All chats',()=>api(CHATS),({main,chats:topics}:{main:Topic,chats:Topic[]})=>{
-      const list=()=>page('All chats',home,()=>bar(label('Conversations'),plus('New chat',()=>edit()))+
-        plate(row(main.title||'Main','Shared with voice and the cockpit',()=>local()?handle('thread'):thread(main),icon('mic',22)))+
-        (topics.map(t=>row(t.title,[count(t.messages||0,'message'),when(t.updated)].filter(Boolean).join(' · '),()=>thread(t),icon('note',18))).join('')||
-          hint('Create a separate chat to keep a project or topic together.')));
+      const list=()=>{
+        const root=page('All chats',home,()=>'<section class="chatDirectory" aria-label="Find a conversation"></section>','Conversations');
+        root.querySelector('.wfBar')!.insertAdjacentHTML('beforeend',plus('New chat',()=>edit()));
+        chatDirectory(root.querySelector('.chatDirectory')!,{
+          index,main,topics,escape:e,zone:profileZone?.(),
+          messages:local()?undefined:async()=>(await api(path(CHATS,main.id)+'/messages')).messages,
+          open:(topic,target)=>topic===main&&local()?handle('thread'):thread(topic,undefined,target)
+        })
+      };
       function edit(t?:Topic){
         let id=t?.id;
         editor(t?'Rename chat':'New chat',t?()=>thread(t):list,input('title','Chat name',t?.title,'text','required maxlength="80"')+
@@ -487,7 +492,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
             id=(await api(CHATS,'POST',{title:f.title})).id;
           },()=>chats(id),t?'Rename':'Create chat');
       }
-      function thread(t:Topic,receipt?:string[]){
+      function thread(t:Topic,receipt?:string[],target?:ChatTarget){
         const shared=t.id==='main',reload=()=>thread(t);
         const remove=()=>confirm('Delete chat?',t.title+' and its messages will be removed permanently.','Delete chat',reload,
           ()=>void write(()=>api(path(CHATS,t.id),'DELETE'),()=>chats(),'Deleting…','Deleted'));
@@ -496,17 +501,21 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
               const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
-                e([m.role==='user'?'You':'Monosapien',when(m.ts),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
+                e([m.role==='user'?'You':'Monosapiens',chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
                 (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(m.content)+'</div>':'<p class="wfText">'+e(m.content)+'</p>')+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
-          const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats(),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
+          const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats('',index),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
             '<div class="wfLog" role="log" aria-label="Messages" tabindex="0">'+render(messages)+'</div>'+
             (shared?mainComposer():
-              '<form class="wfInline"><textarea aria-label="Message" rows="2" name="input" placeholder="Message Monosapien…" maxlength="6000" required></textarea>'+
+              '<form class="wfInline"><textarea aria-label="Message" rows="2" name="input" placeholder="Message Monosapiens…" maxlength="6000" required></textarea>'+
               '<button type="submit" aria-label="Send message">'+icon('send',20)+'</button></form>'),shared?'Shared conversation':'Topic chat','All chats');
           const log=root.querySelector('.wfLog')!;
           log.scrollTop=log.scrollHeight;
-          if(shared){chat.mount(root,messages,render);return}
+          if(shared){
+            chat.mount(root,messages,render);
+            if(target)jumpToChatMessage(root,messages,target);
+            return
+          }
           const form=bind(root,fields=>void write(async()=>{
             if(!fields.input)throw Error('Type a message first.');
             try{return await api(path(CHATS,t.id)+'/send','POST',{input:fields.input})}

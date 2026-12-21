@@ -5,9 +5,9 @@ const response=(s,n=200,type='text/plain;charset=utf-8')=>new Response(s,{status
 const binary='application/octet-stream';
 const json=data=>response(JSON.stringify(data),200,'application/json');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const offline=()=>response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monosapien</title>
+const offline=()=>response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monosapiens</title>
 <style>body{margin:0;background:#09090b;color:#eee9e3;display:grid;place-items:center;min-height:100svh;font:16px/1.5 system-ui}main{width:min(26rem,86vw)}strong{font-size:14px;letter-spacing:.17em;text-transform:uppercase}h1{margin:1em 0 .3em;font:400 clamp(2.3rem,8vw,3rem)/1.1 Georgia,serif;letter-spacing:-.04em}p{color:#c8c4c0}a{display:inline-block;color:#171515;font-weight:550;text-decoration:none;padding:.75rem 1.6rem;border-radius:3rem;background:linear-gradient(120deg,#e3dbcf,#fff);margin-top:1rem}</style>
-<main><strong>Monosapien</strong><h1>Your private session is offline.</h1><p>Your records are on your Windows PC. Keep it awake and start a new private session if the previous one has expired.</p><a href="/">Reconnect</a></main></html>`,503,'text/html;charset=utf-8');
+<main><strong>Monosapiens</strong><h1>Your private session is offline.</h1><p>Your records are on your Windows PC. Keep it awake and start a new private session if the previous one has expired.</p><a href="/">Reconnect</a></main></html>`,503,'text/html;charset=utf-8');
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 async function route(request,env) {
  const url=new URL(request.url),path=url.pathname,store=env.BUCKET;

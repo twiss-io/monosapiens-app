@@ -1,6 +1,7 @@
 import {makeBriefStage} from './briefStage';
 import {makeSampleVoice} from './sampleVoice';
 import {release} from './release';
+import {makeCoach} from './coach';
 import {sessions} from './session';
 import {hudUrl,forwardHudBookmark} from './adminRoutes';
 import {preview,standalone,guided,startAt,now as sceneTime,showcaseData,makeTour} from './showcase';
@@ -57,7 +58,7 @@ document.body.classList.add('linked');
 function resize(){document.body.classList.toggle('cockpit',viewport.matches)}
 resize();viewport.addEventListener('change',resize);
 const host=document.createElement('div');host.id='desktop';phone.insertBefore(host,dialog);
-phone.setAttribute('aria-label','Monosapien cockpit');phone.dataset.scene='live';
+phone.setAttribute('aria-label','Monosapiens cockpit');phone.dataset.scene='live';
 // Primary navigation covers the workspace. Individual record types live
 // in All tools and in the relevant day or pillar.
 const destinations=[
@@ -67,7 +68,7 @@ const destinations=[
 ];
 const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
  btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('');
-host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapien</span></div><nav aria-label="Workspace">'+
+host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapiens</span></div><nav aria-label="Workspace">'+
  workspaceNav(false)+
  '</nav><div class="dcTools">'+btn('refresh',i('reset',18),'dcIcon','Refresh')+toolbar+btn('guide-profile',face('M'),'dcProfile','My profile')+'</div></header>'+
  '<div class="dcGrid"><div class="dcLeft"><div class="dcTime"><div><strong id="clock">–</strong><span id="zone"></span></div><span class="dcDemo" id="status">Connecting</span></div><section id="dcAgenda"><div class="dcHead"><h2>Today</h2><small id="savedSchedule"></small>'+btn('calendar',i('calendar',19),'dcIcon','Open calendar')+'</div><div class="dcDay" id="events"></div></section></div>'+
@@ -118,7 +119,7 @@ let authorized=!companion;
 const wanted=destination();
 if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
  host.dataset.opening='';host.setAttribute('aria-busy','true');
- host.insertAdjacentHTML('beforeend','<div class="arrWait" role="status" aria-label="Connecting to Monosapien">'+mark+'Monosapien</div>');
+ host.insertAdjacentHTML('beforeend','<div class="arrWait" role="status" aria-label="Connecting to Monosapiens">'+mark+'Monosapiens</div>');
 }
 function ready(){
  if(!host.hasAttribute('data-opening'))return;
@@ -153,7 +154,7 @@ function clearSettingKeys(){
  // network callback still holds a reference to the previous DOM.
  dialog.querySelectorAll<HTMLInputElement>('.ccPanel input[type=password]').forEach(el=>el.value='')
 }
-function show(title:string,html:string,tag='Monosapien',cls=''){
+function show(title:string,html:string,tag='Monosapiens',cls=''){
  clearSettingKeys();
  if(dialog.hidden)focus=document.activeElement as HTMLElement;
  host.inert=true;dialog.hidden=false;
@@ -181,12 +182,12 @@ function login(signingOut=false){
   session.gate();return
  }
  if(native){
-  const hint=isRemote()?'Reopen your private link while the Windows server is running.':'Use the Monosapien launcher on this PC to open a new signed-in window.';
+  const hint=isRemote()?'Reopen your private link while the Windows server is running.':'Use the Monosapiens launcher on this PC to open a new signed-in window.';
   say(hint,'refresh');
   show('Reconnect your workspace',tone(hint)+main('refresh','Reconnect'),'Private workspace');return
  }
  say('Open the dashboard to sign in.','refresh');
- show('Sign in first',tone('Use your existing Monosapien sign-in in the dashboard, then return here.')+hud('','Sign in to Monosapien')+main('refresh','Reconnect'),'Private workspace')
+ show('Sign in first',tone('Use your existing Monosapiens sign-in in the dashboard, then return here.')+hud('','Sign in to Monosapiens')+main('refresh','Reconnect'),'Private workspace')
 }
 async function api(path:string,method='GET',payload?:object,signal?:AbortSignal){
  const started=sessionEpoch;
@@ -242,6 +243,7 @@ function filed(label:string,action=''){
 const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
  isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,profileZone:()=>zone};
 const intake=makeIntake({...components,icon:i,field});
+const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig});
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
  snapshot:()=>({life,tasks,activity,events,people,fixture,timeFor,clock})
@@ -276,7 +278,7 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
- if(meeting?.busy||intake.busy()||!records.canLeave())return false;
+ if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave())return false;
  if(!unsavedMeeting())return true;
  return window.confirm(meeting?.path
   ?'Discard the unsaved meeting note? The recording has already been uploaded.'
@@ -285,7 +287,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved())))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty())))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
@@ -394,7 +396,8 @@ function paint(){
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
   else if(native){
-   if(viewport.matches||innerHeight<=725)say(daily.detail,daily.action);
+   if(release&&!fixture&&!localTrial)say(tasks.some(t=>!t.done&&t.tags?.includes('focus')&&t.tags.includes('on-'+life.today))?'Review today’s focus':'Plan my day','coach');
+   else if(viewport.matches||innerHeight<=725)say(daily.detail,daily.action);
    else say(daily.period==='evening'||daily.period==='night'?'Look back on today':'Show my day','brief-today')
   }
   else if(next>=0||activity.length||tasks.some(t=>!t.done&&t.star))say('Show me today’s highlights','brief-today');
@@ -557,6 +560,9 @@ function launch(key:Destination){
   case 'voice':handle('voice-offer');break;
   case 'write':compose();break;
   case 'chat':handle('chat-main');break;
+  case 'coach':handle('coach');break;
+  case 'chats':handle('tools-chat');break;
+  case 'tools':handle('tools-all');break;
   case 'reply':void latestReply();break;
   case 'settings':handle('tools-settings');break;
   case 'devices':handle('devices');break;
@@ -614,6 +620,9 @@ async function submit(){
  if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
  guide.end();composer.release();
  if(walkthrough?.question(text))return;
+ if(release&&native&&!fixture&&!localTrial&&/^(?:help me )?plan my (?:day|season)[.!?]?$/i.test(text.trim())){
+  field.value='';inputState();handle('coach');return
+ }
  if(!journalIntent(text)&&brief.present(text)){field.value='';inputState();return}
  if(preview){tour.ask();return}
  if(fixture){show('Test vault',tone('The agent is offline in this test. You can file a real record in the temporary vault.')+main('rec-addNote','Create note'),'Conversation');return}
@@ -754,15 +763,24 @@ function handle(k:string){
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
  if(k==='devices'){
   if(windowsSettings())openDevices();
-  else say('Open Monosapien from the launcher on your PC to pair a phone.');
+  else say('Open Monosapiens from the launcher on your PC to pair a phone.');
   return
  }
  if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
  if(!voiceActive&&!typed&&day.action(k))return;
- if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file'].includes(k))){
+ if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach'].includes(k))){
   guide.end();composer.release();if(k==='talk')k='voice-offer'
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
+ if(k==='coach'||/^coach-(?:[0-9]|1[01])$/.test(k)){
+  if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
+   if(native&&release&&!fixture&&!localTrial){
+    if(brief.inPanel())brief.end();
+    coach.open(k==='coach'?undefined:Number(k.slice(6)))
+   }else handle('brief-today')
+  }
+  return
+ }
  if(k==='send'){void submit();return}
  if(walkthrough?.action(k))return;
  if(preview&&k==='brief-record'&&!standalone&&(window as any).trialFetch&&!voiceActive){close();lastQuestion='';void dictation.start();return}
@@ -814,7 +832,7 @@ function handle(k:string){
  if(deck.action(k))return;
  if(localTrial&&k==='try-example'){compose(field.value||localExample);return}
  if(fixture&&k.startsWith('tools-')&&!['tools-all','tools-chronicle','tools-projects','tools-business'].includes(k)){
-  show('Available with your agent',tone('This test vault is isolated. Open the cockpit on your Monosapien server to use this tool.')+small('tools-all','All tools','left'),'Test vault');return
+  show('Available with your agent',tone('This test vault is isolated. Open the cockpit on your Monosapiens server to use this tool.')+small('tools-all','All tools','left'),'Test vault');return
  }
  if(k.startsWith('entity-')){studio.record(entities[+k.slice(7)]);return}
  if(studio.action(k)||workflows.action(k)||controls.action(k))return;
@@ -850,7 +868,7 @@ function handle(k:string){
      small('compose','Type instead','pen'),'Microphone off','voiceWelcome');break
    }
    if(fixture){show('Voice in the test vault',tone('This vault is isolated. Your microphone and the live agent are off.')+small('rec-addNote','Write a note','pen'),'Voice');break}
-   show('Talk to Monosapien',tone(localTrial?'Speak in English for up to 90 seconds, then tap the arrow. Your transcript and saved records stay in a test vault on this PC. No messages are sent.':'When you start, the microphone streams to your configured voice service for transcription. Tap the arrow to submit your words or close to cancel.')+
+   show('Talk to Monosapiens',tone(localTrial?'Speak in English for up to 90 seconds, then tap the arrow. Your transcript and saved records stay in a test vault on this PC. No messages are sent.':'When you start, the microphone streams to your configured voice service for transcription. Tap the arrow to submit your words or close to cancel.')+
     (localTrial?tone('“'+localExample+'”'):'')+main('start','Start listening','mic')+small('compose','Type instead'),localTrial?'Local voice':'Voice');break;
   case 'dictate-long':
    if(!typed&&native){close();composer.dictate()}

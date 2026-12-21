@@ -20,7 +20,7 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
  mountScenery(host);
  $('dcStage').insertAdjacentHTML('beforeend','<div id="cmLabel" hidden></div>');
  const toggle=preview?'tour-intro':'tour-open';
- const switcher=release?btn('personal','<i></i><span>Your space</span>'+icon('chev',14),'cmSwitch','Personalize Monosapien'):
+ const switcher=release?btn('personal','<i></i><span>Your space</span>'+icon('chev',14),'cmSwitch','Personalize Monosapiens'):
   btn(toggle,'<i></i><span>'+(preview?'Sample day':'View sample')+'</span>'+icon(preview&&!standalone?'open':'chev',14),'cmSwitch',preview?(standalone?'Sample data':'Sample day · About this preview'):'Explore sample dashboards');
  host.querySelector('.dcTools')!.insertAdjacentHTML('afterbegin',switcher);
  $('dcFollow').classList.add('cmPrimary');
@@ -135,7 +135,7 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
   const personal=host.querySelector('.cmSwitch');
   if(!preview&&(s.native||release)){
    personal.dataset.act='personal';
-   personal.setAttribute('aria-label','Personalize Monosapien');
+   personal.setAttribute('aria-label','Personalize Monosapiens');
    personal.querySelector('span').textContent=s.life.person?.alias?'Your space':'Make it yours';
   }
   const current=clock(now()),next=events.findIndex(ev=>!ev.done&&!ev.all_day&&timeMinutes(timeFor(ev))>=timeMinutes(current));

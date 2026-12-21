@@ -1,0 +1,145 @@
+#dialog .coachSheet{
+ --scGold:#e6c498;--scInk:#f5f1ea;--scSoft:#bcb6ae;--scLine:#ffffff20;
+ color:var(--scInk);background:radial-gradient(ellipse 95% 330px at 20% 8%,#cbb2940d,transparent),linear-gradient(130deg,#181819,#0e0e10 80%);
+ overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d9b28042 transparent
+}
+#phone #dialog .coachSheet{text-align:left}
+#phone #dialog .coachSheet .sheetTop{margin-bottom:0;background:transparent;min-height:48px}
+.cockpit #phone #dialog .coachSheet .sheetTop{min-height:64px;background:#19191b}
+#phone #dialog .coachSheet #sheetTitle{margin:19px 0 15px;font:300 clamp(29px,2.6vw,36px)/1.09 'Fraunces',Georgia,serif;letter-spacing:-.05em;outline:none;text-wrap:balance}
+#dialog .coachSheet .eyebrow{color:var(--scGold);font-size:10px;letter-spacing:.15em}
+.sc{color:var(--scInk);font-size:14px;font-weight:400;line-height:1.44;overflow-wrap:anywhere;min-width:0;padding-bottom:10px}
+.sc :is(p,h3){margin:0}
+.sc button,.sc summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sc button{color:inherit;font:inherit;transition:color .2s,background-color .2s,opacity .2s}
+.sc button:disabled{opacity:.42;cursor:default}
+.sc :is(button,summary):focus-visible{outline:2px solid var(--scGold);outline-offset:2px}
+.sc [hidden]{display:none!important}
+.sc .scCrest{position:relative;display:flex;gap:14px;align-items:center;isolation:isolate;padding:10px 0 12px;border-block:1px solid var(--scLine);overflow:hidden}
+.sc .scSilk{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:#d5b38778;mask-image:linear-gradient(90deg,#0007,transparent 43%,#000);pointer-events:none}
+.sc .scJewel{width:65px;display:grid;place-items:center;position:relative}
+.sc .scHorizon,.sc .scGoal div{display:flex;flex-direction:column;gap:4px}
+.sc .scHorizon b{font:400 20px/1.2 'Fraunces',Georgia,serif;letter-spacing:-.025em}
+.sc small,.sc .scAdvice>span{font-size:11px;color:var(--scGold);letter-spacing:.065em}
+.sc .scLead{font-size:15px;line-height:1.5;margin:14px 0 4px;color:#e7e1d9;text-wrap:pretty}
+.sc .scLead strong{font-weight:500;color:var(--scGold)}
+.sc .scField{display:block;min-width:0;margin-top:15px;font-size:13px;line-height:1.4;color:#e7e2da}
+#dialog .sc :is(input,textarea,select){
+ display:block;margin:7px 0 0;padding:12px 13px;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:45px;
+ border-radius:13px;border:1px solid var(--scLine);background:#ffffff09;color-scheme:dark;outline:0;color:#f4f0eb;
+ font:inherit;font-size:15px;line-height:1.45;letter-spacing:-.012em;text-align:left;box-shadow:none
+}
+#dialog .sc :is(input,textarea,select):focus{border-color:#dbc099a8;background:#e9cfaa0b}
+#dialog .sc :is(input,textarea)::placeholder{color:#a6a29e}
+#dialog .sc textarea{resize:vertical;min-height:75px}
+#dialog .sc .scWrap{resize:none;min-height:45px;max-height:170px}
+#dialog .sc option{background:#19191b}
+.sc .scTools,.sc .scFoot,.sc .scOptions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.sc .scFoot{justify-content:space-between}
+.sc .scTools{justify-content:flex-end;margin-bottom:-16px}
+#dialog .sc .scQuiet,.sc .scNotes summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:2px 1px;font-size:13px;color:var(--scGold);background:transparent;border:none}
+.sc .scQuiet:hover{color:#fff}
+.sc .scNotes p,.sc .scWhy{white-space:pre-wrap;color:var(--scSoft);font-size:13px;line-height:1.6}
+.sc .scOptions{margin-top:7px}
+.sc .scOptions button,.sc .scTask button{flex:1;border:1px solid var(--scLine);border-radius:30px;min-height:42px;white-space:nowrap;font-size:13px;color:var(--scSoft);padding:0 5px}
+.sc .scOptions button:hover,.sc .scTask button:hover{background:#ffffff0c}
+.sc .scOptions button[aria-pressed=true]{background:#d3ab701c;color:#f1d6b0;border-color:#ddb47870}
+#dialog .sc .scMain{margin:18px 0 0;display:flex;gap:10px;justify-content:center;align-items:center;width:100%;min-height:48px;border-radius:30px;border:1px solid #fff4df6b;background:linear-gradient(112deg,#c8c1b7,#f7f3ed 40%,#e5dacf);color:#221e1b;font-size:14px;font-weight:550;letter-spacing:-.01em}
+.sc .scMain:hover{filter:brightness(1.08)}
+.sc .scStatus:not(:empty){font-size:13px;color:#efd0a2;margin-top:12px}
+.sc .scHint{color:var(--scSoft);font-size:12px;margin:9px 0 0;line-height:1.5}
+.sc .scMain+.scHint{text-align:center}
+.sc .scGoal{display:flex;align-items:center;gap:11px;border-block:1px solid var(--scLine);padding:11px 0}
+.sc .scGoal b{font-weight:500;font-size:15px;line-height:1.4}
+.sc .scGoal svg{flex-shrink:0}
+.sc .scAsk .scHint{margin:-2px 0 0;max-width:48ch}
+.sc .scWhen{display:grid;grid-template-columns:1.18fr 1fr;gap:10px}
+.sc .scTime{margin-top:15px;padding-top:13px;border-top:1px solid var(--scLine);font-size:13px}
+.sc .scTime div{display:flex;justify-content:space-between;color:var(--scGold);align-items:center}
+.sc .scTime b{font-weight:500;color:#f1ece5}
+.sc .scTime aside{position:relative;height:6px;margin:11px 0 6px;border-radius:4px;background:repeating-linear-gradient(to right,#ffffff20 0 1px,transparent 1px 4.1667%),#ffffff0d;overflow:hidden}
+.sc .scTime i{position:absolute;inset-block:0;background:#b3b0ac96;border-radius:4px}
+.sc .scTime .scBlock{background:#f4ce92;box-shadow:0 0 10px #e6b9759c}
+.sc .scTime .scTicks{font-size:10px;font-variant-numeric:tabular-nums;color:var(--scSoft)}
+.sc .scTime p{color:var(--scSoft);font-size:12px;margin-top:8px}
+.sc .scAdvice,.sc .scReview{border-radius:16px;border:1px solid var(--scLine);background:linear-gradient(125deg,#d7c3aa0d,#ffffff03);padding:15px;margin:16px 0}
+.sc .scAdvice p,.sc .scReview p{margin-top:6px;white-space:pre-wrap}
+.sc .scAdvice button+button{margin-left:14px}
+.sc h3{font-size:20px;font-weight:450;letter-spacing:-.025em;line-height:1.35;margin:19px 0 6px;text-wrap:pretty}
+.sc .scDays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:18px 0 13px}
+.sc .scDays span{display:grid;gap:7px;justify-items:center;font-size:11px;color:var(--scSoft)}
+.sc .scDays b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:450;color:#d5cec3;border:1px solid transparent}
+.sc .scDays [aria-current] b{border-color:#f1d6ad8c}
+.sc .scDays .done b{background:#e9cea2;color:#231909}
+.sc .scDays .planned b{color:#ffe7c0;background:#d6b37924}
+.sc .scTask,.sc .scOthers button{display:flex;align-items:center;gap:14px;justify-content:space-between;text-align:left;padding:14px 0;border-bottom:1px solid var(--scLine)}
+.sc .scTask button{display:flex;align-items:center;gap:4px;flex:none;padding:0 11px;color:var(--scGold);font-size:12px}
+.sc .scTask p{margin-top:3px}
+.sc .scOthers{padding:13px 0 0}
+.sc .scOthers button{font-size:13px;color:var(--scSoft);width:100%;overflow-wrap:anywhere}
+.sc .scOthers button svg{flex:none}
+@media(max-width:650px){
+ #dialog .coachSheet{max-height:96dvh;padding-inline:19px}
+ #phone #dialog .coachSheet #sheetTitle{margin:9px 0 13px}
+ #phone #dialog .coachSheet .sheetTop{background:#1b1b1d;position:sticky;top:-9px;z-index:3}
+ #dialog .sc :is(input,textarea,select){font-size:16px;padding:11px 10px}
+ #dialog .sc input:is([type=date],[type=time]){padding-inline:6px;appearance:auto}
+ .sc .scJewel{width:54px}
+ .sc .scOptions{gap:5px}
+ .sc .scOptions button,#dialog .sc .scFoot button{font-size:12px}
+ .sc .scWhen{gap:6px}
+ .sc .scField{font-size:13px}
+}
+@media(max-width:359px){
+ .sc .scWhen{grid-template-columns:1fr}
+ .sc .scDays b{width:25px;height:25px}
+ .sc .scTask{align-items:flex-start;flex-direction:column;gap:6px}
+ .sc .scReview{padding:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sc .scSilk{animation:scFloat 10s infinite alternate ease-in-out}
+ .sc .scGoal,.sc .scCrest,.sc .scReview,.sc .scAdvice{animation:scRise .42s ease-out}
+ @keyframes scFloat{to{transform:scaleY(1.14) translateY(4%)}}
+ @keyframes scRise{from{transform:translateY(5px);opacity:.2}}
+}
+
+#phone #dialog .scPillar{display:flex;gap:10px;border:1px solid #dbc29d33;background:linear-gradient(100deg,#e2b57413,#ffffff03);align-items:center;padding:0 18px;min-height:48px;width:100%;margin-top:12px;border-radius:16px;color:#edd2ab;font-size:14px}
+.scPillar span{flex:1;text-align:left}
+.scSide{display:none}
+.sc .scProgress,.sc .scReserve:not(:empty){margin:16px 0;border:1px solid var(--scLine);border-radius:16px;padding:14px 16px 7px;background:#d7c29b08}
+.sc .scProgress p,.sc .scReserve p{margin-top:6px}
+.sc .scNotes p{margin:6px 0 12px}
+.sc .scNotes p small{margin-right:6px}
+.scGraph{width:100%;display:block;color:#f4cd9a;margin:12px 0}
+.sc .scSwitch{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin-bottom:15px}
+.sc .scSwitch button[data-sc=switch]{font-size:12px;color:#d6d0ca;padding:8px 12px;border-radius:24px;border:1px solid #fff2}
+.sc .scSwitch button[aria-pressed=true]{color:#ebd0a7;background:#ebd0a71a}
+.sc .scSwitch .scQuiet{margin-left:auto}
+.sc .scRoute{border-left:1px solid #dbb9894d;margin:21px 6px 16px;padding-left:18px}
+.sc .scRoute small{position:relative}
+.sc .scRoute small:before{content:'';position:absolute;left:-22px;top:.4em;width:7px;height:7px;border-radius:50%;background:#e9cda3;box-shadow:0 0 8px #e9cda35e}
+.sc .scRoute p{margin:5px 0 16px;color:#ddd8d1;line-height:1.5}
+@media(min-width:1120px){
+ .cockpit #phone:has(#dialog .coachSheet) #desktop.commandDeck[inert]{padding-right:calc(clamp(250px,20vw,306px) + clamp(450px,36vw,560px) + 3vw);padding-left:3vw}
+ .cockpit #phone:has(#dialog .coachSheet) #desktop.commandDeck[inert] :is(.dcHeader nav,.cmHistory,.dcIntro>div){display:none}
+ .cockpit #phone:has(#dialog .coachSheet) #desktop.commandDeck[inert] #dcActivity{grid-template-columns:auto minmax(0,1fr)}
+ .cockpit #phone:has(#dialog .coachSheet) #desktop.commandDeck[inert] .dcIntro h1{font-size:clamp(27px,2.45vw,45px)}
+ .cockpit #phone:has(#dialog .coachSheet) #desktop.commandDeck[inert] #dcComposer{max-width:100%}
+ .cockpit #phone #dialog .coachSheet{--side:clamp(250px,20vw,306px);width:calc(var(--side) + clamp(450px,36vw,560px));padding-left:calc(var(--side) + 33px);background:linear-gradient(124deg,#1a191a,#101012 50%)}
+ .cockpit #phone #dialog .coachSheet:before{content:'';position:fixed;top:0;bottom:0;width:1px;background:#ead7c61c;margin-left:-33px}
+ .cockpit #phone #dialog .coachSheet .sheetTop{background:#161618}
+ .scSide{display:block;position:absolute;top:30px;left:0;width:var(--side);padding:0 25px 26px;overflow-wrap:anywhere}
+ .scSide small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--scGold);margin:26px 0 10px}
+ .scSide h3{font:300 clamp(24px,2vw,29px)/1.17 Fraunces,Georgia,serif;letter-spacing:-.05em;color:#f4ede4;margin:0 0 22px}
+ .scSide .scMiniHero{position:relative;display:grid;place-items:center;min-height:113px;margin:0 -24px 25px}
+ .scSide .scSilk{color:#fbd59740;position:absolute;inset:0;width:100%;height:100%;mask-image:linear-gradient(90deg,#000,transparent 44%,transparent 57%,#000)}
+ .scSide ol{list-style:none;padding:6px 0 12px;border-bottom:1px solid #ffffff18}
+ .scSide li{display:flex;gap:12px;font-size:14px;color:#afa9a1;line-height:1.45;margin:0 0 22px}
+ .scSide li.current{color:#f7e3c2}
+ .scSide li b{font-size:12px;font-variant-numeric:tabular-nums;font-weight:400;min-width:18px;display:inline-flex;align-items:flex-start;margin-top:2px}
+ .scSide li.past b{color:var(--scGold)}
+ .scSide p{font-size:13px;line-height:1.55;letter-spacing:-.005em;color:#bcb7b1;margin:7px 0}
+ .scSideStats strong{font-size:17px;font-weight:450}
+ .scSide .scGraph{background:#e3c5900a;border-radius:12px;padding:15px 8px}
+ .sc .scGoal{display:none}
+}

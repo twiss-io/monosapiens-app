@@ -42,7 +42,7 @@ function build(name,extra){
  for(const [file,sha] of Object.entries(inputs))track(file,sha);
  const bytes=readFileSync(output(name));
  const html=bytes.toString('utf8');
- assert(html.includes('<title>Monosapien · Cockpit</title>'));
+ assert(html.includes('<title>Monosapiens · Cockpit</title>'));
  assert.equal(html.includes('id="readerData"'),name===clientName,'Unexpected card reader mode');
  assert(html.includes("connect-src 'self'"));
  assert.equal(html.split('await fetch(').length,2,'Unexpected request hook count');

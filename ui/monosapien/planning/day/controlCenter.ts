@@ -51,7 +51,7 @@ const description:Record<string,string>={
   providers:'See accounts and choose which models to try if the main one fails.',
   approvals:'Choose when Hermes asks before running a risky command.',
   backups:'Review backup history, save the vault or download a private copy of all your notes.',
-  update:'Check installed versions and available updates for Monosapien and Hermes.',
+  update:'Check installed versions and available updates for Monosapiens and Hermes.',
   hub:'Search the Hermes catalogue and review each skill’s source before installing it.',
   connectors:'Connect accounts through Nous Portal and manage which apps Hermes can use.',
   mcp:'Connect external tools by adding a trusted web server.'
@@ -105,7 +105,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
 
   async function open(key:string,notice='',refresh=false,q=''){
     if(release&&trial()){
-      show('Settings unavailable',note('Connect to your Monosapien workspace to manage settings.'),'Monosapien','controlCenter');
+      show('Settings unavailable',note('Connect to your Monosapiens workspace to manage settings.'),'Monosapiens','controlCenter');
       return;
     }
     const demo=!release&&trial();
@@ -115,7 +115,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
     actions=callbacks;
     const back=btn(parent?'cc-'+parent:origin,icon('left',15)+(parent?heading(parent):origin==='personal'?'Your space':origin==='calendar'?'Calendar':'All tools'),'ccLink');
     show(heading(key),'<div class="ccPanel" id="'+id+'"><div class="ccBar">'+back+'</div><div class="ccStatus" role="status">'+
-      e(notice||'Loading…')+'</div><div class="ccBody" aria-busy="true"></div></div>',isNative()?'Monosapien · Windows':demo?'Trial workspace':'Monosapien','controlCenter');
+      e(notice||'Loading…')+'</div><div class="ccBody" aria-busy="true"></div></div>',isNative()?'Monosapiens · Windows':demo?'Trial workspace':'Monosapiens','controlCenter');
     const slot=document.getElementById(id);
     if(!slot)return;
     const body=slot.querySelector<HTMLElement>('.ccBody')!;
@@ -199,7 +199,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
         nav('access','Browser and agent permissions','shield')+nav('plugins','Skills, tools and app connectors','star')+nav('guild','Meet your active agents','sun'))+
         title('Workspace')+group(nav('health','Services and devices','check')+nav('usage','Activity and consumption','time')+
         nav('backups',demo?'Available on the connected Mac':'History and private download','note')+
-        nav('update',demo?'Available on the connected Mac':'Monosapien and Hermes','reset')+
+        nav('update',demo?'Available on the connected Mac':'Monosapiens and Hermes','reset')+
         (demo?'':nav('admin','Accounts, API keys, vault and services','open')))+
         bar(btn('guide','Replay welcome'+icon('reset',16),'ccLink'));
     }
@@ -220,8 +220,8 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
         (demo?['spoken_replies','reply_style'].includes(s.key):true)&&appearance===s.key.startsWith('hud.'));
       const groups=new Map<string,string[]>();
       myRows.forEach((s,i)=>{
-        const name='pref'+i,label=String(s.label||nice(s.key)).replace(/\bMonosapiens\b/g,'Monosapien');
-        const help=String(s.reason||s.help||'').replace(/\bMonosapiens\b/g,'Monosapien');
+        const name='pref'+i,label=String(s.label||nice(s.key));
+        const help=String(s.reason||s.help||'');
         const groupName=s.group||'Replies';
         if(!groups.has(groupName))groups.set(groupName,[]);
         if(local&&(s.readonly||s.disabled||/^security\.|^monosapiens\.|^hermes\.voice_(model|provider)$/.test(s.key))){
@@ -248,7 +248,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
             fold.querySelector('summary small')!.textContent=sub(v);fold.open=false;
             fold.querySelector('summary')!.focus({preventScroll:true});
             const restart=r.restart||s.restart;
-            feedback(restart?(local?'Saved. Restart Monosapien on this PC to apply this change.':'Saved. Restart the voice server on the Mac to apply this change.'):label+' saved.');
+            feedback(restart?(local?'Saved. Restart Monosapiens on this PC to apply this change.':'Saved. Restart the voice server on the Mac to apply this change.'):label+' saved.');
             if(restart)status.insertAdjacentHTML('beforeend',link('settings/system',local?'Open system settings':'Open restart controls'));
           });
           if(['backup.push','chat.mirror_to_telegram','stt.provider','voice.provider'].includes(s.key))confirmChange(b,label+' · '+sub(v)+'. '+help,run);
@@ -538,13 +538,13 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
     }
     function update(d:Row){
       const m=d.monosapiens||{},h=d.hermes||{},running=d.run?.status==='running';
-      if(local)return group(stat('Monosapien',m.commit||'Unknown',m.date)+stat('Hermes',h.installed||'Unknown'))+
+      if(local)return group(stat('Monosapiens',m.commit||'Unknown',m.date)+stat('Hermes',h.installed||'Unknown'))+
         note(d.message||'Updates are managed on this PC.')+link('settings/system','System details');
       const available=m.behind>0||(h.installed&&h.tested&&h.installed!==h.tested);
-      return group(stat('Monosapien',m.commit||'Unknown',m.date)+stat('Hermes',h.installed||'Unknown',h.tested?'Tested with '+h.tested:'')+
+      return group(stat('Monosapiens',m.commit||'Unknown',m.date)+stat('Hermes',h.installed||'Unknown',h.tested?'Tested with '+h.tested:'')+
         stat('Status',running?'Updating':m.dirty?'Paused':available?'Update available':m.behind===0?'Up to date':'Check on Mac')+
         (d.run?.status?stat('Last update',nice(d.run.status)):''))+
-        note(m.dirty?'Save local changes before updating.':'Updates restart Monosapien. Start an update from the Mac dashboard when you’re ready.')+
+        note(m.dirty?'Save local changes before updating.':'Updates restart Monosapiens. Start an update from the Mac dashboard when you’re ready.')+
         link('settings/system','Open update controls');
     }
     function inventory(d:Row){

@@ -137,11 +137,11 @@ export function makeTour({show,btn,item,small,tone,main,escape:e,handle,close,fi
   if(k==='talk'||k==='capture'||k==='start'){
    if(k==='talk'){
     const live=!standalone&&!!(window as any).trialFetch;
-    page('Talk to Monosapien',tone('Try “Show me today’s highlights” or “How did I sleep?”')+
+    page('Talk to Monosapiens',tone('Try “Show me today’s highlights” or “How did I sleep?”')+
      (live?tone('Tap the arrow to send your question to your Windows PC for English transcription. The sample doesn’t save the recording or file anything.')+main('brief-record','Start listening','mic'):tone('Use the keyboard or your device’s dictation to ask a question in this offline preview.'))+
      small('brief-ask','Type a question','pen')+small('tour-brief','See today’s highlights','next'));return true
    }
-   page(k==='capture'?'Capture a record':'Talk to Monosapien',tone('Sample mode keeps recordings, messages and edits out of your vault. Use your connected workspace to '+(k==='capture'?'scan a card or save notes.':'speak with Monosapien.'))+
+   page(k==='capture'?'Capture a record':'Talk to Monosapiens',tone('Sample mode keeps recordings, messages and edits out of your vault. Use your connected workspace to '+(k==='capture'?'scan a card or save notes.':'speak with Monosapiens.'))+
     (!standalone?main('tour-exit','Open my workspace','open'):'')+small('tour-brief','See today’s highlights','note'));return true
   }
   if(k==='send'){ask();return true}

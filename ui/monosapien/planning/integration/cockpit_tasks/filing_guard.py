@@ -8,7 +8,7 @@ import sys
 # A full utterance, never a keyword search. If there is any extra information
 # (a name, a correction, a second instruction), pass the original turn through.
 _READ_ONLY = re.compile(
-    r"(?:(?:hey|hi) )?(?:monosapien )?(?:(?:can|could|would) you )?(?:please )?"
+    r"(?:(?:hey|hi) )?(?:monosapiens? )?(?:(?:can|could|would) you )?(?:please )?"
     r"(?:"
     r"(?:show(?: me)?|walk me through|tell me about|pull up|open|recap|summari[sz]e) (?:my day|today)"
     r"|(?:(?:show(?: me)?|open|give me|pull up|read me) )?(?:(?:my|the|a|an) )?(?:"
@@ -31,6 +31,8 @@ _READ_ONLY = re.compile(
 def read_only_query(said):
     if not isinstance(said, str):
         return False
+    if said.startswith("Coach me on my ") and "Give advice only. Leave scheduling, saving and sending to me." in said:
+        return True
     # Voice prepends this single metadata line when the user interrupts a reply.
     text = re.sub(r'^\[note: your previous spoken reply was cut off by the user after you said: "[^\r\n]*"\]\r?\n',
                   "", said, count=1)

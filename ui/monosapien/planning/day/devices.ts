@@ -100,7 +100,7 @@ export function openDevices(){
   if(!active){
    html='<div class="dpCard"><h3>Start a private session</h3><p>Bring the private link online from this PC before pairing a browser.</p></div>'
   }else if(incoming){
-   html='<div class="dpCard dpRequest">'+expiry+'<h3>Is this your device?</h3><p><bdi>'+escape(incoming.label)+'</bdi> wants access to your Monosapien.</p>'+
+   html='<div class="dpCard dpRequest">'+expiry+'<h3>Is this your device?</h3><p><bdi>'+escape(incoming.label)+'</bdi> wants access to your Monosapiens.</p>'+
     '<strong id="deviceMatch" dir="ltr">'+escape(incoming.match)+'</strong><p>Only approve if the number on your other screen matches exactly.</p>'+
     (confirm?.action==='deny'?confirmation(confirm,incoming.label):'<div class="dpButtons">'+
      button('deny','Deny',incoming.id)+button('approve','Approve',incoming.id,'dpPrimary')+'</div>')+'</div>'

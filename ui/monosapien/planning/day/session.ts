@@ -61,7 +61,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
   if(native()||remote()){
    code='';
    const hint=remote()?'Open a fresh private link while your computer is running. If you’ve already reconnected, try again here.':
-    'Open the Monosapien launcher on this PC to sign in. If you’ve already opened it in this browser, try again here.';
+    'Open the Monosapiens launcher on this PC to sign in. If you’ve already opened it in this browser, try again here.';
    const notice=held?'<div id="recoveryHint">'+tone('Keep this tab open. Reconnect to the same workspace within ten minutes to recover your draft.')+'</div>':'';
    show('Reconnect your workspace',tone(hint)+notice+reconnect(),title,'sessionSheet');return
   }
@@ -74,7 +74,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
     '<label>Access code<input required type="password" id="sessionCode" autocomplete="current-password" maxlength="512" autocapitalize="none" spellcheck="false"></label>')+
    '<p id="sessionError" role="alert">'+(attempted?'That code wasn’t accepted. Check it and try again.':'')+'</p>'+
    '<button type="submit" class="metal">Sign in</button></form>';
-  show('Sign in to Monosapien',tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+form+
+  show('Sign in to Monosapiens',tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+form+
    '<a href="'+e(hudUrl())+'" class="fullHud" rel="noopener noreferrer" target="_blank">Open the sign-in dashboard</a>'+
    small('refresh','I’ve signed in. Reconnect','reset'),title,'sessionSheet');
   const el=document.querySelector<HTMLFormElement>('#sessionForm')!;
@@ -110,7 +110,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
    'This browser shares sign-in with the dashboard on your Mac.';
   show('Your session',tone(name?'Signed in as '+e(name)+'.':'Your workspace is connected.')+tone(info)+
    (remote()||native()&&!localLogout?'':main('account-confirm','Sign out of this browser'))+
-   small('tools-settings','Settings','left')+small('personal','Your space','left'),'Monosapien','sessionSheet')
+   small('tools-settings','Settings','left')+small('personal','Your space','left'),'Monosapiens','sessionSheet')
  }
  async function signOut(){
   const error=document.querySelector<HTMLElement>('#logoutError');
@@ -135,8 +135,8 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
  }
  function action(key:string,name:string){
   if(key==='account-session')account(name);
-  else if(key==='account-confirm')show('Sign out?',tone('This signs out this browser and clears drafts in all open Monosapien tabs. Save your work first.')+
-   '<p id="logoutError" role="alert"></p>'+main('account-end','Sign out')+small('account-session','Stay signed in','left'),'Monosapien','sessionSheet');
+  else if(key==='account-confirm')show('Sign out?',tone('This signs out this browser and clears drafts in all open Monosapiens tabs. Save your work first.')+
+   '<p id="logoutError" role="alert"></p>'+main('account-end','Sign out')+small('account-session','Stay signed in','left'),'Monosapiens','sessionSheet');
   else if(key==='account-end')void signOut();
   else return false;
   return true

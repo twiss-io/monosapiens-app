@@ -1,11 +1,11 @@
 #!/bin/bash
-# Install or restore one additional static page on the Mac that already runs Monosapien.
+# Install or restore one additional static page on the Mac that already runs Monosapiens.
 set -eu
 unset CDPATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 umask 077
 fail() { printf '%s\n' "$1" >&2; exit 1; }
-[[ "$(uname -s)" == Darwin && $EUID != 0 ]] || fail 'Run this on the Monosapien Mac as its usual user, without sudo.'
+[[ "$(uname -s)" == Darwin && $EUID != 0 ]] || fail 'Run this on the Monosapiens Mac as its usual user, without sudo.'
 [[ ${HOME:-} == /* && $HOME != / ]] || fail 'No usable home directory.'
 home=$(cd -P "$HOME" && pwd -P) || fail 'Cannot locate your home directory.'
 [[ $home != / ]] || fail 'Cannot install in the root directory.'
@@ -34,7 +34,7 @@ digest() {
 }
 verify() { [[ "$(digest "$1")" == "$2" ]]; }
 for d in "$base" "$base/app" "$server" "$hud"; do
-  plain_dir "$d" || fail 'Use the Mac with the existing Monosapien installation. Linked directories are unsupported.'
+  plain_dir "$d" || fail 'Use the Mac with the existing Monosapiens installation. Linked directories are unsupported.'
 done
 regular "$server/server.py" && regular "$hud/index.html" || fail 'Missing server or original dashboard.'
 [[ ! -L "$dest" && ! -L "$page" && ! -L "$state" ]] || fail 'Cannot use a linked cockpit or history.'
@@ -53,9 +53,9 @@ origin=http://localhost:8765
 status=$(local_status "$origin/api/life") || status=000
 case "$status" in
   401) printf '%s\n' 'The local server requires sign-in.' ;;
-  2??) fail 'The local API accepted a request without a HUD code. The cockpit was left as it was. Enable dashboard authentication in Monosapien before using remote access.' ;;
-  000) fail 'The local API is offline. Start Monosapien on this Mac, then run Open-Cockpit.command again.' ;;
-  *) fail 'Could not verify local HUD authentication. Check Monosapien, then run this file again.' ;;
+  2??) fail 'The local API accepted a request without a HUD code. The cockpit was left as it was. Enable dashboard authentication in Monosapiens before using remote access.' ;;
+  000) fail 'The local API is offline. Start Monosapiens on this Mac, then run Open-Cockpit.command again.' ;;
+  *) fail 'Could not verify local HUD authentication. Check Monosapiens, then run this file again.' ;;
 esac
 else
   plain_dir "$state" || fail 'No installation history found. Nothing was changed.'

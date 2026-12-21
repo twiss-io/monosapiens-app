@@ -68,7 +68,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   const stage=document.getElementById('dcStage')!,r=stage.getBoundingClientRect();
   root.remove();root.replaceChildren();
   phone.classList.remove('inArrival');delete phone.dataset.meeting;
-  field.placeholder=sample?'Ask about your day…':'Ask Monosapien…';
+  field.placeholder=sample?'Ask about your day…':'Ask Monosapiens…';
   rememberVisit();
   if(skip){
    const target=previous?.isConnected&&previous!==document.body?previous:document.getElementById('dcSpeak');
@@ -104,7 +104,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<div id="arrivalCaption" aria-live="polite"></div>'+
     '<small id="arrivalFoot">'+icon('shield',15)+'Microphone off</small>';
    if(!still())wake.prepare(()=>{if(active&&step===1)page(2)});
-   else detail.innerHTML='<div class="stillMark">MONOSAPIEN</div>'+title('Meet your <em>digital alter ego.</em>')+
+   else detail.innerHTML='<div class="stillMark">MONOSAPIENS</div>'+title('Meet your <em>digital alter ego.</em>')+
     '<p class="arrLead">We’ve been talking all your life. In those quiet moments, when you talk to yourself. It’s good to finally meet you.</p>'+
     main('arrivalNext','Get started')+'<div id="arrivalFoot">'+icon('shield',15)+'Microphone off</div>'
   }else if(n===2){
@@ -139,7 +139,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    }
   }else{
    detail.innerHTML=title(label)+'<p class="arrLead arrInvitation"><span class="arrPromise">Your life, in twelve pillars.</span><span class="arrQuestion">What’s on your mind?</span></p>'+
-    '<div class="arrSuggestions"><button data-act="brief-today">'+icon('rise',17)+'Show my day</button>'+
+    '<div class="arrSuggestions">'+(release&&!sample?'<button data-act="coach">'+icon('rise',17)+'Plan my season</button>':'<button data-act="brief-today">'+icon('rise',17)+'Show my day</button>')+
     (devices?.()?'<button class="arrPair" data-act="devices"><svg width="14" height="19" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="1" width="11" height="18" rx="3"/><path d="M5 16h4"/></svg>Pair your phone</button>':'<button data-act="brief-gallery">'+icon('star',16)+'Explore pillars</button>')+'</div>';
    field.placeholder='Type a thought…';
    if(!still()){
@@ -176,10 +176,10 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   active=true;interrupted.abort();before=name=fullName();speak=spokenReplies();
   root.innerHTML='<canvas id="arrCloth" aria-hidden="true"></canvas><header class="arrTop">'+
     '<button id="arrivalBack" type="button" aria-label="Back">'+icon('left',19)+'</button>'+
-    '<div class="dcBrand">'+mark+'<span>Monosapien</span></div>'+
+    '<div class="dcBrand">'+mark+'<span>Monosapiens</span></div>'+
     '<button type="button" id="arrivalSound"></button>'+
     '<button id="arrivalSkip" type="button"></button></header>'+
-    '<div id="wakeSeal" aria-hidden="true">'+mark+'</div><div id="wakeWordmark" aria-hidden="true">MONOSAPIEN</div>'+
+    '<div id="wakeSeal" aria-hidden="true">'+mark+'</div><div id="wakeWordmark" aria-hidden="true">MONOSAPIENS</div>'+
     '<button type="button" id="wakeResume" class="arrBegin" hidden>'+icon('play',16)+'Resume</button>'+
     '<div id="arrivalContent"></div><button type="button" id="arrivalForward" hidden>Go to setup '+icon('next',17)+'</button>'+
     '<button id="arrivalAfter" data-act="recall-history">'+icon('time',15)+'Our conversations</button>'+

@@ -30,7 +30,7 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<div class="chatStatus" role="status" aria-live="polite"></div>'+
  '<button data-approval type="button" data-act="queue" hidden>Review request '+icon('chev',15)+'</button>'+
  '<div class="chatEntry">'+
- '<textarea aria-label="Message Monosapien" placeholder="Message Monosapien…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
+ '<textarea aria-label="Message Monosapiens" placeholder="Message Monosapiens…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
  caption+control('mic','Dictate into your message',icon('mic',21))+
  control('voice','Voice chat',waves)+
  '<button type="submit" aria-label="Send message" title="Send message" hidden>'+icon('send',22)+'</button></div>'+
@@ -108,7 +108,7 @@ export function makeMainChat(ui:Context){
    sheet.classList.toggle('chatShort',h<540);
    sheet.classList.toggle('chatTiny',h<330);
    if(input.hidden||!input.offsetWidth)return;
-   input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message Monosapien…';
+   input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message Monosapiens…';
    input.style.height='0px';
    input.style.height=input.value?Math.min(Math.max(44,h*.19),Math.min(input.scrollHeight,152))+'px':'44px';
    if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight

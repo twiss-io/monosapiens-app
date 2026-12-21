@@ -241,7 +241,7 @@ stage_profile() {
   done
   hermes -p "$PROFILE" config set platform_toolsets.api_server '["hermes-api-server", "computer_use"]' >>"$LOG" 2>&1 || true
   bash "$REPO/install/computer-use.sh" ensure >>"$LOG" 2>&1 || log "  (computer use didn't install; apps can still be opened)"
-  done_ "Profile '$PROFILE' installed: 9 skills + Mac app skills, 12 tools, computer use, calendar, wiki, nightly sweep and noticed jobs on."
+  done_ "Profile '$PROFILE' installed: 10 skills + Mac app skills, 12 tools, computer use, calendar, wiki, nightly sweep and noticed jobs on."
 }
 
 # ---- model: which AI the agent thinks with. Sign-in lives in the profile's own Hermes

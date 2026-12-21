@@ -10,6 +10,24 @@ VAULT = BASE / "Vault"
 URL = "http://127.0.0.1:18644/v1"
 MODEL = "qwen3.5-4b-instruct"
 
+
+def install_cockpit_extensions(profile):
+    """Sync only the bundled Windows plugin and the distribution-owned coach."""
+    source = Path(__file__).resolve().parent
+    profile = profile.resolve()
+    files = [(source / "cockpit_tasks" / name, profile / "plugins/cockpit_tasks" / name)
+             for name in ("plugin.yaml", "filing_guard.py", "__init__.py")]
+    skill = source / "ms-coach/SKILL.md"
+    if skill.is_file():
+        files.append((skill, profile / "skills/monosapiens/ms-coach/SKILL.md"))
+    for src, target in files:
+        if target.resolve() != target:
+            raise RuntimeError("The cockpit extension path must stay inside this profile.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() or src.read_bytes() != target.read_bytes():
+            shutil.copyfile(src, target)
+
+
 def configure():
     if not (PROFILE / "plugins/monosapiens/plugin.yaml").is_file() or not (VAULT / ".system/vault.yaml").is_file():
         raise RuntimeError("Install the Monosapiens profile and provision its vault first.")
@@ -32,13 +50,7 @@ def configure():
     native_settings.load_agent_keys(BASE)
     keys = json.loads((BASE / "private.json").read_text(encoding="utf-8-sig"))
     import yaml
-    extension = PROFILE / "plugins" / "cockpit_tasks"
-    extension.mkdir(exist_ok=True)
-    for filename in ("plugin.yaml", "filing_guard.py", "__init__.py"):
-        src = Path(__file__).parent / "cockpit_tasks" / filename
-        target = extension / filename
-        if not target.exists() or src.read_bytes()!=target.read_bytes():
-            shutil.copyfile(src,target)
+    install_cockpit_extensions(PROFILE)
     # The default listener routes the profile's own key to /p/monosapiens.
     for where in (ROOT, PROFILE):
         dest=where / ".env"
