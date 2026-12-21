@@ -10,6 +10,13 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 home=$(cd -P "$HOME" && pwd -P) || fail 'Cannot locate your home directory.'
 [[ $home != / ]] || fail 'Cannot install in the root directory.'
 package=$(cd -P "$(dirname "$0")" && pwd -P) || fail 'Unzip the entire package before running this file.'
+# The repo launcher uses the tracked, prebuilt HTML. The standalone ZIP
+# continues to check the digest embedded at packaging time.
+checkout=0
+if [[ ${1:-} == --from-checkout ]]; then
+  checkout=1
+  package=$(cd -P "$package/../../../.." && pwd -P)
+fi
 base="$home/.monosapiens"
 server="$base/app/server"
 hud="$server/hud"
@@ -20,8 +27,9 @@ operation='@COCKPIT_ACTION@'
 expected='@COCKPIT_SHA256@'
 # Previous side-by-side package, verified against the original archive.
 legacy='955f45ee8828b83444b40ff48d166b550d57f951a238e181734f320d87019382'
+# 38a0490 shipped this page inside Setup.app before standalone receipts.
+previous_setup='33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a'
 state="$base/cockpit-versions"
-[[ "$operation" == install || "$operation" == restore ]] || fail 'Run the extracted package, not the source template.'
 regular() { [[ -f "$1" && ! -L "$1" && -s "$1" ]]; }
 plain_dir() { [[ -d "$1" && ! -L "$1" ]]; }
 digest() {
@@ -33,6 +41,17 @@ digest() {
   printf '%s' "$result"
 }
 verify() { [[ "$(digest "$1")" == "$2" ]]; }
+if [[ "$checkout" == 1 ]]; then
+  # Only the checked-in source template supports this mode.
+  [[ "$operation" == @* && "$expected" == @* ]] || fail 'Use the dashboard updater in the repository.'
+  operation=${2:-install}
+  relative=server/hud/cockpit/index.html
+  ref=$(git -C "$package" rev-parse --verify "HEAD:$relative") || fail 'Open the updater from the Git checkout.'
+  [[ "$(git -C "$package" hash-object --no-filters -- "$source_page")" == "$ref" ]] ||
+    fail 'The dashboard differs from the checked-in build. Your installed files are unchanged.'
+  expected=$(digest "$source_page") || fail 'The dashboard package could not be read.'
+fi
+[[ "$operation" == install || "$operation" == restore ]] || fail 'Run the extracted package, not the source template.'
 for d in "$base" "$base/app" "$server" "$hud"; do
   plain_dir "$d" || fail 'Use the Mac with the existing Monosapiens installation. Linked directories are unsupported.'
 done
@@ -125,7 +144,7 @@ if [[ "$current" == "$expected" ]]; then
   printf '%s\n' 'This cockpit is already installed.'
 else
   if [[ "$current" != absent ]]; then
-    if [[ "$current" != "$legacy" ]]; then
+    if [[ "$current" != "$legacy" && "$current" != "$previous_setup" ]]; then
       regular "$state/$current.previous" && verify "$state/$current.html" "$current" ||
         fail 'An unrecognized or edited cockpit exists. It was left untouched.'
     fi

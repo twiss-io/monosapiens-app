@@ -9,6 +9,7 @@ OUT="$REPO/dist/Monosapiens Setup.app"
 C="$OUT/Contents"
 rm -rf "$OUT"
 mkdir -p "$C/MacOS" "$C/Resources/payload"
+cp "ui/monosapien/cockpit/public/figure/F-home.png" "$C/Resources/F-home.png"
 
 echo "Compiling…"
 swiftc -O -parse-as-library -target "$(uname -m)-apple-macos14.0" \

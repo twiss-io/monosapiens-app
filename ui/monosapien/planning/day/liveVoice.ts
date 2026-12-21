@@ -1,4 +1,4 @@
-// One explicit microphone turn on the same origin as Johannsen's /hud/.
+// A voice session has one microphone and a separate authenticated socket for each turn.
 // The server authenticates the browser cookie at the WebSocket handshake.
 import {cadenceState,makeCadenceMeter} from './cadence';
 type VoiceHooks = {
@@ -14,6 +14,9 @@ type VoiceHooks = {
   openView?:(meta:{view:'pillar',id:string})=>void
   approval?:(description:string,decide:(allow:boolean)=>void)=>void
   approvalClosed?:()=>void
+  commit?:()=>void
+  resume?:()=>boolean
+  unavailable?:()=>void
   conversation?:string
 };
 
@@ -70,8 +73,9 @@ export async function loadRecorder(ctx:AudioContext){
 export function makeLiveVoice(ui:VoiceHooks){
   let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void}|undefined;
 
-  async function start(){
-    if(turn)return; // A second tap must not replace a request already in flight.
+  type Device={ctx:AudioContext,mic:MediaStream};
+  async function start(continuous=false,device?:Device){
+    if(turn)return; // Keep a single request in flight.
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||
        !['https:','http:'].includes(location.protocol)||!window.AudioContext||!window.AudioWorkletNode){
       ui.phase('idle');
@@ -79,11 +83,16 @@ export function makeLiveVoice(ui:VoiceHooks){
       return;
     }
     let ctx:AudioContext;
-    try {ctx=new AudioContext()}
+    try {ctx=device?.ctx??new AudioContext({latencyHint:"interactive"})}
     catch {ui.phase('idle');ui.error('Audio is unavailable. You can still type.');return}
+    // Some browsers populate the installed voice list asynchronously.
+    try{window.speechSynthesis?.getVoices()}catch{}
     const lifetime=new AbortController();
     const {signal}=lifetime;
-    let socket:WebSocket|undefined, stream:MediaStream|undefined;
+    let socket:WebSocket|undefined, stream:MediaStream|undefined=device?.mic;
+    let speechMs=0, pauseMs=0, floor=.014, resumeTimer=0, connectTimer=0;
+    let playbackFailed=false,hasReply=false, fallback:SpeechSynthesisUtterance|undefined;
+    let pending:(ArrayBuffer|object)[]=[],pendingBytes=0;
     let input:MediaStreamAudioSourceNode|undefined, capture:AudioWorkletNode|undefined;
     let meter:AnalyserNode|undefined, frame=0, timer=0, pauseTimer=0, playhead=0, leftover=-1;
     const personal=makeCadenceMeter();
@@ -104,10 +113,10 @@ export function makeLiveVoice(ui:VoiceHooks){
       clearTimeout(timer);
       timer=window.setTimeout(()=>end(message),ms);
     }
-    function releaseMic(){
+    function releaseMic(retain=false){
       clearInterval(watch);
-      stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});
-      stream=undefined;
+      stream?.getTracks().forEach(t=>{t.onended=null;if(retain)t.enabled=false;else t.stop()});
+      if(!retain)stream=undefined;
       input?.disconnect();
       input=undefined;
       if(capture){
@@ -128,12 +137,24 @@ export function makeLiveVoice(ui:VoiceHooks){
       speaking=false;
       ui.output(0);
     }
-    function end(error=''){
+    function complete(){
+      if(signal.aborted)return;
+      if(continuous&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
+        // Leave a brief gap for the speaker tail. There is no live input
+        // during the reply. Ending or hiding the session cancels this gap.
+        clearTimeout(timer);
+        resumeTimer=window.setTimeout(()=>end('',true),230);
+      }else end()
+    }
+    function end(error='',again=false){
       if(signal.aborted)return;
       lifetime.abort();
       turn=undefined;
-      clearTimeout(timer);
-      releaseMic();
+      clearTimeout(timer);clearTimeout(connectTimer);clearTimeout(resumeTimer);
+      pending=[];pendingBytes=0;
+      const keep=again&&!document.hidden&&!skipAudio&&stream?.getAudioTracks()[0]?.readyState==='live';
+      releaseMic(!!keep);
+      if(fallback){fallback.onend=fallback.onerror=null;window.speechSynthesis.cancel();fallback=undefined}
       if(socket){
         socket.onopen=socket.onmessage=socket.onclose=socket.onerror=null;
         // On a direct connection this also requests that Hermes stop. The PC
@@ -144,12 +165,23 @@ export function makeLiveVoice(ui:VoiceHooks){
         socket.close();
       }
       stopPlayback();
-      void ctx.close().catch(()=>{});
       ui.level(0);ui.phase('idle');
+      if(keep&&stream&&ui.resume?.()){
+        void start(true,{ctx,mic:stream});return
+      }
+      if(keep)releaseMic();
+      void ctx.close().catch(()=>{});
       if(error)ui.error(error);
+      else if(playbackFailed&&hasReply&&!document.hidden)ui.unavailable?.();
     }
     function send(packet:object|ArrayBuffer){
       if(signal.aborted)return false;
+      if(socket?.readyState===WebSocket.CONNECTING){
+        // Capture the first syllable without waiting for the network.
+        if(packet instanceof ArrayBuffer)pendingBytes+=packet.byteLength;
+        if(pendingBytes>224000){end(disconnected);return false}
+        pending.push(packet);return true
+      }
       if(socket?.readyState!==WebSocket.OPEN){end(disconnected);return false}
       if(socket.bufferedAmount>256000){end('Voice stopped because the connection was too slow.');return false}
       try{socket.send(packet instanceof ArrayBuffer?packet:JSON.stringify(packet))}
@@ -158,7 +190,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function submit(){
       if(signal.aborted||sent||!flushing)return;
-      releaseMic();
+      releaseMic(continuous&&!skipAudio);
       // A direct server already has the stream and performs its own voice
       // detection. A remote turn is still local, so avoid uploading silence.
       if(!bytes||(!heardSound&&'trialFetch' in window)){end(noSpeech);return}
@@ -168,7 +200,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function hold(){
       // At the relay's exact byte limit, retire the microphone but keep the
-      // current clip available. Only the user's Send action commits a turn.
+      // current clip available for review in manual mode.
       if(!recording)return;
       recording=false;full=true;
       releaseMic();
@@ -176,11 +208,11 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function finish(){
       if(signal.aborted||sent||flushing||(!recording&&!full))return;
-      recording=false;flushing=true;
+      recording=false;flushing=true;ui.commit?.();
       ui.level(0);ui.phase('think');
       if(full){submit();return}
       clearInterval(watch);
-      stream?.getTracks().forEach(t=>t.stop());
+      stream?.getTracks().forEach(t=>{if(continuous)t.enabled=false;else t.stop()});
       capture?.port.postMessage('flush');
       timeout(3000,'The microphone did not finish. Please try again.');
     }
@@ -196,13 +228,13 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden)return;
-      if(!sent){end();return}
+      if(!sent||continuous){end();return}
       // A reply must never begin speaking into a locked or backgrounded
       // phone. Keep the text result and avoid replaying it on return.
       textOnly();
     },{signal});
     ctx.addEventListener('statechange',()=>{
-      if(playing.size&&ctx.state!=='running')textOnly();
+      if(playing.size&&ctx.state!=='running'){playbackFailed=true;textOnly()}
     },{signal});
 
     // Measure the *rendered* voice, not the arrival rate of network packets.
@@ -223,7 +255,8 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function play(buffer:ArrayBuffer){
       if(skipAudio)return;
-      if(document.hidden||ctx.state!=='running'){textOnly();return}
+      if(document.hidden){textOnly();return}
+      if(ctx.state!=='running'){playbackFailed=true;textOnly();return}
       let bytes=new Uint8Array(buffer);
       if(leftover>=0){
         const joined=new Uint8Array(bytes.length+1);
@@ -246,7 +279,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         playing.delete(src);src.disconnect();
         if(!playing.size&&!signal.aborted){
           cancelAnimationFrame(frame);ui.output(0);
-          if(done){end();return}
+          if(done){complete();return}
           // Do not flash the thinking cue in natural gaps between sentences.
           pauseTimer=window.setTimeout(()=>{
             if(speaking&&!playing.size&&!signal.aborted){speaking=false;ui.phase('think')}
@@ -259,12 +292,30 @@ export function makeLiveVoice(ui:VoiceHooks){
       playing.add(src);
       if(playing.size===1){clearTimeout(pauseTimer);audibleAt=at;animate()}
     }
+    // When the server has no voice configured, use only an installed
+    // on-device voice. Never route the reply through a new cloud service.
+    function localReply(text:string){
+      if(skipAudio||document.hidden||!text)return false;
+      try{
+        const synth=window.speechSynthesis;
+        const voice=synth?.getVoices().find(v=>v.localService&&/^en[-_]/i.test(v.lang));
+        if(!voice||synth.speaking||synth.pending)return false;
+        const line=fallback=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
+        line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
+        line.onstart=()=>{if(!signal.aborted){speaking=true;ui.phase('speak');ui.output(.18)}};
+        line.onboundary=e=>{if(!signal.aborted)ui.progress?.(e.charIndex/text.length)};
+        line.onend=()=>{if(!signal.aborted){fallback=undefined;complete()}};
+        line.onerror=()=>{if(!signal.aborted){fallback=undefined;end();ui.unavailable?.()}};
+        timeout(Math.min(180000,10000+text.length*130),'Voice playback stopped. Your reply is in Chat.');
+        synth.speak(line);return true
+      }catch{fallback=undefined;return false}
+    }
     function receive(data:unknown){
       if(signal.aborted||done)return;
       if(data instanceof ArrayBuffer){
         if(sent){
           timeout(replyWait,timedOut);
-          try{play(data)}catch{textOnly()}
+          try{play(data)}catch{playbackFailed=true;textOnly()}
         }
         return;
       }
@@ -334,11 +385,18 @@ export function makeLiveVoice(ui:VoiceHooks){
           // for idle before opening it, since audio may still be playing.
           if(!approvalId&&!event.timing?.interrupted)for(const id of requestedPillars)ui.openView?.({view:'pillar',id});
           if(approvalId){approvalId='';ui.approvalClosed?.()}
-          if(typeof event.timing?.response_text==='string')ui.reply(event.timing.response_text);
+          const response=typeof event.timing?.response_text==='string'?event.timing.response_text:'';
+          hasReply=!!response.trim()&&!event.timing?.interrupted;
+          if(typeof event.timing?.response_text==='string')ui.reply(response);
           ui.refresh();
           // done can arrive several seconds before the scheduled audio ends.
-          if(!playing.size)end();
-          else{
+          if(!playing.size){
+            if(!playhead&&hasReply&&!skipAudio){
+              if(localReply(response))return;
+              end();ui.unavailable?.();return
+            }
+            complete()
+          }else{
             socket?.close();
             // Some mobile audio routes can disappear without firing onended.
             // The backend result is final even if the playback device fails.
@@ -348,9 +406,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     try{
       // Resume inside the tap, before any asynchronous permission prompt.
-      timeout(12000,'Audio didn’t start. Try again or type your message.');
-      await Promise.all([ctx.resume(),loadRecorder(ctx)]);
-      if(signal.aborted)return;
+      timeout(60000,'The microphone didn’t open. Check the site’s microphone permission.');
       const url=new URL('/ws',location.href);
       url.protocol=location.protocol==='https:'?'wss:':'ws:';
       const ws=socket=new WebSocket(url.href);
@@ -360,21 +416,25 @@ export function makeLiveVoice(ui:VoiceHooks){
         catch {end('The voice response could not be played. Check the conversation.')}
       };
       ws.onerror=ws.onclose=()=>{if(!done)end(disconnected)};
-      timeout(12000,disconnected);
-      await new Promise<void>(resolve=>{
-        ws.onopen=()=>resolve();
-        signal.addEventListener('abort',()=>resolve(),{once:true});
-      });
-      if(signal.aborted)return;
-      timeout(60000,'The microphone didn’t open. Check the site’s microphone permission.');
-      const mic=await navigator.mediaDevices.getUserMedia({audio:{
+      connectTimer=window.setTimeout(()=>end(disconnected),12000);
+      ws.onopen=()=>{
+        clearTimeout(connectTimer);
+        for(const packet of pending)if(!send(packet))break;
+        pending=[];pendingBytes=0
+      };
+      const opening=device?Promise.resolve(device.mic):navigator.mediaDevices.getUserMedia({audio:{
         channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true
       }});
-      if(signal.aborted){mic.getTracks().forEach(t=>t.stop());return}
+      const [mic]=await Promise.all([opening.then(value=>{
+        if(signal.aborted)value.getTracks().forEach(t=>t.stop());
+        else stream=value;
+        return value
+      }),ctx.resume(),device?undefined:loadRecorder(ctx)]);
+      if(signal.aborted)return;
       clearTimeout(timer);
-      stream=mic;
       const track=mic.getAudioTracks()[0];
-      if(!track||!track.enabled||track.readyState==='ended'||document.hidden){end(interrupted);return}
+      if(!track||(!device&&!track.enabled)||track.readyState==='ended'||document.hidden){end(interrupted);return}
+      track.enabled=true;
       track.onended=()=>{if(recording)end('Microphone disconnected. Please try again.')};
       input=ctx.createMediaStreamSource(mic);
       capture=new AudioWorkletNode(ctx,'mono-pcm',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'});
@@ -392,6 +452,21 @@ export function makeLiveVoice(ui:VoiceHooks){
         bytes+=Math.min(remaining,audio.byteLength);
         heardSound ||= data.level>0;
         if(!recording)return;
+        if(continuous){
+          // The processor reports 40 ms PCM packets and 6x RMS. Use
+          // audio time, so a busy UI thread cannot manufacture a pause.
+          const ms=slice.byteLength*1000/bytesPerSecond;
+          const level=Number(data.level)||0;
+          const loud=level>Math.max(.055,Math.min(.25,3.2*floor));
+          if(loud){speechMs+=ms;pauseMs=0}
+          else{
+            floor=.97*floor+.03*level;
+            pauseMs+=ms;
+            if(pauseMs>260&&speechMs<220)speechMs=0
+          }
+          if(speechMs>=220&&(pauseMs>=1300||bytes>=limit*bytesPerSecond)){finish();return}
+          if(!speechMs&&bytes>=30*bytesPerSecond){end();return}
+        }
         if(bytes>=limit*bytesPerSecond){hold();return}
         ui.level(data.level);
         const elapsed=Math.floor(bytes/bytesPerSecond);

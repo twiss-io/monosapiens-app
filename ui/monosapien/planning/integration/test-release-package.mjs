@@ -71,17 +71,20 @@ try{
  const current=Buffer.from(zip[app]);
  // Only the disposable copy gets a simulated platform and a loopback response.
  // A required marker file and an absolute test home guard against a wrong cwd.
- const sim=(name,pageData=current)=>{
-  let shell=Buffer.from(zip[name]).toString('utf8');
+ function simulateMac(source){
+  let shell=source.replaceAll('\r\n','\n');
   assert.match(shell,/\[\[ "\$\(uname -s\)" == Darwin && \$EUID != 0 \]\]/);
   shell=shell.replace(/^\[\[ "\$\(uname -s\)".*$/m,
     '[[ -f "$PWD/.test-sandbox" && -d "$PWD/test home" ]] || exit 72\nHOME="$PWD/test home"')
-   .replace(/local_status\(\) \{[\s\S]+?\n\}/,'local_status() { if [[ "$1" == --head ]]; then printf 200; else printf "%s" "$TEST_HTTP_STATUS"; fi; }')
-   .replaceAll(hash(current),hash(pageData));
+   .replace(/local_status\(\) \{[\s\S]+?\n\}/,'local_status() { if [[ "$1" == --head ]]; then printf 200; else printf "%s" "$TEST_HTTP_STATUS"; fi; }');
   if(process.platform!=='darwin')shell=shell.replace('umask 077','umask 077\nshasum() { sha256sum; }');
   assert(!shell.includes('/usr/bin/curl'));
   assert(shell.includes('HOME="$PWD/test home"'));
-  save(file('test-'+name),shell)
+  return shell
+ }
+ const sim=(name,pageData=current)=>{
+  const shell=simulateMac(Buffer.from(zip[name]).toString('utf8'));
+  save(file('test-'+name),shell.replaceAll(hash(current),hash(pageData)))
  };
  const run=(command,ok,match,env)=>{
   const r=cli(['test-'+command],env);
@@ -134,6 +137,77 @@ try{
   same(file(hud,'index.html'),'original UI');same(file(hud,'cockpit/unrelated.txt'),'untouched');
   console.log('PASS upgrade from the verified December package, restore original bytes, preserve previous branch')
  }else console.log('SKIP no December archive available on this checkout');
+
+ // A real, disposable Git repository tests the separate Update Dashboard
+ // launcher. The optional argument names a read-only history source for
+ // the original setup page, never the checkout to update.
+ const gitEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^GIT_/i.test(key)));
+ Object.assign(gitEnv,{HOME:file('test home'),GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:file('empty.gitconfig'),
+  GIT_NO_LAZY_FETCH:'1',GIT_ALLOW_PROTOCOL:'',GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0'});
+ const repo=file('checkout with spaces'),wrapper='app/Update Dashboard.command';
+ const history=process.argv[2]||p('../..');
+ const sha38='33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a';
+ const source=readFileSync(p('planning/integration',installer),'utf8');
+ assert(source.includes("previous_setup='"+sha38+"'"),'Missing 38a0490 recognition');
+ let previous=Buffer.from('<html>synthetic first setup</html>');
+ if(process.argv[2]||existsSync(path.join(history,'.git'))){
+  const old=spawnSync('git',['-C',history,'cat-file','blob','38a0490:'+app],
+   {cwd:sandbox,env:gitEnv,windowsHide:true,maxBuffer:24*1024*1024,timeout:20000});
+  if(process.argv[2])assert.equal(old.status,0,old.stderr?.toString());
+  if(old.status===0){
+   previous=old.stdout;assert.equal(hash(previous),sha38);
+   console.log('PASS 38a0490 Git blob matches the recognized previous Setup.app page')
+  }
+ }
+ if(hash(previous)!==sha38)console.log('SKIP 38a0490 blob unavailable. Exercising the receipt-free upgrade with synthetic bytes.');
+ const launcher=[p('planning/installer-review',wrapper),p('../..',wrapper)].find(existsSync);
+ assert(launcher,'Missing checkout dashboard launcher');
+ const entry=readFileSync(launcher,'utf8').replaceAll('\r\n','\n')
+  .replace(/^  open '(http:\/\/localhost:8765\/hud\/cockpit\/)'$/m,"  printf 'TEST-OPEN %s\\n' '$1'");
+ assert(entry.includes('TEST-OPEN')&&!/\bopen\s+['"]/.test(entry),'Browser launch must be simulated');
+ const checkoutInstaller=simulateMac(source).replace(sha38,hash(previous))
+  // Git for Windows has its Git executable outside the Mac system PATH.
+  .replace('umask 077',process.platform==='win32'?'umask 077\nexport PATH=/ucrt64/bin:/mingw64/bin:/cmd:$PATH':'umask 077');
+ const fixture=(...names)=>path.join(repo,...names);
+ const installed=fixture('test home/.monosapiens/app',app);
+ const historyDir=fixture('test home/.monosapiens/cockpit-versions');
+ save(fixture('.test-sandbox'),'temporary');
+ save(fixture(wrapper),entry);
+ save(fixture('ui/monosapien/planning/integration',installer),checkoutInstaller);
+ save(fixture(app),current);
+ save(fixture('test home/.monosapiens/app/server/server.py'),'fake server');
+ save(fixture('test home/.monosapiens/app/server/hud/index.html'),'original UI');
+ save(installed,previous);
+ const git=(...args)=>execFileSync('git',['-c','core.autocrlf=false','-c','core.hooksPath=no-hooks',...args],
+  {cwd:repo,env:gitEnv,windowsHide:true,timeout:20000});
+ git('init','-q','--template=');
+ git('add','--',app,wrapper,'ui/monosapien/planning/integration/'+installer);
+ git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Offline dashboard fixture');
+ const launch=(args,ok,match,status='401')=>{
+  const result=spawnSync(bash,['--noprofile','--norc',path.relative(sandbox,fixture(wrapper)).replaceAll('\\','/'),...args],{
+   cwd:sandbox,env:{...gitEnv,BASH_ENV:'',ENV:'',TEST_HTTP_STATUS:status},windowsHide:true,encoding:'utf8',timeout:40000});
+  if(result.error)throw result.error;
+  const log=result.stdout+result.stderr;
+  assert.equal(result.status===0,ok,log);assert.match(log,match);
+  assert.equal(log.includes('TEST-OPEN http://localhost:8765/hud/cockpit/'),ok&&!args.length,log)
+ };
+ launch(['--unknown'],false,/Use --restore/);
+ launch([],false,/accepted a request/,'200');same(installed,previous);
+ save(fixture(app),'uncommitted dashboard');
+ launch([],false,/differs from the checked-in build/);same(installed,previous);
+ assert(!existsSync(historyDir));
+ save(fixture(app),current);
+ launch([],true,/Installed the cockpit/);same(installed,current);
+ same(path.join(historyDir,hash(previous)+'.html'),previous);
+ assert.equal(readFileSync(path.join(historyDir,hash(current)+'.previous'),'utf8').trim(),hash(previous));
+ launch([],true,/already installed/);same(installed,current);
+ save(installed,'local edits');
+ launch([],false,/unrecognized or edited/);launch(['--restore'],false,/differs from this package/);
+ same(installed,'local edits');
+ save(installed,current);
+ launch(['--restore'],true,/Restored the previous/,'000');same(installed,previous);
+ same(fixture('test home/.monosapiens/app/server/hud/index.html'),'original UI');
+ console.log('PASS real Git checkout launcher, receipt-free setup upgrade, edit guards, repeated update and offline restore');
 }finally{
  const checked=realpathSync(sandbox);
  if(path.dirname(checked)===temp&&path.basename(checked).startsWith('monosapien installer '))

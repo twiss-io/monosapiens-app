@@ -115,7 +115,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   page=now;show(caption[page]);
   if(page&&motionAllowed())words.animate([{opacity:.34,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:240});
  }
- function mode(state:string){
+ function mode(state:string,handsFree=false,silent=false){
   if(current===state)return;
   const entering=current==='idle',focused=cue.contains(document.activeElement);
   current=state;clearTimeout(timer);
@@ -130,7 +130,7 @@ export function presence({host,phone,fig,btn,preview,first}){
    if(focused&&!host.inert&&!document.hidden)$('dcSpeak').focus({preventScroll:true});
    return
   }
-  const stop=wait?'Stop waiting':speak?'Stop playback':listen?'Discard':'Cancel';
+  const stop=handsFree?'End chat':wait?'Stop waiting':speak?'Stop playback':listen?'Discard':'Cancel';
   left.innerHTML=btn('cancel',icon(speak?'stop':'close',20)+'<span>'+stop+'</span>','vKey',stop);
   right.innerHTML=listen?btn('finish',icon('send',23)+'<span>Send</span>','vKey voiceFinish','Send voice message'):
    wait&&!preview?btn('text-only',icon('quiet',20)+'<span>Text only</span>','vKey','Read this reply silently'):
@@ -144,7 +144,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   detail.textContent=wait?'Microphone off':speak?'Speaking  ·  Mic off':'Voice';
   if(listen){
    recording(0,preview?60:90,false);
-   show(!release&&preview?'Ask about the sample day · Tap ↑ to send':'Tap the arrow to send');
+   show(handsFree?(silent?'Pause to send · Text only is on':'Pause to send · I’ll listen again after replying'):!release&&preview?'Ask about the sample day · Tap ↑ to send':'Tap the arrow to send');
    pulse('ready');
   }else if(wait){
    show(transcript||'Waiting for a reply…');
@@ -154,7 +154,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   }else if(speak){
    right.hidden=!response;
    if(response){split();progress(0)}else show('Playing your reply…');
-  }else show('Allow microphone access in your browser.');
+  }else show(handsFree?'Allow mic access if asked. Pause to send.':'Allow microphone access in your browser.');
   if(!speak)right.hidden=false;
   if(motionAllowed())title.animate([{opacity:.1,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.18,.72,.21,1)'});
  }

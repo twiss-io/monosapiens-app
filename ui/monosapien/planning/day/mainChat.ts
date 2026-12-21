@@ -201,7 +201,7 @@ export function makeMainChat(ui:Context){
   function elapsed(sec:number){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
   function begin(kind:'dictate'|'voice'){
    mode=kind;sent=false;heard=answer='';answered=audible=false;input.blur();notice();
-   label(cancel,'Cancel recording','close');cancel.hidden=false;
+   label(cancel,kind==='voice'&&handsFree?'End voice chat':'Cancel recording','close');cancel.hidden=false;
    label(stop,kind==='voice'?'Send voice message':'Transcribe into draft',kind==='voice'?'send':'tick');
    stop.hidden=false;stop.disabled=true;meter.textContent='Opening microphone…';
    bars.forEach(b=>b.style.height='3px');
@@ -235,8 +235,14 @@ export function makeMainChat(ui:Context){
    if(mode!=='idle'||ui.busy()||waiting||!ui.native())return;
    from=input.selectionStart;to=input.selectionEnd;begin('dictate');void dictation.start()
   };
-  let quiet=false;
+  let quiet=false,handsFree=false;
   const live=makeLiveVoice({
+   commit(){sent=true;commitVoice?.();commitVoice=undefined;pulse('sent')},
+   resume(){
+    if(!valid()||!handsFree||ui.busy()||input.value.trim()||document.hidden)return false;
+    begin('voice');commitVoice=ui.beforeVoice();return true
+   },
+   unavailable(){if(valid())notice('Audio unavailable. Your reply is in this chat.')},
    phase(state){
     if(state==='idle'){
      idle();
@@ -246,13 +252,13 @@ export function makeMainChat(ui:Context){
     if(state==='listen'){
      stop.disabled=false;fig.react('listen')
     }else{
-     stop.hidden=true;label(cancel,state==='speak'?'Stop playback':'Stop waiting','stop');
+     stop.hidden=true;label(cancel,handsFree?'End voice chat':state==='speak'?'Stop playback':'Stop waiting','stop');
      meter.textContent=state==='speak'?'Speaking…':'Thinking…';
      if(state==='think'){fig.react('think');if(quiet)live.textOnly()}
     }
    },
    recording(sec,limit,full){
-    meter.textContent=full?'Tap ↑ to send':'Listening · '+elapsed(sec);
+    meter.textContent=full?'Tap ↑ to send':handsFree?(quiet?'Text only · Pause to send':'Listening · Pause to send'):'Listening · '+elapsed(sec);
     if(full)fig.react('idle')
    },
    level,output:v=>{if(v>.01)audible=true;fig.output(v);trace(v)},
@@ -271,25 +277,25 @@ export function makeMainChat(ui:Context){
    refresh:()=>{if(valid())void ui.refresh()},
    error:problem
   });
-  function startVoice(){
+  function startVoice(automatic=false){
    if(!valid()||waiting||ui.busy()||input.value.trim()||document.hidden)return;
-   quiet=ui.native()&&!spokenReplies();
-   begin('voice');commitVoice=ui.beforeVoice();void live.start()
+   quiet=!spokenReplies();handsFree=automatic;
+   begin('voice');commitVoice=ui.beforeVoice();void live.start(automatic)
   }
   voice.onclick=()=>{
    if(mode!=='idle'||waiting||ui.busy())return;
-   if(ui.native()&&directMic()){startVoice();return}
+   if(directMic()){startVoice(true);return}
    mode='intro';notice('');
    get('.chatConsent p').textContent=(ui.remote()?'Audio stays in this browser until you send it to your PC. ':'Your microphone streams to the voice service while you speak. ')+
     'Speak for up to 90 seconds, then tap ↑. The transcript stays in this chat.'+(ui.native()?' For up to 5 minutes, tap the text field and use the mic.':'');
    controls();get('[data-start]').focus({preventScroll:true})
   };
-  get('[data-start]').onclick=startVoice;
+  get('[data-start]').onclick=()=>startVoice(false);
   get('[data-back]').onclick=()=>{mode='idle';controls();voice.focus({preventScroll:true})};
   stop.onclick=()=>{
    if(mode==='dictate')dictation.finish();
    else if(mode==='voice'&&!sent&&!stop.disabled){
-    sent=true;commitVoice?.();commitVoice=undefined;pulse('sent');live.finish()
+    live.finish()
    }
   };
   cancel.onclick=()=>{

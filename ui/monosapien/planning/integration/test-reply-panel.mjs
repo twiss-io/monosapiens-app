@@ -127,7 +127,15 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  assert(await log.evaluate(n=>Math.abs(n.getBoundingClientRect().top-n.lastElementChild.getBoundingClientRect().top)<12),'Chat should start on the first line');
  await el('#dialog button[data-act="close"]').click();
  await el('.returnToday').click();
- assert(await el('.answerWrap').isHidden());assert(await el('.dcLine').isVisible());
+ assert(await el('.answerWrap').isHidden());
+ // On phones the first-use choices take the place of the daily briefing.
+ // They should return after a reply and yield to the briefing when deferred.
+ if(phone){
+  await el('#setupNudge.firstChoice [data-setup=later]').waitFor();
+  assert(await el('.dcLine').isHidden());
+  await el('#setupNudge [data-setup=later]').click();
+ }
+ await el('.dcLine').waitFor();
  await el(phone?'#date .dateTimeline':'#dcActivity .tmOpen').click();
  await el('#timelinePanel').waitFor();
  await el('#dialog button[data-act="close"]').click();

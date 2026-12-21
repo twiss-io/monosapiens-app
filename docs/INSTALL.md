@@ -21,21 +21,34 @@ starts by itself at login.
   a Google account (Calendar, Gmail, Drive), Telegram on your phone.
 - Port 8765 (and 8642, 8766, 443, 9443, 9119) free on this Mac.
 
+## Refresh the dashboard on an existing Mac
+
+After updating your Git checkout, leave the local server running and double-click **Update Dashboard.command** in the **app** folder. It checks the bundled page against the current commit, keeps a backup of a recognised previous dashboard and opens [Overview](http://localhost:8765/hud/cockpit/). If you need to undo that update, run `bash "app/Update Dashboard.command" --restore` in the same checkout before switching versions. It leaves the original dashboard, services and personal vault alone. Rebuild Setup separately to change the installer itself.
+
+Look for **Start here** or **Getting to know you** on Overview. You can also [open guided onboarding](http://localhost:8765/hud/cockpit/?open=meet) directly. Completed profiles and reminders set to Tomorrow stay quiet.
+
+Tap the waveform to start voice chat. After a pause of about 1.3 seconds, the app sends that turn, mutes the microphone during playback and listens again after a spoken reply. Choose **End chat** to stop. To send each turn manually, turn off **Hands-free voice chat** in Profile. Speaking requires a server voice or an installed English browser voice. **Text only** keeps the response silent.
+
 ## Install with Monosapiens Setup
 
 1. **Get the app.** From a checkout of this repo: `app/build.sh` builds `dist/Monosapiens Setup.app`
    (needs the Xcode command-line tools: `xcode-select --install`). The app carries the whole of
-   `install/`, `server/` and `profile/`, so it can be copied to any Mac.
+   `install/`, `server/` and `profile/` folders. The build also copies the original portrait from
+   `ui/monosapien/cockpit/public/figure/F-home.png` into the app’s resources.
 2. **Open it.** Double-click. The first time, macOS may say it can't check the developer: right-click the app,
    choose **Open**, then **Open** again.
-3. **Welcome.** Optionally paste an ElevenLabs key and voice ID (or skip; add them later). Press **Install**.
-4. **Install.** Setup runs each stage and shows progress: checking this Mac, the Python installer (uv),
-   Python 3.12, the voice packages, Hermes, the Monosapiens profile, the AI model, starting the agent,
-   settings, the voice, the HUD certificate, the speech model, your vault, start-at-login, and a final check.
-   The log is `~/Library/Logs/monosapiens-install.log`.
-5. **Sign in to an AI.** When asked, choose Claude, ChatGPT, an API key or Nous Portal and finish the sign-in
-   in your browser. Setup sets a sensible model for typing and for voice.
-6. **The guided pages** (each one skippable; all of them stay on Setup's Ready screen and in Settings):
+3. **Start installation.** Choose **Install Monosapiens**. If you already have an ElevenLabs API key and
+   voice ID, you can enter them under **Custom voice (optional)** before starting.
+4. **Watch progress.** The percentage counts completed steps. Some downloads take longer than others.
+   Expand **Technical details** to see individual steps or **Show install log** to open
+   `~/Library/Logs/monosapiens-install.log`.
+5. **Choose your AI.** If prompted, connect ChatGPT, Claude, an API key or Nous Portal. Follow any
+   browser prompts, return to Setup, review the models for typing and voice, then choose **Continue**.
+6. **Open Monosapiens.** When **You’re all set.** appears, choose **Open Monosapiens**. Setup copies
+   your private access code if available and opens your dashboard. Paste the code there only if requested.
+   To see or copy the code again, reopen Setup and expand **Private access code**.
+7. **Optional connections.** Reopen Setup at any time. Expand **Connections & preferences** to choose a
+   page directly, or select **Guide me through setup**. Each of the following pages can be skipped.
    1. **AI models**: change the typing or voice model, or add another subscription.
    2. **Google**: Calendar, Gmail and Drive. A picture guide walks you through making your own Google
       "Desktop app" client (about 10 minutes, once); Setup finds the downloaded file and signs you in.
@@ -49,7 +62,6 @@ starts by itself at login.
       same login and open it there. The first time, Tailscale may ask you to click **Enable** for HTTPS.
    6. **Preferences**: speech (this Mac or Soniox + key), quiet hours, morning brief, evening check-in,
       desktop alerts, nightly backup.
-7. **Open Monosapiens.** Setup copies your **HUD code** to the clipboard and opens the HUD.
 
 ## Install from the command line
 
@@ -70,12 +82,14 @@ Installing from a git checkout also lets **Update** pull from it.
 
 ## The first time you open it
 
-- **Address:** `http://localhost:8765/hud/` on this Mac (Setup opens it). From another device on your network
+- Setup opens `http://localhost:8765/hud/cockpit/` when `server/hud/cockpit/index.html` is installed.
+  Otherwise it opens `http://localhost:8765/hud/` on this Mac. From another device on your network
   use `https://<this-mac>:8766/`, accept the certificate warning once, and add the address under Settings →
   Monosapiens → Access.
-- **HUD code:** paste it once per browser. It's in `~/.monosapiens/app/server/.env` (`JARVIS_HUD_TOKEN`).
-- **Microphone:** allow it when the browser asks (that permission belongs to your browser).
-- **Onboarding** walks the 12 pillars with a few questions each. Talk or type; skip anything.
+- Keep the **private access code** (also called the HUD code) secret. Find it in Setup or in
+  `~/.monosapiens/app/server/.env` (`JARVIS_HUD_TOKEN`).
+- You can type your first goal. To speak instead, allow microphone access in your browser when prompted.
+- The dashboard guides you through your own goals. You can come back to the other pillars later.
 
 ## Connections and permissions
 
@@ -123,10 +137,11 @@ Monosapiens.
 
 | Symptom | Fix |
 |---|---|
-| A stage fails in Setup | **Show install log**; fix what it says; open Setup again: it skips finished stages |
+| Setup pauses | Expand **Technical details**, check the failed step or **Show install log**, then select **Try again**. Completed steps are kept in this window. If setup failed before loading any steps, it retries from the beginning. |
 | Chats fail with "the 'anthropic' package is required" | `hermes pm install --extra anthropic && hermes gateway restart` (the installer does this for Claude sign-ins) |
 | HUD says Hermes is restarting / doesn't answer | `~/.monosapiens/app/install/restart.sh` |
-| "Port 8765 is in use" | another voice server is running; re-run with `MS_REPLACE_PORT=1` or stop it |
+| An existing folder blocks the vault | Check the folder path under **Technical details**. Move it yourself, or allow Setup to rename it with a timestamp on this attempt. Then select **Try again**. |
+| Port 8765 is in use | Identify the app under **Technical details** and close it yourself. Setup can also stop it and unload old voice services with your permission for one attempt. Save your work first. |
 | Your Mac's apps stays "not yet" | System Settings → Privacy & Security → Accessibility / Screen Recording: switch on CuaDriver; if it's on but not seen: `tccutil reset Accessibility com.trycua.driver`, `tccutil reset ScreenCapture com.trycua.driver`, then the buttons again |
 | Your own domain: the address doesn't open | `cloudflare.sh status`; the domain must be in the Cloudflare account you signed in with; this Mac must be awake; the tunnel's log is `~/Library/Logs/monosapiens-cloudflared.log` |
 | From anywhere: the address doesn't open | the other device must be signed in to the same Tailscale; this Mac must be awake; `remote.sh status` says what's missing; "Turn on" again after enabling HTTPS in Tailscale |

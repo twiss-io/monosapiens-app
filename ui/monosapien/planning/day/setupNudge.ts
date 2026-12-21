@@ -5,19 +5,29 @@ import {setupReminders,pulse} from './feedback';
 import {localDates} from './dailyInsight';
 import styles from './setupNudge.css?inline';
 
-type Summary={id:string,answered:number,total:number,placeholders?:number};
+type Summary={id:string,answered?:number,total?:number,placeholders?:number,onboarded?:boolean,parts?:{card?:number}};
 const snoozeKey='ms.interaction.setupDay';
 
 function statsFor(pillars:Summary[]){
  return names.map((_,i)=>{
   const id=String(i+1).padStart(2,'0');
   const p=pillars.find(p=>p?.id===id);
-  if(!p||!Number.isSafeInteger(p.total)||!Number.isSafeInteger(p.answered)||p.total<1||p.answered<0)return;
+  if(!p)return;
+  const {total,answered,placeholders=0}=p;
+  // Older vaults may have no onboarding.md. pillarCourse then asks for
+  // goals, why and current_state. life.py reports their exact weighted
+  // score, round(25 * filled / 3), independently of the overall percentage.
+  if(total===0&&answered===0&&placeholders===0&&typeof p.parts?.card==='number'){
+   const count=[0,8,17,25].indexOf(p.parts.card);
+   if(count>=0)return {count,total:3,complete:count===3}
+  }
+  if(typeof total!=='number'||typeof answered!=='number'||!Number.isSafeInteger(total)||
+     !Number.isSafeInteger(answered)||total<1||answered<0||!Number.isSafeInteger(placeholders)||placeholders<0)return;
   // The questionnaire treats any populated answer as filled, even a draft
   // marked inferred. Mirror that count here rather than using profile %.
-  const count=p.answered+(p.placeholders||0);
-  if(!Number.isSafeInteger(count)||count<0||count>p.total)return;
-  return {count,total:p.total,complete:count===p.total}
+  const count=answered+placeholders;
+  if(count>total)return;
+  return {count,total,complete:count===total}
  })
 }
 
@@ -46,23 +56,36 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
   try{localStorage.setItem(snoozeKey,deferred)}catch{}
   clear();pulse('step')
  }
- function paint(pillars:Summary[],first:string){
+ function paint(pillars:Summary[],first:string,hasPlan=false){
   if(!setupReminders()||deferred===today())return clear();
   const stats=statsFor(pillars),n=nextChapter(stats);
-  if(n<0)return clear();
+  // Unreported answers cannot establish completion. Open the course
+  // without guessing a progress count or the next question in this case.
+  if(n<0&&stats.every((s,i)=>s?.complete||pillars.some(p=>p?.id===String(i+1).padStart(2,'0')&&p.onboarded===true)))return clear();
   const done=stats.filter(s=>s?.complete).length;
   const started=stats.some(s=>s?.count);
-  const key=JSON.stringify([stats,first]);
+  const firstChoice=!started&&!hasPlan&&!pillars.some(p=>p?.parts?.card||p?.onboarded);
+  const key=JSON.stringify([stats,first,firstChoice]);
   if(last===key)return;
   last=key;
-  card.classList.toggle('firstChoice',!started);
-  if(!started){
+  card.classList.toggle('firstChoice',firstChoice);
+  if(firstChoice){
    card.innerHTML='<div class="snFirst"><span class="snMeta">Start here</span>'+
     '<strong>What would you make time for?</strong>'+
     '<div class="snChoices">'+[[2,'Walk'],[3,'Focus'],[4,'Family']].map(([n,label])=>
      '<button type="button" data-act="first-'+n+'">'+engraving(Number(n))+'<span>'+label+'</span></button>').join('')+'</div>'+
     '<button type="button" data-act="first-help">Help me choose '+icon('next',15)+'</button>'+
     '<button type="button" data-setup="later" aria-label="Remind me tomorrow">Tomorrow</button></div>';
+   card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
+   card.hidden=false;return
+  }
+  if(!started||stats.some(s=>!s)){
+   card.innerHTML='<button type="button" data-setup="continue">'+
+    '<span class="snMeta">Getting to know you</span><strong>One question together?</strong>'+
+    '<span class="snWhy">Tell me what matters to you so I can plan around it.</span>'+
+    '<span class="snStart">'+(started?'Continue setup':'Set up my pillars')+icon('next',16)+'</span></button>'+
+    '<button type="button" data-setup="later" aria-label="Remind me tomorrow">Tomorrow</button>';
+   card.querySelector<HTMLButtonElement>('[data-setup=continue]')!.onclick=resume;
    card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
    card.hidden=false;return
   }

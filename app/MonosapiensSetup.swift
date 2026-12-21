@@ -1,4 +1,4 @@
-// Monosapiens Setup: a one-window installer. Press Start, it copies the bundled
+// Monosapiens Setup: a one-window installer. Choose Install Monosapiens, it copies the bundled
 // Monosapiens files to ~/.monosapiens/app and runs install/install.sh stage by stage.
 // Build with app/build.sh (needs only the Xcode command-line tools).
 import SwiftUI
@@ -8,14 +8,13 @@ import UniformTypeIdentifiers
 
 // MARK: - theme
 extension Color {
-    static let plum = Color(red: 0.09, green: 0.066, blue: 0.106)
-    static let plum2 = Color(red: 0.16, green: 0.12, blue: 0.19)
-    static let gold = Color(red: 1.0, green: 0.765, blue: 0.42)
-    static let gold2 = Color(red: 0.94, green: 0.65, blue: 0.31)
-    static let ink = Color(red: 0.95, green: 0.92, blue: 0.89)
-    static let dim = Color(red: 0.77, green: 0.71, blue: 0.68)
-    static let mint = Color(red: 0.62, green: 0.94, blue: 0.75)
-    static let bad = Color(red: 1.0, green: 0.45, blue: 0.47)
+    static let obsidian = Color(red: 0.028, green: 0.028, blue: 0.034)
+    static let surface = Color(red: 0.095, green: 0.095, blue: 0.107)
+    static let gold = Color(red: 0.91, green: 0.79, blue: 0.62)
+    static let ink = Color(red: 0.955, green: 0.945, blue: 0.925)
+    static let dim = Color(red: 0.735, green: 0.725, blue: 0.705)
+    static let confirmed = Color(red: 0.84, green: 0.87, blue: 0.80)
+    static let bad = Color(red: 1, green: 0.64, blue: 0.56)
 }
 
 // MARK: - model
@@ -83,7 +82,7 @@ final class Installer: ObservableObject {
     @Published var replacePort = false
     @Published var hudCode = ""
     // Your preferences (saved through the voice server's settings API; all editable later in Settings)
-    // After a fresh install, Setup walks one page per step; each page's Done/Skip moves on.
+    // Offer the six optional connections from Ready, after the required setup.
     @Published var guided = false
     let flow: [Phase] = [.signin, .google, .telegram, .apps, .remote, .prefs]
     var stepIndex: Int? { guided ? flow.firstIndex(of: phase) : nil }
@@ -97,11 +96,16 @@ final class Installer: ObservableObject {
         if guided, let i = flow.firstIndex(of: phase), i + 1 < flow.count { go(flow[i + 1]) }
         else { guided = false; phase = .finished }
     }
+    func startTour() {
+        guided = true
+        go(.signin)
+    }
     func go(_ p: Phase) {
         switch p {
         case .signin: manageModels()
         case .google: connectGoogle()
-        case .telegram: connectTelegram()
+        case .telegram:
+            if tgStatus == .done { phase = .telegram } else { connectTelegram() }
         case .apps: openApps()
         case .remote: openRemote()
         case .prefs: openPrefs()
@@ -219,6 +223,8 @@ final class Installer: ObservableObject {
 
     /// Telegram card on the Ready screen: show "connected" if the profile already has a bot.
     func refreshTelegramStatus() {
+        guard !dryRun else { return }
+        if dryRun { return }
         let env = (try? String(contentsOf: home.appendingPathComponent(".hermes/profiles/monosapiens/.env"), encoding: .utf8)) ?? ""
         if env.split(separator: "\n").contains(where: { $0.hasPrefix("TELEGRAM_BOT_TOKEN=") && $0.count > 20 }) {
             tgStatus = .done; if tgBot.isEmpty { tgBot = "your bot" }
@@ -332,7 +338,10 @@ final class Installer: ObservableObject {
         Task { @MainActor in
             let d = await runJSONScript("install/cloudflare.sh", which == "enable" ? [which, host] : [which])
             rmBusy = false
-            if d["installed"] == nil { if let msg = d["message"] as? String { cfMsg = msg } ; refreshRemoteStatus() }
+            if d["installed"] == nil {
+                if let msg = d["message"] as? String { cfMsg = msg }
+                refreshRemoteStatus()
+            }
             else { applyCloudflare(d) }
         }
     }
@@ -349,7 +358,10 @@ final class Installer: ObservableObject {
         Task { @MainActor in
             let d = await runJSONScript("install/remote.sh", [which])
             rmBusy = false
-            if d["installed"] == nil { if let msg = d["message"] as? String { rmMsg = msg } ; refreshRemoteStatus() }
+            if d["installed"] == nil {
+                if let msg = d["message"] as? String { rmMsg = msg }
+                refreshRemoteStatus()
+            }
             else { applyRemote(d) }
         }
     }
@@ -376,7 +388,10 @@ final class Installer: ObservableObject {
 
     let home = FileManager.default.homeDirectoryForCurrentUser
     var appDir: URL { home.appendingPathComponent(".monosapiens/app") }
-    var script: URL { appDir.appendingPathComponent("install/install.sh") }
+    var script: URL {
+        let base = dryRun ? (payload ?? appDir) : appDir
+        return base.appendingPathComponent("install/install.sh")
+    }
     var payload: URL? { Bundle.main.resourceURL?.appendingPathComponent("payload") }
     let dryRun = ProcessInfo.processInfo.environment["MS_DRY_RUN"] == "1"
 
@@ -400,17 +415,18 @@ final class Installer: ObservableObject {
     func loadManifest() throws {
         let (code, out) = run("/bin/bash", [script.path, "--manifest"])
         struct M: Decodable { struct S: Decodable { let id: String; let title: String }; let stages: [S] }
-        guard code == 0, let data = out.data(using: .utf8), let m = try? JSONDecoder().decode(M.self, from: data)
+        guard code == 0, let data = out.data(using: .utf8), let m = try? JSONDecoder().decode(M.self, from: data), !m.stages.isEmpty
         else { throw err("Installer didn't list its steps.") }
         stages = m.stages.map { Stage(id: $0.id, title: $0.title) }
     }
 
     func start() {
+        guard phase == .welcome || phase == .failed else { return }
         phase = .installing
         Task {
             do {
                 liveLine = "Copying Monosapiens files…"
-                try await Task.detached { try await MainActor.run { try self.syncPayload() } }.value
+                if !dryRun { try syncPayload() }
                 if stages.isEmpty { try loadManifest() }
                 await runStages()
             } catch {
@@ -420,7 +436,13 @@ final class Installer: ObservableObject {
         }
     }
 
-    func retry() { phase = .installing; Task { await runStages() } }
+    func retry() {
+        guard phase == .failed else { return }
+        guard !stages.isEmpty else { start(); return }
+        liveLine = ""
+        phase = .installing
+        Task { await runStages() }
+    }
 
     private func runStages() async {
         for i in stages.indices where stages[i].state != .done {
@@ -442,18 +464,27 @@ final class Installer: ObservableObject {
         }
         hudCode = readHudCode()
         if !dryRun { rememberSetupPath() }
-        guided = true
-        go(flow[0])
+        guided = false
+        phase = .finished
     }
 
     private func runStage(_ id: String) async -> (ok: Bool, message: String, needs: String) {
+        // The preview reads the bundled manifest and simulates each step in
+        // memory, without syncing over an existing installation or starting services.
+        if dryRun {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if id == "model" && modelProvider.isEmpty { return (false, "", "signin") }
+            return (true, "Preview", "")
+        }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "\(home.path)/.monosapiens/bin:\(home.path)/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         if !elevenKey.isEmpty { env["MS_ELEVENLABS_API_KEY"] = elevenKey }
         if !voiceID.isEmpty { env["MS_ELEVENLABS_VOICE_ID"] = voiceID.trimmingCharacters(in: .whitespaces) }
-        if moveOldVault { env["MS_MOVE_OLD_VAULT"] = "1" }
-        if replacePort { env["MS_REPLACE_PORT"] = "1" }
-        if dryRun { env["MS_DRY_RUN"] = "1" }
+        // Permission is specific to one retry. Never inherit it from a launch environment.
+        env["MS_MOVE_OLD_VAULT"] = id == "vault" && moveOldVault ? "1" : nil
+        env["MS_REPLACE_PORT"] = id == "service" && replacePort ? "1" : nil
+        moveOldVault = false
+        replacePort = false
         if !modelProvider.isEmpty { env["MS_MODEL_PROVIDER"] = modelProvider }
         if !typing.model.isEmpty && typing.provider == modelProvider { env["MS_MODEL"] = typing.model }
         if !catalog.isEmpty { env["MS_VOICE_PROVIDER"] = voice.provider; env["MS_VOICE_MODEL"] = voice.model }
@@ -563,7 +594,7 @@ final class Installer: ObservableObject {
         while answeredPrompts < prompts { answeredPrompts += 1; type("") }
     }
 
-    func openSignURL() { if let u = URL(string: signURL) { NSWorkspace.shared.open(u) } }
+    func openSignURL() { if !dryRun, let u = URL(string: signURL) { NSWorkspace.shared.open(u) } }
 
     func submitPaste() {
         let code = pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -746,8 +777,11 @@ final class Installer: ObservableObject {
     /// Copies the HUD code (the HUD asks for it once), opens the HUD, then quits: Monosapiens
     /// itself runs as a background service that starts at login, so Setup has nothing left to do.
     func openHUD() {
+        if dryRun { NSApp.terminate(nil); return }
         if !hudCode.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(hudCode, forType: .string) }
-        NSWorkspace.shared.open(URL(string: "http://localhost:8765/hud/")!)
+        let index = appDir.appendingPathComponent("server/hud/cockpit/index.html")
+        let path = FileManager.default.fileExists(atPath: index.path) ? "/hud/cockpit/" : "/hud/"
+        NSWorkspace.shared.open(URL(string: "http://localhost:8765" + path)!)
         if ProcessInfo.processInfo.environment["MS_AUTOSTART"] == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }
         }
@@ -959,6 +993,7 @@ final class Installer: ObservableObject {
     }
 
     func savePrefs() {
+        if dryRun { prefsSaved = true; advance(); return }
         prefsBusy = true; prefsMsg = ""
         Task { @MainActor in
             var problems: [String] = []
@@ -1013,28 +1048,146 @@ extension String {
 struct Backdrop: View {
     var body: some View {
         ZStack {
-            Color.plum
-            RadialGradient(colors: [Color(red: 0.36, green: 0.22, blue: 0.3).opacity(0.9), .clear],
-                           center: .top, startRadius: 10, endRadius: 520)
-            RadialGradient(colors: [Color.gold.opacity(0.12), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 420)
+            Color.obsidian
+            RadialGradient(colors: [Color.white.opacity(0.064), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.27), startRadius: 0, endRadius: 335)
         }.ignoresSafeArea()
     }
 }
 
-struct Logo: View {
-    @State private var spin = false
+// Same twelve ellipses as the dashboard wordmark in planning/day/craft.ts.
+struct SetupMark: View {
     var body: some View {
         ZStack {
-            Circle().strokeBorder(AngularGradient(colors: [.gold, .gold2.opacity(0.1), .gold], center: .center), lineWidth: 2)
-                .frame(width: 92, height: 92).rotationEffect(.degrees(spin ? 360 : 0))
-            Circle().strokeBorder(Color.gold.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [6, 6]))
-                .frame(width: 112, height: 112).rotationEffect(.degrees(spin ? -360 : 0))
-            Text("✦").font(.system(size: 42)).foregroundStyle(LinearGradient(colors: [.white, .gold], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .gold.opacity(0.8), radius: 14)
-        }
-        .onAppear { withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) { spin = true } }
+            ForEach(0..<12, id: \.self) { i in
+                Ellipse().stroke(Color.ink, lineWidth: 0.63)
+                    .frame(width: 13.33, height: 28.53)
+                    .rotationEffect(.degrees(15 * Double(i)))
+            }
+        }.frame(width: 32, height: 32).accessibilityHidden(true)
     }
 }
+
+struct SetupHeader: View {
+    @ObservedObject var m: Installer
+    var caption: String {
+        if let i = m.stepIndex { return "\(i + 1) / \(m.flow.count)   ·   \(m.stepTitle(m.phase))" }
+        switch m.phase {
+        case .welcome: return "Mac setup"
+        case .installing: return "Installing"
+        case .failed: return "Setup paused"
+        case .finished: return "Ready"
+        case .signin: return "AI account"
+        default: return "Optional setup"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            SetupMark()
+            Text("MONOSAPIENS").font(.system(size: 11, weight: .semibold)).tracking(2.1).foregroundColor(.ink)
+            Spacer()
+            Text(caption.uppercased()).font(.system(size: 10, weight: .medium)).tracking(1.25)
+                .foregroundColor(.gold)
+        }
+        .padding(.horizontal, 28).padding(.top, 14).padding(.bottom, 10)
+    }
+}
+
+struct SetupPortrait: View {
+    var height: CGFloat = 274
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+    private static let artwork = Bundle.main.url(forResource: "F-home", withExtension: "png")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                for i in 0..<19 {
+                    let t = CGFloat(i) / 18
+                    let w = size.width, h = size.height
+                    var line = Path()
+                    line.move(to: CGPoint(x: 0, y: h * (0.31 + t * 0.29)))
+                    line.addCurve(to: CGPoint(x: w, y: h * (0.4 + t * 0.37)),
+                                  control1: CGPoint(x: w * 0.22, y: h * (1.55 - t * 0.85)),
+                                  control2: CGPoint(x: w * 0.8, y: h * (t - 0.26)))
+                    context.stroke(line, with: .color(.gold.opacity(0.115)), lineWidth: 0.6)
+                }
+            }
+            if let image = Self.artwork {
+                Image(nsImage: image).resizable().scaledToFit().frame(height: height * 1.18)
+                    .offset(x: height * 0.038, y: height * 0.035)
+                    .blendMode(.screen)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0.70),
+                        .init(color: .clear, location: 0.895)
+                    ], startPoint: .top, endPoint: .bottom))
+            } else {
+                SetupMark().scaleEffect(3)
+            }
+        }
+        .frame(height: height).clipped().accessibilityHidden(true)
+        .opacity(reduceMotion || visible ? 1 : 0.45)
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.85)) { visible = true } }
+    }
+}
+
+struct SetupTitle: View {
+    let lead: String, accent: String
+    var body: some View {
+        (Text(lead).foregroundColor(.ink) + Text(accent).italic().foregroundColor(.gold))
+            .font(.system(size: 35, weight: .regular, design: .serif)).tracking(-1.1)
+            .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct SetupAction: View {
+    let title: String, action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Text(title).font(.system(size: 14, weight: .medium))
+                Image(systemName: "arrow.right").font(.system(size: 13, weight: .medium))
+            }
+            .foregroundColor(.obsidian).frame(maxWidth: .infinity).padding(.vertical, 14)
+            .background(Capsule().fill(LinearGradient(
+                colors: [Color(white: 0.79), .ink, .white, .ink, Color(white: 0.81)],
+                startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .padding(3).overlay(Capsule().stroke(Color.gold.opacity(hover ? 0.76 : 0.33)))
+            .contentShape(Capsule())
+        }.buttonStyle(.plain).onHover { hover = $0 }
+    }
+}
+
+struct WelcomeView: View {
+    @ObservedObject var m: Installer
+    @State private var showVoice = false
+    var body: some View {
+        VStack(spacing: 0) {
+            SetupPortrait()
+            VStack(spacing: 15) {
+                SetupTitle(lead: "A home for ", accent: "your alter ego.")
+                Text("Monosapiens runs on this Mac and starts when you log in. If you need an AI account, I’ll guide you through sign-in.")
+                    .font(.system(size: 14)).foregroundColor(.dim).lineSpacing(4)
+                    .multilineTextAlignment(.center).frame(maxWidth: 380)
+                Text("5–10 min   ·   1.5 GB download   ·   5 GB free space")
+                    .font(.system(size: 12)).foregroundColor(.gold).padding(.vertical, 5)
+                SetupAction(title: m.dryRun ? "Preview setup" : "Install Monosapiens") { m.start() }
+                    .frame(maxWidth: 310)
+                DisclosureGroup("Custom voice (optional)", isExpanded: $showVoice) {
+                    VStack(spacing: 12) {
+                        Field(label: "ElevenLabs API key", hint: "Paste your key for spoken replies", text: $m.elevenKey, secure: true)
+                        Field(label: "ElevenLabs voice ID", hint: "From your ElevenLabs voice page", text: $m.voiceID)
+                    }.padding(.top, 10)
+                }
+                .font(.system(size: 12)).foregroundColor(.dim).frame(maxWidth: showVoice ? 385 : 172)
+            }.padding(.horizontal, 28)
+        }.padding(.bottom, 24)
+    }
+}
+
 
 struct Field: View {
     let label: String, hint: String
@@ -1046,48 +1199,12 @@ struct Field: View {
             Group {
                 if secure { SecureField(hint, text: $text) } else { TextField(hint, text: $text) }
             }
+            .accessibilityLabel(Text(label))
             .textFieldStyle(.plain).font(.system(size: 13)).foregroundColor(.ink)
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.gold.opacity(0.22)))
         }
-    }
-}
-
-struct GoldButton: View {
-    let title: String, action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 15, weight: .bold)).foregroundColor(Color(red: 0.22, green: 0.13, blue: 0.05))
-                .frame(maxWidth: .infinity).padding(.vertical, 13)
-                .background(Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.86, blue: 0.6), .gold2], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: .gold.opacity(0.45), radius: 16, y: 4)
-        }.buttonStyle(.plain)
-    }
-}
-
-struct WelcomeView: View {
-    @ObservedObject var m: Installer
-    var body: some View {
-        VStack(spacing: 18) {
-            Logo().padding(.top, 8)
-            VStack(spacing: 6) {
-                Text("Monosapiens").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundColor(.ink)
-                Text("Your AI chief of staff: 12 pillars, voice and the 3D HUD.\nStart installs everything it needs. Nothing to type in Terminal.")
-                    .font(.system(size: 13)).foregroundColor(.dim).multilineTextAlignment(.center)
-            }
-            VStack(spacing: 12) {
-                Field(label: "ElevenLabs API key (optional)", hint: "For spoken replies. Skip to add later.", text: $m.elevenKey, secure: true)
-                Field(label: "ElevenLabs voice ID (optional)", hint: "From the voice's page on elevenlabs.io", text: $m.voiceID)
-                Toggle("If ~/monosapiens already exists, move it aside (nothing is deleted)", isOn: $m.moveOldVault)
-                Toggle("If another voice server is running, replace it", isOn: $m.replacePort)
-            }
-            .toggleStyle(.checkbox).font(.system(size: 12)).foregroundColor(.dim)
-            .padding(16).background(RoundedRectangle(cornerRadius: 16).fill(Color.plum2.opacity(0.85)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.gold.opacity(0.18)))
-            GoldButton(title: m.dryRun ? "Start (dry run)" : "Start") { m.start() }
-            Text("About 1.5 GB download · 5–10 minutes").font(.system(size: 11)).foregroundColor(.dim.opacity(0.8))
-        }.padding(.horizontal, 36).padding(.vertical, 26)
     }
 }
 
@@ -1099,7 +1216,7 @@ struct StageRow: View {
                 switch s.state {
                 case .waiting: Circle().stroke(Color.dim.opacity(0.35), lineWidth: 1.5)
                 case .running: ProgressView().controlSize(.small).tint(.gold)
-                case .done: Circle().fill(Color.mint.opacity(0.18)); Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundColor(.mint)
+                case .done: Circle().fill(Color.confirmed.opacity(0.18)); Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundColor(.confirmed)
                 case .failed: Circle().fill(Color.bad.opacity(0.2)); Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(.bad)
                 }
             }.frame(width: 20, height: 20)
@@ -1107,52 +1224,94 @@ struct StageRow: View {
                 Text(s.title).font(.system(size: 13, weight: s.state == .running ? .semibold : .regular))
                     .foregroundColor(s.state == .waiting ? .dim.opacity(0.7) : .ink)
                 if !s.message.isEmpty {
-                    Text(s.message).font(.system(size: 11)).foregroundColor(s.state == .failed ? .bad : .dim).lineLimit(3)
+                    Text(s.message).font(.system(size: 12)).foregroundColor(s.state == .failed ? .bad : .dim).textSelection(.enabled)
                 }
             }
             Spacer(minLength: 0)
         }.padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(String(describing: s.state)))
     }
 }
 
 struct ProgressViewScreen: View {
     @ObservedObject var m: Installer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var details = false
+    private var failed: Bool { m.phase == .failed }
+    private var stage: Stage? { m.stages.first { $0.state == .running || $0.state == .failed } }
+    private var completed: Int { m.stages.filter { $0.state == .done }.count }
+    private var vaultConflict: Bool {
+        failed && stage?.id == "vault" && stage?.message.contains("MS_MOVE_OLD_VAULT=1") == true
+    }
+    private var portConflict: Bool {
+        failed && stage?.id == "service" && stage?.message.hasPrefix("Port 8765 is in use by:") == true
+    }
+    private var status: String {
+        if vaultConflict {
+            return "There’s already a folder where your private space goes. Move it yourself or let Setup rename it with today’s date."
+        }
+        if portConflict {
+            return "Another app is using port 8765. Close it yourself, or review Technical details before allowing Setup to stop it."
+        }
+        if failed {
+            guard let stage else { return "I couldn’t prepare the installation files. Check the details below, then try again." }
+            return "I paused at “\(stage.title)”. Check the details below. Trying again keeps your completed steps."
+        }
+        switch stage?.id ?? "" {
+        case "preflight", "uv", "python", "packages": return "Preparing your Mac…"
+        case "hermes", "profile", "model", "gateway", "config": return "Setting up your AI…"
+        case "voice", "certs", "whisper": return "Setting up voice…"
+        case "vault": return "Creating your private space…"
+        case "service", "verify": return "Checking your connection…"
+        default: return "Preparing your Mac…"
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(m.phase == .failed ? "Setup stopped" : "Setting up Monosapiens")
-                    .font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(.ink)
-                Spacer()
-                Text("\(Int(m.progress * 100))%").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundColor(.gold)
-            }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
-                    Capsule().fill(LinearGradient(colors: [.gold2, .gold], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(8, g.size.width * m.progress)).shadow(color: .gold.opacity(0.6), radius: 8)
-                        .animation(.easeOut(duration: 0.6), value: m.progress)
+        VStack(spacing: 16) {
+            SetupPortrait(height: failed ? 138 : 212)
+            SetupTitle(lead: failed ? "Let’s " : "Getting things ", accent: failed ? "try again." : "ready.")
+            Text(status).font(.system(size: 14)).foregroundColor(failed ? .bad : .dim)
+                .multilineTextAlignment(.center).lineSpacing(3).frame(maxWidth: 390)
+            VStack(alignment: .leading, spacing: 12) {
+                if !m.stages.isEmpty {
+                    HStack {
+                        Text("\(completed) of \(m.stages.count) steps complete").foregroundColor(.dim)
+                        Spacer()
+                        Text("\(Int((100 * m.progress).rounded()))%").foregroundColor(.gold).monospacedDigit()
+                    }.font(.system(size: 13))
+                    ProgressView(value: m.progress)
+                        .progressViewStyle(.linear).tint(.gold)
+                        .accessibilityLabel("Installation progress")
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: m.progress)
                 }
-            }.frame(height: 8)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(m.stages) { StageRow(s: $0).id($0.id) }
-                    }.padding(14)
+                if vaultConflict {
+                    Toggle("Rename my existing folder on this attempt", isOn: $m.moveOldVault)
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.16)))
-                .onChange(of: m.stages.firstIndex { $0.state == .running }) { _, i in
-                    if let i { withAnimation { proxy.scrollTo(m.stages[i].id, anchor: .center) } }
+                if portConflict {
+                    Toggle("Stop the app on port 8765 and unload old voice services on this attempt", isOn: $m.replacePort)
                 }
-            }
-            Text(m.liveLine).font(.system(size: 11, design: .monospaced)).foregroundColor(.dim).lineLimit(1).truncationMode(.middle)
-            if m.phase == .failed {
-                HStack(spacing: 12) {
-                    GoldButton(title: "Try again") { m.retry() }
-                    Button("Show log") { m.openLog() }.buttonStyle(.link).foregroundColor(.gold)
+                if failed {
+                    SetupAction(title: "Try again") { m.retry() }.frame(maxWidth: 310).frame(maxWidth: .infinity)
                 }
-            }
-        }.padding(28)
+                DisclosureGroup("Technical details", isExpanded: $details) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !m.liveLine.isEmpty && (!failed || m.stages.isEmpty) {
+                            Text(m.liveLine).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                        }
+                        if failed, let stage {
+                            StageRow(s: stage)
+                            Divider()
+                        }
+                        ForEach(m.stages.filter { $0.state != .failed }) { StageRow(s: $0) }
+                        Button("Show install log") { m.openLog() }.buttonStyle(.link).foregroundColor(.gold)
+                    }.padding(.vertical, 10)
+                }
+                .font(.system(size: 13)).foregroundColor(.dim)
+            }.frame(maxWidth: 394)
+        }
+        .padding(.bottom, 30)
     }
 }
 
@@ -1164,14 +1323,14 @@ struct ModelRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Label(title, systemImage: icon).font(.system(size: 12.5, weight: .semibold)).foregroundColor(.gold).frame(width: 82, alignment: .leading)
-            Picker("", selection: Binding(get: { pick.provider }, set: { p in
+            Picker("\(title) provider", selection: Binding(get: { pick.provider }, set: { p in
                 let ms = models(p)
                 pick = ModelPick(provider: p, model: Installer.recommended[p].flatMap { ms.contains($0) ? $0 : nil } ?? ms.first ?? "") })) {
                 if allowSame { Text("Same as typing").tag("") }
                 ForEach(subs) { Text($0.label).tag($0.provider) }
             }.labelsHidden().frame(width: 140)
             if !pick.provider.isEmpty {
-                Picker("", selection: $pick.model) {
+                Picker("\(title) model", selection: $pick.model) {
                     ForEach(models(pick.provider), id: \.self) { mo in
                         Text(mo == Installer.recommended[pick.provider] && !allowSame ? "\(mo) (recommended)" : mo).tag(mo) }
                 }.labelsHidden()
@@ -1205,10 +1364,9 @@ struct OptionCard: View {
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundColor(.dim.opacity(0.7))
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(hover ? 1 : 0.8)))
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(hover ? 1 : 0.8)))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(hover ? 0.5 : 0.18)))
-            .scaleEffect(hover ? 1.01 : 1)
-        }.buttonStyle(.plain).onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+        }.buttonStyle(.plain).onHover { hover = $0 }
     }
 }
 
@@ -1218,14 +1376,14 @@ struct SignInView: View {
     @State private var copied = false
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "brain.head.profile").font(.system(size: 34)).foregroundStyle(LinearGradient(colors: [.white, .gold], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .gold.opacity(0.7), radius: 12).padding(.top, 6)
-            VStack(spacing: 5) {
-                Text(m.connectedModels.isEmpty ? "Connect an AI model" : "Your AI models")
-                    .font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
-                Text(m.connectedModels.isEmpty ? "Monosapiens needs an AI to think with. Sign in once;\nHermes keeps you signed in."
-                                               : "Add another, or continue. You can add more later from the Ready screen.")
-                    .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
+            if m.connectedModels.isEmpty {
+                SetupTitle(lead: "Choose your ", accent: "AI.")
+                Text("Sign in once with an account you already use, or choose a new one.")
+                    .font(.system(size: 14)).foregroundColor(.dim).multilineTextAlignment(.center).frame(maxWidth: 360)
+            } else {
+                SetupTitle(lead: "Your AI ", accent: "models.")
+                Text("Choose a model for typing and voice. You can change these later.")
+                    .font(.system(size: 14)).foregroundColor(.dim).multilineTextAlignment(.center)
             }
             if !m.signError.isEmpty {
                 Text(m.signError).font(.system(size: 12)).foregroundColor(.bad).multilineTextAlignment(.center).lineLimit(3)
@@ -1242,7 +1400,7 @@ struct SignInView: View {
             HStack(spacing: 8) {
                 Text("Signed in:").font(.system(size: 11.5, weight: .semibold)).foregroundColor(.dim)
                 ForEach(m.connectedModels, id: \.self) { id in
-                    Label(Installer.modelLabel(id), systemImage: "checkmark.circle.fill").font(.system(size: 12, weight: .semibold)).foregroundColor(.mint)
+                    Label(Installer.modelLabel(id), systemImage: "checkmark.circle.fill").font(.system(size: 12, weight: .semibold)).foregroundColor(.confirmed)
                 }
                 Spacer()
             }
@@ -1252,20 +1410,17 @@ struct SignInView: View {
             } else {
                 ModelRow(title: "Typing", icon: "keyboard", pick: $m.typing, subs: m.catalog, allowSame: false, models: m.models)
                 ModelRow(title: "Voice", icon: "waveform", pick: $m.voice, subs: m.catalog, allowSame: true, models: m.models)
-                if !m.connectedModels.contains("anthropic") {
-                    Text("Tip: Claude Sonnet starts talking fastest for voice.").font(.system(size: 11)).foregroundColor(.dim)
-                }
             }
         }
-        .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.85)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.mint.opacity(0.25)))
+        .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(0.85)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.confirmed.opacity(0.25)))
     }
 
     var chooser: some View {
         VStack(spacing: 10) {
             if !m.connectedModels.isEmpty {
                 connected
-                GoldButton(title: "Continue") { m.continueWithModels() }
+                SetupAction(title: "Continue") { m.continueWithModels() }
                 Text("Add another").font(.system(size: 11.5, weight: .semibold)).foregroundColor(.dim).padding(.top, 4)
             }
             if !has(.chatgpt) { OptionCard(o: .chatgpt) { m.beginSignIn(.chatgpt) } }
@@ -1273,17 +1428,17 @@ struct SignInView: View {
             OptionCard(o: .apiKey) { withAnimation { showKey.toggle() } }
             if showKey {
                 VStack(spacing: 10) {
-                    Picker("", selection: $m.apiProvider) { ForEach(apiProviders) { Text($0.name).tag($0) } }
+                    Picker("API provider", selection: $m.apiProvider) { ForEach(apiProviders) { Text($0.name).tag($0) } }
                         .pickerStyle(.segmented).labelsHidden()
                     Field(label: "\(m.apiProvider.name) API key", hint: "Paste it here. It goes straight to Hermes.", text: $m.apiKey, secure: true)
-                    GoldButton(title: "Connect") { m.beginSignIn(.apiKey) }
+                    SetupAction(title: "Connect") { m.beginSignIn(.apiKey) }
                 }
                 .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.18)))
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if !has(.nous) { OptionCard(o: .nous) { m.beginSignIn(.nous) } }
             if m.addingModelLater {
-                Button(m.guided ? "Keep this and continue" : "Back") { m.addingModelLater = false; m.advance() }
+                Button(m.guided ? "Skip for now" : "Back") { m.addingModelLater = false; m.advance() }
                     .buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
             }
         }
@@ -1306,7 +1461,7 @@ struct SignInView: View {
                     if !m.signCode.isEmpty && m.signStatus != .needsPaste {
                         HStack(spacing: 12) {
                             Text(m.signCode).font(.system(size: 30, weight: .bold, design: .monospaced)).foregroundColor(.gold)
-                                .textSelection(.enabled).shadow(color: .gold.opacity(0.4), radius: 10)
+                                .textSelection(.enabled)
                             Button(copied ? "Copied" : "Copy") {
                                 NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m.signCode, forType: .string); copied = true
                             }.buttonStyle(.link).foregroundColor(.gold)
@@ -1314,7 +1469,7 @@ struct SignInView: View {
                     }
                     if m.signStatus == .needsPaste {
                         Field(label: "Code from Claude", hint: "Paste the code here", text: $m.pasteText)
-                        GoldButton(title: "Finish sign-in") { m.dryRun ? m.dryRunPasteDone() : m.submitPaste() }
+                        SetupAction(title: "Finish sign-in") { m.dryRun ? m.dryRunPasteDone() : m.submitPaste() }
                     } else {
                         HStack(spacing: 10) { ProgressView().controlSize(.small).tint(.gold); Text("Waiting for you to approve…").foregroundColor(.dim) }
                             .font(.system(size: 12))
@@ -1324,10 +1479,12 @@ struct SignInView: View {
                     }
                 }
                 .padding(18).frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.plum2.opacity(0.85)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.surface.opacity(0.85)))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.gold.opacity(0.2)))
             }
-            Button("Choose another way") { m.cancelSignIn() }.buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
+            if m.signStatus != .checking {
+                Button("Choose another way") { m.cancelSignIn() }.buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
+            }
         }
     }
 }
@@ -1335,65 +1492,77 @@ struct SignInView: View {
 struct DoneView: View {
     @ObservedObject var m: Installer
     @State private var copied = false
+    @State private var showCode = false
+    @State private var showConnections = false
+
     var body: some View {
-        VStack(spacing: 18) {
-            Logo().padding(.top, 20)
-            Text("Monosapiens is ready").font(.system(size: 28, weight: .bold, design: .rounded)).foregroundColor(.ink)
-            Text("Monosapiens runs in the background and starts by itself when you log in. Open it, paste your HUD code (it's copied for you) and allow the microphone. This window closes; you won't need it again.")
-                .font(.system(size: 13)).foregroundColor(.dim).multilineTextAlignment(.center)
-            if !m.hudCode.isEmpty {
-                HStack {
-                    Text("HUD code").font(.system(size: 12, weight: .semibold)).foregroundColor(.gold)
-                    Spacer()
-                    Text(m.hudCode).font(.system(size: 14, design: .monospaced)).foregroundColor(.ink).textSelection(.enabled)
-                    Button(copied ? "Copied" : "Copy") {
-                        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m.hudCode, forType: .string); copied = true
-                    }.buttonStyle(.link).foregroundColor(.gold)
-                }
-                .padding(14).background(RoundedRectangle(cornerRadius: 12).fill(Color.plum2.opacity(0.85)))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.gold.opacity(0.2)))
-            }
-            ConnectCard(icon: "brain.head.profile", done: false, title: "AI models",
-                        subtitle: "Choose the model for typing and for voice, or add a subscription.") { m.manageModels() }
-            ConnectCard(icon: "envelope.badge.fill", done: m.gConnected,
-                        title: m.gConnected ? "Google connected" : "Connect Google (optional)",
-                        subtitle: m.gConnected ? (m.gToday.map { "\($0) events today" } ?? "Calendar, Gmail and Drive")
-                                               : "Calendar, Gmail and Drive. About 10 minutes, once.") { m.connectGoogle() }
-            Button { m.connectTelegram() } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: m.tgStatus == .done ? "checkmark.circle.fill" : "paperplane.fill")
-                        .font(.system(size: 16, weight: .semibold)).foregroundColor(m.tgStatus == .done ? .mint : .gold)
-                        .frame(width: 34, height: 34).background(Circle().fill(Color.gold.opacity(0.12)))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(m.tgStatus == .done ? "Telegram connected" : "Connect Telegram (optional)")
-                            .font(.system(size: 13.5, weight: .semibold)).foregroundColor(.ink)
-                        Text(m.tgStatus == .done ? "Message \(m.tgBot) from your phone" : "Talk to Monosapiens from your phone. Scan one QR code.")
-                            .font(.system(size: 11.5)).foregroundColor(.dim)
+        VStack(spacing: 14) {
+            SetupPortrait(height: 184)
+            SetupTitle(lead: "You’re ", accent: "all set.")
+            Text(m.hudCode.isEmpty
+                 ? "Monosapiens runs on this Mac. You can return to Setup any time to manage your connections."
+                 : "When you open Monosapiens, I’ll copy your private access code. Paste it in your browser if asked.")
+                .font(.system(size: 14)).foregroundColor(.dim).lineSpacing(4)
+                .multilineTextAlignment(.center).frame(maxWidth: 370)
+            SetupAction(title: m.dryRun ? "Finish preview" : "Open Monosapiens") { m.openHUD() }
+                .frame(maxWidth: 310)
+            VStack(alignment: .leading, spacing: 14) {
+                if !m.hudCode.isEmpty {
+                    DisclosureGroup("Private access code", isExpanded: $showCode) {
+                        if showCode {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Keep this code private. Anyone with access to the dashboard and this code can sign in.")
+                                    .font(.system(size: 12)).foregroundColor(.dim)
+                                Text(m.hudCode).font(.system(size: 13, design: .monospaced))
+                                    .foregroundColor(.ink).textSelection(.enabled)
+                                Button(copied ? "Copied" : "Copy access code") {
+                                    NSPasteboard.general.clearContents()
+                                    copied = NSPasteboard.general.setString(m.hudCode, forType: .string)
+                                }.buttonStyle(.link).foregroundColor(.gold)
+                            }
+                            .padding(14).background(RoundedRectangle(cornerRadius: 12).fill(Color.surface))
+                        }
                     }
-                    Spacer()
-                    if m.tgStatus != .done { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundColor(.dim.opacity(0.7)) }
+                    Divider()
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
-            }.buttonStyle(.plain).disabled(m.tgStatus == .done)
+                DisclosureGroup("Connections & preferences", isExpanded: $showConnections) {
+                    connections.padding(.top, 10)
+                }
+            }
+            .font(.system(size: 13)).foregroundColor(.dim).frame(maxWidth: 398).padding(.top, 8)
+        }
+        .padding(.bottom, 30)
+        .onAppear { m.refreshGoogleStatus(); m.refreshTelegramStatus(); m.refreshAppsStatus(); m.refreshRemoteStatus() }
+    }
+
+    private var connections: some View {
+        VStack(spacing: 10) {
+            Text("Choose what you need, or take a guided tour. You can skip any of the six steps.")
+                .font(.system(size: 13)).foregroundColor(.dim).lineSpacing(3)
+            Button("Guide me through setup") { m.startTour() }
+                .buttonStyle(.link).foregroundColor(.gold).padding(.vertical, 5)
+            ConnectCard(icon: "brain.head.profile", done: false, title: "AI models",
+                        subtitle: "Choose models for typing and voice or add a subscription.") { m.manageModels() }
+            ConnectCard(icon: "envelope.badge.fill", done: m.gConnected,
+                        title: m.gConnected ? "Google connected" : "Connect Google",
+                        subtitle: m.gConnected ? (m.gToday.map { "\($0) events today" } ?? "Calendar, Gmail and Drive")
+                                               : "Calendar, Gmail and Drive. Allow about 10 minutes.") { m.connectGoogle() }
+            ConnectCard(icon: "paperplane.fill", done: m.tgStatus == .done,
+                        title: m.tgStatus == .done ? "Telegram connected" : "Connect Telegram",
+                        subtitle: m.tgStatus == .done ? "Message \(m.tgBot) from your phone"
+                                                     : "Talk to Monosapiens on your phone.") { m.connectTelegram() }
             ConnectCard(icon: "macwindow.on.rectangle", done: m.appsReady,
-                        title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps (optional)",
+                        title: m.appsReady ? "Monosapiens can use your apps" : "Let Monosapiens use your apps",
                         subtitle: m.appsBusy ? m.appsMsg : (m.appsReady ? "Each action inside an app still asks you first."
-                                  : "Act inside apps for you: Mail, Notes, Safari… Two macOS switches.")) { m.openApps() }
+                                  : "Review two permissions for apps like Mail, Notes and Safari.")) { m.openApps() }
             ConnectCard(icon: "globe", done: m.rmReady || m.cfReady,
-                        title: m.rmReady || m.cfReady ? "Reachable from your other devices" : "Use from anywhere (optional)",
+                        title: m.rmReady || m.cfReady ? "Reachable from your other devices" : "Use from anywhere",
                         subtitle: m.rmReady || m.cfReady ? [m.rmURL, m.cfURL].filter { !$0.isEmpty }.joined(separator: " · ")
-                            : "Open your HUD from another computer or your phone, on any wifi: privately with Tailscale, or at your own domain with Cloudflare.") { m.openRemote() }
-            ConnectCard(icon: "slider.horizontal.3", done: m.prefsSaved,
-                        title: m.prefsSaved ? "Preferences saved" : "Your preferences",
-                        subtitle: m.prefsSaved ? "Change them any time in Settings → Monosapiens"
-                                               : "Speech, quiet hours, morning brief, evening check-in, backups.") { m.openPrefs() }
-            GoldButton(title: "Open Monosapiens") { m.openHUD() }
+                            : "Connect through Tailscale or your own domain with Cloudflare.") { m.openRemote() }
+            ConnectCard(icon: "slider.horizontal.3", done: false, title: "Your preferences",
+                        subtitle: "Manage speech, quiet hours, daily check-ins and backups.") { m.openPrefs() }
             Button("Show install log") { m.openLog() }.buttonStyle(.link).foregroundColor(.dim)
-            Spacer()
-        }.padding(.horizontal, 40).padding(.vertical, 26)
-        .onAppear { m.refreshGoogleStatus(); m.refreshAppsStatus(); m.refreshRemoteStatus() }
+        }
     }
 }
 
@@ -1464,7 +1633,6 @@ let googleShots: [[GuideShot]] = [
 
 struct MockPage: View {
     let shot: GuideShot
-    @State private var pulse = false
     let blue = Color(red: 0.10, green: 0.45, blue: 0.91), grey = Color(white: 0.42), line = Color(white: 0.80)
     var body: some View {
         VStack(spacing: 0) {
@@ -1483,14 +1651,12 @@ struct MockPage: View {
                         }
                     }
                     .padding(3)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gold, lineWidth: i == shot.focus ? 2.5 : 0)
-                        .shadow(color: .gold.opacity(pulse ? 0.9 : 0.2), radius: pulse ? 7 : 2))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gold, lineWidth: i == shot.focus ? 2.5 : 0))
                 }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.white)
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.black.opacity(0.25)))
-        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever()) { pulse = true } }
     }
 
     @ViewBuilder func row(_ item: MockItem) -> some View {
@@ -1541,10 +1707,10 @@ struct PictureGuide: View {
             Text(.init(shots[i].caption)).font(.system(size: 13)).foregroundColor(.ink)
                 .multilineTextAlignment(.center).frame(minHeight: 34)
             HStack(spacing: 14) {
-                Button { withAnimation { i -= 1 } } label: { Image(systemName: "chevron.left.circle.fill").font(.system(size: 22)) }
+                Button { withAnimation { i -= 1 } } label: { Image(systemName: "chevron.left.circle.fill").font(.system(size: 22)) }.accessibilityLabel("Previous illustration")
                     .buttonStyle(.plain).foregroundColor(i > 0 ? .gold : .dim.opacity(0.3)).disabled(i == 0)
                 Button("Open this page in Google") { open() }.buttonStyle(.link).foregroundColor(.gold).font(.system(size: 12.5, weight: .semibold))
-                Button { withAnimation { i += 1 } } label: { Image(systemName: "chevron.right.circle.fill").font(.system(size: 22)) }
+                Button { withAnimation { i += 1 } } label: { Image(systemName: "chevron.right.circle.fill").font(.system(size: 22)) }.accessibilityLabel("Next illustration")
                     .buttonStyle(.plain).foregroundColor(i < shots.count - 1 ? .gold : .dim.opacity(0.3)).disabled(i == shots.count - 1)
             }
             Text("Drawings of Google's pages. If a button moved, look for the same words.")
@@ -1558,7 +1724,7 @@ struct AppsView: View {
     private func step(_ n: Int, _ title: String, _ sub: String, on: Bool, enabled: Bool, button: String, _ which: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: on ? "checkmark.circle.fill" : "\(n).circle")
-                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .mint : (enabled ? .gold : .dim))
+                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .confirmed : (enabled ? .gold : .dim))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
                 Text(on ? "On." : sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
@@ -1570,14 +1736,14 @@ struct AppsView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.mint : Color.gold).opacity(0.25)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.confirmed : Color.gold).opacity(0.25)))
         .opacity(enabled || on ? 1 : 0.55)
     }
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "macwindow.on.rectangle").font(.system(size: 34)).foregroundColor(.gold).padding(.top, 22)
-            Text("Let Monosapiens use your apps").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
+            Text("Let Monosapiens use your apps").font(.system(size: 24, weight: .regular, design: .serif)).foregroundColor(.ink)
             Text("Monosapiens can already open apps and websites for you. To act inside them (Mail, Notes, Safari…) macOS needs two switches for its helper, CuaDriver. Every action still asks you first, and it never types passwords or pays.")
                 .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
             step(1, "Accessibility", "Lets CuaDriver click and type for you.", on: m.axOn, enabled: true,
@@ -1585,8 +1751,8 @@ struct AppsView: View {
             step(2, "Screen Recording", "Lets CuaDriver see the app it's working in.", on: m.srOn, enabled: m.axOn,
                  button: "Open Screen Recording", "screen-recording")
             Text(m.appsReady ? "All set." : "In System Settings, switch on CuaDriver. Not in the list? Click +, then choose Applications → CuaDriver. This page notices by itself.")
-                .font(.system(size: 11.5)).foregroundColor(m.appsReady ? .mint : .dim).multilineTextAlignment(.center)
-            GoldButton(title: m.appsReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+                .font(.system(size: 11.5)).foregroundColor(m.appsReady ? .confirmed : .dim).multilineTextAlignment(.center)
+            SetupAction(title: m.guided ? (m.appsReady ? "Continue" : "Skip for now") : "Back") { m.advance() }
             Spacer()
         }.padding(.horizontal, 40)
     }
@@ -1599,7 +1765,7 @@ struct RemoteView: View {
                                    @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
         HStack(spacing: 12) {
             Image(systemName: on ? "checkmark.circle.fill" : "\(n).circle")
-                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .mint : (enabled ? .gold : .dim))
+                .font(.system(size: 22, weight: .semibold)).foregroundColor(on ? .confirmed : (enabled ? .gold : .dim))
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
                 Text(on ? "Done." : sub).font(.system(size: 11.5)).foregroundColor(.dim).fixedSize(horizontal: false, vertical: true)
@@ -1612,20 +1778,20 @@ struct RemoteView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.mint : Color.gold).opacity(0.25)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke((on ? Color.confirmed : Color.gold).opacity(0.25)))
         .opacity(enabled || on ? 1 : 0.55)
     }
     private var ready: Bool { cf ? m.cfReady : m.rmReady }
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "globe").font(.system(size: 30)).foregroundColor(.gold).padding(.top, 16)
-            Text("Use Monosapiens from anywhere").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
-            Picker("", selection: $m.rmMode) {
+            Text("Use Monosapiens from anywhere").font(.system(size: 24, weight: .regular, design: .serif)).foregroundColor(.ink)
+            Picker("Remote connection", selection: $m.rmMode) {
                 Text("Tailscale · private").tag("tailscale")
                 Text("Your own domain · Cloudflare").tag("cloudflare")
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
-                .onChange(of: m.rmMode) { _ in m.refreshRemoteStatus() }
+                .onChange(of: m.rmMode) { _, _ in m.refreshRemoteStatus() }
             if cf {
                 Text("Open your HUD at an address like hud.yourdomain.com from any computer, with nothing to install there. Uses your own Cloudflare account and a domain in it. It is on the public internet: your HUD access code is the lock, so also add Cloudflare Access (an email login) in your Cloudflare dashboard.")
                     .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
@@ -1658,8 +1824,8 @@ struct RemoteView: View {
                 }
             }
             Text((cf ? m.cfMsg : m.rmMsg) + (ready ? " Keep this Mac awake (plugged in) so it can answer." : ""))
-                .font(.system(size: 11.5)).foregroundColor(ready ? .mint : .dim).multilineTextAlignment(.center)
-            GoldButton(title: m.rmReady || m.cfReady ? "Continue" : (m.guided ? "Skip for now" : "Back")) { m.advance() }
+                .font(.system(size: 11.5)).foregroundColor(ready ? .confirmed : .dim).multilineTextAlignment(.center)
+            SetupAction(title: m.guided ? (m.rmReady || m.cfReady ? "Continue" : "Skip for now") : "Back") { m.advance() }
             if ready { Button("Turn off") { cf ? m.cloudflareAction("disable") : m.remoteAction("disable") }.buttonStyle(.link).foregroundColor(.dim) }
             Spacer()
         }.padding(.horizontal, 40)
@@ -1677,42 +1843,42 @@ struct PrefsView: View {
             Spacer(); control()
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(0.8)))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
     }
-    private func time(_ t: Binding<String>) -> some View {
-        TextField("HH:MM", text: t).textFieldStyle(.plain).font(.system(size: 13, design: .monospaced)).foregroundColor(.ink)
+    private func time(_ t: Binding<String>, _ label: String) -> some View {
+        TextField("HH:MM", text: t).accessibilityLabel(Text(label)).textFieldStyle(.plain).font(.system(size: 13, design: .monospaced)).foregroundColor(.ink)
             .frame(width: 56).padding(.horizontal, 8).padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
     }
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Text("Your preferences").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink).padding(.top, 18)
+                Text("Your preferences").font(.system(size: 24, weight: .regular, design: .serif)).foregroundColor(.ink).padding(.top, 18)
                 Text("Everything here can be changed later in Settings → Monosapiens.").font(.system(size: 12.5)).foregroundColor(.dim)
                 row("Speech recognition", m.prefStt == "soniox" ? "Soniox: most accurate, streamed while you speak. Your audio goes to Soniox." : "Whisper on this Mac: private, a little slower.") {
-                    Picker("", selection: $m.prefStt) { Text("This Mac").tag("local"); Text("Soniox").tag("soniox") }.pickerStyle(.segmented).frame(width: 170)
+                    Picker("Speech recognition", selection: $m.prefStt) { Text("This Mac").tag("local"); Text("Soniox").tag("soniox") }.pickerStyle(.segmented).labelsHidden().frame(width: 170)
                 }
                 if m.prefStt == "soniox" { Field(label: "Soniox API key", hint: "From soniox.com → API keys", text: $m.sonioxKey, secure: true) }
                 row("Quiet hours", "No messages to your phone and no alerts; anything non-urgent waits until morning.") {
-                    HStack(spacing: 6) { Toggle("", isOn: $m.quietOn).toggleStyle(.switch).labelsHidden()
-                        if m.quietOn { time($m.quietFrom); Text("to").foregroundColor(.dim); time($m.quietTo) } }
+                    HStack(spacing: 6) { Toggle("Quiet hours", isOn: $m.quietOn).toggleStyle(.switch).labelsHidden()
+                        if m.quietOn { time($m.quietFrom, "Start quiet hours"); Text("to").foregroundColor(.dim); time($m.quietTo, "End quiet hours") } }
                 }
                 row("Morning brief", "Your day ahead" + (m.tgStatus == .done ? ", sent to Telegram." : ", on the HUD (connect Telegram to get it on your phone).")) {
-                    HStack(spacing: 6) { Toggle("", isOn: $m.briefOn).toggleStyle(.switch).labelsHidden(); if m.briefOn { time($m.briefTime) } }
+                    HStack(spacing: 6) { Toggle("Morning brief", isOn: $m.briefOn).toggleStyle(.switch).labelsHidden(); if m.briefOn { time($m.briefTime, "Morning brief time") } }
                 }
                 row("Evening check-in", "A short look back at the day, filed into your pillars.") {
-                    HStack(spacing: 6) { Toggle("", isOn: $m.checkinOn).toggleStyle(.switch).labelsHidden(); if m.checkinOn { time($m.checkinTime) } }
+                    HStack(spacing: 6) { Toggle("Evening check-in", isOn: $m.checkinOn).toggleStyle(.switch).labelsHidden(); if m.checkinOn { time($m.checkinTime, "Evening check-in time") } }
                 }
                 row("Desktop alerts", "A Mac notification when Monosapiens notices something or needs your OK.") {
-                    Toggle("", isOn: $m.alertsOn).toggleStyle(.switch).labelsHidden()
+                    Toggle("Desktop alerts", isOn: $m.alertsOn).toggleStyle(.switch).labelsHidden()
                 }
                 row("Nightly backup", "At 23:55 your vault's changes are saved to its history, so any day can be brought back.") {
-                    Toggle("", isOn: $m.backupOn).toggleStyle(.switch).labelsHidden()
+                    Toggle("Nightly backup", isOn: $m.backupOn).toggleStyle(.switch).labelsHidden()
                 }
                 if !m.prefsMsg.isEmpty { Text(m.prefsMsg).font(.system(size: 12)).foregroundColor(.orange).multilineTextAlignment(.center) }
-                GoldButton(title: m.prefsBusy ? "Saving…" : "Save") { m.savePrefs() }.disabled(m.prefsBusy)
-                Button(m.guided ? "Skip for now" : "Back") { m.advance() }.buttonStyle(.link).foregroundColor(.dim)
+                SetupAction(title: m.prefsBusy ? "Saving…" : "Save") { m.savePrefs() }.disabled(m.prefsBusy)
+                Button(m.guided ? "Skip for now" : "Back") { m.advance() }.buttonStyle(.link).foregroundColor(.dim).disabled(m.prefsBusy)
             }.padding(.horizontal, 40).padding(.bottom, 20)
         }
     }
@@ -1724,7 +1890,7 @@ struct ConnectCard: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: done ? "checkmark.circle.fill" : icon)
-                    .font(.system(size: 16, weight: .semibold)).foregroundColor(done ? .mint : .gold)
+                    .font(.system(size: 16, weight: .semibold)).foregroundColor(done ? .confirmed : .gold)
                     .frame(width: 34, height: 34).background(Circle().fill(Color.gold.opacity(0.12)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundColor(.ink)
@@ -1734,7 +1900,7 @@ struct ConnectCard: View {
                 if !done { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundColor(.dim.opacity(0.7)) }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.plum2.opacity(0.8)))
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.surface.opacity(0.8)))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gold.opacity(0.18)))
         }.buttonStyle(.plain).disabled(done)
     }
@@ -1749,13 +1915,13 @@ struct GoogleView: View {
         VStack(spacing: 14) {
             Image(systemName: "envelope.badge.fill").font(.system(size: 30))
                 .foregroundStyle(LinearGradient(colors: [.white, .gold], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .gold.opacity(0.7), radius: 12).padding(.top, 6)
+                .padding(.top, 6)
             VStack(spacing: 5) {
-                Text("Connect Google").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
+                Text("Connect Google").font(.system(size: 24, weight: .regular, design: .serif)).foregroundColor(.ink)
                 Text(subtitle).font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
             }
             content
-            Button(m.gStatus == .done ? "Back" : "Skip for now") { m.leaveGoogle() }
+            Button(m.guided ? (m.gStatus == .done ? "Continue" : "Skip for now") : "Back") { m.leaveGoogle() }
                 .buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
             Spacer(minLength: 0)
         }.padding(.horizontal, 30).padding(.vertical, 18)
@@ -1783,8 +1949,8 @@ struct GoogleView: View {
                         HStack(alignment: .top, spacing: 10) {
                             Button { if ticked.contains(n) { ticked.remove(n) } else { ticked.insert(n) } } label: {
                                 ZStack {
-                                    Circle().fill(ticked.contains(n) ? Color.mint.opacity(0.22) : Color.gold.opacity(0.14))
-                                    if ticked.contains(n) { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundColor(.mint) }
+                                    Circle().fill(ticked.contains(n) ? Color.confirmed.opacity(0.22) : Color.gold.opacity(0.14))
+                                    if ticked.contains(n) { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundColor(.confirmed) }
                                     else { Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundColor(.gold) }
                                 }.frame(width: 22, height: 22)
                             }.buttonStyle(.plain)
@@ -1797,7 +1963,7 @@ struct GoogleView: View {
                     }
                 }
             }
-            GoldButton(title: "I have the file") { m.showGoogleFile() }
+            SetupAction(title: "I have the file") { m.showGoogleFile() }
         case .file:
             panel {
                 VStack(spacing: 12) {
@@ -1830,7 +1996,7 @@ struct GoogleView: View {
                         .font(.system(size: 12.5)).foregroundColor(.ink).multilineTextAlignment(.center)
                     if m.gStatus == .paste {
                         Field(label: "Address from your browser", hint: "Copy it from the address bar after you allow access", text: $m.gPaste)
-                        GoldButton(title: "Finish") { m.submitGooglePaste() }
+                        SetupAction(title: "Finish") { m.submitGooglePaste() }
                     } else {
                         HStack(spacing: 10) { ProgressView().controlSize(.small).tint(.gold); Text("Waiting for Google…").foregroundColor(.dim) }.font(.system(size: 12))
                     }
@@ -1848,14 +2014,14 @@ struct GoogleView: View {
         case .done:
             panel {
                 VStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundColor(.mint)
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundColor(.confirmed)
                     Text(m.gToday.map { "Connected. \($0) event\($0 == 1 ? "" : "s") on your calendar today." } ?? "Google is connected.")
                         .font(.system(size: 13.5, weight: .semibold)).foregroundColor(.ink).multilineTextAlignment(.center)
                     Text("Ask Monosapiens about your day, your mail or a file.").font(.system(size: 12)).foregroundColor(.dim)
                 }
             }
         case .failed:
-            panel { VStack(spacing: 12) { errorLine; GoldButton(title: "Try again") { m.connectGoogle() } } }
+            panel { VStack(spacing: 12) { errorLine; SetupAction(title: "Try again") { m.connectGoogle() } } }
             differentFile
         }
     }
@@ -1877,7 +2043,7 @@ struct GoogleView: View {
 
     func panel<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         c().padding(16).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.plum2.opacity(0.85)))
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.surface.opacity(0.85)))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.gold.opacity(0.2)))
     }
 
@@ -1906,9 +2072,9 @@ struct TelegramView: View {
         VStack(spacing: 16) {
             Image(systemName: "paperplane.fill").font(.system(size: 32))
                 .foregroundStyle(LinearGradient(colors: [.white, .gold], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .gold.opacity(0.7), radius: 12).padding(.top, 8)
+                .padding(.top, 8)
             VStack(spacing: 5) {
-                Text("Connect Telegram").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.ink)
+                Text("Connect Telegram").font(.system(size: 24, weight: .regular, design: .serif)).foregroundColor(.ink)
                 Text("Monosapiens gets its own Telegram bot that only answers you.")
                     .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
             }
@@ -1937,7 +2103,7 @@ struct TelegramView: View {
                     if !m.tgMessage.isEmpty {
                         Text(m.tgMessage).font(.system(size: 12)).foregroundColor(.bad).multilineTextAlignment(.center)
                     }
-                    GoldButton(title: "Connect") { m.connectTelegramToken() }
+                    SetupAction(title: "Connect") { m.connectTelegramToken() }
                     Text("The bot must not be running anywhere else: Telegram lets only one program run a bot.")
                         .font(.system(size: 11)).foregroundColor(.dim).multilineTextAlignment(.center)
                     Button("Make a new bot with a QR code instead") { m.connectTelegram() }
@@ -1952,11 +2118,11 @@ struct TelegramView: View {
                         Image(nsImage: img).interpolation(.none).resizable().frame(width: 130, height: 130)
                             .padding(8).background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
                     }
-                    GoldButton(title: "Open \(m.tgBot)") { if let u = URL(string: m.tgBotLink) { NSWorkspace.shared.open(u) } }
+                    SetupAction(title: "Open \(m.tgBot)") { if let u = URL(string: m.tgBotLink) { NSWorkspace.shared.open(u) } }
                     HStack(spacing: 10) { ProgressView().controlSize(.small).tint(.gold); Text("Waiting for /start…").foregroundColor(.dim) }
                         .font(.system(size: 12))
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundColor(.mint)
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundColor(.confirmed)
                     Text("Connected. Message \(m.tgBot) on Telegram to talk to Monosapiens.")
                         .font(.system(size: 13.5, weight: .semibold)).foregroundColor(.ink).multilineTextAlignment(.center)
                     if !m.tgWarning.isEmpty {
@@ -1964,19 +2130,19 @@ struct TelegramView: View {
                     }
                 case .failed:
                     Text(m.tgMessage).font(.system(size: 12.5)).foregroundColor(.bad).multilineTextAlignment(.center)
-                    GoldButton(title: "Try again") { m.connectTelegram() }
+                    SetupAction(title: "Try again") { m.connectTelegram() }
                     Button("I already have a bot") { m.showTelegramToken() }
                         .buttonStyle(.link).foregroundColor(.gold).font(.system(size: 12))
                 }
             }
             .padding(18).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.plum2.opacity(0.85)))
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.surface.opacity(0.85)))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.gold.opacity(0.2)))
             Text(m.tgStatus == .token || m.tgStatus == .waitStart
                  ? "Your bot's key is saved only on this Mac, in the Monosapiens profile."
                  : "The pairing goes through Hermes's setup service, which hands the new bot's key to this Mac once. Your messages don't pass through it.")
                 .font(.system(size: 10.5)).foregroundColor(.dim.opacity(0.8)).multilineTextAlignment(.center)
-            Button(m.tgStatus == .done ? "Back" : "Skip for now") { m.leaveTelegram() }
+            Button(m.guided ? (m.tgStatus == .done ? "Continue" : "Skip for now") : "Back") { m.leaveTelegram() }
                 .buttonStyle(.link).foregroundColor(.dim).font(.system(size: 12))
             Spacer(minLength: 0)
         }.padding(.horizontal, 34).padding(.vertical, 20)
@@ -1985,66 +2151,68 @@ struct TelegramView: View {
 
 struct RootView: View {
     @StateObject var m = Installer()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack {
             Backdrop()
-            switch m.phase {
-            case .welcome: WelcomeView(m: m).transition(.opacity)
-                .onAppear { if ProcessInfo.processInfo.environment["MS_AUTOSTART"] == "1" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { m.start() } } }
-            case .installing, .failed: ProgressViewScreen(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            case .signin: SignInView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-                .onAppear {   // test hook: MS_AUTOSIGNIN=chatgpt|claude|nous presses that option
-                    if let o = ProcessInfo.processInfo.environment["MS_AUTOSIGNIN"].flatMap(SignInOption.init(rawValue:)) {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.beginSignIn(o) }
+            VStack(spacing: 0) {
+                SetupHeader(m: m)
+                if m.phase == .prefs {
+                    PrefsView(m: m)
+                } else {
+                    ScrollView {
+                        page.frame(maxWidth: .infinity)
                     }
-                }
-            case .prefs: PrefsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            case .apps: AppsView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            case .remote: RemoteView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            case .finished: DoneView(m: m).transition(.scale(scale: 0.95).combined(with: .opacity))
-                .onAppear {
-                    if ProcessInfo.processInfo.environment["MS_AUTOREMOTE"] == "1" && !m.rmReady {   // test hook
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { m.openRemote() }
-                    }   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
-                    if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "1" && m.tgStatus == .starting {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectTelegram() }
-                    }
-                    // test hook: MS_AUTOTELEGRAM=token walks "I already have a bot"
-                    if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "token" && m.tgStatus == .starting {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectTelegram() }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { m.showTelegramToken() }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { m.tgToken = "123:demo"; m.connectTelegramToken() }
-                    }
-                    // test hook: MS_AUTOGOOGLE=1 walks the Google screens (guide → file → sign-in → done)
-                    if ProcessInfo.processInfo.environment["MS_AUTOGOOGLE"] == "1" && !m.gConnected {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectGoogle() }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { m.showGoogleFile() }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 13) { m.storeGoogleFile(m.gFoundFile) }
-                    }
-                }
-            case .telegram: TelegramView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            case .google: GoogleView(m: m).transition(.move(edge: .trailing).combined(with: .opacity))
-            }
-            if let i = m.stepIndex {          // guided setup: where you are, and a way past any step
-                VStack {
-                    HStack(spacing: 8) {
-                        ForEach(0..<m.flow.count, id: \.self) { k in
-                            Capsule().fill(k <= i ? Color.gold : Color.dim.opacity(0.35)).frame(width: k == i ? 22 : 10, height: 5)
-                        }
-                        Text("Step \(i + 1) of \(m.flow.count) · \(m.stepTitle(m.phase))")
-                            .font(.system(size: 11.5, weight: .semibold)).foregroundColor(.dim)
-                        Spacer()
-                        Button("Skip") { m.advance() }.buttonStyle(.link).foregroundColor(.gold)
-                    }
-                    .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Color.plum2.opacity(0.9))
-                    Spacer()
+                    .id(m.phase)
                 }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: m.phase)
+            .transaction { if reduceMotion { $0.disablesAnimations = true; $0.animation = nil } }
         }
-        .animation(.easeInOut(duration: 0.35), value: m.phase)
-        .frame(width: 520, height: 640)
+        .frame(width: 540, height: 640)
         .preferredColorScheme(.dark)
+        .tint(.gold)
+    }
+
+    @ViewBuilder private var page: some View {
+        switch m.phase {
+        case .welcome: WelcomeView(m: m)
+            .onAppear { if ProcessInfo.processInfo.environment["MS_AUTOSTART"] == "1" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { m.start() } } }
+        case .installing, .failed: ProgressViewScreen(m: m)
+        case .signin: SignInView(m: m)
+            .onAppear {   // test hook: MS_AUTOSIGNIN=chatgpt|claude|nous presses that option
+                if let o = ProcessInfo.processInfo.environment["MS_AUTOSIGNIN"].flatMap(SignInOption.init(rawValue:)) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.beginSignIn(o) }
+                }
+            }
+        case .prefs: EmptyView()
+        case .apps: AppsView(m: m)
+        case .remote: RemoteView(m: m)
+        case .finished: DoneView(m: m)
+            .onAppear {
+                if ProcessInfo.processInfo.environment["MS_AUTOREMOTE"] == "1" && !m.rmReady {   // test hook
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { m.openRemote() }
+                }   // test hook: MS_AUTOTELEGRAM=1 opens the Telegram screen
+                if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "1" && m.tgStatus == .starting {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectTelegram() }
+                }
+                // test hook: MS_AUTOTELEGRAM=token walks "I already have a bot"
+                if ProcessInfo.processInfo.environment["MS_AUTOTELEGRAM"] == "token" && m.tgStatus == .starting {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectTelegram() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { m.showTelegramToken() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 9) { m.tgToken = "123:demo"; m.connectTelegramToken() }
+                }
+                // test hook: MS_AUTOGOOGLE=1 walks the Google screens (guide → file → sign-in → done)
+                if ProcessInfo.processInfo.environment["MS_AUTOGOOGLE"] == "1" && !m.gConnected {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { m.connectGoogle() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { m.showGoogleFile() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 13) { m.storeGoogleFile(m.gFoundFile) }
+                }
+            }
+        case .telegram: TelegramView(m: m)
+        case .google: GoogleView(m: m)
+        }
     }
 }
 

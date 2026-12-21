@@ -1,6 +1,8 @@
-# Monosapien cockpit
+# Monosapiens cockpit
 
-The redesigned dashboard is available alongside the original dashboard at `/hud/cockpit/`. The classic entry point is still `/hud/`. This branch does not change the default installer or update channel.
+The redesigned dashboard is available alongside the original dashboard at `/hud/cockpit/`. The classic entry point is still `/hud/`. The update channel is unchanged.
+
+On an existing Mac installation, run **Update Dashboard.command** in the top-level **app** folder after pulling this branch. For the new installer UI, rebuild **Monosapiens Setup.app** with the top-level **app/build.sh**. It opens the cockpit when available.
 
 ## Rebuild from this directory
 
@@ -17,7 +19,7 @@ The build runs the release packager, updates the dashboard served by the app at 
 
 On Windows, the existing launcher requires a separately provisioned Monosapiens-Full environment, vault, local models, Hermes profile and private relay. Install `planning/integration/requirements-pairing.txt` in that app's Python environment. Keep secrets and runtime state outside the checkout. The Windows adapter wraps the already installed upstream server and restricts approval to sessions created by the desktop launcher.
 
-Use **Open Monosapien on PC.cmd** for first setup. Choose a name, reply preferences and a model. Use **Pair your phone** on the last page, or **Your space → Paired devices** any time. **Pair a phone.cmd** opens the same panel. The phone browser uses the same PC profile and skips the setup questions. Browser preferences such as spoken replies are local. The ChatGPT picker asks the signed-in Hermes profile for its model catalog and marks the fallback list when discovery is unavailable.
+For the Windows desktop window on a provisioned PC, run **planning/integration/desktop/install-desktop.ps1** after building the clients. Use **Open Monosapien on PC.cmd** for browser setup. Choose a name, reply preferences and a model. Use **Pair your phone** on the last page, or **Your space → Paired devices** any time. **Pair a phone.cmd** opens the same panel. The phone browser uses the same PC profile and skips the setup questions. Browser preferences such as spoken replies are local. The ChatGPT picker asks the signed-in Hermes profile for its model catalog and marks the fallback list when discovery is unavailable.
 
 The owner-only private Site and a running native relay are prerequisites. The worker source in `planning/sites/` assumes owner authentication, a private bucket and a separately provisioned service secret. It must never be deployed publicly. The Windows relay uses the current authenticated Site origin, keeps the original absolute expiry on resume and makes outbound requests. No inbound Windows port is exposed.
 

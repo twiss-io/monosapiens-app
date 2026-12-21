@@ -384,7 +384,7 @@ const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue
 const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
 const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
 function updateSetup(){
- if(life&&guidedSetup()&&!hasPlan()&&!taskState&&(!knownPillar()||life.pillars.some(p=>p.answered>0||p.placeholders>0)))setup?.paint(life.pillars,firstName());
+ if(life&&guidedSetup())setup?.paint(life.pillars,firstName(),hasPlan()||!!tasks.length);
  else setup?.clear()
 }
 function reminderChanged(){setup?.readDay();updateSetup()}
@@ -762,10 +762,11 @@ function compose(text=''){
 }
 const stage=presence({host,phone,fig,btn,preview,first:firstName});
 let voicePrior:{question:string,reply:string,baseline:typeof changes,hidden:boolean}|null=null;
+let handsFree=false;
 let voiceViews:number[]=[],voiceReady=false,readSilently=false,voiceAudible=false;
 function microphone(state:string){
  voiceActive=state!=='idle';
- stage.mode(state);
+ stage.mode(state,handsFree,readSilently);
  modelLabels();
  if(state==='think'&&!preview&&readSilently){voice.textOnly();stage.silence()}
  if(!voiceActive){
@@ -797,7 +798,27 @@ const dictation=!preview?null:makeSampleVoice({
  },
  error:message=>show('Try typing instead',tone(escape(message))+main('brief-ask','Type a question','pen'),'Sample day')
 });
+function prepareVoice(){
+ $('dcNotice').hidden=true;
+ stopChecking();savedAction='';voiceReady=false;voiceViews=[];
+ voicePrior={question:lastQuestion,reply,baseline:changes,hidden:!!checkButton.hidden};
+ changes=vaultChanges(api);reply=lastQuestion='';checkButton.hidden=true;answer.clear();
+ microphone('prepare');
+ void changes.begin()
+}
 const voice=makeLiveVoice({
+ commit(){voicePrior=null;changes.freeze();pulse('sent')},
+ resume(){
+  if(!handsFree||!life||locked||typed||document.hidden||!dialog.hidden||field.value.trim()||
+     brief.active()||guide.active()||approveSpeech||answer.journaling()||phone.classList.contains('voiceReveal'))return false;
+  prepareVoice();return true
+ },
+ unavailable(){
+  if(locked||!dialog.hidden)return;
+  const notice=$('dcNotice');
+  notice.textContent='Audio unavailable. Your reply is in Chat.';notice.hidden=false;
+  window.setTimeout(()=>{if(notice.textContent==='Audio unavailable. Your reply is in Chat.')notice.hidden=true},6500)
+ },
  openView:meta=>voiceViews.push(Number(meta.id)-1),
  phase:microphone,level:v=>{fig.presence(v);stage.level(v)},output:v=>{if(v>.01)voiceAudible=true;fig.output(v);stage.level(v)},
  transcript:(text,final)=>{
@@ -874,7 +895,7 @@ function handle(k:string){
  }
  if(!voiceActive&&!typed&&day.action(k))return;
  if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach','meet','goal'].includes(k))){
-  guide.end();composer.release();if(k==='talk')k='voice-offer'
+  guide.end();composer.release();if(k==='talk'&&!directMic())k='voice-offer'
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
  if(guidedSetup()&&(k==='meet'||k==='guide-resume'||k==='setup-continue'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
@@ -928,7 +949,7 @@ function handle(k:string){
   const answer=approveSpeech;approveSpeech=null;close();answer?.(k==='permit');return
  }
  if(k==='finish'){
-  voicePrior=null;changes.freeze();pulse('sent');voice.finish();return
+  voice.finish();return
  }
  if(k==='text-only'&&phone.dataset.voice==='think'){readSilently=true;voice.textOnly();stage.silence();return}
  if(k==='cancel'||k==='read-reply'){
@@ -966,7 +987,7 @@ function handle(k:string){
    setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;
-   if(k==='talk'&&native&&directMic()){handle('start');break}
+   if(k==='talk'&&!fixture&&!localTrial&&directMic()){handle('start-live');break}
    if(native){
     const example=tasks.some(t=>!t.done)?'What needs my attention today?':'Show me the twelve pillars.';
     show('Let’s talk.', '<div class="voiceExample"><small>Try asking</small><p>“'+example+'”</p></div>'+
@@ -977,7 +998,7 @@ function handle(k:string){
      '<label><input type="radio" name="speakMode" value="silent" '+(!spokenReplies()?'checked':'')+'>'+i('note',16)+'Text only</label></div>'+
      main('start','Start listening','mic')+
      small('dictate-long','Dictate up to 5 minutes and review','pen')+
-     '<label class="vRemember"><input type="checkbox" id="quickNext">Start with one tap next time</label>'+
+     '<label class="vRemember"><input type="checkbox" id="quickNext">Use hands-free voice chat next time</label>'+
      small('compose','Type instead','pen'),'Microphone off','voiceWelcome');break
    }
    if(fixture){show('Voice in the test vault',tone('This vault is isolated. Your microphone and the live agent are off.')+small('rec-addNote','Write a note','pen'),'Voice');break}
@@ -995,14 +1016,12 @@ function handle(k:string){
     inputState();field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
    }
    break;
-  case 'start':
-   if(typed)break;
-   readSilently=native&&(dialog.querySelector<HTMLInputElement>('[name=speakMode]:checked')?.value|| (spokenReplies()?'speak':'silent'))==='silent';
+  case 'start-live':case 'start':
+   if(typed||document.hidden||fixture||locked)break;
+   handsFree=k==='start-live';
+   readSilently=(dialog.querySelector<HTMLInputElement>('[name=speakMode]:checked')?.value|| (spokenReplies()?'speak':'silent'))==='silent';
    if(native&&dialog.querySelector<HTMLInputElement>('#quickNext')?.checked)rememberQuick();
-   close();stopChecking();savedAction='';voiceReady=false;voiceViews=[];
-   voicePrior={question:lastQuestion,reply,baseline:changes,hidden:!!checkButton.hidden};
-   changes=vaultChanges(api);reply=lastQuestion='';checkButton.hidden=true;answer.clear();
-   microphone('prepare');void changes.begin();void voice.start();break;
+   close();prepareVoice();void voice.start(handsFree);break;
   case 'changes':void checkChanges();break;
   case 'meeting':openMeeting({text:'',source:'raw'});break;
   case 'thread':if(fixture)show('Test vault',tone('Shared conversation is offline here. Try saving a meeting to the temporary vault.')+main('meeting','Add a meeting'),'Conversation');else thread();break;

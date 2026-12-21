@@ -52,8 +52,14 @@
  #setupNudge .snChoices button{flex-direction:row;gap:5px}
  .snChoices ms-art{width:30px;height:24px}
 }
-#phone:is(.inArrival,.withCue,.dcWriting,.dcFull,.dcRecording,.inBrief,[data-source=Offline]) #setupNudge,
-#desktop:is([inert],.hasReply,[data-opening],:has(#dcInput:disabled)) #setupNudge{display:none}
+/* The desktop invitation owns a separate column. Typing, sending and
+   reading a reply must not unmount it or replay its entrance animation. */
+#phone:is(.inArrival,.inBrief,[data-source=Offline]) #setupNudge,
+#desktop:is([inert],[data-opening]) #setupNudge{display:none}
+@media(max-width:980px){
+ #phone:is(.withCue,.dcKeyboard.dcWriting,.dcShort.dcWriting,.dcFull,.dcRecording) #setupNudge,
+ #desktop:is(.hasReply,:has(#dcInput:disabled)) #setupNudge{display:none}
+}
 @media(min-width:981px){
  .cockpit #desktop.commandDeck #status{max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .cockpit .commandDeck .dcLeft:has(#setupNudge:not([hidden])){padding-top:19px}

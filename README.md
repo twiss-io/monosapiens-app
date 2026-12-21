@@ -36,7 +36,7 @@ top of it, and you can use any of them, or several at once: they share the same 
 | **Web HUD** (the "dashboard") | The main app: Home, Chat, Life OS and the 12 pillar pages, Chronicle, Business, Projects, Calendar, Tasks, People, Knowledge, Automations, Plugins, Agent Guild, Settings. Plain HTML/JS, no build step. | `server/hud/` on **`main`** | Served by the voice server: open `http://localhost:8765/hud/` (or `https://<this-mac>:8766/` from another device) and enter your HUD code. |
 | **Unity app** | A native Mac app with the same screens in a game-style look (Unity 6, UI Toolkit). Optional; a second front end on the same backend. | `unity/` on the **`v1-unity`** branch only (`v1-unity` = `main` + `unity/`) | Build `unity/` with Unity 6000.3 (`Monosapiens.EditorTools.Setup.BuildMac`) → `unity/Builds/Monosapiens.app`, then open it. Needs the backend running. |
 | **Hermes dashboard** | Hermes's own settings pages (models, keys, MCP, channels, skills, plugins, jobs, logs…). | part of Hermes | Settings → Everything in Hermes in either front end opens it (through the HUD's :9443 proxy). |
-| **Monosapiens Setup** | The installer app: installs the backend, signs you in to an AI, and walks you through Google, Telegram, your Mac's apps and your preferences. | `app/` → `dist/Monosapiens Setup.app` | Double-click to install; open it again any time to change connections. |
+| **Monosapiens Setup** | Install the backend and connect an AI account. Optional connections and preferences are available after installation. | `app/` → `dist/Monosapiens Setup.app` | Double-click to install; open it again any time to change connections. |
 | **Telegram** | Talk to Monosapiens from your phone. | your Telegram bot (set up in Setup) | Message your bot. Same conversation as the HUD. |
 | Extras | Push-to-talk client (Windows/Linux, wake word) and a GPU speech worker for another machine on your network. | `client/`, `worker/` | Optional. |
 
@@ -98,10 +98,13 @@ More: [how Monosapiens works](docs/how-monosapiens-works.html) · [pillar map](d
 The short version (details, the command-line route, uninstalling: **[docs/INSTALL.md](docs/INSTALL.md)**):
 
 1. Build the installer once: `app/build.sh` → `dist/Monosapiens Setup.app` (needs the Xcode command-line tools).
-2. Double-click **Monosapiens Setup**. It installs Python, Hermes, the Monosapiens profile, the voice server
-   and the vault, then signs you in to an AI (Claude, ChatGPT, an API key, or Nous Portal's free tier).
-3. Follow the guided pages: AI models → Google → Telegram → Your Mac's apps → From anywhere → Preferences (all skippable).
-4. **Open Monosapiens** (`https://localhost:8766/`), paste the HUD code it copied for you, and onboard.
+2. Open **Monosapiens Setup** and choose **Install Monosapiens**. If prompted, connect ChatGPT, Claude,
+   an API key or Nous Portal. Select **Continue** to finish installing the local services and vault.
+3. On **You’re all set.**, choose **Open Monosapiens**. Setup copies your private access code if available.
+   Paste it only in your own dashboard if prompted. Setup opens `http://localhost:8765/hud/cockpit/`
+   when the cockpit is installed and `http://localhost:8765/hud/` otherwise.
+4. You can reopen Setup later. Expand **Connections & preferences** to change one setting or select
+   **Guide me through setup** for an optional tour of all six pages.
 
 Requirements: macOS 14 or later (Apple Silicon tested), ~5 GB free, an internet connection during install.
 

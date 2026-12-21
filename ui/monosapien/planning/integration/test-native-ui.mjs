@@ -133,7 +133,10 @@ try{
    await close()
   }
   await click('personal');
-  assert.equal(await page.locator('[data-option="quick"]').getAttribute('aria-checked'),'false');
+  const handsFree=page.locator('[data-option="quick"]');
+  assert.equal(await handsFree.getAttribute('aria-checked'),'true');
+  await handsFree.click();
+  assert.equal(await handsFree.getAttribute('aria-checked'),'false');
   await page.locator('#dialog [data-act="rec-memory"]').click();
   await page.locator('#dialog [data-act="rec-about"]').waitFor();
   await close();

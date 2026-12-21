@@ -121,7 +121,8 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
   await el('.jrComposer textarea').fill('Reading before breakfast');await action('send');
   await el('.jrTurn h3').filter({hasText:'What gets in the way'}).waitFor();await el('.jr [data-act=close]').click();
   await el('#desktop:not([inert])').waitFor({state:'attached'});
-  assert(!await el('#setupNudge').isVisible());assert.deepEqual(issues,[]);
+  await el('#setupNudge [data-setup=continue]').waitFor();
+  assert.match(await el('#setupNudge').innerText(),/Learning/);assert.deepEqual(issues,[]);
   console.log('PASS Standard desktop welcome, disconnected calendar, first save and optional pillars');continue
  }
  await action('book');await turn('goal-book');assert(!cal.events.length);
@@ -129,7 +130,8 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
  await action('confirm-book');await turn('goal-done');assert.equal(cal.events.length,1);
  const originalCal=JSON.stringify(cal);
  await action('finish');await el('[data-act=my-step]').waitFor();
- assert(!await el('#setupNudge').isVisible());
+ await el('#setupNudge [data-setup=continue]').waitFor();
+ assert(!await el('#setupNudge [data-act=first-help]').isVisible());
  await shot('home','[data-act=chat-main]:visible');
  await el('[data-act=chat-main]:visible').click();
  const question='How can I make this break feel like my own?';
@@ -159,7 +161,8 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
  await el('.jrTurn h3').filter({hasText:'What gets in the way'}).waitFor();
  await el('.jr [data-act=close]').click();
  await page.clock.setFixedTime(new Date('2026-12-22T09:00:00+08:00'));data['/api/life'].today='2026-12-22';
- await page.reload();await el('[data-act=my-step]').waitFor();assert(!await el('#setupNudge').isVisible());
+ await page.reload();await el('[data-act=my-step]').waitFor();await el('#setupNudge [data-setup=continue]').waitFor();
+ assert.match(await el('#setupNudge').innerText(),/Learning/);
  await shot('return','.dayAsk');await el('.dayAsk').click();
  await shot('check','[data-check=move]');await el('[data-check=move]').click();
  await el('[data-check=apply]:enabled').waitFor();

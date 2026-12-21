@@ -79,7 +79,7 @@ async function exercise(browser,width){
  });
  await page.addInitScript(speak=>{
   localStorage.setItem('monosapiens.arrival.v1','seen');
-  if(speak)localStorage.setItem('ms.interaction.quick','on');
+  localStorage.setItem('ms.interaction.quick','off');
   localStorage.setItem('ms.interaction.speak',speak?'on':'off');
   window.micTracks=[];
   window.played=0;
@@ -104,10 +104,8 @@ async function exercise(browser,width){
  async function start(n){
   assert.equal(await form.locator('textarea').inputValue(),'');
   await tap(form.locator('[data-voice]'));
-  if(mobile){
-   assert.equal(await page.evaluate(()=>window.micTracks.length),n-1);
-   await tap(form.locator('[data-start]'))
-  }
+  assert.equal(await page.evaluate(()=>window.micTracks.length),n-1);
+  await tap(form.locator('[data-start]'));
   await stop.waitFor();
   await until(()=>turns[n-1]?.heard,'Expected a non-silent synthetic mic stream');
   assert.equal(turns.length,n);assert(!turns[n-1].sent);
@@ -135,7 +133,7 @@ async function exercise(browser,width){
  assert.deepEqual(turns.map(t=>t.sent),[true,false,false],'Cancelling must not send another turn');
  assert.deepEqual(errors,[]);
  await page.close();
- console.log('PASS inline voice, playback preference, history refresh and microphone cleanup',width)
+ console.log('PASS manual inline voice, playback preference, history refresh and microphone cleanup',width)
 }
 
 const browser=await chromium.launch({channel:'chrome',headless:true,args:[

@@ -9,7 +9,7 @@ function value(id:string,base=false){
 }
 export const spokenReplies=()=>value('speak',true);
 export const setupReminders=()=>value('setup',true);
-export const directMic=()=>value('quick');
+export const directMic=()=>value('quick',true);
 export function rememberQuick(){try{localStorage.setItem(key('quick'),'on');return true}catch{return false}}
 export const tactile=()=>canVibrate&&value('haptics',!matchMedia('(prefers-reduced-motion: reduce)').matches);
 let last=-Infinity;
@@ -41,8 +41,8 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (release?'<button hidden type="button" role="switch" aria-checked="false" data-motion class="personalSwitch"><span><b>Animate the sculpture and pillars</b><small>Reduced motion is on. Allow movement in this tab until you reload.</small></span><i></i></button>':'')+
  (setupChanged?switcher('setup','Onboarding reminders',setupReminders(),'Show an invitation on Overview while I’m getting started.'):'')+
  (native?item('voice-personal','Voice & rhythm','Hear the voice and choose how it adapts','chev',icon('sound',18)):'')+
- (native?switcher('speak','Spoken replies',spokenReplies(),'After a voice message, speak and show text. Turn off to read in silence.'):'')+
- (native?switcher('quick','One-tap voice chat',directMic(),'Tap the waveform to start a voice chat. The mic next to it only dictates a draft.'):'')+
+ switcher('speak','Spoken replies',spokenReplies(),'Hear replies in voice chat. Turn off to read in silence.')+
+ switcher('quick','Hands-free voice chat',directMic(),'Tap the waveform to start. A pause sends your words. After a spoken reply, the mic turns back on. Turn off to send each turn yourself.')+
  (canVibrate?switcher('haptics','Gentle vibrations',tactile(),'For voice, gallery steps and confirmed saves.'):'')+
  item('cc-appearance','Reading size','Adjust the text in panels','chev',icon('open',18))+
  '</div><h3>Personal details</h3><div class="personalList">'+
