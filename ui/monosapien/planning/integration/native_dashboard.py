@@ -56,9 +56,20 @@ from hermes_cli.auth import get_codex_auth_status
 from hermes_cli.models import static_catalog
 from hermes_cli.web_server_oauth import _anthropic_pool_status
 catalog = {}
+offline = False
 try:
     if get_codex_auth_status().get('logged_in'):
-        catalog['openai-codex'] = static_catalog('openai-codex')
+        # Let Hermes discover the subscriptions using its own credential routing.
+        # Its offline list deliberately omits newer account-specific models.
+        try:
+            from hermes_cli.models import provider_model_ids
+            from hermes_cli.models_catalog_static import CuratedFallbackModels
+            rows = provider_model_ids('openai-codex', force_refresh=True)
+            offline = not rows or isinstance(rows, CuratedFallbackModels)
+        except Exception:
+            rows = None
+            offline = True
+        catalog['openai-codex'] = rows or static_catalog('openai-codex')
 except Exception:
     pass
 try:
@@ -67,20 +78,22 @@ try:
         catalog['hermes-anthropic'] = static_catalog('anthropic')
 except Exception:
     pass
-print(json.dumps(catalog))
+print(json.dumps([catalog, offline]))
 """
         try:
             r = subprocess.run([EXE, "-I", "-B", "-X", "utf8", "-c", code],
                                capture_output=True, stdin=subprocess.DEVNULL, cwd=PROFILE, env=environment(), timeout=15,
                                creationflags=subprocess.CREATE_NO_WINDOW, check=True)
-            items = json.loads(r.stdout.splitlines()[-1])
-            if (not isinstance(items, dict) or set(items) - {"openai-codex", "hermes-anthropic"}
+            items, offline = json.loads(r.stdout.splitlines()[-1])
+            if (type(offline) is not bool or not isinstance(items, dict) or set(items) - {"openai-codex", "hermes-anthropic"}
                     or not all(isinstance(v, list) and all(isinstance(x, str) for x in v)
                                for v in items.values())):
                 return {}
         except (OSError, IndexError, ValueError, subprocess.SubprocessError):
             return {}
-        _account_cache = (version, time.monotonic() + 45, items)
+        if offline:
+            items["codexOffline"] = True
+        _account_cache = (version, time.monotonic() + (5 if offline else 45), items)
         return dict(items)
 
 

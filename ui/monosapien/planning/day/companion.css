@@ -1,0 +1,111 @@
+/* The private workspace stays inert underneath the modal until the PC confirms. */
+body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
+#companionGate{
+ position:fixed;inset:0;z-index:10000;width:100%;height:100dvh;max-width:none;max-height:none;
+ margin:0;padding:0;border:0;overflow:auto;overscroll-behavior:contain;isolation:isolate;
+ color:#f6f3ee;background:radial-gradient(ellipse 60% 78% at 28% 42%,#1e1f21 0%,#0d0e10 52%,transparent 86%),#060607;
+ font:400 15px/1.52 Manrope,Arial,sans-serif
+}
+#companionGate::backdrop{background:#060607}
+#companionGate .pairFrame{
+ min-height:100%;display:flex;flex-direction:column;max-width:1340px;margin-inline:auto;
+ padding:max(22px,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right))
+         max(26px,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left))
+}
+#companionGate header{
+ display:flex;align-items:center;gap:11px;font:500 12px Manrope,sans-serif;
+ text-transform:uppercase;letter-spacing:.19em;color:#dedbd6
+}
+#companionGate header svg{width:35px;height:35px}
+#companionGate .pairBody{
+ display:grid;flex:1;align-items:center;grid-template-columns:minmax(0,1.34fr) minmax(336px,1fr);
+ gap:clamp(28px,5vw,92px);padding-block:24px clamp(24px,7vh,90px)
+}
+#companionGate .pairPortrait{
+ width:100%;height:clamp(395px,70dvh,750px);background-position:46% 42%;background-repeat:no-repeat;
+ background-size:contain;mix-blend-mode:screen;mask-image:linear-gradient(#000 80%,transparent 98%);
+ pointer-events:none;user-select:none
+}
+#companionGate section{min-width:0;width:100%;max-width:414px;overflow-wrap:anywhere}
+#companionGate h1{
+ margin:0;font:300 clamp(42px,4.25vw,64px)/1.04 var(--display);
+ letter-spacing:-.055em;text-wrap:balance;outline:none
+}
+#companionGate h1 em{font:normal 1.11em/.98 Script,Georgia,serif;color:#efcfa4;letter-spacing:-.02em}
+#companionLead{margin:15px 0 0;font-size:16px;line-height:1.58;color:#c4c1bd;text-wrap:pretty}
+#companionGate form{display:grid;gap:16px;margin:28px 0 0;text-align:left}
+#companionGate label{display:grid;gap:8px;font-size:13px;color:#ddd9d2;font-weight:500}
+#companionGate input{
+ width:100%;min-width:0;min-height:54px;padding:12px 16px;border:1px solid #ffffff25;
+ color:#fffdf9;border-radius:16px;outline:none;background:linear-gradient(125deg,#ffffff10,#ffffff08);
+ font:400 16px Manrope,Arial,sans-serif;caret-color:#f0cba3;scroll-margin-block:30px
+}
+#companionGate #companionCode{font:500 21px Manrope,sans-serif;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+#companionGate input::placeholder{color:#999899;opacity:1}
+#companionGate input:focus{border-color:#e5caa285;box-shadow:0 0 0 3px #edc2950b}
+#companionGate button{font:500 15px/1.4 Manrope,sans-serif;min-height:46px;border-radius:50px}
+#companionGate button:focus-visible{outline:2px solid #edcfa2;outline-offset:4px}
+#companionGate button:disabled{cursor:wait;opacity:.65}
+#companionGate #companionSend{
+ width:calc(100% - 6px);margin:9px 3px 3px;min-height:54px;gap:15px;color:#191716;
+ background:linear-gradient(114deg,#c1bcb5,#fffdf6 26%,#e6e0d6 56%,#fbf9f3 77%,#c1bdb6);
+ box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #57493421,0 0 0 3px #09090b,0 0 0 4px #edd3b246
+}
+#companionReplace{color:#ebd0a9;margin:-6px 0 -8px}
+#companionRetry{width:100%;margin-top:16px;color:#efdfc8;border:1px solid #edcfa245;background:#e8caa10b}
+#companionError{margin-top:17px;color:#f1bda7;font-size:14px}
+#companionError:empty{display:none}
+#companionGate .pairPrivate{
+ display:flex;align-items:start;gap:9px;margin-top:23px;color:#afadaa;text-align:left;font-size:13px;line-height:1.55
+}
+#companionGate .pairPrivate svg{margin-top:2px;color:#d6b993}
+#companionGate .pairReview{
+ position:relative;overflow:hidden;display:grid;justify-items:center;text-align:center;
+ padding:24px 12px 23px;margin-top:27px;border:1px solid #eee8dd26;border-radius:25px;
+ background:linear-gradient(132deg,#fff1df0b,#f0eeee03),radial-gradient(ellipse at 50% -18%,#edca9b14,transparent 78%)
+}
+#companionDevice{font-size:14px;color:#e8ddcc;max-width:100%}
+#companionMatch{
+ font:400 clamp(37px,5vw,57px)/1.2 Manrope,sans-serif;letter-spacing:.14em;text-indent:.14em;
+ font-variant-numeric:tabular-nums;color:#fffbf5;user-select:text;margin-block:10px 15px
+}
+#companionWait{font-size:13px;color:#c5bfb7}
+#companionWait:before{content:'';display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;background:#e1b87d;border-radius:50%}
+@media(max-width:780px){
+ #companionGate{background:radial-gradient(ellipse 84% 42% at 50% 26%,#202123 0%,#0d0e10 59%,transparent 94%),#060607}
+ #companionGate .pairFrame{padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
+ #companionGate header{font-size:10.5px;gap:9px;letter-spacing:.15em}
+ #companionGate header svg{width:29px;height:29px}
+ #companionGate .pairBody{display:flex;flex-direction:column;justify-content:center;gap:0;padding:0}
+ #companionGate .pairPortrait{
+  width:min(100%,385px);height:clamp(118px,29dvh,325px);margin-bottom:-.8dvh;
+  background-position:center;flex-shrink:0
+ }
+ #companionGate section{text-align:center}
+ #companionGate h1{font-size:clamp(35px,10vw,49px)}
+ #companionLead{font-size:15px;line-height:1.52;text-wrap:balance;margin-top:10px}
+ #companionGate form{margin-top:20px;gap:13px}
+ #companionGate input{min-height:50px}
+ #companionGate label{gap:6px}
+ #companionGate #companionSend{min-height:51px;margin-top:6px}
+ #companionGate .pairPrivate{margin-top:19px;font-size:12.5px}
+}
+@media(max-height:680px){
+ #companionGate .pairFrame{padding-block:max(13px,env(safe-area-inset-top)) max(17px,env(safe-area-inset-bottom))}
+ #companionGate .pairBody{padding-block:10px}
+ #companionGate .pairPortrait{height:clamp(90px,18dvh,145px)}
+ #companionGate form{margin-top:16px;gap:11px}
+ #companionGate .pairPrivate{margin-top:16px}
+}
+@media(max-height:500px){
+ #companionGate .pairPortrait{display:none}
+ #companionGate .pairBody{display:grid;grid-template-columns:minmax(0,414px);justify-content:center}
+ #companionGate h1{font-size:32px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #companionGate .pairPortrait{animation:pairAppear .78s ease-out both}
+ #companionGate .pairReview{animation:pairAppear .38s ease-out both}
+ #companionWait:before{animation:pairPulse 2.2s ease-in-out infinite}
+}
+@keyframes pairAppear{from{opacity:0}to{opacity:1}}
+@keyframes pairPulse{50%{opacity:.38;box-shadow:0 0 7px #e5c28c73}}

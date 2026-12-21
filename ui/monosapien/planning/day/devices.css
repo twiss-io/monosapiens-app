@@ -1,0 +1,71 @@
+#pairedDevices{
+ width:min(620px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;
+ padding:1px;border:1px solid transparent;border-radius:28px;color:#f6f4ef;
+ background:linear-gradient(145deg,#222225,#101013 64%,#181719) padding-box,var(--edge) border-box;
+ box-shadow:0 34px 114px #000b;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ font:400 14px/1.5 Manrope,Arial,sans-serif
+}
+#pairedDevices::backdrop{background:#030305be;backdrop-filter:blur(12px)}
+#pairedDevices section{padding:16px clamp(16px,4vw,28px) 24px}
+#pairedDevices header,#pairedDevices header>span,#pairedDevices .dpExpiry,#pairedDevices .dpButtons,#pairedDevices .dpBrowser{
+ display:flex;align-items:center;gap:10px
+}
+#pairedDevices header,#pairedDevices .dpBrowser,#pairedDevices .dpScan .dpButtons{justify-content:space-between}
+#pairedDevices header>span{color:#dec4a0;font:600 11px Manrope;letter-spacing:.18em}
+#pairedDevices header svg{width:27px;height:27px}
+#pairedDevices h2{margin:8px 0;font:300 clamp(33px,6.8vw,40px)/1.1 var(--display);letter-spacing:-.055em}
+#pairedDevices h2 em{font:italic 1.17em/1 Script,Georgia,serif;color:#efd1a5;letter-spacing:-.02em}
+#pairedDevices h3{margin:0;font:500 17px/1.4 Manrope;letter-spacing:-.018em}
+#pairedDevices p{margin:0;color:#c5c3c3;overflow-wrap:anywhere}
+#pairedDevices bdi{color:#fff;overflow-wrap:anywhere}
+#pairedDevices button{
+ flex:none;min-height:44px;padding:0 17px;border-radius:24px;border:1px solid #ffffff30;
+ font:500 14px Manrope,Arial,sans-serif;letter-spacing:0;color:#f7f4ed
+}
+#pairedDevices #closeDevices{width:44px;padding:0;margin-right:-6px}
+#pairedDevices #closeDevices svg{width:19px;height:19px}
+#pairedDevices button:focus-visible{outline:2px solid #eecb9d;outline-offset:3px}
+#pairedDevices button:hover{background-color:#ffffff09}
+#pairedDevices button:disabled{cursor:wait;opacity:.58}
+#pairedDevices .dpPrimary{background:var(--iris);color:#141416;font-weight:600;border-color:transparent;min-height:47px}
+#pairedDevices .dpDanger{background:#ffd6c4;color:#2e1911}
+#pairedDevices .dpButtons{margin-top:14px;flex-wrap:wrap}
+#pairedDevices .dpCard{margin-top:18px;border:1px solid #ffffff1c;border-radius:20px;padding:19px 20px;background:linear-gradient(130deg,#ffffff08,#0b0b0d77)}
+#pairedDevices .dpCard p{margin-top:7px}
+#pairedDevices .dpIntro .dpWarning{color:#e7ceaa;display:flex;gap:10px;align-items:flex-start;margin:14px 0 18px}
+#pairedDevices .dpIntro .dpWarning svg{margin-top:2px}
+#pairedDevices .dpIntro button{width:100%}
+#pairedDevices .dpScan{display:grid;grid-template-columns:216px minmax(0,1fr);gap:21px;align-items:center}
+#pairedDevices #deviceQR{width:100%;max-width:232px;aspect-ratio:1;background:#fff;padding:5px;border-radius:14px;justify-self:center}
+#pairedDevices .dpAddress{display:block;overflow-wrap:anywhere;user-select:all;color:#f1e7d8}
+#pairedDevices strong{color:#f2d5ad;display:block;letter-spacing:.12em;font:500 23px/1.3 Manrope;overflow-wrap:anywhere;user-select:all;margin-top:5px}
+#pairedDevices .dpExpiry{font:500 13px/1.4 Manrope;color:#d9c19e;gap:6px;font-variant-numeric:tabular-nums}
+#pairedDevices .dpScan .dpButtons{margin-top:8px}
+#pairedDevices .dpScan button{padding-inline:12px;font-size:13px}
+#pairedDevices .dpRequest{text-align:center}
+#pairedDevices .dpRequest :is(.dpButtons,.dpExpiry){justify-content:center}
+#pairedDevices .dpRequest h3{margin-top:10px}
+#pairedDevices #deviceMatch{font-size:34px;margin:14px 0 12px}
+#pairedDevices .dpRequest button{min-width:128px}
+#pairedDevices .dpConfirm{width:100%;border-top:1px solid #ffffff21;margin-top:12px;padding-top:8px}
+#pairedDevices #deviceNotice:not(:empty){margin:12px 0;color:#eccda4}
+#pairedDevices #deviceNotice.dpError{color:#ffc4ac}
+#pairedDevices #deviceList:not(:empty){margin-top:20px}
+#pairedDevices #deviceList h3{display:flex;gap:9px;align-items:center;font-size:15px;margin-bottom:6px}
+#pairedDevices #deviceList h3 span{padding:3px 8px;border-radius:14px;background:#ffffff0c;font:500 12px Manrope;color:#d8c6b1}
+#pairedDevices .dpBrowser{padding-top:11px;flex-wrap:wrap}
+#pairedDevices .dpBrowser+.dpBrowser{border-top:1px solid #ffffff17;margin-top:11px}
+#pairedDevices .dpBrowser small{display:block;color:#b6b5ba;font-size:13px;margin-top:3px}
+#pairedDevices .dpBrowser .dpConfirm{margin:0;padding-top:0;border:0}
+#pairedDevices .dpBrowser .dpConfirm p{margin-top:0}
+@media(max-width:600px){
+ #pairedDevices .dpScan{grid-template-columns:minmax(0,1fr);gap:15px}
+ #pairedDevices .dpCard{padding:15px}
+ #pairedDevices #deviceQR{max-width:198px}
+ #pairedDevices .dpRequest button{min-width:0}
+ #pairedDevices .dpButtons button{flex:1 auto}
+}
+@media(prefers-reduced-motion:no-preference){
+ #pairedDevices[open]{animation:dpOpen .28s cubic-bezier(.2,.76,.18,1)}
+ @keyframes dpOpen{from{opacity:0;transform:translateY(8px) scale(.98)}}
+}

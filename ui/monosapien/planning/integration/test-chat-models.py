@@ -79,6 +79,12 @@ async def selections(client, server, file):
         assert before.json() == {"ok": True, "current": None, "options": options,
                                  "chatModels": {"typing": "studio/test-1", "voice": cloud}}
         through_relay(before)
+        with patch.dict(active, codexOffline=True):
+            offline = await client.get(path)
+            assert offline.json() == {**before.json(), "codexOffline": True}
+            through_relay(offline)
+            bad = {**before.json(), "codexOffline": "private"}
+            assert relay._native_response(200, path, json.dumps(bad), key)["status"] == 502
         leaked = {**before.json(), "accounts": {"openrouter": "private"}}
         assert relay._native_response(200, path, json.dumps(leaked), key)["status"] == 502
         valid = dict(subscription, confirm=True)

@@ -10,12 +10,14 @@ from starlette.responses import JSONResponse, RedirectResponse, PlainTextRespons
 import native_dashboard
 import native_preferences as prefs
 import native_settings
+import device_pairing
 
 PROVIDERS = "|".join(prefs.PROVIDERS)
 
 
 def managed(path, method):
     return (native_settings.managed(path, method)
+            or (path == "/api/connections/devices" and method in ("GET", "POST"))
             or (path == "/api/connections/subscription" and method in ("GET", "POST"))
             or (method == "GET" and path in ("/_hermes", "/api/connections", "/api/providers"))
             or (method == "POST" and (path in ("/api/connections/models", "/api/connections/open-setup") or
@@ -60,6 +62,25 @@ def install(server, base):
         server.CFG["hermes"].update(voice_provider=pin["provider"], voice_model=pin["model"])
 
     mirror_voice()
+
+    # LocalAccess requires a launcher session on this PC, including for reads.
+    # Neither a relay credential nor the HUD token grants approval privileges.
+    @router.api_route("/api/connections/devices", methods=["GET", "POST"])
+    async def companion_devices(request: Request):
+        try:
+            if request.url.query:
+                raise ValueError("Open Paired devices without query parameters.")
+            data = await payload(request) if request.method == "POST" else {}
+            action = data.pop("action", None) if request.method == "POST" else "list"
+            if not isinstance(action, str) or action not in ("list", "start", "cancel", "approve", "deny", "revoke"):
+                raise ValueError("Select a device action.")
+            if set(data) - {"id"} or not isinstance(data.get("id", ""), str):
+                raise ValueError("Check the selected device.")
+            return await asyncio.to_thread(device_pairing.desktop, action, data)
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, 400)
+        except Exception:
+            return JSONResponse({"detail": "Could not open paired devices. Reconnect this PC and try again."}, 503)
 
     @router.get("/api/life")
     async def life_snapshot():

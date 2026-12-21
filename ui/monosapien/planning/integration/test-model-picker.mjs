@@ -8,7 +8,7 @@ import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 const dir=new URL('../release-review/',import.meta.url);
 const html=await readFile(new URL('Monosapiens-Connected.html',dir));
 const base=new URL('https://cockpit.invalid/hud/cockpit/');
-const pc='qwen3.5-4b-instruct',provider='openai-codex',plan='gpt-6-sol';
+const pc='qwen3.5-4b-instruct',provider='openai-codex',plan='gpt-6.3-astra';
 const options=[{provider:'local',models:[pc]},{provider,models:['gpt-test',plan]}];
 const selection={provider,model:plan,confirm:true};
 const models=model=>({typing:model,voice:model});
@@ -41,7 +41,7 @@ async function exercise(browser,width,height,remote){
    if(req.method()==='GET'){
     if(path===base.pathname)return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
     if(path==='/api/life')return ok({...data[path],chatModels:models(current.model)});
-    if(path==='/api/chat/models'){reads++;return ok({options,current,chatModels:models(current.model)})}
+    if(path==='/api/chat/models'){reads++;return ok({options,current,codexOffline:reads===1,chatModels:models(current.model)})}
     if(data[path])return ok(data[path])
    }
    if(req.method()==='POST'&&path==='/api/chat/models'){
@@ -83,7 +83,7 @@ async function exercise(browser,width,height,remote){
  }
  async function draftCheck(container,input,escape){
   const chip=el(container+' .chatModel'),text='Keep this draft while I check the model.';
-  await chip.waitFor();assert.match(await chip.innerText(),/gpt-6-sol/i);
+  await chip.waitFor();assert.match(await chip.innerText(),/GPT-6\.3 Astra/);
   await input.fill(text);await open(chip);await cancel(escape);
   assert(await input.isVisible());assert.equal(await input.inputValue(),text);
   assert.deepEqual(writes,[selection]);assert.deepEqual(errors,[])
@@ -93,11 +93,15 @@ async function exercise(browser,width,height,remote){
   assert.equal(await el('#arrivalSteps').getAttribute('aria-label'),'Step 2 of 3');
   await fits(profile);
   await name.fill('Avery Tan');await press(profile.locator('label:has(input[name=voice][value=text])'));
-  await open(trigger);await press(cloud);await choice.waitFor();await cancel(true);
+  await open(trigger);await press(cloud);await choice.waitFor();
+  assert.match(await picker.innerText(),/offline list/i);
+  await press(picker.locator('#checkPlan'));await choice.waitFor();
+  assert.doesNotMatch(await picker.innerText(),/offline list/i);
+  await cancel(true);
   assert.equal(await name.inputValue(),'Avery Tan');assert(await profile.isVisible());
   assert.deepEqual(writes,[]);
   await open(trigger);await press(cloud);await choice.waitFor();
-  const option=choice.locator('option').filter({hasText:plan});
+  const option=choice.locator('option').filter({hasText:'GPT-6.3 Astra'});
   await choice.selectOption({index:await option.evaluate(n=>n.index)});
   const copy=await picker.innerText();
   assert.match(copy,/chatgpt/i);assert.match(copy,/local|on this pc|on your pc|this computer/i);

@@ -16,8 +16,9 @@ type ArrivalOptions={
  host:HTMLElement;phone:HTMLElement;mark:string;sample:boolean;
  canDictate:()=>boolean;api:(path:string,method:string,body:Blob)=>Promise<any>;
  plans:()=>boolean;fullName:()=>string;personalize:(before:string,name:string,spoken:boolean)=>Promise<void>;
+ devices?:()=>boolean;
 };
-export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize}:ArrivalOptions){
+export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize,devices}:ArrivalOptions){
  const home=host.querySelector<HTMLElement>('.dcCore')!;
  const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)});
  const field=document.getElementById('dcInput') as HTMLTextAreaElement;
@@ -138,7 +139,8 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    }
   }else{
    detail.innerHTML=title(label)+'<p class="arrLead arrInvitation"><span class="arrPromise">Your life, in twelve pillars.</span><span class="arrQuestion">What’s on your mind?</span></p>'+
-    '<div class="arrSuggestions"><button data-act="brief-today">'+icon('rise',17)+'Show my day</button><button data-act="brief-gallery">'+icon('star',16)+'Explore pillars</button></div>';
+    '<div class="arrSuggestions"><button data-act="brief-today">'+icon('rise',17)+'Show my day</button>'+
+    (devices?.()?'<button class="arrPair" data-act="devices"><svg width="14" height="19" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="1" width="11" height="18" rx="3"/><path d="M5 16h4"/></svg>Pair your phone</button>':'<button data-act="brief-gallery">'+icon('star',16)+'Explore pillars</button>')+'</div>';
    field.placeholder='Type a thought…';
    if(!still()){
     phone.classList.add('arrOrbit');

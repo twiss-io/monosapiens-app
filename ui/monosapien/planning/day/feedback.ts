@@ -18,7 +18,7 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
  try{navigator.vibrate(({step:7,open:12,ready:15,sent:10,saved:[10,46,13]})[what])}catch{}
 }
 
-export function personalSpace({show,item,btn,escape,icon,life,native,remote}){
+export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false}){
  const alias=String(life.person?.alias||'').trim();
  const completed=(life.pillars||[]).reduce((a,p)=>a+(Number(p.answered)||0),0);
  const switcher=(id:string,label:string,on:boolean,hint:string)=>'<button type="button" role="switch" aria-checked="'+on+'" data-option="'+id+'" class="personalSwitch"><span><b>'+label+'</b><small>'+hint+'</small></span><i></i></button>';
@@ -26,6 +26,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote}){
  '<div class="personalList">'+
  (release?item('brief-today','Show my day','Your priorities, schedule and recent activity','chev',icon('rise',18)):'')+
  (release?item('chat-main','Main chat','Your messages and spoken conversations','chev',icon('mic',18)):'')+
+ (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
  item('guide-profile',alias?escape(alias):'What should I call you?',escape([life.person?.timezone,'Name, focus and personal context'].filter(Boolean).join(' · ')),'chev',icon('pen',18))+
  item('guide-resume','Get to know me',completed?completed+' answers saved · Continue at your pace':'Choose a pillar and answer one question','chev',icon('star',19))+
  item('rec-memory','What I remember','Review and edit personal details and preferences','chev',icon('note',18))+

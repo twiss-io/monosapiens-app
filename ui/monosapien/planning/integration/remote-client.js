@@ -16,6 +16,58 @@
   const expired = 'This private link has expired. Open a fresh link to reconnect.';
   const expiredError = () => Object.assign(new Error(expired), {name:'SessionExpired'});
   let session, pending;
+  // Each browser profile gets its own random credential. Send it only inside
+  // the encrypted request, never as a QR value, URL, header or chat input.
+  const storageKey = 'monosapien.companion.v1';
+  let browserKey, revoked = false, checking = false, leaving = false;
+  const makeKey = () => encode(crypto.getRandomValues(new Uint8Array(32)))
+      .replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
+  function credential() {
+    if (!browserKey) {
+      try { browserKey = window.localStorage.getItem(storageKey); } catch {}
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(browserKey || '')) browserKey = makeKey();
+    }
+    return browserKey;
+  }
+  function lockBrowser() {
+    if (leaving) return;
+    leaving = true;
+    document.documentElement.style.visibility = 'hidden';
+    window.location.replace('/?open=pair');
+  }
+  if (native) {
+    window.monoPair = async function(action, data) {
+      if (action !== 'request' && action !== 'status') throw Error('Unknown pairing action.');
+      if (action === 'request') {
+        if (revoked) { browserKey = makeKey(); revoked = false; }
+        try {
+          window.localStorage.setItem(storageKey,credential());
+          if (window.localStorage.getItem(storageKey)!==browserKey) throw Error();
+        } catch { throw Error('Allow storage in this browser to remember the pairing.'); }
+      }
+      const res = await job('/api/companion/'+action, action==='status'?'GET':'POST',
+        data ? JSON.stringify(data) : '', AbortSignal.timeout(30000));
+      const result = await res.json();
+      if (!res.ok) throw Error(result.message || 'Could not contact your PC.');
+      revoked = result.status === 'revoked';
+      return result;
+    };
+    window.watchCompanion = function() {
+      const check = async () => {
+        if (document.hidden || checking || leaving) return;
+        checking = true;
+        try {
+          const state = await window.monoPair('status');
+          if (state.required && state.status !== 'paired') lockBrowser();
+        } catch (err) {
+          if (err.name === 'SessionExpired') lockBrowser();
+        } finally { checking = false; }
+      };
+      setInterval(check, 20000);
+      document.addEventListener('visibilitychange',check);
+      window.addEventListener('pageshow',e=>{ if(e.persisted) void check(); });
+    };
+  }
 
   function decode(value) {
     const bytes = atob(value);
@@ -59,7 +111,12 @@
     let request = {path, method, body, native};
     const stop = performance.now() + 180000;
     for (;;) {
+      if (native) request.device = credential();
       const result = await exchange(request, signal);
+      if (native && result.pairingRequired) {
+        lockBrowser();
+        throw Error('Pair this browser from the desktop.');
+      }
       if (native && result.status === 202 && /^[a-f0-9]{48}$/.test(result.pending)) {
         if (performance.now() >= stop) throw Error('Check your conversation before resending.');
         // A long turn stays on the PC. Retrieve only its receipt using a new

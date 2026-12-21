@@ -61,6 +61,7 @@ def start(name):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
+    parser.add_argument("--devices",action="store_true",help="Open the desktop pairing window")
     parser.add_argument("--check",action="store_true",help="Test running services without launching any")
     args=parser.parse_args()
     for component in SERVICES:
@@ -70,4 +71,5 @@ if __name__=="__main__":
             if not ok:sys.exit(1)
         else:start(component)
     if not args.check:
-        subprocess.run([sys.executable,"-I","-B","-X","utf8",str(HERE/"native_host.py"),"--open"],check=True)
+        subprocess.run([sys.executable,"-I","-B","-X","utf8",str(HERE/"native_host.py"),"--open",
+                        *(["--devices"] if args.devices else [])],check=True)

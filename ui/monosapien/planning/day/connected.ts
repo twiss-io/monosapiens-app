@@ -17,6 +17,8 @@ import {makeRecall} from './recall';
 import {uploadPath} from './attachmentPath';
 import {destination,makeShortcuts,type Destination} from './shortcuts';
 import {arrival,firstVisit} from './arrival';
+import {openDevices} from './devices';
+import {pairCompanion} from './companion';
 import {acknowledgement} from './respond';
 import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
@@ -79,7 +81,7 @@ visual.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="0" height
 spin(orbitEngraving);
 const deck=commandDeck({host,visual,btn,escape,handle,api,show,small,tone});
 const guide=arrival({fig,api,canDictate:()=>!preview&&!fixture&&(native||localTrial),handle,escape,icon:i,host,phone,mark,
- fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,
+ fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,devices:()=>windowsSettings(),
  async personalize(initial:string,name:string,spoken:boolean){
   await makeFirstProfile({api,initial:()=>initial,localOnly:()=>preview||fixture||localTrial&&!native,
    applied:alias=>{if(life){life.person={...life.person,alias};paint()}}
@@ -97,6 +99,8 @@ const day=dailyWelcome({host,phone,field,fig,show,btn,compose,escape,preview,nat
 const localExample='I met Maya Chen from Bright Studio. Follow up next Friday.';
 let life:any=null,people:any[]=[],tasks:any[]=[],approvals:any[]=[],events:any[]=[],activity:any[]=[],calendarState='',peopleState='',taskState='',queueState='';
 let fixture=false,localTrial=false,epoch=0,focus:HTMLElement|null=null,typed=false,voiceActive=false,locked=false,reply='',lastQuestion='',poll=0;
+const companion=typeof (window as any).monoPair==='function';
+let authorized=!companion;
 const wanted=destination();
 if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
  host.dataset.opening='';host.setAttribute('aria-busy','true');
@@ -379,6 +383,7 @@ function paint(){
  }
 }
 async function refresh(){
+ if(!authorized)return;
  const n=++epoch;
  if(preview){
   const sample=showcaseData();
@@ -410,7 +415,7 @@ async function refresh(){
    life=snap;activity=snap.activity||[];updateClock();ready();
    if(!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
    if(recovering)launched=true;
-   else if(!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
+   else if(!companion&&!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
    else if(wanted==='welcome'){launched=true;guide.start(firstName(),true)}
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
   }
@@ -518,6 +523,7 @@ function launch(key:Destination){
   case 'write':compose();break;
   case 'chat':handle('chat-main');break;
   case 'settings':handle('tools-settings');break;
+  case 'devices':handle('devices');break;
   case 'models':if(native&&life?.chatModels)void plan.open();else handle(windowsSettings()?'cc-connections':'tools-settings');break;
   case 'providers':handle(windowsSettings()?'cc-providers':'tools-settings');break;
   case 'capture':intake.open();break;
@@ -694,6 +700,11 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
+ if(k==='devices'){
+  if(windowsSettings())openDevices();
+  else say('Open Monosapien from the launcher on your PC to pair a phone.');
+  return
+ }
  if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
  if(!voiceActive&&!typed&&day.action(k))return;
  if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file'].includes(k))){
@@ -769,7 +780,7 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote()});break;
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:windowsSettings()});break;
   case 'voice-offer':case 'talk':
    if(typed)break;
    if(k==='talk'&&native&&directMic()){handle('start');break}
@@ -829,4 +840,12 @@ setInterval(()=>{
  }else updateClock()
 },60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.hidden&&!typed&&!voiceActive&&!locked&&!brief.active())void refresh()});
-if(!release||!forwardHudBookmark())void refresh();
+async function enter(){
+ if(companion){
+  await pairCompanion();
+  authorized=true;
+  (window as any).watchCompanion?.()
+ }
+ if(!release||!forwardHudBookmark())await refresh()
+}
+void enter();

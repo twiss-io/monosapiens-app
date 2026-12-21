@@ -182,6 +182,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
         nav('providers','Connect a provider and choose backups','open')+
         nav('keys','Manage keys for AI and other services','shield'))+
         title('Personal')+group(nav('guide-profile','Name, time zone and personal context','pen','Your profile')+
+          nav('devices','Pair a phone or remove browser access','shield','Paired devices')+
           nav('personal','Spoken replies and one-tap voice chat','mic','Voice & interaction')+
           nav('preferences','Speech, notifications and backups','sound')+
           nav('appearance','Reading size and classic dashboard display','moon')+session())+

@@ -13,6 +13,7 @@ import re
 import secrets
 import sys
 import time
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -21,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 import remote_actions
+import device_pairing
 
 
 def client_html(native=False, *, review=False):
@@ -56,6 +58,33 @@ class Connection:
         self.stop = False
         self.seen = set()
         self.guard = threading.Lock()
+        self.registry = None
+        if qa and native:
+            # Loopback tests use the same checks, in a disposable registry.
+            self.sandbox = tempfile.TemporaryDirectory()
+            self.registry = Path(self.sandbox.name) / "test.sqlite3"
+            device_pairing.publish("https://private.invalid", self.expiry, self.registry)
+
+    def companion(self, request):
+        """Only registration and status can be requested from the phone."""
+        try:
+            action = request["path"].split("/")[-1]
+            if (action not in ("status", "request") or request.get("method") !=
+                    ("GET" if action == "status" else "POST")):
+                raise ValueError("Unknown pairing action.")
+            raw = request.get("body", "")
+            if not isinstance(raw, str) or len(raw) > 1024 or (raw and action == "status"):
+                raise ValueError("Check your pairing request.")
+            data = json.loads(raw) if raw else {}
+            state = device_pairing.remote(action, data, request.get("device"), self.registry)
+            return {"status": 200, "body": json.dumps(state)}
+        except ValueError as exc:
+            return {"status": 400, "body": json.dumps({"message": str(exc)})}
+
+    @staticmethod
+    def locked():
+        return {"status": 403, "pairingRequired": True,
+                "body": '{"ok":false,"message":"Pair this browser from your PC."}'}
 
     def dispatch(self, request):
         """Keep a native turn on this PC even if it outlasts one Site request.
@@ -67,24 +96,39 @@ class Connection:
             return {"status": 409, "body": '{"ok":false,"message":"Reload the current session."}'}
         if not self.native:
             return remote_actions.handle(request, port=self.port)
+        route = request.get("path")
+        if route in ("/api/companion/status", "/api/companion/request"):
+            return self.companion(request)
+        if (route == "/api/native/health" and request.get("method") == "GET"
+                and request.get("body") == "" and "pending" not in request):
+            return remote_actions.handle(request, self.port, native=self.native)
+        token = request.get("device", "")
+        if not device_pairing.allowed(token, self.registry):
+            return self.locked()
+        # Never pass the browser credential into the vault or agent.
+        request = {k: request.get(k) for k in ("path", "method", "body", "pending")}
+        owner = hashlib.sha256(token.encode()).digest()
         ticket = request.get("pending")
         if ticket is None and not (request.get("method") == "POST" and
             isinstance(request.get("path"), str) and (
                 request["path"] in ("/voice", "/api/chat", "/api/trial/transcribe", "/api/native/narrate") or
                 re.fullmatch(r"/api/chats/[^/]{1,120}/send", request["path"]))):
-            return remote_actions.handle(request, self.port, native=self.native)
+            response = remote_actions.handle(request, self.port, native=self.native)
+            return response if device_pairing.allowed(token, self.registry) else self.locked()
         with self.guard:
             if ticket is None:
                 if len(self.turns) >= 6:
                     return {"status": 429, "body": '{"ok":false,"message":"Wait for the previous turns to finish."}'}
                 ticket = secrets.token_hex(24)
                 result = self.turn_pool.submit(remote_actions.handle, request, self.port, native=self.native)
-                self.turns[ticket] = (time.monotonic(), result)
-            elif not isinstance(ticket, str) or ticket not in self.turns:
+                self.turns[ticket] = (time.monotonic(), result, owner)
+            elif not isinstance(ticket, str) or ticket not in self.turns or self.turns[ticket][2] != owner:
                 return {"status": 410, "body": '{"ok":false,"message":"Turn expired. Check the conversation."}'}
             else:
-                _, result = self.turns[ticket]
+                _, result, _ = self.turns[ticket]
         complete, _ = wait({result}, timeout=18)
+        if not device_pairing.allowed(token, self.registry):
+            return self.locked()
         if not complete:
             return {"status": 202, "pending": ticket}
         with self.guard:
@@ -186,6 +230,8 @@ class Connection:
                  "key": base64.b64encode(self.key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)).decode()}
         self.upload_assets()
         self.site("online", json.dumps(hello).encode())
+        if self.native and not self.qa:
+            device_pairing.publish("https://" + self.host, self.expiry)
         print("Private session ready until", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.expiry)), flush=True)
         active, pending = time.time() + 20, {}
         with ThreadPoolExecutor(max_workers=6) as turns, ThreadPoolExecutor(max_workers=6) as pool:
@@ -194,7 +240,7 @@ class Connection:
             while not self.stop and time.time() < self.expiry:
                 try:
                     with self.guard:
-                        for token, (started, result) in tuple(self.turns.items()):
+                        for token, (started, result, _) in tuple(self.turns.items()):
                             if time.monotonic() - started > 190 and result.done():
                                 del self.turns[token]
                     ids = json.loads(self.site("next"))

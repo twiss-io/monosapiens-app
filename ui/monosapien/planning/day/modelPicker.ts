@@ -2,12 +2,12 @@ import {icon,mark} from './craft';
 
 type Models={typing?:string,voice?:string};
 type Selection={provider:string,model:string};
-type Catalog={options: {provider:string,models:string[]}[],current:Selection|null,chatModels:Models};
+type Catalog={options: {provider:string,models:string[]}[],current:Selection|null,chatModels:Models,codexOffline?:boolean};
 type Access={api:(path:string,method?:string,data?:object)=>Promise<any>,local:()=>boolean,enabled:()=>boolean,changed:()=>void};
 const subscription='openai-codex',claude='hermes-anthropic',route='/api/chat/models',signin='/api/connections/subscription';
 let selected:Models={};
 const pretty=(id:string)=>id==='qwen3.5-4b-instruct'?'Qwen 3.5 4B Instruct':id==='qwen2.5-1.5b-instruct'?'Qwen 2.5 1.5B Instruct':
- id.replace(/^gpt-/,'GPT-').replace(/-codex\b/,' Codex');
+ id.replace(/^gpt-/,'GPT-').replace(/-(codex|astra|sol|terra|luna)\b/g,(_,tier)=>' '+tier[0].toUpperCase()+tier.slice(1)).replace(/-900k$/,' · 900K');
 export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" data-plan hidden>'+mark+'<span></span>'+icon('chev',12)+'</button>';
 export const setupPlan='<button type="button" id="arrivalPlan" data-plan aria-haspopup="dialog"><span>AI plan</span><b></b>'+icon('chev',16)+'</button>';
 
@@ -74,7 +74,8 @@ export function planPicker({api,local,enabled,changed}:Access){
    if(data.current?.provider===p&&models.includes(data.current.model))choose.value=data.current.model;
    field.hidden=!models.length;
    apply.hidden=!models.length&&(!cloud||!local());
-   notice.textContent='';check.hidden=!!models.length;
+   const offline=p===subscription&&data.codexOffline;
+   notice.textContent='';check.hidden=!!models.length&&!offline;
    if(!models.length){
     info.textContent=!cloud?'No local model is available on this PC.':local()?
      'Sign in with your ChatGPT account in the browser on this PC. Return here to choose a model.':
@@ -87,7 +88,7 @@ export function planPicker({api,local,enabled,changed}:Access){
     const update=()=>{
      const same=data.current?.provider===provider&&data.current.model===choose.value&&data.chatModels.voice===choose.value;
      apply.textContent=same?'Keep current model':p===claude?'Use Claude':cloud?'Use ChatGPT':'Use this model';
-     notice.textContent=''
+     notice.textContent=offline?'Showing the offline list. Check again in a few seconds for the latest models.':''
     };
     choose.onchange=update;update()
    }
@@ -103,7 +104,7 @@ export function planPicker({api,local,enabled,changed}:Access){
     const third=buttons.find(b=>b.dataset.provider===claude)!;
     third.hidden=!ids(claude).length;
     third.parentElement!.classList.toggle('threePlans',!third.hidden);
-    el('planStatus').textContent=ids(subscription).length?'Connected':'Subscription';
+    el('planStatus').textContent=data.codexOffline?'Offline list':ids(subscription).length?'Connected':'Subscription';
     options.hidden=false;select(preferred||data.current?.provider||'local')
    }catch{
     if(live()){notice.textContent='Couldn’t check your models. Your current choice is unchanged.';check.hidden=false}

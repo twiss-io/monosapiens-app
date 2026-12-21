@@ -129,7 +129,8 @@ def _chat_model_response(data):
         return invalid
     if set(data) == {"ok", "chatModels"}:
         return _json(200, ok=True, chatModels=names)
-    if (set(data) != {"ok", "chatModels", "options", "current"}
+    if (set(data) - {"codexOffline"} != {"ok", "chatModels", "options", "current"}
+            or type(data.get("codexOffline", False)) is not bool
             or not isinstance(data["options"], list)):
         return invalid
     allowed = []

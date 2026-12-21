@@ -236,9 +236,10 @@ class LocalAccess:
 <body style="background:#0a0a0b;color:#f7efda;padding:12vh 8vw;font:20px system-ui">
 <p>Opening Monosapien…</p><script nonce="NONCE">
 const ticket = location.hash.slice(1);
+const devices = new URLSearchParams(location.search).get('devices') === '1';
 history.replaceState(null,'','/_open');
 fetch('/_redeem',{method:'POST',headers:{'X-Local-Ticket':ticket}})
-.then(r=>{if(r.ok)location.replace('/hud/cockpit/');
+.then(r=>{if(r.ok)location.replace('/hud/cockpit/'+(devices?'?open=devices':''));
 else document.querySelector('p').textContent='This link expired. Open Monosapien from your PC again.'})
 .catch(()=>{document.querySelector('p').textContent='Couldn’t reach the server. Open the launcher again.'});
 </script>""".replace("NONCE", nonce)
@@ -337,10 +338,11 @@ def make_server(hud, api):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--devices", action="store_true")
     args = parser.parse_args()
     token, key = load_keys()
     if args.open:
-        webbrowser.open(ORIGIN + "/_open#" + open_ticket(token))
+        webbrowser.open(ORIGIN + ("/_open?devices=1#" if args.devices else "/_open#") + open_ticket(token))
     else:
         uvicorn.run(make_server(token, key), host=HOST, port=PORT, proxy_headers=False, access_log=False,
                     ws="websockets", ws_max_size=147456, ws_per_message_deflate=False)

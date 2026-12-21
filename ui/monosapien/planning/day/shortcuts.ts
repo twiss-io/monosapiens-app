@@ -7,6 +7,7 @@ const choices={
  write:['Write','pen','Start typing'],
  chat:['Chat','note','Main chat'],
  settings:['Settings','shield','Settings'],
+ devices:['Devices','shield','Paired devices'],
  models:['Models','star','AI models'],
  providers:['Providers','star','AI providers'],
  capture:['Add','plus','Add a thought or file'],
@@ -40,7 +41,7 @@ export function makeShortcuts({show,btn,escape,launch,assets,remote,windowsSetti
    const rootURL=new URL(location.pathname,location.origin);
    const link=(action:string)=>{rootURL.search='?open='+action;return rootURL.href};
    const modes=(Object.keys(choices) as Destination[]).filter(k=>k!=='widgets'&&
-    (!['models','providers','settings'].includes(k)||windowsSettings()));
+    (!['models','providers','settings','devices'].includes(k)||windowsSettings()));
    const introduction=release?
     '<p class="widgetLead">Copy a link to the part of Monosapien you use most. Open it in your browser and save it as a bookmark.</p>':
     '<div class="deviceTabs" role="group" aria-label="Preview a device">'+platforms.map((name,n)=>'<button type="button" data-device="'+n+'" aria-pressed="'+(n===index)+'">'+name+'</button>').join('')+'</div>'+

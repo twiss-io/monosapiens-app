@@ -62,6 +62,7 @@ body.cockpit:has(.inArrival) #show{min-height:0}
 .arrSuggestions{display:flex;justify-content:center;gap:12px;margin:clamp(15px,2.8dvh,30px) auto}
 .arrSuggestions button{color:#e1dbd2;font:500 14px Manrope;background:#18181aab;border:1px solid #e4d9bf26;border-radius:30px;min-height:44px;padding:0 16px;gap:9px}
 .arrSuggestions svg{color:#eac899}
+.arrSuggestions button.arrPair{background:linear-gradient(120deg,#302a23,#211e1c);border-color:#ebc99461;color:#fae6c6}
 #phone.inArrival.dcWriting #desktop.commandDeck .dcCore{min-height:0}
 #phone.dcWriting.inArrival #desktop :is(.arrSuggestions,#arrivalAfter,#arrivalSteps){display:none}
 #phone.dcWriting.inArrival #desktop #arrivalContent{margin:0 auto 19px}

@@ -170,13 +170,15 @@ def remove_key(pid, account):
         _save(data)
 
 
-def _chat_catalog():
+def _chat_catalog(accounts=None):
     from native_dashboard import codex_models, claude_models
     items = [{"provider": "local", "label": "On this PC", "models": [k for k, f in LOCAL.items() if f.is_file()]}]
-    chatgpt = [m for m in codex_models() if SAFE_ID.fullmatch(m) and ".." not in m]
+    gpt_ids = codex_models() if accounts is None else accounts.get(CHATGPT, ())
+    chatgpt = [m for m in gpt_ids if SAFE_ID.fullmatch(m) and ".." not in m]
     if chatgpt:
         items.append({"provider": CHATGPT, "label": "ChatGPT subscription", "models": chatgpt})
-    claude = [m for m in claude_models() if SAFE_ID.fullmatch(m) and ".." not in m]
+    claude_ids = claude_models() if accounts is None else accounts.get(CLAUDE, ())
+    claude = [m for m in claude_ids if SAFE_ID.fullmatch(m) and ".." not in m]
     if claude:
         items.append({"provider": CLAUDE, "label": "Claude via Hermes", "models": claude})
     return items
@@ -269,12 +271,14 @@ def chat_models(data=None):
 
 def chat_choices():
     """Only models available without changing a connection or using an API account."""
+    from native_dashboard import account_models
     data = load()
+    accounts = account_models()
     options = []
     current = None
     # The same local-file checks and signed-in Hermes catalog as update(), without
     # adding API provider catalogs or account labels to the picker.
-    for row in _chat_catalog():
+    for row in _chat_catalog(accounts):
         provider = row["provider"]
         models = list(dict.fromkeys(row["models"]))
         if provider not in CHAT_PROVIDERS or not models:
@@ -283,7 +287,10 @@ def chat_choices():
         pick = data["typing"]
         if pick.get("provider") == provider and pick.get("model") in models:
             current = {"provider": provider, "model": pick["model"]}
-    return {"options": options, "current": current, "chatModels": chat_models(data)}
+    result = {"options": options, "current": current, "chatModels": chat_models(data)}
+    if accounts.get("codexOffline") is True:
+        result["codexOffline"] = True
+    return result
 
 
 def decode_chat_choice(raw):
