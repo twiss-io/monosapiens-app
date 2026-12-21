@@ -92,6 +92,12 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
   const pair=(a:string,b:string)=>'<div class="wfPair">'+a+b+'</div>';
   const home=()=>handle('tools-all');
   const current=()=>document.querySelector<HTMLElement>('#dialog .wfBody')!;
+  // Form values stay in this sheet only. Main chat already mirrors its
+  // composer on Overview, so leaving that conversation needs no prompt.
+  const drafts=new WeakMap<HTMLElement,()=>boolean>();
+  const dirty=()=>drafts.get(current())?.()??false;
+  const saving=()=>current()?.getAttribute('aria-busy')==='true';
+  const canLeave=()=>!saving()&&(!dirty()||window.confirm('Discard these unsaved changes? Choose Cancel to keep editing.'));
   const message=(err:unknown)=>err instanceof Error?err.message:'Unable to complete that request.';
   function error(root:HTMLElement,err:unknown){
     const output=root.querySelector<HTMLElement>('[role=alert]')!;
@@ -133,6 +139,8 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
     const root=current();
     if(!root||root.getAttribute('aria-busy')==='true')return;
     root.setAttribute('aria-busy','true');
+    const close=root.closest('.sheet')?.querySelector<HTMLButtonElement>('.sheetTop [data-act=close]');
+    if(close)close.disabled=true;
     const status=root.querySelector<HTMLElement>('[role=status]')!;
     const controls=root.querySelectorAll<HTMLInputElement>('button:enabled,input:enabled,textarea:enabled,select:enabled');
     controls.forEach(c=>c.disabled=true);
@@ -151,13 +159,18 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
         controls.forEach(c=>c.disabled=false);
         status.textContent='';root.removeAttribute('aria-busy');error(root,err);
       }
-    }
+    }finally{if(close?.isConnected)close.disabled=false}
   }
   function confirm(title:string,body:string,choice:string,cancel:Go,yes:Go,danger=true){
     page(title,cancel,()=>plate(hint(body))+bar(button('Cancel',cancel),button(choice,yes,'',danger?'wfChip wfDelete':'wfChip wfAdd')),'Please confirm');
   }
   function bind(root:HTMLElement,submit:(fields:Fields)=>void){
     const form=root.querySelector('form')!;
+    const snapshot=()=>JSON.stringify(Array.from(form.elements)
+      .filter((v):v is HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement=>v.matches('input,textarea,select'))
+      .map(v=>[v.name,v.type==='checkbox'||v.type==='radio'?(v as HTMLInputElement).checked:v.value]));
+    const baseline=snapshot();
+    drafts.set(root,()=>snapshot()!==baseline);
     form.onsubmit=ev=>{
       ev.preventDefault();
       const f:Fields={};
@@ -541,9 +554,9 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
     else if(k==='tools-automations')automations();
     else if(k==='chat-main')chats('main');
     else if(k==='tools-chat')chats();
-    else if(k.startsWith('wf-')){if(current())actions.get(k)?.()}
+    else if(k.startsWith('wf-')){if(current()&&canLeave())actions.get(k)?.()}
     else return false;
     return true;
   }
-  return {action};
+  return {action,canLeave,unsaved:()=>saving()||dirty()};
 }

@@ -4,6 +4,28 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {registerHooks} from 'node:module';
+
+// Exercise intent without routing rejected phrases to a chat provider.
+const hooks=registerHooks({resolve(name,ctx,next){
+ if(ctx.parentURL?.endsWith('/healthConversation.ts')&&name.startsWith('./'))
+  return next('data:text/javascript,export default null;export const engraving=null,icon=null,pulse=null,readPillar=null,saveAnswer=null,makeDictation=null,dictationStatus=null;',ctx);
+ return next(name,ctx)
+}});
+const {healthIntent}=await import('../day/healthConversation.ts');
+hooks.deregister();
+for(const text of [
+ 'I want to be in 70kg in 3 months','I would like to weigh 70 kg','I’m aiming for 75kg',
+ 'My goal is to get down to 70 kg by January 2027','I want to go from 78 kg to 70kg in 3 months',
+ 'Hey Monosapiens, I want to weigh 71 kilos in three months.', 'Please set my weight goal to 169 lb.'
+])assert(healthIntent(text),text);
+for(const text of [
+ 'I want to reach a 70kg bench press','I want to hit 70kg on a deadlift','I want to be lifting 70kg',
+ 'My brother’s target weight is 70kg','I want my dad to reach 70 kg','My friend says “I want to be 70 kg”',
+ 'I want to weigh 70-80kg','I want to weigh 70 or 80 kg','I want to weigh 70kg or 75kg',
+ 'I don’t want to weigh 70 kg','I want to weigh 70 kg. Is it safe?','I want to reach -70kg',
+ 'I want to be 70kg in my backpack','70kg','I weighed 70kg today','My goal is 0kg','Monosapiens, 70kg'
+])assert(!healthIntent(text),text);
 
 const dir=process.argv[2]||fileURLToPath(new URL('../release-review/',import.meta.url));
 const output=join(dir,'first-day');
@@ -32,7 +54,7 @@ try{
    '/api/vault/notes':{notes:[]},'/api/entities':{entities:[]},'/api/pillars/measures':{},
    [path]:card
   };
-  let conflict=false,allowClip=false,clips=0;
+  let conflict=false,allowClip=false,clips=0,holdWrite,holdRead;
   page.on('pageerror',err=>errors.push(err.message));
   await page.clock.setFixedTime(new Date(today+'T09:00:00+08:00'));
   await page.addInitScript(remote=>{
@@ -40,18 +62,19 @@ try{
    if(remote)window.trialFetch=window.fetch.bind(window);
    localStorage.setItem('monosapiens.arrival.v1','seen');
    localStorage.setItem('ms.interaction.speak','off');
-   window.micCount=0;
+   window.micCount=0;window.micTracks=[];
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
     window.micCount++;
     const ctx=new AudioContext(),output=ctx.createMediaStreamDestination(),tone=ctx.createOscillator();
     tone.frequency.value=335;tone.connect(output);tone.start();await ctx.resume();
     const track=output.stream.getAudioTracks()[0],stop=track.stop.bind(track);
+    window.micTracks.push(track);
     track.stop=()=>{stop();if(ctx.state!=='closed')void ctx.close()};
     return output.stream
    }});
   },mobile);
   await page.routeWebSocket(/.*/,ws=>{errors.push('Unexpected socket');return ws.close()});
-  await page.route('**/*',route=>{
+  await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url()),p=url.pathname;
    const headers={'X-Monosapiens-Native':'windows',...!mobile&&{'X-Monosapien-Settings':'local'}};
    const ok=body=>route.fulfill({headers,json:{ok:true,...body}});
@@ -59,6 +82,7 @@ try{
     if(req.method()==='GET'){
      if(p===entry)return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
      if(p==='/favicon.ico')return route.fulfill({status:204});
+     if(p===path&&holdRead)await holdRead;
      if(data[p])return ok(data[p])
     }
     if(req.method()==='POST'&&p==='/api/trial/transcribe'&&allowClip){
@@ -68,6 +92,7 @@ try{
     }
     if(req.method()==='PUT'&&p===path){
      const body=req.postDataJSON();writes.push(body);
+     if(holdWrite)await holdWrite;
      if(conflict){
       conflict=false;card.version='changed';card.goals+=' • Added from desktop';
       return route.fulfill({headers,status:409,json:{ok:false}})
@@ -84,6 +109,11 @@ try{
   const field=page.locator('#dcInput'),body=page.locator('.healthPanel .hcBody');
   const stage=s=>page.locator('[data-health-stage="'+s+'"]').waitFor();
   const click=key=>page.locator('[data-health="'+key+'"]').click();
+  const confirm=async(run,accept=false)=>{
+   let shown=false;
+   page.once('dialog',async d=>{shown=true;assert.equal(d.type(),'confirm');await(accept?d.accept():d.dismiss())});
+   await run();assert(shown,'Expected a warning before discarding unsaved edits')
+  };
   const points={};
   const shot=async (name,target)=>{
    await page.evaluate(()=>document.fonts.ready);
@@ -107,10 +137,25 @@ try{
   assert.equal(await body.locator('[data-hc=amount]').textContent(),'70 kg');
   assert.equal(await body.locator('[data-hc=horizon]').textContent(),'3 months');
   await shot('review','[data-health=save]');
+  await body.locator('textarea').fill('I want to be 70-80 kg');
+  assert(await body.locator('[data-health=save]').isDisabled());
   await body.locator('textarea').fill('My target weight is 69.5kg in four months.');
   assert.equal(await body.locator('[data-hc=amount]').textContent(),'69.5 kg');
-  await click('cancel');assert.deepEqual(writes,[]);
-  await open(goal);await click('save');await stage('saved');
+  await confirm(()=>page.keyboard.press('Escape'));
+  await confirm(()=>page.locator('.healthPanel [data-act=close]').click());
+  assert.equal(await body.locator('textarea').inputValue(),'My target weight is 69.5kg in four months.');
+  await confirm(()=>click('cancel'),true);assert.deepEqual(writes,[]);
+  assert.equal(await field.inputValue(),goal);
+  let resume;
+  holdRead=new Promise(resolve=>resume=resolve);
+  await page.locator('#dcSend').click();await stage('loading');await page.keyboard.press('Escape');
+  await body.waitFor({state:'detached'});assert.equal(await field.inputValue(),goal);
+  resume();holdRead=undefined;
+  await open(goal);
+  holdWrite=new Promise(resolve=>resume=resolve);
+  await click('save');await page.keyboard.press('Escape');
+  assert.equal(await body.getAttribute('aria-busy'),'true');
+  resume();holdWrite=undefined;await stage('saved');
   assert.equal(writes.length,1);
   assert.equal(card.goals,original.goals+' • '+goal);
   assert.equal(card.current_state,original.current_state);
@@ -138,10 +183,18 @@ try{
   await record();await click('discard');
   assert.equal(clips,0);
   assert.equal(await body.locator('textarea').inputValue(),'');
+  await record();await page.keyboard.press('Escape');await body.waitFor({state:'detached'});
+  assert(await page.evaluate(()=>window.micTracks.every(t=>t.readyState==='ended')));
+  assert.equal(clips,0);assert.equal(writes.length,2);
+  await open('i want to be in 70 kg in 3 months.');
+  assert.match(await body.locator('[data-health=save]').textContent(),/Already saved/);
+  await click('save');await stage('saved');assert.equal(writes.length,2);
   await record();allowClip=true;await click('speak');await stage('routine');
   assert.equal(await body.locator('textarea').inputValue(),'An editable dictated note.');
   assert.equal(clips,1);assert.equal(writes.length,2);
-  await click('skip');await stage('complete');await click('sources');
+  await confirm(()=>click('skip'));
+  assert.equal(await body.locator('textarea').inputValue(),'An editable dictated note.');
+  await confirm(()=>click('skip'),true);await stage('complete');await click('sources');
   assert.match(await field.inputValue(),/evidence/);
   assert(!(await field.inputValue()).includes(routine));
   assert(!(await field.inputValue()).includes('editable dictated'));
@@ -157,7 +210,7 @@ try{
   assert.equal(card.goals,[original.goals,goal,'Added from desktop',revised].join(' • '));
   assert.equal(card.why,original.why);assert.deepEqual(card.onboarding,original.onboarding);
   await click('skip');await stage('complete');await click('done');
-  assert.equal(await page.evaluate(()=>window.micCount),2);
+  assert.equal(await page.evaluate(()=>window.micCount),3);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('PASS Health goal review, cancel, verified saves, deduplication, conflict recovery and optional questions',width)

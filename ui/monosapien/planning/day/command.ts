@@ -103,11 +103,14 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
    return '<span class="cmTick '+(minute%60?'':'major')+'" style="left:'+pos(minute)+'%">'+(minute%180===0?'<time>'+stamp(minute)+'</time>':'')+'</span>'
   });
   const selectedButton=$('dcActivity');
+  const returningToday=document.activeElement?.matches('#dcActivity .tmDock [data-act="timeline-today"]');
   selectedButton.innerHTML=(dates?dates.bar():header('Timeline','calendar'))+'<div class="cmTrack">'+(isToday?'<div class="cmPlayed" style="width:'+pos(current)+'%"></div>':'')+controls+
    (isToday?'<b class="cmHere" style="left:'+pos(current)+'%"></b>':'')+
    entries.map(({j,s,minute})=>'<button type="button" data-position="'+j+'" class="cmPoint" style="left:'+pos(minute)+'%" aria-label="'+e(timeFor(s)+' '+s.title)+'"><i></i></button>').join('')+
    '<div class="cmMarker" hidden></div></div>'+btn('activity',icon('time',18)+'<span>Activity</span>'+icon('chev',15),'cmHistory');
   const track=selectedButton.querySelector<HTMLElement>('.cmTrack')!;
+  // Today disappears when selected. Keep keyboard users on the date.
+  if(returningToday&&isToday)selectedButton.querySelector<HTMLButtonElement>('.tmOpen')?.focus({preventScroll:true});
   const tip=track.querySelector<HTMLElement>('.cmMarker')!;
   function highlight(p:number,j=-1){
    const m=Math.round((first+p/100*(last-first))/5)*5;

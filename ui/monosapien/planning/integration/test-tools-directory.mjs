@@ -11,11 +11,13 @@ const html=await readFile(join(dir,'Monosapiens-Connected.html'));
 const base='https://cockpit.invalid/hud/cockpit/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio','--enable-unsafe-swiftshader']});
 try{
-for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,false],[1024,680,true]]){
- const phone=width<500;
+for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,false],[1024,640,true],[640,360,false]]){
+ const phone=width<=980;
  const page=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,reducedMotion:'reduce',timezoneId:'Asia/Singapore',serviceWorkers:'block'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
  const api={'/api/life':{person:{alias:'Jeremy',timezone:'Asia/Singapore'},chatModels:{typing:'gpt-6.3-astra',voice:'gpt-6.3-astra'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar',pct:0})),activity:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},'/api/calendar':{connected:false,events:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}};
+ api['/api/life'].today='2026-12-21';
+ api['/api/settings/app']={settings:[]};
  await page.addInitScript(isLocal=>{
   window.monosapiensNative=true;
   localStorage.setItem('monosapiens.arrival.v1','seen');
@@ -34,6 +36,19 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  });
  await page.goto(base);
  await page.locator('#phone[data-source="Windows vault"]').waitFor();
+ const checkFocus=async selector=>page.waitForFunction(s=>{
+  const el=document.activeElement;
+  if(!el.matches(s))return false;
+  const box=el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+ },selector);
+ const keyboard=page.keyboard;
+ assert.deepEqual(await page.locator('.dcTab:visible,.liveTab:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.act)),['home','chat-main','pillars']);
+ if(!phone){
+  await page.locator('.tmDock [data-act=timeline-next]').click();
+  await page.locator('.tmDock [data-act=timeline-today]').click();
+  await checkFocus('.tmDock .tmOpen')
+ }
  const open=()=>page.locator('.dcHeader [data-act="tools-all"]').click();
  await open();
  const sheet=page.locator('.sheet.liveTools'),search=sheet.getByRole('searchbox'),results=sheet.locator('.ltResults');
@@ -77,6 +92,32 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  await sheet.getByRole('button',{name:'Show all tools'}).click();
  assert(await sheet.locator('.ltCoach').isVisible());
  assert.equal(await sheet.locator('details.ltSection[open]').count(),1);
+ // Returning from a nested action must preserve the search and expanded
+ // group, while a completely new visit should never show the last query.
+ await search.fill('settings');
+ await search.press('Enter');
+ await page.locator('#dialog .ccBody:not([aria-busy])').waitFor();
+ await checkFocus('.sheet button[data-act=close]');
+ await page.locator('.ccBar [data-act=tools-all]').click();
+ await checkFocus('.ltResults [data-act=tools-settings]');
+ assert.equal(await search.inputValue(),'settings');
+ await keyboard.press('Escape');
+ assert.equal(await search.inputValue(),'');
+ assert.equal(await sheet.locator('details.ltSection[open]').count(),1);
+ await sheet.locator('.ltPersonal [data-act=personal]').click();
+ await page.locator('.personalSpace [data-act=tools-settings]').click();
+ await page.locator('.ccBar [data-act=personal]').click();
+ await checkFocus('.personalSpace [data-act=tools-settings]');
+ await page.locator('.personalSpace [data-act=tools-all]').click();
+ await checkFocus('.ltPersonal [data-act=personal]');
+ await search.fill('settings');
+ await search.press('Enter');
+ await page.locator('.ccBody:not([aria-busy])').waitFor();
+ await keyboard.press('Escape');
+ await checkFocus('.dcHeader [data-act=tools-all]');
+ await open();
+ assert.equal(await search.inputValue(),'');
+ assert.equal(await sheet.locator('details.ltSection[open]').count(),0);
  await search.fill('contact');
  await search.press('ArrowDown');
  assert(await results.locator('button').first().evaluate(n=>document.activeElement===n));
@@ -157,6 +198,9 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
   await page.reload();
   await page.locator('#phone[data-source="Windows vault"]').waitFor();
   await open();
+  await search.fill('get started');
+  assert.equal(await results.locator('button').first().getAttribute('data-act'),'coach');
+  await search.press('Escape');
   await sheet.locator('.ltCoach[data-act=coach]').click();
   await page.locator('.coachSheet .sc').getByText('Walk twice',{exact:true}).first().waitFor();
   await page.locator('#dialog button[data-act=close]:visible').first().click();

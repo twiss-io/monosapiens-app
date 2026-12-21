@@ -24,7 +24,7 @@ type Group=[title:string,glyph:string,items:Tool[]];
 // A tool has one route and one plain-language explanation. The search index
 // covers shortcuts as well as things a person would say before learning the names.
 const invite:Tool=['meet','Make my first plan','rise','Pick one thing. I’ll help you find time for it.','plan day week start here begin onboarding get started guide set goal'];
-const coach:Tool=['coach','Review my plan','rise','See what’s next or choose another step.','season this week coach plan my day focus goal progress start'];
+const coach:Tool=['coach','Review my plan','rise','See what’s next or choose another step.','season this week coach plan my day focus goal progress start get started first begin'];
 
 const marks:Record<string,string>={
   people:'M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M13 7a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0m4-3q5 3.5 0 7m0 3q4 1 4 7',
@@ -51,9 +51,20 @@ const horizon='<svg viewBox="0 0 140 70" class="ltHorizon" aria-hidden="true" fi
 const normalize=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
 // Keep search and descriptions together so a device only advertises actions
-// that actually work there. Never index personal data or retain this search.
+// that actually work there. Never index personal data or persist a search.
 export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSettings,guidedSetup,hasPlan}:ToolsOptions){
+ // Back to All tools should return to the item that opened the sheet.
+ // Only keep a position during this dialog, never across close or sign-in.
+ let position:{action:string,query:string,group:number}|undefined;
+ const dialog=document.getElementById('dialog')!;
+ const forget=new MutationObserver(()=>{
+  if(dialog.hidden||dialog.querySelector('.sessionSheet')){
+   position=undefined;forget.disconnect()
+  }
+ });
  function directory(){
+  const previous=dialog.hidden?undefined:position;
+  position=undefined;forget.disconnect();
   const trial=isTrial(),native=isNative(),remote=isRemote(),local=windowsSettings();
   const canAdmin=!trial&&(!native||local)&&!remote;
   const guided=guidedSetup(),returning=guided&&hasPlan();
@@ -141,8 +152,8 @@ export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSett
   const results=root.querySelector<HTMLElement>('#ltResults')!;
   const count=root.querySelector<HTMLElement>('.ltCount')!;
   const clear=root.querySelector<HTMLButtonElement>('.ltClear')!;
-  if(matchMedia('(pointer:fine) and (min-width:981px)').matches)input.focus({preventScroll:true});
-  root.querySelectorAll('details').forEach(group=>group.addEventListener('toggle',()=>{
+  const groupsInView=Array.from(root.querySelectorAll('details'));
+  groupsInView.forEach(group=>group.addEventListener('toggle',()=>{
    if(group.open&&group.isConnected){
     root.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(g=>{if(g!==group)g.open=false});
     group.scrollIntoView({block:'nearest'})
@@ -164,6 +175,19 @@ export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSett
   }
   input.addEventListener('input',search);
   clear.onclick=()=>{input.value='';search();input.focus()};
+  if(previous){
+   const group=groupsInView[previous.group];
+   if(group)group.open=true;
+   input.value=previous.query;search();
+   const item=Array.from(root.querySelectorAll<HTMLButtonElement>('.ltTile')).find(b=>b.dataset.act===previous.action);
+   (item||input).focus()
+  }else if(matchMedia('(pointer:fine) and (min-width:981px)').matches)input.focus({preventScroll:true});
+  root.addEventListener('click',ev=>{
+   const action=(ev.target as Element).closest<HTMLButtonElement>('button.ltTile')?.dataset.act;
+   if(!action||ev.defaultPrevented)return;
+   position={action,query:input.value,group:groupsInView.findIndex(g=>g.open)};
+   forget.observe(dialog,{attributes:true,attributeFilter:['hidden'],childList:true})
+  });
   root.addEventListener('keydown',e=>{
    if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
    if(e.key==='Escape'&&input.value){

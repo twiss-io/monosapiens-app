@@ -20,12 +20,18 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
  try{navigator.vibrate(({step:7,open:12,ready:15,sent:10,saved:[10,46,13]})[what])}catch{}
 }
 
+// Retain only the originating control, never form values or account data.
+let profileReturn='',fromTools=false;
 export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,setupChanged=undefined}){
+ const returning=!!document.querySelector('#dialog .ccBar [data-act="personal"]')&&
+  !document.activeElement?.matches('.ccBody [data-act="personal"]');
+ const voiceSettings=!returning&&!!document.querySelector('#dialog .ccBody [data-act="personal"]');
+ if(!returning)fromTools=!!document.querySelector('#dialog .ltCatalog');
  const alias=String(life.person?.alias||'').trim();
  const completed=(life.pillars||[]).reduce((a,p)=>a+(Number(p.answered)||0),0);
  const switcher=(id:string,label:string,on:boolean,hint:string)=>'<button type="button" role="switch" aria-checked="'+on+'" data-option="'+id+'" class="personalSwitch"><span><b>'+label+'</b><small>'+hint+'</small></span><i></i></button>';
  show('Profile',
- '<div class="personalList">'+
+ (fromTools?btn('tools-all',icon('left',16)+'All tools','link'):'')+'<div class="personalList">'+
  item('guide-profile','Edit my profile',escape([alias,life.person?.timezone].filter(Boolean).join(' · ')||'Name, time zone and interests'),'chev',icon('pen',18))+
  (release?item('tools-settings','Settings',remote?'Access, connections and privacy':'Accounts, preferences and privacy','chev',icon('shield',18)):'')+
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
@@ -51,6 +57,14 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (!release&&native?btn('tour-open','View sample day'+icon('chev',15),'link'):''),
  'Monosapiens','personalSpace');
  syncMotionOption();
+ const root=document.querySelector<HTMLElement>('#dialog .personalSpace')!;
+ const focusAction=returning?profileReturn:voiceSettings?'voice-personal':'';
+ if(focusAction)root.querySelector<HTMLButtonElement>('[data-act="'+focusAction+'"]')?.focus();
+ profileReturn='';
+ root.addEventListener('click',ev=>{
+  const action=(ev.target as Element).closest<HTMLButtonElement>('button')?.dataset.act;
+  if(action==='tools-settings'||action==='cc-appearance')profileReturn=action
+ });
  const status=document.querySelector<HTMLElement>('#optionStatus')!;
  for(const b of document.querySelectorAll<HTMLButtonElement>('.personalSwitch[data-option]')){
   b.onclick=()=>{

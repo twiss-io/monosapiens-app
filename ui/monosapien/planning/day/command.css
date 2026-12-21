@@ -16,6 +16,12 @@
 .linked .commandDeck .dcProfile.cmSwitch .dcFace{font-size:15px}
 .linked .commandDeck .dcProfile.cmSwitch:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
 .linked .commandDeck .dcTools:has(.dcProfile.cmSwitch) .dcIcon{min-width:44px;min-height:44px}
+/* The desktop canvas is at least 715px high. Keep a shorter browser's
+   dialog inside the viewport so moving to its last row cannot scroll
+   the title, Close and the header behind it off screen. */
+@media(min-width:981px) and (max-height:715px){
+ .linked.cockpit #phone #dialog{position:fixed}
+}
 #cmPeek{display:none}
 .cockpit #desktop.commandDeck{grid-template-rows:clamp(67px,8.6cqh,92px) minmax(0,1fr) clamp(83px,10cqh,115px);--rail:clamp(223px,20.6vw,356px);--gap:clamp(28px,4.4vw,96px)}
 .cockpit .commandDeck .dcGrid{padding-top:clamp(17px,2.7cqh,36px);padding-bottom:2cqh}

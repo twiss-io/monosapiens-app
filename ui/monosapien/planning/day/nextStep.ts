@@ -26,7 +26,9 @@ export function nextStep(plans:Season[],tasks:FocusTask[],today:string,time:stri
  }
  const {plan,task}=first,day=taskDay(task),at=parts(task.text)?.[1];
  const when=pretty(day,today)+(at?' · '+at:'');
- const past=day<today||day===today&&!!at&&at<time;
+ const minute=(stamp:string)=>Number(stamp.slice(0,2))*60+Number(stamp.slice(3));
+ const length=Number(parts(task.text)?.[3])||1;
+ const past=day<today||day===today&&!!at&&minute(at)+length<=minute(time);
  const check=/\bquiet\b.*\bbreak\b/i.test(task.text)?'Did you get a moment to yourself?':
   /\bwalk\b/i.test(task.text)?'Did you get a chance to walk?':
   /\bdeep work\b/i.test(task.text)?'How did your focus time go?':
@@ -64,6 +66,9 @@ export function reviewStep(item:Item,{api,show,escape:e,handle,zone,refresh,paus
  const [day,time]=root.querySelectorAll('input');
  let busy=false;
  function setBusy(v:boolean){
+  root.setAttribute('aria-busy',String(v));
+  const close=root.closest('.sheet')?.querySelector<HTMLButtonElement>('.sheetTop [data-act=close]');
+  if(close)close.disabled=v;
   busy=v;root.querySelectorAll('input,button').forEach((el:HTMLInputElement|HTMLButtonElement)=>el.disabled=v)
  }
  async function update(kind:string){

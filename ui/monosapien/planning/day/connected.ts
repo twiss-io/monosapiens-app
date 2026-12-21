@@ -294,6 +294,7 @@ function unsavedMeeting(){
 }
 function canLeave(){
  if(dialog.querySelector('.healthPanel [data-health-stage][aria-busy="true"]'))return false;
+ if(dialog.querySelector('.nextStep[aria-busy=true]')||!workflows.canLeave())return false;
  if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
  if(!unsavedMeeting())return true;
  return window.confirm(meeting?.path
@@ -303,7 +304,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty()||journey.dirty())))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||dialog.querySelector('.nextStep[aria-busy=true]'))))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
