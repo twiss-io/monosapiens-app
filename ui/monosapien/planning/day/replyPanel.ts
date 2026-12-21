@@ -71,6 +71,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   '<div class="entryState" role="status"></div><button type="button" class="entryLink" hidden></button></div>'+
   '<div class="answerBy"><span>Monosapiens</span><div class="answerCrest" aria-hidden="true"><canvas width="384" height="72"></canvas></div></div>'+
   '<div class="answerReading replyProse" aria-live="polite" aria-atomic="true" role="region" aria-label="Reply"></div>'+
+  '<button type="button" class="answerRecent" hidden></button>'+
   '<div class="answerFoot"><button type="button" class="answerMore" hidden></button>'+
   '<button type="button" class="answerChat" data-act="chat-main">Open chat'+icon('next',16)+'</button></div>'+
   '<span class="answerNotice" role="status"></span>';
@@ -123,7 +124,15 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   }
   clearTimeout(reset);reset=window.setTimeout(resetCopy,1800)
  };
+ const destination=at<HTMLButtonElement>('.answerRecent');
+ function recent(label:string,key:string){
+  if(waiting||wrap.hidden||!text)return;
+  destination.dataset.act=key;
+  destination.innerHTML=icon('tick',15)+'Recently changed · '+label+icon('next',14);
+  destination.hidden=false;measure()
+ }
  function clear(){
+  destination.hidden=true;destination.removeAttribute('data-act');destination.replaceChildren();
   generation++;waiting=false;text='';resetCopy();wrap.hidden=true;
   link.onclick=null;link.removeAttribute('data-act');
   state.textContent=question.textContent=tag.textContent='';
@@ -203,6 +212,6 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   if(shortcut.textContent!==message)shortcut.textContent=message;
   line.dataset.act=key;line.title=message
  }
- return {show,clear,status,begin,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
+ return {show,clear,status,begin,recent,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
   collapse(){if(expanded){expand(false);(more.hidden?close:more).focus({preventScroll:true})}}}
 }

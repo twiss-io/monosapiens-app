@@ -1,3 +1,5 @@
+import {release} from './release';
+
 // Respect the device preference. A viewer on a remote desktop can opt in
 // without changing the host's accessibility settings.
 const pref=matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,6 +12,12 @@ function notify(){
  listeners.forEach(fn=>fn())
 }
 export function motionControl(){
+ if(release){
+  // No play icon in the header. Offer a temporary, explicit opt-in only
+  // when the device's motion preference would otherwise keep the art still.
+  pref.addEventListener('change',()=>{enabled=false;syncMotionOption();notify()});
+  notify();return
+ }
  const bar=document.querySelector('#desktop .dcTools');
  if(!bar)return;
  const button=document.createElement('button');
@@ -25,4 +33,17 @@ export function motionControl(){
  bar.prepend(button);
  pref.addEventListener('change',()=>{enabled=false;paint();notify()});
  paint();notify()
+}
+
+export function syncMotionOption(){
+ const b=document.querySelector<HTMLButtonElement>('.personalSpace [data-motion]');
+ if(!b)return;
+ b.hidden=!pref.matches;
+ b.setAttribute('aria-checked',String(enabled));
+ b.onclick=()=>{
+  if(!pref.matches)return;
+  enabled=!enabled;
+  b.setAttribute('aria-checked',String(enabled));
+  notify()
+ }
 }

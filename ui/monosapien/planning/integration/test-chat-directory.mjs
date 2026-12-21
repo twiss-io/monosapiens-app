@@ -3,7 +3,7 @@ import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-const dir=new URL(process.argv.includes('--isolated')?'../chat-review/':'../release-review/',import.meta.url);
+const dir=new URL(process.env.MS_TEST_DIR || (process.argv.includes('--isolated')?'../chat-review/':'../release-review/'),import.meta.url);
 const html=await readFile(new URL('Monosapiens-Connected.html',dir));
 const base='https://cockpit.invalid/hud/cockpit/';
 const browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--disable-gpu','--enable-unsafe-swiftshader']});

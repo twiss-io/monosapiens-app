@@ -1,8 +1,14 @@
 # Getting to know you
 
-Open the desktop launcher and choose **Let’s onboard you**, or use **Your space → Guided onboarding**. The route `?open=meet` opens the invitation. **Get to know me** starts the next chapter. **Explore my 12 pillars** opens all twelve. Chapter order starts with Identity while vault IDs remain unchanged.
+On the trusted desktop, **Get started** leads to a name and reply preference. **See my day** goes straight to Overview. **Skip** also gets you there. Your initial opens **Profile** for **Refresh overview**, **Replay welcome** and **Onboarding reminders**. An animation override appears only when reduced motion is in use. Pair a phone from the computer. The phone uses that computer’s records.
 
 ## A first conversation
+
+Try “Show me my calendar” in Overview or say “I don’t know where to start”. Type “I want to weigh 70 kg in 3 months” to see a Health draft. You can edit or cancel before saving. A verified goal leads to an optional question about your routine. **Help me plan** and **Ask for evidence** prepare questions you can edit before sending. The assistant may need a connected provider.
+
+Typed shortcuts in Overview can open a local view without posting to Chat. Voice goes to the connected assistant first. After the reply finishes, a recognized request can open its panel. Saving in the Health panel is a separate action. Check existing records first if the assistant says it already filed something. Chat stays in the conversation.
+
+After a connected answer, **Recently changed** opens a record or list when the app detects a change in an index. Another device may have made the change. Open the change count to see the full comparison. Edits inside a record may not appear there.
 
 - Speak or type one thing you’d like more time for. The three illustrated choices also build a proposal. The scheduler checks the next seven days, uses the profile timezone and checks again before saving. You can change the pillar and the suggested plan. Saving creates a season goal, updates the pillar and creates only the steps you select.
 - On Windows, review calendar blocks separately before adding them. A phone can export a calendar file. It checks the visible Windows appointments and dated focus tasks. If the calendar is unavailable, a step can be saved without reserving a time.
@@ -12,14 +18,14 @@ Open the desktop launcher and choose **Let’s onboard you**, or use **Your spac
 
 ## The return visit
 
-The first visit should give you something you can use today. Pick a priority and review a possible time for it. The twelve chapters can unfold over days. You can start with one, leave to use the app, and come back on another device.
+On your first visit, try Walk, Focus, Family or **Help me choose**. A saved plan makes room for the next step on Overview. A missed task can move without creating a second task or moving a calendar event. Mark it done to see progress. If you close the check-in, you can still open your plan from All tools.
 
-On Overview a warm copper invitation appears under Today on desktop and below the sculpture on a phone. Its engraving belongs to the next pillar. The twelve marks fill as answers are saved. The label shows progress within the first unfinished chapter until there is a whole pillar to count. Halfway through, you might see “Halfway there, Jeremy. Let’s make time to practise something you care about.” Only the chapter and progress appear here. The card never quotes a saved answer.
+When you have saved some answers and have no active plan, a copper invitation can appear under Today on desktop and below the sculpture on a phone. It shows progress without quoting an answer. Open **All tools → Goals & progress → Get to know me** any time to choose from all twelve chapters. The explicit route `?open=meet` opens the optional planning conversation.
 
 1. **Continue** checks the latest saved answers. It prioritises a partly answered chapter in course order, then the first open chapter. It takes you straight to the first unanswered question. A different device might have saved an answer since you last looked.
 2. **Type or speak** and review the draft. **Send** saves it to the pillar. **Skip for now** leaves the question open. In Health, Finance and Faith, **Prefer not to say** prepares those exact words as an editable answer. Send that answer if you want to close the question without sharing details.
 3. **Keep going** continues the conversation. **That’s enough for today** returns to Overview after one saved answer. A finished chapter offers a useful next action. After the twelfth, review your answers or make a plan. The invitation retires automatically.
-4. **Tomorrow** hides the invitation until the next date in your profile time zone. **Your space → Onboarding reminders** lets you turn it off or bring it back. These controls are local to this browser. Saved answers travel with the vault. There are no push notifications. The invitation steps aside while you’re speaking, writing or reading a reply.
+4. **Tomorrow** hides the invitation until the next date in your profile time zone. **Profile → Onboarding reminders** lets you turn it off or bring it back. These controls are local to this browser. Saved answers travel with the vault. There are no push notifications. The invitation steps aside while you’re speaking, writing or reading a reply.
 
 ### What each chapter is for
 

@@ -130,7 +130,7 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
   for(const pin of pins)pin.classList.remove('dayFocus');
   focusPanel.classList.remove('dayMeter');delete phone.dataset.period;host.classList.remove('dayReady')
  }
- function paint(snapshot:Parameters<typeof dailyInsight>[0]){
+ function paint(snapshot:Parameters<typeof dailyInsight>[0],planQuestion?:string){
   voices();const data=current=dailyInsight(snapshot);
   const {detail,pillars,period,question}=data;
   const alias=String((snapshot.life?.person as any)?.alias||'');
@@ -146,7 +146,8 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
    }catch{}
   }
   phone.dataset.period=period;hello=$('hello').textContent||'';
-  if(ask.textContent!==(selection?.[1]||question))ask.textContent=selection?.[1]||question;
+  const line=planQuestion||selection?.[1]||question;
+  if(ask.textContent!==line)ask.textContent=line;
   const signature=pillars.join(',');
   for(const pin of pins)pin.classList.toggle('dayFocus',pillars.includes(pin.dataset.act!));
   if(signature!==last){

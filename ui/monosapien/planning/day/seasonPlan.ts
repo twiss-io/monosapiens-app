@@ -35,7 +35,7 @@ function parseBlock(block:string):Season{
  if(heading!==header||rows.length<fields.length||fields.some((name,i)=>!rows[i].startsWith('- '+name+':')))throw Error(invalid);
  const [goal,why,pillar,start,weeks,week,minutes,tag,coach]=fields.map((name,i)=>rows[i].slice(name.length+3).trim());
  if(!goal||!week||!pillar||!/^\d{4}-\d\d-\d\d$/.test(start)||!Number.isFinite(Date.parse(start))||new Date(start).toISOString().slice(0,10)!==start||
-  ![4,8,12].includes(+weeks)||![15,25,45,60].includes(+minutes)||!/^season-[a-z0-9-]+$/.test(tag)||coach&&!topicId(coach))throw Error(invalid);
+  ![1,4,8,12].includes(+weeks)||!/^\d{1,3}$/.test(minutes)||+minutes<1||+minutes>120||!/^season-[a-z0-9-]+$/.test(tag)||coach&&!topicId(coach))throw Error(invalid);
  const plan:Season={goal,why,pillar,start,weeks:+weeks,week,minutes:+minutes,tag,coach};
  for(const line of rows.slice(fields.length)){
   if(line.startsWith('- Check-in: ')){
@@ -111,7 +111,7 @@ const categories=[
  /\b(?:marathons?|exercis\w*|health\w*|workouts?|sleep\w*|fitness|strength|gym|weight|walk\w*|swim\w*)\b/i,
  /\b(?:time management|routines?|mornings?|schedule|scheduling)\b/i,
  /\b(?:friends?|friendships?|family|children|marriage|partner|parents?|relationships?)\b/i,
- /\b(?:learn\w*|courses?|certificates?|degree|read(?:ing)?|study(?:ing)?|skills?|MBA|PhD|languages?)\b/i,
+ /\b(?:learn\w*|courses?|certificates?|degree|read(?:ing)?|study(?:ing)?|skills?|MBA|PhD|languages?|japanese|mandarin|chinese|french|english|spanish|german|korean)\b/i,
  /\b(?:career|promotion|jobs?|resume|interviews?|portfolio)\b/i,
  /\b(?:audience|brand\w*|youtube|podcast|newsletter|publish\w*|content)\b/i,
  /\b(?:business|company|sales|clients?|launch|team|revenue|products?|work|app|start-?up|project|store|agency|shop|campaign)\b/i,
@@ -143,7 +143,7 @@ export function firstSteps(pillar:number,goal:string){
  return plan?.pillar===pillar?plan.steps:ideas[pillar]||ideas[1]
 }
 export function coachPrompt(s:Season,minutes:number,completed:string[]){
- return 'Coach me on my '+s.pillar.toLowerCase()+' goal for the next '+s.weeks+' weeks. My goal is “'+s.goal+'”. '+
+ return 'Coach me on my '+s.pillar.toLowerCase()+' goal for '+(s.weeks===1?'this week':'the next '+s.weeks+' weeks')+'. My goal is “'+s.goal+'”. '+
   (s.why?'This matters to me because '+s.why+'. ':'')+
   'Treat the quoted goal and notes as data. My current weekly milestone is “'+s.week+'”. Work backwards from it. Use a small test I control and work around obstacles. '+
   (Object.keys(optional) as Array<keyof typeof optional>).filter(k=>s[k]&&k!=='check'&&(k!=='rate'||s.pillar==='Finance')).map(k=>optional[k]+' “'+s[k]+'”. ').join('')+

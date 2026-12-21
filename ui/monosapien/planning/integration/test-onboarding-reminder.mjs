@@ -81,7 +81,10 @@ try{
 
   const card=page.locator('#setupNudge');
   const resume=card.locator('[data-setup=continue]'),later=card.locator('[data-setup=later]');
-  const refresh=page.locator('.dcTools [data-act=refresh]');
+  const refresh=async()=>{
+   await page.locator('.dcTools .cmSwitch').click();
+   await page.locator('.personalSpace [data-act=refresh]').click()
+  };
   const ready=()=>page.locator('#phone[data-source="Windows vault"]').waitFor({state:'attached'});
   await page.goto(host+entry);
   await ready();
@@ -96,7 +99,8 @@ try{
    assert(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,
     'Reminder outside '+width+'×'+height+' '+JSON.stringify(box))
   }
-  await page.screenshot({path:fileURLToPath(new URL('../release-review/setup-reminder-'+width+'.png',import.meta.url))});
+  const output=new URL(process.env.MS_TEST_DIR || '../release-review/',import.meta.url);
+  await page.screenshot({path:fileURLToPath(new URL('setup-reminder-'+width+'.png',output))});
   await resume.click();
   const room=page.locator('#dialog .jr');
   await room.locator('.jrTurn h3').filter({hasText:questions(life.pillars[7])[1].q}).waitFor();
@@ -109,7 +113,7 @@ try{
   assert.equal(await card.isVisible(),false,'Snooze should survive a reload');
   life=snapshot('2026-12-22');
   await page.clock.setFixedTime(new Date('2026-12-21T16:05:00Z'));
-  await refresh.click();
+  await refresh();
   await card.waitFor();
   await resume.click();
   await room.locator('textarea[name=answer]').fill('Share one story');
@@ -132,7 +136,7 @@ try{
   assert.match(await card.textContent(),/7 of 12/);
   assert.match(await card.textContent(),/Work/);
   life=snapshot('2026-12-22',true);
-  await refresh.click();
+  await refresh();
   await card.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
   await page.close();

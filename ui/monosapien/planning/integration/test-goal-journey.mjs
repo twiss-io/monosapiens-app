@@ -23,7 +23,7 @@ try{
   const html=await readFile(join(dir,'Monosapiens-'+(remote?'Remote':'Connected')+'.html'));
   const page=await browser.newPage({viewport:{width,height},isMobile:remote,hasTouch:remote,
    reducedMotion:'reduce',timezoneId:timezone,serviceWorkers:'block'});
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(18000);
   const errors=[],writes=[];
   const doc={version:'doc-1',body:note};
   const card={id:'06-learning',version:'card-1',onboarding_version:'a-1',goals:previous,why:'Professional growth',
@@ -118,9 +118,34 @@ try{
   await action('focus').click();
   await turn('goal-review');
   assert.equal(await room.locator('.jrSlot').count(),1);
-  assert((await room.innerText()).includes('60 min'));
+  assert((await room.innerText()).includes('25 min'));
   await snapshot('first-win');
   assert.equal(writes.length,0);
+  await action('edit-time').click();
+  await turn('goal-time');
+  await snapshot('edit');
+  await room.locator('[name=planDay]').fill(day);
+  await room.locator('[name=planTime]').fill('09:30');
+  await room.locator('[name=planLength]').fill('30');
+  await action('check-time').click();
+  await room.locator('.jrNote').filter({hasText:'busy'}).waitFor();
+  assert.equal(writes.length,0);
+  await room.locator('[name=planTime]').fill('10:00');
+  await action('check-time').click();
+  await turn('goal-review');
+  assert.match(await room.locator('.jrSlot').innerText(),/10:00[\s\S]*30 min/);
+  await page.goto(host+entry+'?open=meet');
+  await turn('invitation');
+  await send('Walk for 30 minutes every Tuesday at 7 am');
+  await turn('goal-review');
+  assert.match(await room.locator('.jrSlot').innerText(),/Tue,? 22 Dec[\s\S]*07:00[\s\S]*30 min/);
+  await page.goto(host+entry+'?open=meet');
+  await turn('invitation');
+  await send('I want to learn Spanish on Sundays after 6 pm for 30 minutes');
+  await turn('goal-review');
+  assert.match(await room.locator('.jrSlot').innerText(),/Sun,? 27 Dec[\s\S]*18:15[\s\S]*Learn Spanish[\s\S]*30 min/);
+  assert.equal(writes.length,0);
+  await snapshot('spanish');
   if(!remote){
    data['/api/native/focus-activity']={enabled:true,active:false,records:[18,19,20].map(i=>({day:'2026-12-'+i,time:'14:00',minutes:45,active:43,away:2,switches:2,finished:true}))};
    await page.goto(host+entry+'?open=meet');

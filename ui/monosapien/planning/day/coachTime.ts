@@ -1,5 +1,6 @@
 type Block={start:number,end:number,title:string};
-type Request={day:string,zone?:string,now:Date,events:any[],tasks:any[],minutes:number,window?:string};
+export type TimeChoice={at?:string,after?:number,before?:number};
+type Request={day:string,zone?:string,now:Date,events:any[],tasks:any[],minutes:number,window?:string}&TimeChoice;
 type Slot={start:string,end:string,obstacles:string[],busy:boolean,available:boolean,blocks:Block[]};
 const dayLength=1440;
 const dateOnly=/^\d{4}-\d\d-\d\d$/;
@@ -24,7 +25,7 @@ export function conflicts(blocks:Block[],startHHmm:string,minutes:number):boolea
   blocks.some(b=>start<b.end&&start+minutes>b.start)
 }
 
-export function planSlot({day,zone,now,events,tasks,minutes,window}:Request):Slot{
+export function planSlot({day,zone,now,events,tasks,minutes,window,at,after,before}:Request):Slot{
  const blocks:Block[]=[];
  const skipped=new Set<string>();
  const result=(start?:number):Slot=>({
@@ -89,8 +90,16 @@ export function planSlot({day,zone,now,events,tasks,minutes,window}:Request):Slo
  }
  blocks.sort((a,b)=>a.start-b.start||a.end-b.end);
  if(!lengthOK(minutes))return result();
- const earliest=Math.max((window==='Evening'?17:window==='Afternoon'?12:8)*60,instant(now.getTime()+5*60000));
- const end=(window==='Morning'?12:window==='Afternoon'?17:20)*60;
+ const lower=window==='Evening'?17*60:window==='Afternoon'?12*60:0;
+ const upper=window==='Morning'?12*60:window==='Afternoon'?17*60:dayLength-1;
+ if(at!==undefined){
+  const chosen=minute(at);
+  if(chosen<=instant(now.getTime())||chosen<Math.max(lower,after??0)||chosen+minutes>Math.min(upper,before??dayLength-1)||
+     conflicts(blocks,at,minutes))return result();
+  return result(chosen)
+ }
+ const earliest=Math.max(lower,after??(before!==undefined?Math.min(8*60,Math.max(0,before-minutes-60)):8*60),instant(now.getTime()+5*60000));
+ const end=Math.min(upper,before??(after!==undefined?dayLength-1:20*60));
  for(let start=15*Math.ceil(earliest/15);start+minutes<=end;start+=15){
   const overlap=blocks.find(b=>start<b.end+5&&start+minutes+5>b.start);
   if(!overlap)return result(start);

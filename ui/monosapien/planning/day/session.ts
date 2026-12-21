@@ -110,7 +110,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
    'This browser shares sign-in with the dashboard on your Mac.';
   show('Your session',tone(name?'Signed in as '+e(name)+'.':'Your workspace is connected.')+tone(info)+
    (remote()||native()&&!localLogout?'':main('account-confirm','Sign out of this browser'))+
-   small('tools-settings','Settings','left')+small('personal','Your space','left'),'Monosapiens','sessionSheet')
+   small('tools-settings','Settings','left')+small('personal','Profile','left'),'Monosapiens','sessionSheet')
  }
  async function signOut(){
   const error=document.querySelector<HTMLElement>('#logoutError');

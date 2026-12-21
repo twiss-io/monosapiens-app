@@ -18,6 +18,15 @@
 }
 #setupNudge .snArt{position:absolute;right:-17px;top:2px;width:112px;opacity:.93;pointer-events:none}
 .snArt ms-art{filter:url(#orbitInk) drop-shadow(0 1px 7px #ffce9677);mask-image:radial-gradient(ellipse 43% 55%,black 45%,transparent)}
+#setupNudge .snWhy+.snStart{margin-top:12px}
+.nextStep section{display:grid;gap:7px;border:1px solid #efce9e40;border-radius:18px;background:linear-gradient(128deg,#34281e,#181513);padding:20px;margin:14px 0 22px}
+.nextStep strong{font:400 25px/1.24 var(--display);overflow-wrap:anywhere}
+.nextStep small,.nextStep [role=status]{color:#ebcea2;font:500 13px/1.5 Manrope}
+.nextStep section span,.nextStep label{font:400 14px/1.5 Manrope;color:#dad5ce}
+.nextStep :is(.nsChoice,.nsMove):not([hidden]){display:grid;gap:9px}
+#dialog .nextStep button:not(.metal){border:1px solid #ffffff1a;border-radius:26px;min-height:46px;font:500 14px Manrope}
+#dialog .nextStep button.link{border:0;color:#e8caa1}
+.nextStep input{display:block;color-scheme:dark;padding:10px;width:100%;border-radius:13px;border:1px solid #ffffff2a;background:#ffffff09;color:white;font:400 16px Manrope}
 #setupNudge .snMeta{font:600 10px/1.5 Manrope,sans-serif;letter-spacing:1.65px;text-transform:uppercase;color:#ffd49e}
 #setupNudge strong{font:300 clamp(20px,1.7vw,26px)/1.15 var(--display);letter-spacing:-.04em;margin:14px 0 6px;overflow-wrap:anywhere}
 #setupNudge .snWhy{color:#efdccc;text-wrap:pretty;font-weight:400}
@@ -27,6 +36,22 @@
 #setupNudge .snStart{display:flex;gap:7px;align-items:center;padding:6px 12px;font-size:12px;font-weight:600;color:#351f14;border-radius:28px;background:linear-gradient(110deg,#eeb47d,#ffdfb6 54%,#f6c18d)}
 #setupNudge [data-setup=later]{position:absolute;bottom:6px;right:4px;min-width:82px;font:500 12px Manrope,sans-serif;color:#f9e3d0;border-radius:16px;padding:0 10px;text-shadow:0 1px 4px #130900}
 #setupNudge [data-setup=later]:hover{background:#ffffff0d}
+.snFirst{padding:var(--pad) var(--pad) 5px}
+#setupNudge .snFirst strong{display:block;margin:6px 0 12px;max-width:14em;text-wrap:balance}
+.snChoices{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#setupNudge .snChoices button{display:flex;flex-direction:column;gap:2px;color:#ffedda;background:#0c09074d;
+ font:500 12px/1.4 Manrope;padding:6px 0;border-radius:13px;border:1px solid #ffd6b129;transition:background .3s}
+#setupNudge .snChoices button:hover{background:#ffd6b122}
+.snChoices ms-art{height:30px;width:100%;filter:url(#orbitInk);mix-blend-mode:screen}
+.snChoices ms-art img{height:100%}
+#setupNudge [data-act=first-help]{gap:7px;color:#ffdeb6;font:600 12px Manrope}
+@media(max-width:980px),(max-height:755px){
+ #setupNudge .snFirst{padding:11px 14px 2px}
+ #setupNudge .snFirst .snMeta{display:none}
+ #setupNudge .snFirst strong{max-width:100%;font-size:18px;margin:3px 0 8px}
+ #setupNudge .snChoices button{flex-direction:row;gap:5px}
+ .snChoices ms-art{width:30px;height:24px}
+}
 #phone:is(.inArrival,.withCue,.dcWriting,.dcFull,.dcRecording,.inBrief,[data-source=Offline]) #setupNudge,
 #desktop:is([inert],.hasReply,[data-opening],:has(#dcInput:disabled)) #setupNudge{display:none}
 @media(min-width:981px){
@@ -49,6 +74,9 @@
  #setupNudge .snProgress{margin:10px 0}
 }
 @media(max-width:980px){
+ #desktop.commandDeck #setupNudge.firstChoice:not([hidden]) + #cmPeek,
+ #desktop.commandDeck #setupNudge.firstChoice:not([hidden]) ~ .dcTalk .dcLine[data-act=brief-today]{display:none}
+ #desktop.commandDeck #setupNudge.firstChoice:not([hidden]) ~ .dcTalk:has(.dcLine[data-act=brief-today]){min-height:74px}
  #setupNudge{max-width:465px;--pad:15px;margin:3px auto;border-radius:17px}
  #setupNudge [data-setup=continue]{padding:12px var(--pad) 9px;font-size:13px}
  #setupNudge .snMeta{font-size:10px;letter-spacing:1.35px}

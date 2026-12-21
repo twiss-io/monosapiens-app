@@ -42,12 +42,12 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  await sheet.screenshot({path:join(dir,'tools-'+width+'.png'),animations:'disabled'});
  const fits=async()=>assert(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'Directory overflows at '+width);
  await fits();
- assert.equal(await sheet.locator('.ltEveryday button:visible').count(),6);
- assert.equal(await sheet.locator('.ltTile:visible').count(),9);
- assert(await sheet.locator('.ltCoach[data-act="coach"]').isVisible());
- assert.equal(await sheet.locator('.ltOriginal').count(),Number(local));
- assert.equal(await sheet.locator('button[data-act="devices"]').count(),Number(local));
- assert.equal(await sheet.locator('button[data-act="queue"]').count(),Number(local));
+ assert.deepEqual(await sheet.locator('.ltEveryday button:visible').evaluateAll(bs=>bs.map(b=>b.dataset.act)),['calendar','rec-tasks','rec-journal']);
+ assert.equal(await sheet.locator('.ltTile:visible').count(),6);
+ assert(await sheet.locator('.ltCoach[data-act="meet"]').isVisible());
+ assert.equal(await sheet.locator('a,[data-act="devices"],[data-act="queue"],[data-act="guide-current-season"]').count(),0);
+ assert.equal(await sheet.locator('.ltGrid .ltTile:not(:has(small))').count(),0);
+ assert.equal(await sheet.locator('path[d="undefined"]').count(),0);
  const groups=sheet.locator('details.ltSection');
  assert.equal(await groups.count(),4);
  for(const g of await groups.all()){
@@ -64,6 +64,19 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  assert(await results.locator('button[data-act="rec-sources"]').isVisible());
  await search.fill('advanced settings');
  assert.equal(await results.locator('button[data-act="cc-admin"]').count(),Number(local));
+ for(const [q,a] of [['How do I pair my phone?','devices'],['approvals','queue'],['focus insights','focus']]){
+  await search.fill(q);
+  assert.equal(await results.locator('[data-act="'+a+'"]').count(),Number(local),q)
+ }
+ for(const [q,a] of [['Where do I start?','meet'],['follow up','rec-people'],['I want to scan a business card','rec-scan'],['upload a file','capture'],['take a note','rec-notes'],['record meeting','meeting'],['journal','rec-journal'],['AI models','cc-connections'],['goals','guide-north-star'],['personal profile','guide-profile'],['continue setup','guide-resume']]){
+  if(!local&&q==='AI models')continue;
+  await search.fill(q);
+  assert.equal(await results.locator('button').first().getAttribute('data-act'),a,q);
+  await fits()
+ }
+ await sheet.getByRole('button',{name:'Show all tools'}).click();
+ assert(await sheet.locator('.ltCoach').isVisible());
+ assert.equal(await sheet.locator('details.ltSection[open]').count(),1);
  await search.fill('contact');
  await search.press('ArrowDown');
  assert(await results.locator('button').first().evaluate(n=>document.activeElement===n));
@@ -76,6 +89,82 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  await open();
  await chooseTool(page,'timeline');
  await page.locator('#timelinePanel').waitFor();
+ // Opening each path on an empty profile should reach a usable destination
+ // without sending a message, starting capture or writing to the account.
+ if(width===1338||width===390){
+  const day='2026-12-21';
+  api['/api/life'].today=day;
+  const names=['faith','identity','health','time','people','learning','career','brand','work','finance','lifestyle','legacy'];
+  Object.assign(api,{
+   '/api/vault/journal':{days:[]},['/api/vault/journal/'+day]:{body:'',version:'new'},
+   '/api/vault/files':{files:[]},'/api/memory':{user:[],memory:[]},
+   '/api/vault/doc/north-star':{body:'',version:'new',meta:{}},'/api/vault/doc/profile':{meta:{alias:'Jeremy'},body:'',version:'new'},
+   '/api/vault/pillars':{pillars:[]},'/api/pillars/measures':{},'/api/thread':{rows:[]},
+   '/api/vault/projects':{projects:[]},'/api/vault/business':{ventures:[]},'/api/automations':{automations:[]},
+   '/api/onboarding/questions':{questions:names.map((name,n)=>({pillar:String(n+1).padStart(2,'0')+'-'+name,answered:false}))},
+   '/api/native/focus-activity':{enabled:false,active:false,records:[]},
+   '/api/sources':{hermes:false,vault:true},'/api/connections':{models:{subscriptions:[]},connections:[]},
+   '/api/plugins':{plugins:[],tools:[],skills:[]},'/api/connections/devices':{online:false,devices:[]}
+  });
+  const routes={
+   'meet':'.jr[data-turn=invitation]','calendar':'.wfHint','rec-tasks':'[data-act=rec-addTask]','rec-journal':'textarea[name=body]',
+   'rec-people':'[data-act=rec-addPerson]','rec-scan':'.recScan','meeting':'.memoSheet',
+   'tools-chat':'.chatDirectory','rec-notes':'[data-act=rec-addNote]','capture':'.iaBoard','rec-files':'.recCrumbs',
+   'rec-inbox':'[data-act=rec-addNote]','recall-history':'.rrTabs','rec-memory':'[data-act=rec-about]','rec-knowledge':'.recLinks',
+   'guide-resume':'.jr[data-turn=course]','guide-north-star':'.lsField','guide-measures':'.lsHours','tools-chronicle':'.chronRange',
+   'tools-projects':'.wfStages','tools-business':'.wfEmpty','tools-automations':'.wfHint',
+   'personal':'.personalSpace','tools-settings':'.ccBody:not([aria-busy])','rec-sources':'.recServices','rec-inventory':'.recTiles',
+   'guide-profile':'input[name=alias]','widgets':'#widgetContents','cc-connections':'.ccBody:not([aria-busy])','tools-plugins':'.ccBody:not([aria-busy])','tools-guild':'.ccBody:not([aria-busy])',
+   ...(local?{'queue':'#sheetTitle','focus':'.scActivity','cc-admin':'.ccPanel a'}:{})
+  };
+  for(const [action,target] of Object.entries(routes)){
+   await page.locator('#dialog button[data-act=close]:visible').first().click();
+   await open();
+   await chooseTool(page,action);
+   const dialog=page.locator('#dialog');
+   try{
+    await sheet.waitFor({state:'detached'});
+    await dialog.locator(target).first().waitFor();
+    assert.equal(await dialog.locator('.ccStatus.ccError').count(),0);
+    assert.deepEqual(errors,[]);
+   }catch(error){
+    console.error('Failed to open',action,(await dialog.innerText()).slice(0,200),errors);
+    throw error
+   }
+  }
+  if(local){
+   await page.locator('#dialog button[data-act=close]:visible').first().click();
+   await open();
+   await chooseTool(page,'devices');
+   await page.locator('#deviceSession').getByText(/Private link offline/).waitFor();
+   await page.locator('#closeDevices').click()
+  }
+  await page.locator('#dialog button[data-act=close]:visible').first().click();
+  await open();
+  await chooseTool(page,'pillars');
+  await page.locator('#briefRow').waitFor();
+  assert.equal(await page.locator('#brTrack .brPlate').count(),12);
+  await page.locator('#brDone').click();
+  await open();
+  await chooseTool(page,'guide');
+  await page.locator('#arrivalSkip').waitFor();
+  // Returning users should be able to reopen a plan or start a different one.
+  api['/api/vault/tasks']={version:'tasks-1',tasks:[{id:1,text:'Go for a walk',tags:['focus','season-1','on-'+day],done:false}]};
+  api['/api/vault/doc/current-season']={version:'season-1',body:[
+   '<!-- monosapien-season -->','## Guided season','- Goal: Walk twice','- Why: Get outdoors','- Pillar: Health','- Start: '+day,
+   '- Weeks: 4','- This week: Go outside','- Focus minutes: 30','- Task tag: season-1','- Coach chat:','<!-- /monosapien-season -->'
+  ].join('\n')};
+  await page.reload();
+  await page.locator('#phone[data-source="Windows vault"]').waitFor();
+  await open();
+  await sheet.locator('.ltCoach[data-act=coach]').click();
+  await page.locator('.coachSheet .sc').getByText('Walk twice',{exact:true}).first().waitFor();
+  await page.locator('#dialog button[data-act=close]:visible').first().click();
+  await open();
+  await chooseTool(page,'goal');
+  await page.locator('.jr[data-turn=goal-intake]').waitFor();
+  console.log('Checked first visits and returning plan at '+width)
+ }
  assert.deepEqual(errors,[]);
  await page.close();
  console.log('All tools passed',width,height,local?'local':'remote');

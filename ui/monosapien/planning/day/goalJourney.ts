@@ -1,7 +1,9 @@
 import {card,control} from './conversationRoom';
 import type {ConversationRoom,Turn} from './conversationRoom';
 import {names} from './craft';
-import {splitGoals,targetHint,rhythmHint} from './conversationHints';
+import {splitGoals,targetHint,rhythmHint,timePreference} from './conversationHints';
+import type {Preference} from './conversationHints';
+import timingCss from './goalTiming.css?inline';
 import {guideFor,distance} from './coachPillars';
 import {coachStore} from './coachStore';
 import {clean,firstSteps,readSeasons,slotTitle} from './seasonPlan';
@@ -15,7 +17,7 @@ import {localDates} from './dailyInsight';
 
 type Options={
  api:CoachApi,escape:(s:string)=>string,local:()=>boolean,zone:()=>string|undefined,name:()=>string,
- refresh:()=>void,manual:(n?:number)=>void,course:(n?:number)=>void,finish:()=>void
+ refresh:()=>void,manual:(n?:number)=>void,course:(n?:number)=>void,finish:()=>void,restart?:()=>void
 };
 type Goal=ReturnType<typeof splitGoals>[number];
 type Actions=Record<string,()=>void>;
@@ -27,6 +29,9 @@ const blocks=(n:number)=>n+' block'+(n===1?'':'s');
 const dateLabel=(day:string)=>dayText(day,{weekday:'short',day:'numeric',month:'short'});
 
 export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,initialGoal='',quick=false){
+ if(!document.getElementById('jrTimingStyles')){
+  const style=document.createElement('style');style.id='jrTimingStyles';style.textContent=timingCss;document.head.append(style)
+ }
  const {api,escape:e,local,refresh}=opts;
  const {active,remember,edit,issue,lock}=room;
  const store=coachStore(api,active),zone=opts.zone(),date=localDates(zone);
@@ -34,6 +39,8 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  const previous:(()=>void)[]=[];
  let input=initialGoal,choices:Goal[]=[],chosen=-1,n=pillar,step='',count=2;
  let adjusted='',attemptedTiming=false;
+ let preference:Preference={},availability='',previewDay='',calendarName='';
+ const zoneName=zone||Intl.DateTimeFormat().resolvedOptions().timeZone||'Local time';
  let draft:Season,slots:SlotChoice[]=[],selected:SlotChoice[]=[],pending:SlotChoice[]=[];
  let attempted=false,seasonSaved=false,pillarSaved=false,added=0,booked=0;
  function resetReceipts(){
@@ -41,9 +48,9 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  }
  const manual=()=>opts.manual(n);
  const form=control('manual','Open the detailed planner');
- const continueSetup=()=>{
+ const continueSetup=(restart=false)=>{
   if(!room.canLeave())return;
-  edit(false);opts.course()
+  edit(false);if(restart&&opts.restart)opts.restart();else opts.course()
  };
  const next=(answer:string,back:()=>void,show:()=>void)=>{
   remember(answer);edit(true);previous.push(back);show()
@@ -89,32 +96,30 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   n=pillar??names.indexOf(area);
   if(!names[n])n=1;
   const hints=rhythmHint(goal);
-  count=hints.count||2;
-  draft={goal,why:'',pillar:names[n],start:today(),weeks:hints.weeks||12,week:'',minutes:hints.minutes||25,
-   window:hints.window||'Any time',review:'Weekly',tag:'',coach:''};
+  preference=timePreference(goal,today());
+  count=hints.count||1;
+  draft={goal,why:'',pillar:names[n],start:today(),weeks:hints.weeks||1,week:'',minutes:hints.minutes||25,
+   window:hints.window||'Any time',review:'',tag:'',coach:''};
   step='';
   if(quick&&names[n]){
    const family=/\b(?:family|kids?|children|son|daughter|parents?|partner|wife|husband|mum|mom|dad)\b/i.test(goal);
    if(pillar===undefined&&family&&draft.pillar==='Identity'){n=4;draft.pillar=names[n]}
-   if(n===1&&pillar===undefined){confirmPillar();return}
-   const isWalk=/\bwalk(?:s|ing)?\b/i.test(goal);
-   const isFocus=/\bdeep work|focus time\b/i.test(goal);
-   const [week,firstAction]=firstSteps(n,goal);
-   draft.week=week;step=firstAction;
-   if(n===4&&family){draft.week='Spend time together without interruptions';step='Family time · put my phone away'}
-   if(n===2&&isWalk){draft.week='Make a little space to move';step='Go for a walk'}
-   if(n===3&&isFocus){draft.week='Give my most important work a clear stretch of time';step='Deep work · one priority, notifications off'}
-   if(n===9)Object.assign(draft,targetHint(goal));
-   count=hints.count||1;draft.weeks=hints.weeks||4;
-   draft.minutes=hints.minutes||(/\ban hour\b/i.test(goal)?60:25);
-   draft.window=hints.window||(isFocus?'Morning':family?'Evening':'Any time');
-   if(count===1&&!isFocus&&!isWalk&&!(n===4&&family))step=goal.slice(0,160);
+   if(n===1&&pillar===undefined){quick=false;areas();return}
+   if(n===9){
+    Object.assign(draft,targetHint(goal));
+    step=firstSteps(n,goal)[1]
+   }else{
+    const core=goal.split(/\s+(?=(?:at|after|before|for)\s+\d|(?:on\s+|every\s+|next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|today\b|tomorrow\b|\d{4}-\d\d-\d\d)/i)[0];
+    const action=core.trim()||goal;
+    step=pillar!==undefined?goal.slice(0,160):(action[0].toUpperCase()+action.slice(1)).slice(0,160)
+   }
+   draft.week=step;
    edit(true);void preview();return
   }
   confirmPillar()
  }
  async function timing(){
-  if(attemptedTiming||!local()||![3,5,6,7,8].includes(n!))return;
+  if(attemptedTiming||!local()||Object.keys(preference).length||![3,5,6,7,8].includes(n!))return;
   attemptedTiming=true;
   const pref=rhythmHint(draft.goal);
   const autoDuration=!pref.minutes&&!/\ban hour\b/i.test(draft.goal);
@@ -200,7 +205,8 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   turn({key:'goal-week',progress:50,prompt:'What would count as progress this week?',back:first,prefill:draft.week,
    limit:200,answer:value=>{draft.week=clean(value);edit(true);first()}})
  }
- const rhythmLabel=()=>draft.minutes+' min · '+draft.window+' · '+blocks(count)+' this week · '+draft.weeks+' weeks';
+ const span=()=>draft.weeks===1?'One week':draft.weeks+' weeks';
+ const rhythmLabel=()=>draft.minutes+' min · '+draft.window+' · '+blocks(count)+' · '+span();
  function rhythm(){
   const actions:Actions={review:()=>{
    const text=room.get<HTMLTextAreaElement>('textarea').value.trim();
@@ -208,7 +214,12 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   }};
   function applyRhythm(text:string){
    const hint=rhythmHint(text);
-   if(!Object.keys(hint).length)return issue('Choose a time above, or try “25 minutes twice a week in the morning”.');
+   const preferred=timePreference(text,today());
+   if(!Object.keys(hint).length&&!Object.keys(preferred).length)return issue('Choose a time above, or try “Tuesday at 7 am for 30 minutes”.');
+   if(Object.keys(preferred).length){
+    preference=preferred;
+    if(preference.at||preference.after||preference.before)draft.window='Any time'
+   }
    draft.minutes=hint.minutes||draft.minutes;draft.window=hint.window||draft.window;
    draft.weeks=hint.weeks||draft.weeks;count=hint.count||count;
    void preview()
@@ -225,20 +236,33 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    }).join('')+'</div>'
   }
   turn({key:'goal-rhythm',progress:65,prompt:'What fits into a normal week?',back,
-   content:(adjusted?caption(e(adjusted)):'')+chips('minutes','Time for each step',[15,25,45,60],draft.minutes,v=>draft.minutes=v,' min')+
-    chips('window','Best time',['Morning','Afternoon','Evening','Any time'],draft.window!,v=>draft.window=v)+
+   content:(adjusted?caption(e(adjusted)):'')+chips('minutes','Time for each step',Array.from(new Set([15,25,30,45,60,draft.minutes])).sort((a,b)=>a-b),draft.minutes,v=>draft.minutes=v,' min')+
+    chips('window','Best time',['Morning','Afternoon','Evening','Any time'],draft.window!,v=>{draft.window=v;preference={day:preference.day}})+
     chips('count','Focus blocks this week',[1,2,3],count,v=>count=v)+
-    chips('weeks','Season length',[4,8,12],draft.weeks,v=>draft.weeks=v,' weeks')+
-    caption('I’ll check the next seven days. No events will be added.')+primary('review','Find time for me'),
+    chips('weeks','Weeks to work toward your goal',[1,4,8,12],draft.weeks,v=>draft.weeks=v)+
+    caption('I’ll suggest times for the first week only. Nothing repeats automatically.')+primary('review','Find time for me'),
    answer:applyRhythm,placeholder:'E.g. 25 minutes, twice a week in the morning',actions})
  }
  function propose(book:TaskBook){
+  calendarName='';
+  if(preference.clarify||preference.day&&count>1){
+   availability=preference.clarify||'You gave me one day and more than one session. When should we start?';
+   return Promise.resolve([] as SlotChoice[])
+  }
   const second=draft.week===step?guideFor(draft)[3]:draft.week;
-  const titles=[step,second,'Review my '+draft.pillar.toLowerCase()+' progress and choose one change'].slice(0,count);
+  const titles=quick?Array(count).fill(step):[step,second,'Review my '+draft.pillar.toLowerCase()+' progress and choose one change'].slice(0,count);
   return proposeWeek(api,{day:draft.start,zone,local:local(),minutes:draft.minutes,window:draft.window!,
-   tasks:book.tasks,titles,now:new Date()})
+   tasks:book.tasks,titles,now:new Date(),preference,allowTaskOnly:true,onStatus:(status,source)=>{
+    calendarName=source||'';
+    availability={
+     occupied:'That time is busy or has passed. I’ve left your schedule alone.',
+     unverified:'I couldn’t check the calendar. Try again or save the goal without a task.',
+     disconnected:'I couldn’t see your calendar. Try again or save the goal without a task.',
+     clock:'The clocks change during that session. Please choose another time.'
+    }[status]
+   }})
  }
- async function preview(){
+ async function preview(recheck=false){
   lock(true,'Looking for time in your week…');
   try{
    const {doc,book}=await store.read();
@@ -246,14 +270,15 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    if(!active())return;
    const current=readSeasons(doc).find(p=>p.pillar===draft.pillar);
    if(current)return existing(current);
-   draft.weekOf=draft.start=today();
+   previewDay=today();
+   draft.weekOf=draft.start=preference.day&&preference.day>shiftDay(previewDay,6)?preference.day:previewDay;
    const base='season-'+draft.start+'-'+draft.pillar.toLowerCase();
    draft.tag=base;
    for(let i=2;doc.body.includes(draft.tag)||book.tasks.some(t=>t.tags?.includes(draft.tag));i++)draft.tag=base+'-'+i;
    const options=await propose(book);
    if(!active())return;
-   if(quick)review(options);else next(rhythmLabel(),rhythm,()=>review(options))
-  }catch{if(active())readError(preview,rhythm)}
+   if(quick||recheck)review(options);else next(rhythmLabel(),rhythm,()=>review(options))
+  }catch{if(active())readError(()=>preview(recheck),quick?intake:rhythm)}
  }
  function rows(list:SlotChoice[],select=false){
   return '<div class="jrSlots">'+list.map((s,i)=>
@@ -262,12 +287,44 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    '<i aria-hidden="true">'+(select&&selected.includes(s)?'✓':'')+'</i></button>').join('')+'</div>'
  }
  const saveLabel=()=>selected.length?'Save goal and '+tasks(selected.length):'Save goal only';
+ function editTime(changed=false){
+  const prior=slots[0],fallback=preference.day&&preference.day>=today()?preference.day:today();
+  const time=prior?.time||preference.at||'';
+  const get=(field:string)=>room.get<HTMLInputElement>('[name='+field+']');
+  const submit=()=>{
+   const day=get('planDay'),at=get('planTime'),length=get('planLength'),title=clean(get('planTitle').value);
+   if(!title)return issue('Give your first task a short name.');
+   if(!day.value||day.value<today()||!day.validity.valid)return issue('Choose today or a later date.');
+   if(!at.value||!at.validity.valid)return issue('Choose a start time.');
+   if(!length.value||!length.validity.valid)return issue('Choose a length from 1 to 120 minutes.');
+   const start=Number(at.value.slice(0,2))*60+Number(at.value.slice(3));
+   if(start+length.valueAsNumber>=1440)return issue('Choose a time that finishes before midnight.');
+   preference={day:day.value,at:at.value};
+   if(draft.week===step)draft.week=title;
+   step=title;draft.window='Any time';draft.minutes=length.valueAsNumber;count=1;
+   adjusted='';attemptedTiming=true;edit(true);
+   void preview(true)
+  };
+  turn({key:'goal-time',group:draft.pillar,kicker:'Your first task',prompt:prior?'When works better for you?':'When would you like to start?',
+   back:prior?()=>review(slots):quick?intake:rhythm,
+   intro:prior?undefined:changed?'Your calendar changed. Choose another time.':availability,
+   content:caption(e(zoneName)+' · One task only. I’ll check the time before you save.')+
+    '<div class="jrWhen"><label>First step<input name="planTitle" maxlength="180" value="'+e(step)+'"></label>'+
+    '<label>Date<input type="date" name="planDay" min="'+today()+'" max="9999-12-24" value="'+(prior?.day||fallback)+'"></label>'+
+    '<label>Start<input type="time" name="planTime" value="'+time+'"></label>'+
+    '<label>Minutes<input type="number" name="planLength" inputmode="numeric" min="1" max="120" value="'+draft.minutes+'"></label></div>'+
+    primary('check-time','Check this time')+(!prior?secondary('goal-only','Save goal only')+
+     caption('“'+e(draft.goal)+'” will go in '+draft.pillar+'. No task or calendar event.'):''),actions:{
+     'check-time':submit,'goal-only':()=>{selected=[];void save()}
+    }})
+ }
  function review(options:SlotChoice[],changed=false){
-  slots=options.length?options:[{title:step,minutes:draft.minutes,day:draft.start,time:'',writable:false,known:false}];
+  slots=options;
   selected=slots.slice();
+  if(!slots.length)return editTime(changed);
   const actions:Actions={'save-plan':()=>void save(),manual,customise:()=>{
    quick=false;previous.push(confirmPillar);first()
-  },rethink:()=>{quick=false;confirmPillar()},course:continueSetup};
+  },'edit-time':()=>editTime(),rethink:()=>{quick=false;confirmPillar()},course:()=>continueSetup(true)};
   slots.forEach((slot,i)=>{
    const id='slot-'+i;
    actions[id]=()=>{
@@ -278,20 +335,22 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     room.get('[data-j="save-plan"] span').textContent=saveLabel()
    }
   });
-  const note=!options.length?'I couldn’t confirm an opening. You can save the first step without a time.':
-   (options.length<count?'I found room for '+blocks(options.length)+'. ':'')+
-   (local()?'':'I checked the Windows calendar and tasks only. ')+(zone||'Local time')+' · Tap a step to include or remove it.';
-  const quickPrompt=options.length?'How about '+(options[0].time||'a little time')+' on '+dayText(options[0].day,{weekday:'long'})+'?':'Shall we keep the first step flexible?';
-  turn({key:'goal-review',group:quick?'':undefined,kicker:quick?draft.pillar+' · Your first week':undefined,
+  const scope=calendarName==='tasks-only'?'I checked Tasks only. Your calendar isn’t connected.':
+   'I checked your '+calendarName+' and Tasks.';
+  const note=(options.length<count?'I found room for '+blocks(options.length)+'. ':'')+scope+' '+zoneName+' · Tap to include or remove a task.';
+  const quickPrompt='How about '+options[0].time+' on '+dayText(options[0].day,{weekday:'long'})+'?';
+  const schedule=rows(slots,true)+control('edit-time','Change day, time or length','jrLink','edit');
+  turn({key:'goal-review',group:quick?'':'Your plan',kicker:quick?draft.pillar+' · Your first step':undefined,
    progress:quick?undefined:84,prompt:quick?quickPrompt:'How does this first week look?',back,
-   respond:quick?control('customise','Change the plan','jrLink','edit')+control('rethink','Change pillar')+control('course','Start over'):'',
+   respond:quick?control('customise','More options')+control('rethink','Change pillar')+control('course','Start over'):'',
    intro:changed?'Your availability changed. Please review the updated plan.':undefined,
    content:quick?
-    (adjusted?caption(e(adjusted)):'')+caption(e(options.length?'I found '+blocks(options.length)+' for you. '+(zone||'Local time')+(local()?'':' · Windows calendar and tasks only.'):'I couldn’t confirm an opening. No time is reserved.'))+
-    rows(slots,true)+caption('I’ll save “'+e(draft.goal)+'” as a '+draft.weeks+'-week goal in '+draft.pillar+'. You decide about the calendar next.')+
+    (adjusted?caption(e(adjusted)):'')+caption(e(note))+schedule+
+    caption('I’ll save this goal in '+draft.pillar+'. '+(draft.weeks>1?'Your plan spans '+draft.weeks+' weeks. ':'')+
+     'Nothing repeats or goes on your calendar automatically.')+
     primary('save-plan',saveLabel()):
-    detail(draft.pillar+' · '+draft.weeks+' weeks · by '+dateLabel(shiftDay(draft.start,draft.weeks*7-1)),draft.goal,'This week · '+draft.week)+
-    caption(e(note))+rows(slots,true)+caption('Your goal goes into your season and pillar. Only selected steps go into Tasks. Your calendar stays unchanged.')+
+    detail(draft.pillar+' · '+span()+' · by '+dateLabel(shiftDay(draft.start,draft.weeks*7-1)),draft.goal,'This week · '+draft.week)+
+    caption(e(note))+schedule+caption('Only selected steps go into Tasks. Your calendar stays unchanged.')+
     primary('save-plan',saveLabel())+form,actions})
  }
  async function save(){
@@ -304,15 +363,13 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     if(!attempted||!draft.tag||Object.entries(draft).some(([k,v])=>(prior[k as keyof Season]??'')!==v))return existing(prior);
     seasonSaved=true
    }else if(!seasonSaved){
-    if(draft.start!==today()){
-     draft.weekOf=draft.start=today();return review(await propose(fresh.book),true)
-    }
-    if(selected.some(s=>s.known)){
+    if(previewDay!==today())return preview(true);
+    if(selected.length){
      const latest=await propose(fresh.book);
      if(!active())return;
-     if(selected.some(s=>!latest.some(t=>s.day===t.day&&s.time===t.time&&s.title===t.title)))return review(latest,true)
+     if(selected.some(s=>!latest.some(t=>s.day===t.day&&s.time===t.time&&s.title===t.title&&s.known===t.known)))return review(latest,true)
     }
-    lock(true,'Saving your season…');attempted=true;
+    lock(true,'Saving your goal…');attempted=true;
     await store.save(fresh.doc,draft,false,'+');seasonSaved=true
    }else throw Error('The saved plan changed.');
    if(!pillarSaved)pillarSaved=await saveGoal(api,draft,active);
@@ -327,8 +384,8 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   if(!active())return;
   if(seasonSaved)refresh();
   if(!seasonSaved||!pillarSaved||added!==selected.length){
-   const progress=seasonSaved?'Season saved. '+(pillarSaved?'Pillar updated. ':'Pillar update unconfirmed. ')+
-    added+' of '+tasks(selected.length)+' confirmed.':'I couldn’t verify the season. No tasks were submitted.';
+   const progress=seasonSaved?'Goal saved. '+(pillarSaved?'Pillar updated. ':'Pillar update unconfirmed. ')+
+    added+' of '+tasks(selected.length)+' confirmed.':'I couldn’t verify the goal. No tasks were submitted.';
    turn({key:'goal-error',prompt:'Let’s check what went through.',intro:progress,
     content:caption('Your calendar hasn’t changed. I’ll check saved entries before retrying.')+
      primary('retry','Check and retry')+form+control('finish','Leave for now'),
@@ -343,16 +400,16 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   const timed=!!pending.length,desktop=local()&&pending.every(s=>s.writable);
   const status=booked?blocks(booked)+' confirmed. The remaining blocks are shown below.':
    added?tasks(added)+' saved. Your calendar hasn’t changed.':'No tasks or events added.';
-  turn({key:'goal-saved',progress:100,prompt:'Your '+draft.pillar.toLowerCase()+' goal is saved.',
-   content:detail('Your first week',draft.week,status)+
-    (timed?rows(pending)+(desktop?primary('book','Review calendar blocks'):secondary('export','Download calendar file')+
-     caption('Open the file in your calendar to review and import these blocks.')):'')+links(),
+  turn({key:'goal-saved',group:'You’re all set',progress:100,prompt:'Your '+draft.pillar.toLowerCase()+' goal is saved.',
+   content:caption(status)+(selected.length?rows(selected):detail(draft.pillar,draft.goal))+
+    (timed?(desktop?secondary('book','Review calendar time'):secondary('export','Download calendar file')+
+     caption('Open the file in your calendar for a one-time import. Changes won’t sync.')):'')+links(),
    actions:{...exitActions(),book:confirmBooking,export:download}})
  }
  function confirmBooking(){
-  turn({key:'goal-book',progress:100,prompt:'Add '+blocks(pending.length)+' to your Windows calendar?',back:saved,
-   content:caption(e(zone||'Local time')+' · Only your PC calendar will change. No invitations will be sent.')+
-    rows(pending)+primary('confirm-book','Add to my Windows calendar')+control('no-book','Not now'),
+  turn({key:'goal-book',progress:100,prompt:'Add '+blocks(pending.length)+' to your Monosapiens calendar?',back:saved,
+   content:caption(e(zoneName)+' · Saved inside Monosapiens on your PC. Outlook and Google Calendar stay unchanged. No invitations will be sent.')+
+    rows(pending)+primary('confirm-book','Add to Monosapiens')+control('no-book','Not now'),
    actions:{'confirm-book':()=>void reserve(),'no-book':()=>done(booked?blocks(booked)+' confirmed. Check your calendar for any remaining changes.':'No further calendar changes requested.')}})
  }
  async function reserve(){
@@ -361,7 +418,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   if(!active())return;
   booked+=result.saved.length;pending=result.remaining;
   if(booked)refresh();
-  if(!pending.length)return done(blocks(booked)+' confirmed on your Windows calendar.');
+  if(!pending.length)return done(blocks(booked)+' confirmed on your Monosapiens calendar.');
   turn({key:'goal-error',progress:100,prompt:'I couldn’t confirm every calendar block.',
    content:caption(blocks(booked)+' confirmed. Check your calendar for the remaining steps below. Your goal and tasks are saved.')+
     rows(pending)+primary('retry','Review remaining blocks')+links(),
@@ -371,7 +428,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   try{
    const file=new Blob([calendarFile(pending,zone)],{type:'text/calendar;charset=utf-8'});
    const link=document.createElement('a');
-   link.href=URL.createObjectURL(file);link.download='Monosapien-focus-'+draft.start+'.ics';
+   link.href=URL.createObjectURL(file);link.download='Monosapiens-focus-'+draft.start+'.ics';
    document.body.append(link);link.click();link.remove();
    window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
    done('Your file is ready. Open it in your calendar to finish importing.',true)
@@ -379,8 +436,9 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  }
  const others=()=>choices.filter((_,i)=>i!==chosen);
  function links(){
-  return secondary('course','Continue getting set up')+control('another',others().length?'Plan another of my goals':'Add another goal')+
-   control('manual','See my season')+control('finish','Finish for now')
+  return '<div class="jrOutcome">'+primary('finish','Go to my overview')+
+   control('course','Explore another pillar')+control('manual','See my plan')+
+   (others().length?control('another','Plan another of my goals'):'')+'</div>'
  }
  function exitActions(){
   return {manual,course:continueSetup,finish:opts.finish,another:()=>{
@@ -389,7 +447,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   }}
  }
  function done(message:string,file=false){
-  turn({key:'goal-done',progress:100,prompt:'You’ve made a start.',intro:message,
+  turn({key:'goal-done',group:'You’re all set',progress:100,prompt:'You’ve made a start.',intro:message,
    content:(file?control('export','Download again'):'')+links(),actions:{...exitActions(),export:download}})
  }
  choices=splitGoals(input);

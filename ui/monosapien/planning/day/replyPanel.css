@@ -58,6 +58,10 @@
 .answerWrap.hasMore .answerReading{mask-image:linear-gradient(black calc(100% - 1.5em),transparent)}
 .answerFoot{gap:12px;margin-top:16px;justify-content:space-between;border-top:1px solid var(--line);padding-top:7px}
 .answerWrap .answerFoot button{color:var(--champagne)}
+.answerWrap button.answerRecent{align-self:flex-start;gap:8px;padding:8px 12px;min-height:38px;margin-top:9px;border-radius:20px;color:#efd5ad;font-size:13px;background:linear-gradient(102deg,#ebc89216,#ebc89205);border:1px solid #ebc8922e}
+@media (max-width:980px){.answerWrap button.answerRecent{align-self:center;margin-top:4px}}
+@keyframes findRecord{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){.answerWrap button.answerRecent:not([hidden]){animation:findRecord .45s ease-out both}}
 .answerWrap .answerFoot .answerMore:not([hidden])+.answerChat{color:#c7c3bf}
 .answerWrap .answerFoot button svg{transition:transform .28s ease}
 .readingReply .answerMore svg{transform:rotate(180deg)}

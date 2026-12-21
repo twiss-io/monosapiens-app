@@ -1,5 +1,6 @@
 import {icon} from './craft';
 import {replyText} from './replyText';
+import {historyText} from './historyText';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
 import {mainComposer, type MainChat, type Message} from './mainChat';
@@ -197,7 +198,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
     read('Calendar',()=>api(CAL+'?'+query),({events,connected,source,editable}:{events:Entry[],connected:boolean,source?:string,editable?:boolean})=>{
       const windows=isNative()&&source==='windows-local',readOnly=windows&&(isRemote()||editable!==true);
       const planner=windows||local();
-      const sourceLabel=windows?'Windows calendar':planner?'Local planner':'Google Calendar';
+      const sourceLabel=windows?'Monosapiens calendar':planner?'Local planner':'Google Calendar';
       const origin=windows?(readOnly?'Read only here. Edit events on the Windows PC. ':'Saved on this PC only. ')+'No Google sync, invitations or alerts.':planner?'Local planner · Saved on this PC only':'Google Calendar';
       const eventClock=(value:string)=>windows?profileTime(value):clock(new Date(value));
       if(isNative()&&!windows){
@@ -498,11 +499,13 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
           ()=>void write(()=>api(path(CHATS,t.id),'DELETE'),()=>chats(),'Deleting…','Deleted'));
         read(t.title,async()=>api(path(CHATS,t.id)+'/messages'),({messages}:{messages:Message[]})=>{
           const render=(messages:Message[])=>messages.map((m,i)=>{
+              const text=shared?m.content:historyText(m.content,m.role==='assistant',messages[i-1]?.content);
+              const original=text===m.content?'':'<details><summary>Full message</summary><p class="wfText">'+e(m.content)+'</p></details>';
               const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
                 e([m.role==='user'?'You':'Monosapiens',chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
-                (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(m.content)+'</div>':'<p class="wfText">'+e(m.content)+'</p>')+log+'</article>';
+                (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(text)+'</div>':'<p class="wfText">'+e(text)+'</p>')+original+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
           const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats('',index),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
             '<div class="wfLog" role="log" aria-label="Messages" tabindex="0">'+render(messages)+'</div>'+

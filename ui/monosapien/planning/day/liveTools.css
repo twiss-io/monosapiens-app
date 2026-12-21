@@ -1,4 +1,4 @@
-/* One compact directory. The full index remains reachable from the search field. */
+/* A first action and three familiar choices. Technical controls stay in Settings. */
 #phone #dialog .sheet.liveTools{
  --lt-fine:#e9dfd31c;--lt-muted:#c4beb7;--lt-gold:#e5c699;--lt-ink:#f6f2ec;
  background:linear-gradient(180deg,#1b1b20 68px,#101013 40%,#0c0c0e) padding-box,var(--edge) border-box;
@@ -6,7 +6,7 @@
  padding-bottom:max(16px,env(safe-area-inset-bottom))
 }
 #phone .sheet.liveTools #sheetTitle{
- font:300 clamp(27px,2.4vw,33px)/1.15 Fraunces,Georgia,serif;
+ font:300 clamp(26px,2.4vw,33px)/1.15 Fraunces,Georgia,serif;
  color:var(--lt-ink);letter-spacing:-.05em;text-align:left;align-self:flex-start;margin:9px 0 16px
 }
 #phone .sheet.liveTools .sheetTop{position:sticky;top:0;z-index:3;min-height:42px;margin-bottom:0;background:#1b1b20;border-bottom:none}
@@ -15,64 +15,58 @@
 .ltCatalog [hidden]{display:none!important}
 .ltSearch{display:flex;align-items:center;gap:10px;background:#07070966;border-radius:23px;border:1px solid #f9e9da26;color:#bfbab6;padding:0 14px}
 .ltSearch input{min-width:0;width:100%;font:400 16px/1.4 Hanken,Manrope,sans-serif;color:#f0f0f0;background:none;height:44px;padding:0;border:none;outline:0}
-.ltSearch input::placeholder{color:#b5b0ad}
+.ltSearch input::placeholder{color:#b5b0ad;font-size:15px}
 .ltSearch:focus-within{border-color:#ebdfce94}
-.ltCatalog :is(button,summary,a):focus-visible{outline:1px solid #f5d3a6;outline-offset:-2px;border-radius:10px}
+.ltCatalog :is(button,summary):focus-visible{outline:1px solid #f5d3a6;outline-offset:-2px;border-radius:10px}
 .ltCatalog .ico{flex:none;color:var(--lt-gold)}
-.ltTile,.ltLink,.ltCatalog summary{
- display:flex;align-items:center;justify-content:flex-start;gap:11px;
- font:400 15px/1.35 Hanken,Manrope,sans-serif;color:inherit;min-height:46px;min-width:0;
- padding:6px 4px;text-align:left;text-decoration:none;cursor:pointer;overflow-wrap:anywhere
+.ltTile,.ltCatalog summary,.ltClear{
+ display:flex;align-items:center;justify-content:flex-start;gap:12px;
+ font:500 15px/1.3 Hanken,Manrope,sans-serif;color:inherit;min-height:46px;min-width:0;
+ padding:8px 4px;text-align:left;cursor:pointer;overflow-wrap:anywhere
 }
+.ltTile{width:100%;border-radius:11px}
 .ltTile span{min-width:0}
+.ltTile small{display:block;color:var(--lt-muted);font:400 13.5px/1.35 Hanken,Manrope,sans-serif;margin-top:2px}
+.ltTile>.ico:last-child,.ltCatalog summary>.ico:last-child{color:var(--lt-muted);margin-left:auto}
 .ltTile.ltCoach{
  display:flex;position:relative;isolation:isolate;width:100%;align-items:center;justify-content:space-between;
  border:1px solid #dabb8938;border-radius:20px;overflow:hidden;
- background:linear-gradient(124deg,#3d342756,#b6935512 68%,#77603e19);
- padding:17px 17px 17px 19px;margin-top:16px
+ background:linear-gradient(124deg,#3d342780,#b6935512 68%,#77603e19);
+ padding:16px 15px;margin-top:14px
 }
-.ltCoach strong,.ltCoach small{display:block}
-.ltCoach strong{color:#f7e3c2;font:300 clamp(22px,1.8vw,26px)/1.16 Fraunces,Georgia,serif;letter-spacing:-.042em}
-.ltCoach small{margin-top:4px;font:400 14px/1.35 Hanken,Manrope,sans-serif;color:#d1c9bf}
-.ltCoach .ico{border:1px solid #f3d49f52;box-sizing:content-box;padding:8px;border-radius:100%;color:#f6e2c4;background:#15130f96}
+.ltCoach strong{display:block;color:#f7e3c2;font:300 clamp(22px,1.8vw,26px)/1.16 Fraunces,Georgia,serif;letter-spacing:-.042em}
+.ltCoach span{max-width:65%}
+.ltCoach small{margin-top:5px;color:#d1c9bf;max-width:23ch;text-wrap:balance}
+.ltCoach .ico:last-child{border:1px solid #f3d49f52;box-sizing:content-box;padding:8px;border-radius:100%;color:#f6e2c4;background:#15130f96}
 .ltCoach .ltHorizon{
- position:absolute;pointer-events:none;z-index:-1;width:32%;right:10%;top:50%;
+ position:absolute;pointer-events:none;z-index:-1;width:29%;right:12%;top:50%;
  transform:translateY(-47%);mask-image:linear-gradient(90deg,transparent,#fff 34% 78%,transparent)
 }
-.ltEveryday{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- gap:3px;margin:17px 0;padding:0
-}
-.ltEveryday .ltTile{
- min-height:66px;flex-direction:column;justify-content:center;text-align:center;
- gap:7px;border-radius:13px;padding:6px 2px;line-height:1.25
-}
-.ltEveryday .ico{width:22px;height:22px;color:#eed9ba;stroke-width:1.35}
+.ltEveryday{margin:11px 0}
+.ltEveryday .ltTile{min-height:60px}
+.ltEveryday .ico:first-child{color:#eed9ba}
 .ltSection{border-top:1px solid var(--lt-fine)}
-.ltCatalog summary{list-style:none;min-height:52px;font-size:16px}
+.ltCatalog summary{list-style:none;min-height:49px}
 .ltCatalog summary::-webkit-details-marker{display:none}
-.ltCatalog summary>.ico:last-child{color:var(--lt-muted);margin-left:auto}
 .ltCatalog details[open]>summary>.ico:last-child{transform:rotate(180deg)}
 .ltCatalog details[open]>summary{color:#f8e4c8}
-.ltGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;padding:0 0 14px}
-.ltGrid .ltTile,.ltGrid .ltLink{padding:8px;gap:8px;font-size:14px;background:#ffffff06;border-radius:11px}
-.ltGrid .ico{width:16px;height:16px}
-.ltOriginal{padding-left:12px}
-.ltOriginal>summary{color:var(--lt-muted);font-size:14px}
-.ltOriginal .ltLink{justify-content:space-between}
-.ltPersonal{display:flex;align-items:center;justify-content:space-between;gap:9px;border-top:1px solid var(--lt-fine);padding-top:8px}
-.ltPersonal .ltTile{gap:7px;color:var(--lt-muted);font-size:14px}
+.ltGrid{display:grid;grid-template-columns:minmax(0,1fr);padding:0 0 12px 8px}
+.ltGrid .ltTile{padding:9px 5px;gap:11px}
+.ltGrid .ico:first-child{width:16px;height:16px;color:var(--lt-muted)}
+.ltPersonal{display:flex;align-items:center;justify-content:space-between;gap:9px;border-top:1px solid var(--lt-fine);padding-top:7px}
+.ltPersonal .ltTile{gap:7px;color:var(--lt-muted);font-size:14px;width:auto}
 .ltPersonal .ico{color:inherit;width:17px;height:17px}
 .ltResults{margin-top:14px}
-.ltResults .ltTile{width:100%;min-height:50px;border-bottom:1px solid var(--lt-fine);font-size:16px}
+.ltResults .ltTile{min-height:58px;border-bottom:1px solid var(--lt-fine);border-radius:0}
+.ltClear{color:var(--lt-gold);align-self:flex-start}
 .ltCount{margin:0;padding:0;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .ltResults:not([hidden]):empty+.ltCount{position:static;clip-path:none;width:auto;height:auto;margin:8px 0;color:var(--lt-muted);font-size:15px}
 @media(hover:hover){
- .ltCatalog :is(button,summary,a):hover{background-color:#ffffff09;color:#ffedd0}
+ .ltCatalog :is(button,summary):hover{background-color:#ffffff09;color:#ffedd0}
  .ltCoach:hover .ico{transform:translateX(2px)}
 }
 @media(prefers-reduced-motion:no-preference){
- .ltCatalog :is(.ico,button,a,summary){transition:color .2s,background-color .2s,transform .24s ease}
+ .ltCatalog :is(.ico,button,summary){transition:color .2s,background-color .2s,transform .24s ease}
  .ltCatalog button:active{transform:scale(.98)}
  .ltDawn{animation:ltSunrise .85s .07s cubic-bezier(.16,.8,.38,1) backwards;transform-box:fill-box;transform-origin:center bottom}
  .ltCatalog details[open]>.ltGrid{animation:ltUnfold .22s ease-out}
@@ -81,29 +75,28 @@
 }
 @media(min-width:981px){
  #phone #dialog .sheet.liveTools{padding:18px clamp(23px,2.15vw,36px) 22px}
- #phone .sheet.liveTools #sheetTitle{margin:16px 0 21px}
- .ltCatalog summary{min-height:56px}
+ #phone .sheet.liveTools #sheetTitle{margin:13px 0 18px}
+ .ltCatalog summary{min-height:53px}
 }
 @media(max-width:980px){
  #phone #dialog .sheet.liveTools{height:min(755px,94%);max-height:94%;padding-top:8px}
  #phone .sheet.liveTools .grip{margin-bottom:6px}
 }
 @media(max-width:420px),(min-width:981px) and (max-width:1310px){
- .ltCoach .ltHorizon{width:29%;right:11%}
- .ltCoach small{max-width:164px;font-size:13px}
  .ltTile.ltCoach{padding:13px 14px}
- .ltEveryday .ltTile{font-size:14px}
+ .ltCoach .ltHorizon{right:13%}
 }
 @media(max-width:360px){
  .ltTile.ltCoach{padding:12px}
- .ltCoach .ltHorizon{width:22%;right:15%}
- .ltGrid .ltTile,.ltGrid .ltLink{padding-inline:5px;gap:6px}
+ .ltCoach .ltHorizon{display:none}
+ .ltCoach span{max-width:78%}
+ .ltGrid{padding-left:4px}
  .ltGrid .ico{width:15px}
  .ltCatalog summary{font-size:15px}
 }
 @media(max-height:780px){
  .ltCatalog summary{min-height:46px}
- .ltEveryday{margin:11px 0}
- .ltEveryday .ltTile{min-height:58px}
+ .ltEveryday{margin:7px 0}
+ .ltEveryday .ltTile{min-height:55px}
  #phone .sheet.liveTools #sheetTitle{margin:4px 0 12px}
 }

@@ -1,0 +1,64 @@
+#phone #dialog .healthPanel{
+ --hcText:#f3ede4;--hcWarm:#e7c899;--hcLine:#f4dfc525;
+ background:radial-gradient(ellipse 90% 40% at 45% 21%,#b4916711,transparent 90%),linear-gradient(156deg,#1c1a19,#101010 55%,#0a0a0a) padding-box;
+ border-color:var(--hcLine);color:var(--hcText);text-align:left;
+ padding-bottom:max(21px,env(safe-area-inset-bottom));scroll-padding:70px 0 22px
+}
+#phone #dialog .healthPanel .sheetTop{margin-bottom:0}
+#phone #dialog .healthPanel .sheetTop,#phone #dialog .healthPanel .sheetTop:before{background:#1c1a19}
+#phone #dialog .healthPanel #sheetTitle{
+ font:400 clamp(29px,2.6vw,39px)/1.11 var(--display);letter-spacing:-.04em;outline:none;
+ margin:clamp(18px,3vh,36px) 0 16px;max-width:15em;text-wrap:balance
+}
+.hcBody{width:100%;min-width:0;overflow-wrap:anywhere}
+.hcPreview{position:relative;border:1px solid var(--hcLine);border-radius:22px;overflow:hidden;margin-bottom:22px;
+ background:radial-gradient(ellipse 70% 84% at 48% 23%,#99836723,transparent),#0b0a09}
+.hcArt{height:clamp(88px,16vh,168px);display:flex;justify-content:center;align-items:center;overflow:hidden;mix-blend-mode:screen}
+.hcArt ms-art{width:100%;flex:none;mask-image:linear-gradient(to bottom,transparent,#000 12% 85%,transparent)}
+.hcArt ms-art img{height:100%;object-fit:contain}
+.hcPreview dl{display:grid;grid-template-columns:1fr 1fr;margin:0 18px;padding:15px 0 20px;border-top:1px solid var(--hcLine)}
+.hcPreview dl div+div{padding-left:19px;border-left:1px solid var(--hcLine)}
+.hcPreview dt{font:500 12px/1.5 Manrope,sans-serif;color:var(--hcWarm);margin-bottom:6px}
+.hcPreview dd{margin:0;font:400 clamp(20px,1.8vw,28px)/1.2 Manrope,sans-serif;letter-spacing:-.045em}
+.hcLabel{display:block;font:500 15px/1.45 Manrope,sans-serif}
+#phone #dialog .hcBody textarea{
+ color:var(--hcText);box-sizing:border-box;width:100%;padding:13px 15px;margin:9px 0 0;display:block;
+ font:400 16px/1.5 Manrope,sans-serif;resize:vertical;border-radius:16px;
+ border:1px solid #ffffff2c;background:linear-gradient(131deg,#ffffff09,#fff1);min-height:78px
+}
+#phone #dialog .hcBody textarea:focus-visible{outline:1px solid var(--hcWarm)}
+.hcCaption,.hcStatus,.hcEarlier{font:400 14px/1.55 Manrope,sans-serif;color:#c6c2ba;margin:13px 0}
+.hcStatus{color:var(--hcWarm);text-align:center}
+.hcStatus:empty{margin:0}
+.hcEarlier{font-size:13px}
+.hcEarlier summary{cursor:pointer;color:var(--hcWarm)}
+.hcReceipt{display:flex;align-items:center;gap:7px;color:var(--hcWarm);margin:12px 0 16px;font:500 14px/1.45 Manrope,sans-serif}
+.hcReceipt .ico{width:17px;height:17px}
+.hcBody blockquote{margin:14px 0 20px;padding:10px 0 10px 15px;border-left:1px solid var(--hcWarm);font:400 17px/1.6 Manrope,sans-serif}
+#dialog .sheet .hcBody .metal,.hcLink,.hcOption{width:100%;min-height:46px;display:flex;justify-content:center;gap:8px;align-items:center;margin:8px 0 0;font-size:15px}
+.hcLink,.hcOption{color:#dfd8cd}
+.hcOption{padding:0 16px;justify-content:space-between;border:1px solid var(--hcLine);border-radius:15px;background:#ffffff06}
+.hcBody button:disabled{opacity:.55}
+.hcBody button:focus-visible{outline:2px solid var(--hcWarm);outline-offset:2px}
+.hcBody .hcOption:hover,.hcLink:hover{color:var(--hcWarm)}
+.hcSpeak{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;color:var(--hcWarm)}
+.hcSpeak[hidden]{display:none}
+.hcVoice{display:flex;justify-content:space-between;align-items:center}
+@media (prefers-reduced-motion:no-preference){
+ .hcBody[data-health-stage=review] .hcPreview dl{position:relative}
+ .hcBody[data-health-stage=review] .hcPreview dl:after{content:"";position:absolute;pointer-events:none;bottom:8px;left:6%;width:5px;height:5px;border-radius:50%;background:#fff2d7;box-shadow:0 0 9px #ffd28b;animation:hcGuide 1.7s .1s ease-in-out both}
+ @keyframes hcGuide{0%{opacity:0}16%,32%{left:6%;opacity:1}66%,79%{left:56%;opacity:1}100%{left:56%;opacity:0}}
+ .hcBody .hcPreview dl>div,.hcBody .hcLabel,.hcReceipt{animation:hcEnter .46s cubic-bezier(.21,.68,.28,1) .06s backwards}
+ .hcBody .hcPreview dl>div+div{animation-delay:.25s}
+ .hcBody .hcLabel{animation-delay:.42s}
+ @keyframes hcEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+@media(max-width:980px){
+ #phone #dialog .healthPanel #sheetTitle{font-size:29px;margin:12px 0}
+ .hcPreview{margin-bottom:14px}
+ .hcPreview dl{padding:10px 0 14px}
+ .hcPreview dt{margin-bottom:3px}
+ .hcArt{height:clamp(70px,12vh,120px)}
+ .hcCaption{font-size:13px;margin:10px 0}
+ .hcReceipt{margin:7px 0 11px}
+}

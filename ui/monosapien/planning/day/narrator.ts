@@ -86,7 +86,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
    '<div role="status" id="tuneStatus"></div>'+
    '<button type="button" data-act="tune-switch" class="personalSwitch" role="switch"><span><b>Follow my rhythm</b><small>Adapt to the pace and pitch of voice chats I send.</small></span><i></i></button>'+
    '<p id="tuneProgress"></p><p class="tuneConsent">Use only with your own voice. This browser keeps one setting and a count. It saves no extra audio and makes no voice copy. Meetings and dictation are excluded.</p>'+
-   '<div class="tuneActions">'+btn('personal',icon('left',14)+'Your space','link')+btn('tune-reset','Forget my rhythm','link')+'</div>',
+   '<div class="tuneActions">'+btn('personal',icon('left',14)+'Profile','link')+btn('tune-reset','Forget my rhythm','link')+'</div>',
    'On this device','voiceTuning');
   refresh()
  }

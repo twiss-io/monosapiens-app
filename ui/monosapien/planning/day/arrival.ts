@@ -16,9 +16,9 @@ type ArrivalOptions={
  host:HTMLElement;phone:HTMLElement;mark:string;sample:boolean;
  canDictate:()=>boolean;api:(path:string,method:string,body:Blob)=>Promise<any>;
  plans:()=>boolean;fullName:()=>string;personalize:(before:string,name:string,spoken:boolean)=>Promise<void>;
- devices?:()=>boolean;
+ devices?:()=>boolean;guided?:()=>boolean;
 };
-export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize,devices}:ArrivalOptions){
+export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize,devices,guided}:ArrivalOptions){
  const home=host.querySelector<HTMLElement>('.dcCore')!;
  const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)});
  const field=document.getElementById('dcInput') as HTMLTextAreaElement;
@@ -97,8 +97,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   const detail=at('#arrivalContent');
   at('#arrivalBack').hidden=n===1;
   at('#arrivalSkip').innerHTML=(n===3?'Overview':'Skip')+icon('next',16);
-  at('#arrivalSteps').innerHTML=[1,2,3].map(i=>'<i '+(n===i?'class="active"':'')+'></i>').join('');
-  at('#arrivalSteps').setAttribute('aria-label','Step '+n+' of 3');
+  const steps=guided?.()?[1,2]:[1,2,3];
+  at('#arrivalSteps').innerHTML=steps.map(i=>'<i '+(n===i?'class="active"':'')+'></i>').join('');
+  at('#arrivalSteps').setAttribute('aria-label','Step '+n+' of '+steps.length);
   if(n===1){
    detail.innerHTML=title('<button type="button" id="arrivalNext">Touch to <em>awaken.</em></button>')+
     '<div id="arrivalCaption" aria-live="polite"></div>'+
@@ -116,8 +117,8 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<label><input type="radio" name="voice" value="both" '+(speak?'checked':'')+'>'+icon('sound',17)+'Voice & text</label>'+
     '<label><input type="radio" name="voice" value="text" '+(!speak?'checked':'')+'>'+icon('note',17)+'Text only</label></fieldset>'+
     (plans()?setupPlan:'')+
-    '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+' The reply preference stays on this device.</span></p>'+
-    '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">Continue'+icon('next',18)+'</button></form>';
+    '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+' The reply preference stays on this device.'+(guided?.()?' Chat and relevant saved details may go to your AI provider.':'')+'</span></p>'+
+    '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">'+(guided?.()?'See my day':'Continue')+icon('next',18)+'</button></form>';
    const form=at('form') as HTMLFormElement;
    modelLabels();
    form.oninput=()=>{name=(at('#arrivalName') as HTMLInputElement).value;speak=(at('input:checked') as HTMLInputElement).value==='both'};
@@ -133,7 +134,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     try{
      await personalize(before,name,speak);
      if(!active||!form.isConnected)return;
-     rememberVisit();before=name;first=name.split(/\s+/)[0];pulse('saved');lock(false);page(3)
+     rememberVisit();before=name;first=name.split(/\s+/)[0];pulse('saved');lock(false);
+     if(guided?.()){
+      busy=false;finish(true);
+      document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true})
+     }else page(3)
     }catch(e){if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}
    }

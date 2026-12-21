@@ -3,6 +3,7 @@ import {calendarBounds,dailyTasks} from './dayContext';
 import {localDates} from './dailyInsight';
 import {dayText,shiftDay} from './dayPicker';
 import {coachStore} from './coachStore';
+import {saveGoal} from './pillarGoal';
 import {clean,readSeasons,ownTasks,taskDay,suggestions,matchPillar,firstSteps,slotTitle} from './seasonPlan';
 import type {CoachApi,Season,SeasonDoc,TaskBook,FocusTask} from './seasonPlan';
 import {planSlot,conflicts} from './coachTime';
@@ -17,7 +18,7 @@ import styles from './coach.css?inline';
 
 type Options={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,
- escape:(value:string)=>string,handle:(action:string)=>void,refresh:()=>unknown,
+ escape:(value:string)=>string,handle:(action:string)=>void,refresh:()=>unknown,voiceAvailable?:()=>boolean,
  local:()=>boolean,zone:()=>string|undefined,name:()=>string,begin:(n?:number)=>void,fig:{react:(s:'confirm'|'think'|'listen'|'idle')=>void,presence:(v:number)=>void}
 };
 const dateLabel=(s:string)=>dayText(s,{day:'numeric',month:'short'});
@@ -27,7 +28,7 @@ const mini=(s:string,limit:number)=>s.length<=limit?s:s.slice(0,limit-1)+'…';
 const mins=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
 const hm=(m:number)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const topicHint='This shares your plan, starting point and recent completed tasks with your AI in a separate chat. The request excludes your checkup setting and check-in notes.';
-const chips=(action:string,values:number[],selected:number,unit:string)=>'<div class="scOptions">'+values.map(n=>'<button type="button" data-sc="'+action+'" data-number="'+n+'" aria-pressed="'+(selected===n)+'">'+n+' '+unit+'</button>').join('')+'</div>';
+const chips=(action:string,values:number[],selected:number,unit:string)=>'<div class="scOptions">'+[...new Set([...values,selected])].sort((a,b)=>a-b).map(n=>'<button type="button" data-sc="'+action+'" data-number="'+n+'" aria-pressed="'+(selected===n)+'">'+n+' '+(unit==='weeks'&&n===1?'week':unit)+'</button>').join('')+'</div>';
 const action=(id:string,label:string,kind='scQuiet',glyph='')=>'<button type="button" class="'+kind+'" data-sc="'+id+'">'+label+(glyph?icon(glyph,16):'')+'</button>';
 const main=(id:string,label:string)=>action(id,label,'scMain','next');
 const status='<p class="scStatus" role="status" aria-live="polite"></p>';
@@ -35,7 +36,7 @@ function stream(){
  return '<svg class="scSilk" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">'+Array.from({length:19},(_,i)=>
   '<path d="M-8 '+(34+i*3)+' C105 '+(55-i*5)+' 142 '+(128-i*2)+' 225 '+(53-i*.8)+' S335 '+(10+i*5)+' 425 '+(45+i*2)+'" fill="none" stroke="currentColor" stroke-width=".7" opacity="'+(.2+.38*Math.sin(i/19*Math.PI))+'"/>').join('')+'</svg>'
 }
-export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,begin}:Options){
+export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,begin,voiceAvailable}:Options){
  const css=document.createElement('style');css.textContent=styles+timerStyle;document.head.append(css);
  let leave:undefined|(()=>boolean),dirty:undefined|(()=>boolean);
  function open(pillar?:number,manual=false){
@@ -99,7 +100,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    root.setAttribute('aria-busy',String(value))
   }
   function crest(){
-   return '<div class="scCrest">'+stream()+'<div class="scJewel">'+gem(focusId(),60)+'</div><div class="scHorizon"><b>'+dateLabel(draft.start)+' – '+dateLabel(endOf(draft))+'</b><small>'+e(draft.pillar)+' · '+draft.weeks+' weeks</small></div></div>'
+   return '<div class="scCrest">'+stream()+'<div class="scJewel">'+gem(focusId(),60)+'</div><div class="scHorizon"><b>'+dateLabel(draft.start)+' – '+dateLabel(endOf(draft))+'</b><small>'+e(draft.pillar)+' · '+(draft.weeks===1?'1 week':draft.weeks+' weeks')+'</small></div></div>'
   }
   const plans=()=>readSeasons(doc);
   const primary=()=>plans()[0];
@@ -132,7 +133,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    const titles=['What matters','Where you are','Your routine','Your first day'];
    const prompts=['Name the result that would make these weeks worthwhile.','Tell me what already works. We’ll plan around your actual week.','Pick one way to keep showing up when life gets busy.','Choose a small win and a time you can protect.'];
    const goals=doc?plans():[];
-   side.innerHTML='<div class="scMiniHero">'+stream()+gem(focusId(),85)+'</div><small>'+e(draft.pillar)+' · '+draft.weeks+' weeks</small>'+
+   side.innerHTML='<div class="scMiniHero">'+stream()+gem(focusId(),85)+'</div><small>'+e(draft.pillar)+' · '+(draft.weeks===1?'1 week':draft.weeks+' weeks')+'</small>'+
     '<h3>'+(here===0?'The next chapter.':e(mini(draft.goal||'Your season',110)))+'</h3>'+
     (here>=0?'<ol>'+titles.map((line,i)=>'<li class="'+(here===i?'current':here>i?'past':'')+'"><b>'+(i<here?icon('check',17):'0'+(i+1))+'</b><div>'+line+(i===here?'<p>'+prompts[i]+'</p>':'')+'</div></li>').join('')+'</ol>':
     '<p>'+e(draft.why||'Small steps, real evidence. Review what changed, then choose what comes next.')+'</p>'+
@@ -219,14 +220,14 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
   function offerReservation(){
    if(!local()||!time||!writable||mins(time)+draft.minutes>=1440)return;
    const offer=get('.scReserve');if(!offer)return;
-   offer.innerHTML='<small>Windows calendar</small><p>Focus · '+e(step)+'<br>'+dateLabel(selected)+' · '+time+' – '+hm(mins(time)+draft.minutes)+'</p>'+action('reserve','Add this block to my PC calendar','scQuiet','plus')
+   offer.innerHTML='<small>Monosapiens calendar · On this PC only</small><p>Focus · '+e(step)+'<br>'+dateLabel(selected)+' · '+time+' – '+hm(mins(time)+draft.minutes)+'</p>'+action('reserve','Add to Monosapiens','scQuiet','plus')
   }
   async function reserve(){
    if(!writable||!local()||!time||!step||busy||!get('[data-sc=reserve]'))return;
    lock(true);const box=get('.scReserve');box.textContent='Checking the calendar again…';
    try{
     const result=await reserveFocus(api,{day:selected,time,minutes:draft.minutes,title:'Focus · '+step,zone:where,local:local()});
-    if(alive()){box.textContent=result==='saved'?'Added to your Windows calendar.':'Already in your Windows calendar.';finish()}
+    if(alive()){box.textContent=result==='saved'?'Added to your Monosapiens calendar.':'Already in your Monosapiens calendar.';finish()}
    }catch(error){if(alive())box.textContent=error instanceof Error?error.message:'I couldn’t confirm the block. Review your calendar.'}
    finally{if(alive())lock(false)}
   }
@@ -242,9 +243,9 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
     crest()+'<p class="scLead">'+(first?e(first)+', what':'What')+' would you be proud to have done by <strong id="scBy">'+dateLabel(endOf(draft))+'</strong>?</p>'+
     (!existing&&!archive&&notes?'<details class="scNotes"><summary>Your existing season notes</summary><p>'+e(mini(notes,800))+'</p></details>':'')+
     '<label class="scField">One goal<textarea name="goal" maxlength="360" rows="2" placeholder="In your own words, what do you want to change?">'+e(draft.goal)+'</textarea></label>'+
-    '<div class="scTools">'+action('mic','Dictate','scQuiet','mic')+'<button type="button" class="scQuiet" data-sc="cancel-mic" hidden>Discard recording</button></div>'+
+    (voiceAvailable?.()===false?'':'<div class="scTools">'+action('mic','Dictate','scQuiet','mic')+'<button type="button" class="scQuiet" data-sc="cancel-mic" hidden>Discard recording</button></div>')+
     label('why','Why does this matter to you? (optional)',draft.why,250,'A reason to come back to')+
-    focusChoices()+'<div class="scField">Season length'+chips('weeks',[4,8,12],draft.weeks,'weeks')+'</div>'+status+
+    focusChoices()+'<div class="scField">Season length'+chips('weeks',[1,4,8,12],draft.weeks,'weeks')+'</div>'+status+
     main('build','Let’s find my starting point')+(existing||archive||primary()?action('home','Back to my season'):'')+
     '<p class="scHint">'+(archive?'Saving this season keeps the last one in your notes.':primary()&&!existing?'This goal will support your main focus.':'We’ll start with your goal, build a routine and plan one day.')+'</p>')
   }
@@ -275,7 +276,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
     free.obstacles.length?'Planned around '+e(mini(free.obstacles[0],46))+'.':'This window is open on your calendar.';
    get('.scTime').innerHTML='<div><b>'+heading+'</b><span>'+(time?time+' – '+hm(mins(time)+draft.minutes):'Any time')+'</span></div>'+
     '<aside aria-hidden="true">'+free.blocks.map(b=>bar(b.start,b.end)).join('')+(time?bar(mins(time),mins(time)+draft.minutes,'scBlock'):'')+'</aside>'+
-    '<div class="scTicks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><p>'+explain+(!local()&&calendarKnown?' Only Windows events and focus tasks are checked here.':'')+'</p>';
+    '<div class="scTicks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><p>'+explain+(calendarKnown?' I checked events visible here and timed tasks.':'')+'</p>';
    get<HTMLButtonElement>('[data-sc=save]').disabled=!!clash||!!past
   }
   async function schedule(){
@@ -298,12 +299,12 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
     label('week','This week I want to…',draft.week,200)+label('step','My next step',step,180,'One action I can finish in a sitting')+
     '<div class="scAsk">'+action('ask','Ask my coach for ideas','scQuiet','star')+'<p class="scHint">'+topicHint+'</p></div>'+
     '<div class="scAdvice" hidden></div>'+
-    '<div class="scField">How much time do you have?'+chips('minutes',[15,25,45,60],draft.minutes,'min')+'</div>'+
+    '<div class="scField">How much time do you have?'+chips('minutes',[15,25,30,45,60],draft.minutes,'min')+'</div>'+
     '<div class="scRecommended" hidden></div>'+
     '<div class="scWhen"><label class="scField">Day<input name="day" type="date" min="'+today+'" max="'+endOf(draft)+'" value="'+selected+'"></label>'+
     '<label class="scField">Start time<input name="time" type="time" value="'+time+'"></label></div>'+
     '<section class="scTime" aria-live="polite"></section>'+status+
-    main('save','Save season & task')+'<p class="scHint">This adds a priority in Tasks. It won’t change your calendar.</p>'+action('back','Back to goal'));
+    main('save','Save season & task')+'<p class="scHint">This saves the goal in '+e(draft.pillar)+' and adds a priority in Tasks. Your calendar stays unchanged.</p>'+action('back','Back to goal'));
    void schedule();
    insight=null;
    const offer=get('.scRecommended');
@@ -390,8 +391,10 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
      message('Saving your season…');doc=await store.save(doc,draft,archive,original?.tag||'+');savedPart=true;
      original={...draft};archive=false
     }
+    const synced=await saveGoal(api,draft,alive);
+    if(!alive())return;
     message('Saving your focus task…');book=await store.add(book,draft,selected,title);
-    if(alive()){writable=c.writable;home();offerReservation();message('Saved to your season and Tasks.');finish()}
+    if(alive()){writable=c.writable;home();offerReservation();message(synced?'Saved to your season, '+draft.pillar+' and Tasks.':'Saved to your season and Tasks. I couldn’t confirm the update in '+draft.pillar+'.');finish()}
    }catch{
     message(savedPart?'Season saved. I couldn’t confirm the task. Check Tasks or try saving again.':'I couldn’t verify this plan. Your edits are still here. Check your connection and try again.')
    }finally{if(alive())lock(false)}

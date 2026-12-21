@@ -77,7 +77,7 @@ export function createTimeline({api,show,btn,small,tone,escape:e,redraw}){
    const c=await api('/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}));
    if(ticket!==request)return;
    const windows=snapshot.native&&c?.source==='windows-local';
-   state=windows?'Windows calendar':c?.connected?'':'Calendar disconnected';
+   state=windows?'Monosapiens calendar':c?.connected?'':'Calendar disconnected';
    events=windows||c?.connected?eventsForDay(c.events||[],next,zone,true):[]
   }catch{if(ticket!==request)return;state='Calendar unavailable'}
   const control=document.activeElement?.closest('.tmDock')?(document.activeElement as HTMLElement).dataset.act:'';

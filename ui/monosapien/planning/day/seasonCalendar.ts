@@ -1,10 +1,13 @@
 import type {CoachApi,FocusTask} from './seasonPlan';
 import {calendarBounds} from './dayContext';
 import {planSlot} from './coachTime';
+import type {TimeChoice} from './coachTime';
 import {canReserve,reserveFocus} from './coachCalendar';
 
 export type SlotChoice={day:string,time:string,minutes:number,title:string,writable:boolean,known:boolean};
-type Week={day:string,zone?:string,local:boolean,minutes:number,window:string,tasks:FocusTask[],titles:string[],now:Date};
+type Week={day:string,zone?:string,local:boolean,minutes:number,window:string,tasks:FocusTask[],titles:string[],now:Date,
+ preference?:TimeChoice&{day?:string},allowTaskOnly?:boolean,
+ onStatus?:(s:'disconnected'|'occupied'|'unverified'|'clock',source?:string)=>void};
 type Booking={zone?:string,local:boolean,active:()=>boolean};
 const midnight=(day:string)=>Date.parse(day+'T00:00:00Z');
 const isoDay=(ms:number)=>new Date(ms).toISOString().slice(0,10);
@@ -30,26 +33,35 @@ function completeEvent(event:any){
 
 // A single read covers seven civil days, including a possible clock change.
 // Read-only Windows responses only include the PC calendar, not Google's.
-export async function proposeWeek(api:CoachApi,{day,zone,local,minutes,window,tasks,titles,now}:Week):Promise<SlotChoice[]>{
+export async function proposeWeek(api:CoachApi,{day,zone,local,minutes,window,tasks,titles,now,preference,onStatus,allowTaskOnly}:Week):Promise<SlotChoice[]>{
+ onStatus?.('unverified');
  const steps=titles.map(plainTitle).filter(s=>s&&s.length<=250).slice(0,3);
- if(!steps.length||!validDay(day)||!Number.isFinite(+now)||!Number.isInteger(minutes)||minutes<1||minutes>720)return [];
+ if(!steps.length||!validDay(day)||!Number.isFinite(+now)||!Number.isInteger(minutes)||minutes<1||minutes>720||
+    preference?.day!==undefined&&!validDay(preference.day))return [];
  const date=(offset:number)=>isoDay(midnight(day)+offset*86400000);
  let calendar;
  try{
   const {start}=calendarBounds(now,zone,day),{end}=calendarBounds(now,zone,date(6));
   calendar=await api('/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}))
  }catch{return []}
- if(!calendar||calendar.ok===false||!Array.isArray(calendar.events)||
-    calendar.source!=='windows-local'&&calendar.connected!==true)return [];
+ if(!calendar||calendar.ok===false||!Array.isArray(calendar.events))return [];
+ const disconnected=calendar.source!=='windows-local'&&calendar.connected!==true;
+ if(disconnected&&(!allowTaskOnly||calendar.connected!==false||calendar.events.length)){onStatus?.('disconnected');return []}
  const {events,google}=calendar;
  if(google?.message==='Google Calendar could not refresh.'||
     google?.connected&&google.message&&google.message!=='Google Calendar refreshed.')return [];
  if(!events.every(completeEvent))return [];
  const writable=canReserve(calendar,local),choices:SlotChoice[]=[];
+ onStatus?.('occupied',disconnected?'tasks-only':calendar.source==='windows-local'?'Monosapiens calendar':'connected calendar');
  for(let i=0;i<7&&choices.length<steps.length;i++){
   const day=date(i);
-  const slot=planSlot({day,zone,now,events,tasks,minutes,window});
-  if(slot.available)choices.push({day,time:slot.start,minutes,title:steps[choices.length],known:true,writable})
+  if(preference?.day&&day!==preference.day)continue;
+  const slot=planSlot({day,zone,now,events,tasks,minutes,window,at:preference?.at,after:preference?.after,before:preference?.before});
+  if(!slot.available)continue;
+  const choice={day,time:slot.start,minutes,title:steps[choices.length],known:true,writable};
+  // Use the same DST validation as the calendar writer before offering a time.
+  try{interval(choice,zone)}catch{onStatus?.('clock');return []}
+  choices.push({...choice,known:!disconnected})
  }
  return choices
 }
@@ -119,7 +131,7 @@ function fold(line:string){
 export function calendarFile(slots:SlotChoice[],zone?:string):string{
  if(!slots.length)throw Error('Select a block to add to your calendar.');
  const created=stamp(Date.now());
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Monosapien//Season Coach//EN','CALSCALE:GREGORIAN'];
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Monosapiens//Season Coach//EN','CALSCALE:GREGORIAN'];
  for(const slot of unique(slots)){
   const title=plainTitle(slot.title);
   if(!title||title.length>250)throw Error('Give each block a short title.');

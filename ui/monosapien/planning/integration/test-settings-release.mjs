@@ -65,7 +65,13 @@ try{
   const fits=async()=>assert.ok(await sheet.evaluate(el=>el.scrollWidth-el.clientWidth<=2),'Horizontal overflow at '+width);
   const settings=async()=>{
    await page.locator('[data-act="tools-all"]:visible').first().click();
-   assert.equal(await sheet.locator('.ltOriginal').count(),native?0:1);
+   // Classic management links now live in advanced settings. Only offer
+   // the shortcut in search when this client has admin access.
+   assert.equal(await sheet.locator('.ltCatalog a').count(),0);
+   const search=sheet.getByRole('searchbox');
+   await search.fill('classic dashboard');
+   assert.equal(await sheet.locator('[data-act="cc-admin"]').count(),native?0:1);
+   await search.fill('');
    if(remote)assert.equal(await sheet.locator('[data-act=queue]').count(),0);
    await click('tools-settings');
    await sheet.locator('[data-act=account-session]').waitFor();

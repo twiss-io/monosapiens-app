@@ -4,7 +4,7 @@ import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const dir=new URL('../release-review/',import.meta.url);
+const dir=new URL(process.env.MS_TEST_DIR || '../release-review/',import.meta.url);
 const html=await readFile(new URL('Monosapiens-Connected.html',dir));
 const base='https://cockpit.invalid/hud/cockpit/';
 const short='Yes, we’re live. I’m here and ready.';

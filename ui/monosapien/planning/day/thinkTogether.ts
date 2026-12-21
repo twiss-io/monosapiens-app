@@ -13,7 +13,7 @@ export function thinkTogether(room:ConversationRoom,api:CoachApi,e:(s:string)=>s
   room.ask({key:'conversation',group:pillar,kicker:'Monosapiens',pillar,
    prompt:reply||'Let’s think this through together.',
    intro:reply?'':question,
-   content:(messages?'':'<p class="jrCaption">Tell me what’s on your mind. I’ll send this question and your message to your AI in a separate chat. You can find it later in All chats.</p>')+
+   content:(messages?'':'<p class="jrCaption">I’ll send this question and your message to your AI provider. The conversation stays in All chats. You decide what to save in this pillar.</p>')+
     (answer?'<div class="jrPlan"><small>An answer in your words</small><strong>'+e(answer)+'</strong></div>'+
     control('use','Review this answer','jrPrimary','next'):''),
    answer:async value=>{

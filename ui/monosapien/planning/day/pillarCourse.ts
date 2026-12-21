@@ -9,7 +9,7 @@ import type {PillarRecord} from './pillarGoal';
 import type {CoachApi} from './seasonPlan';
 
 type Options={
- api:CoachApi,escape:(s:string)=>string,name:()=>string,refresh:()=>void,later:()=>void,
+ api:CoachApi,escape:(s:string)=>string,name:()=>string,refresh:()=>void,later:()=>void,link:(k:string)=>void,
  insights?:(back:()=>void)=>void,plan:(n?:number,goal?:string,quick?:boolean)=>void,details:(n:number)=>void,finish:()=>void
 };
 type Index=number|'goals'|'why'|'current_state';
@@ -43,7 +43,7 @@ const answered=(q:Question)=>!!q.a.trim();
 const chaptersLink=()=>control('chapters','All chapters');
 const detailsLink=()=>control('details','All answers');
 
-export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,plan,details,finish,insights,later}:Options,start?:number|'resume'){
+export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,plan,details,finish,insights,later,link}:Options,start?:number|'resume'|'chapters'|'unsure'){
  let shortVisit=start==='resume';
  const records:(PillarRecord|undefined)[]=names.map(()=>undefined);
  const summary:({count:number,total:number,complete:boolean}|undefined)[]=names.map(()=>undefined);
@@ -80,22 +80,33 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   const percent=total?Math.round(100*saved/total*available/names.length):0;
   const resume=nextChapter(stats);
   const actions:Actions={plan:()=>plan(),finish,'start-course':()=>chapter(resume),'retry-chapter':()=>void prepare()};
-  if(invite&&available){
+  if(invite){
    const startNow=(value:string,n?:number)=>{
     clear();room.remember(value);plan(n,value,true)
    };
-   const intro=firstName?firstName+', what deserves':'What deserves';
-   const cta=resume<0?control('chapters','See my pillars','jrLink','star'):
-    control('start-course',saved?'Continue with '+names[resume]:'Get to know me','jrLink','next')+
-    control('chapters',done?done+' of 12 pillars complete':'Explore my 12 pillars','jrLink','star');
-   room.ask({key:'invitation',group:'',kicker:saved?'Welcome back':'Let’s onboard you',
-    prompt:intro+' more of your time?',emphasis:'more of your time?',
-    content:caption('Tell me one thing. I’ll look for time in your week.')+
-     '<div class="jrMoments">'+card(4,'Family','people')+card(2,'My health','health')+card(3,'Deep work','focus')+'</div>',
-    respond:cta,placeholder:'Say it your way…',
-    answer:value=>startNow(value),actions:{...actions,chapters:()=>leave(()=>welcome()),
-     'start-course':()=>leave(()=>chapter(resume)),people:()=>startNow('Spend more time with my family',4),
-     health:()=>startNow('Make time for a walk',2),focus:()=>startNow('Protect an hour for deep work',3)}
+   const intro=firstName?firstName+', what would you':'What would you';
+   const moments:[number,string,string][]=[[2,'Take a walk','health'],[3,'Deep work','focus'],[4,'Family time','people']];
+   const shortList=()=>room.ask({key:'help-choose',group:'One small step',back:()=>welcome(true),
+    prompt:'What would make today feel a little lighter?',
+    content:secondary('clear','A quiet moment to myself')+secondary('finish-one','Getting one thing off my mind')+
+     secondary('someone','Hearing a familiar voice')+caption('I’ll suggest one small step. You decide whether to keep it.'),
+    actions:{clear:()=>startNow('Take a quiet break for 10 minutes',10),'finish-one':()=>startNow('Spend 15 minutes on one unfinished task',3),
+     someone:()=>startNow('Call someone I miss for 10 minutes',4)}});
+   function secondary(id:string,s:string){return control(id,s,'jrSecondary','chev')}
+   if(start==='unsure'){start=undefined;shortList();return}
+   for(const [n,text,id] of moments)actions[id]=()=>leave(()=>startNow(text,n));
+   room.ask({key:'invitation',group:'',kicker:'One small step',
+    prompt:intro+' make time for?',emphasis:'make time for?',
+    content:caption('Pick one or tell me your own. I’ll suggest a time this week. You decide what to save.')+
+     '<div class="jrMoments">'+moments.map(([n,text,id])=>card(n,text,id)).join('')+'</div>'+
+     control('unsure','I’m not sure. Help me choose','jrLink','next'),
+    respond:control('journal','Write in my journal','jrLink','pen')+control('chapters','Explore 12 pillars','jrLink','star')+
+     (insights?control('pair','Pair my phone','jrLink','plus'):''),
+    placeholder:'Try “Learn Spanish on Sunday at 6 pm”',limit:900,
+    answer:value=>/^(?:hi|hello|hey|help(?: me)?|i (?:don.t know|am not sure)|i.m not sure|not sure|no idea|where (?:do i|to) start)[?.! ]*$/i.test(value)?
+     (clear(),shortList()):startNow(value),
+    actions:{...actions,chapters:()=>leave(()=>available?welcome():void prepare()),unsure:()=>leave(shortList),
+     pair:()=>link('devices'),journal:()=>link('rec-journal')}
    });return
   }
   const chapters=chapterOrder.map(n=>{
@@ -109,13 +120,13 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   }).join('');
   const intro=complete?'You’ve shared a little of who you are in each chapter. Let’s put it to work today.':
    saved?'You can pick up where you left off, or choose any chapter below.':
-   'I’m your digital alter ego. Let’s build a picture of your life, one question at a time. Type or speak, and pause whenever you like.';
+   'You can use Monosapiens right away. Each optional conversation helps me understand one part of your life. Skip any question or stop whenever you like.';
   const cta=complete?control('finish','Go to my overview','jrPrimary','next'):
    resume>=0?control('start-course',(saved?'Resume with ':'Start with ')+names[resume],'jrPrimary','next'):
    control('retry-chapter','Try again','jrPrimary','reset');
   const missing=names.length-available;
   const counts=total?done+' of '+names.length+' chapters complete'+(saved?' · '+saved+' answers saved':''):'Progress unavailable';
-  room.ask({key:'course',group:'Your 12 pillars',prompt:complete?'Your twelve pillars.':saved?'Welcome back.':'Let’s onboard you.',actions,back:()=>welcome(true),
+  room.ask({key:'course',group:'Your 12 pillars',prompt:complete?'Your twelve pillars.':saved?'Welcome back.':'Where shall we start?',actions,back:()=>welcome(true),
    content:caption(e(personal(intro)))+
     '<div class="jrCourseProgress"><span>'+counts+'</span>'+
     '<div class="jrCourseBar" role="progressbar" aria-label="Onboarding" aria-valuenow="'+percent+'"><i style="width:'+percent+'%"></i></div></div>'+
@@ -219,7 +230,7 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
    prompt:conversational(q.q),intro:position===0&&!editing?personal(opening[n]):'',
    content:note+caption(e(hint))+(chips?'<div class="jrChips">'+chips+'</div>':'')+
     (n===3&&position===0&&insights?control('insights','Learn from my focus sessions','jrSecondary','time'):'')+
-    caption('Send to save in '+label+'.')+detailsLink(),
+    caption('Send to save in '+label+'. Your AI may use saved answers for context. Skip anything private.')+detailsLink(),
    prefill:q.a,limit:Math.max(1200,q.a.length),progress:s.count/s.total*100,actions,back,
    respond:control('discuss','Talk it through','jrLink','chat')+chaptersLink(),skip:()=>leave(editing?()=>recap(n):advance),
    answer:async value=>{
@@ -270,7 +281,8 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   if(start==='resume'){
    const n=nextChapter(names.map((_,i)=>progress(i)));
    if(n>=0)chapter(n);else{welcome();refresh()}
-  }else if(start!==undefined&&names[start])chapter(start);else welcome(true)
+  }else if(typeof start==='number'&&names[start])chapter(start);else welcome()
  }
- void prepare()
+ // No pillar contents or questionnaire requests on the first screen.
+ if(start===undefined||start==='unsure')welcome(true);else void prepare()
 }

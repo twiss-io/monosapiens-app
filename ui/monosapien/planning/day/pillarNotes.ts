@@ -18,7 +18,7 @@ const prompts=[
  ['Add reflection','Reflection','What guided a decision you made today?'],
  ['Write a vision','My vision','A year from now, what do you want an ordinary day to feel like?'],
  ['Add health note','Health check-in','How did you feel today? What gave you energy or helped you rest?'],
- ['Plan a focus block','Time for focus','If you had an hour to yourself tomorrow, how would you spend it?'],
+ ['Write a focus idea','Time for focus','If you had an hour to yourself tomorrow, how would you spend it?'],
  ['Note a meeting','A conversation to remember','Who did you see, and what would you like to remember next time?'],
  ['Save a lesson','A lesson worth keeping','What did you learn, and where could you try it out?'],
  ['Record a milestone','Career milestone','What changed because of your work? What are you proud of?'],

@@ -4,7 +4,7 @@ import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const dir=new URL('../release-review/',import.meta.url);
+const dir=new URL(process.env.MS_TEST_DIR || '../release-review/',import.meta.url);
 const html=await readFile(new URL('Monosapiens-Connected.html',dir));
 const base=new URL('https://cockpit.invalid/hud/cockpit/');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream']});
@@ -141,7 +141,9 @@ for(const width of [390,1440,320,1024]){
   await form.locator('[data-stop]:enabled').waitFor();
   await page.waitForFunction(()=>window.tracks.at(-1)?.readyState==='live');
   assert(await log.isVisible());await fits();
-  if(!cancel)await page.waitForTimeout(415);
+  // Wait for one second of actual PCM. On a busy CI machine the audio
+  // worklet can be starting up while a wall-clock delay has already elapsed.
+  if(!cancel)await form.locator('.chatRecording span').filter({hasText:/Dictating · 0:0[1-9]/}).waitFor();
   await press(form.locator(cancel?'[data-cancel]':'[data-stop]'));
   await page.waitForFunction(()=>window.tracks.every(t=>t.readyState==='ended'));
   await mic.waitFor();

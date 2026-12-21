@@ -75,8 +75,15 @@ for(const [width,height,reduced] of [[1440,900,false],[390,844,false],[320,710,t
  const cards=await page.locator('.brPlate').evaluateAll(cards=>cards.map((el,n)=>Number(el.querySelector('ms-art').dataset.n)===n&&el.querySelector('ms-art img').src===window.pictures.signatures[n]&&!el.querySelector('.brTop svg')));
  assert.equal(cards.length,12);assert(cards.every(Boolean));
  await page.locator('#brDone').click();await page.waitForTimeout(900);
+ assert.deepEqual(await page.locator('.dcTools button:visible').evaluateAll(buttons=>buttons.map(b=>b.dataset.act)),['tools-all','personal']);
+ await page.locator('.dcTools .cmSwitch').click();
+ const motion=page.locator('.personalSpace [data-motion]');
+ assert.equal(await motion.isVisible(),reduced);
  if(reduced){
-  await page.locator('#playArt').click();await page.waitForFunction(()=>document.querySelectorAll('#orbit ms-art canvas').length===12);
+  await motion.click();
+  assert.equal(await motion.getAttribute('aria-checked'),'true');
+  await page.locator('.personalSpace button[data-act=close]').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#orbit ms-art canvas').length===12);
   assert((await states()).every(v=>v.pixels));
  }
  assert.deepEqual(errors,[]);console.log(width+'x'+height,'all 12 orbit symbols and gallery engravings matched,',reduced?'reduced motion and opt-in passed':'motion and hit targets passed');await page.close();

@@ -4,7 +4,7 @@ import type {CoachApi} from './seasonPlan';
 type Reservation={day:string,time:string,minutes:number,title:string,zone?:string,local:boolean};
 const path='/api/calendar',source='windows-local';
 const desktop='Open the Windows app on this PC to reserve calendar time.';
-const verify='I couldn’t confirm your reservation. Check your Windows calendar before trying again.';
+const verify='I couldn’t confirm your reservation. Check your Monosapiens calendar before trying again.';
 export function canReserve(calendar:any,local:boolean):boolean{
  // On Windows, connected describes the external calendar, not local write access.
  return local===true&&calendar?.source===source&&calendar.editable===true&&calendar.ok!==false

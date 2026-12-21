@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 const resolver=registerHooks({resolve(name,context,next){
  return next(name==='./seasonPlan'?'./seasonPlan.ts':name,context)
 }});
-const {splitGoals,rhythmHint,targetHint}=await import('../day/conversationHints.ts');
+const {splitGoals,rhythmHint,targetHint,timePreference}=await import('../day/conversationHints.ts');
 resolver.deregister();
 
 assert.deepEqual(splitGoals('I want to earn $20k a month, run 5k and learn Japanese'),[
@@ -22,10 +22,30 @@ assert.deepEqual(rhythmHint('twice a week for 25 minutes in the mornings'),{coun
 assert.deepEqual(rhythmHint('An 8-week plan, 3x a week, 45 mins each afternoon.'),{weeks:8,count:3,minutes:45,window:'Afternoon'});
 assert.deepEqual(rhythmHint('twelve weeks, fifteen minutes once a week, any time'),{weeks:12,count:1,minutes:15,window:'Any time'});
 assert.deepEqual(rhythmHint('An hour on two evenings per week for four weeks'),{weeks:4,count:2,minutes:60,window:'Evening'});
-assert.deepEqual(rhythmHint('I could spare 30 minutes 5 times a week for 10 weeks'),{});
+assert.deepEqual(rhythmHint('I could spare 30 minutes 5 times a week for 10 weeks'),{minutes:30});
 assert.deepEqual(rhythmHint('not mornings'),{});
 assert.deepEqual(rhythmHint('15 or 25 minutes'),{});
 assert.deepEqual(rhythmHint('45 minutes each morning and evening'),{minutes:45});
+
+const monday='2026-12-21';
+for(const [text,minutes,preference] of [
+ ['Walk for 30 minutes every Tuesday at 7 am',30,{day:'2026-12-22',at:'07:00'}],
+ ['Walk on Tuesday at 7 a.m. for thirty minutes',30,{day:'2026-12-22',at:'07:00'}],
+ ['I want to learn Spanish on Sundays after 6 pm for 30 minutes',30,{day:'2026-12-27',after:1081}],
+ ['Take a break at 12:15 pm tomorrow for 30m',30,{day:'2026-12-22',at:'12:15'}],
+ ['Stretch at 06:30 today for ten minutes',10,{day:monday,at:'06:30'}],
+ ['Focus 90 min before noon next Monday',90,{day:'2026-12-28',before:720}],
+ ['Deep work on 2026-12-31 at 11:25 for 1.5 hours',90,{day:'2026-12-31',at:'11:25'}],
+ ['Write a chapter on January 2 at 9:15am for half an hour',30,{day:'2027-01-02',at:'09:15'}],
+ ['Call my family on 23 Dec 2026 at 7pm for 20 mins',20,{day:'2026-12-23',at:'19:00'}]
+]){
+ assert.equal(rhythmHint(text).minutes,minutes,text);
+ assert.deepEqual(timePreference(text,monday),preference,text)
+}
+for(const text of ['Walk on Tuesday or Thursday','Run on weekdays','Study Spanish at 7','Read every night','Call Dad on Tuesday at 7pm EST',
+ 'I could spare 30 minutes 5 times a week for 10 weeks','No mornings','Run for 3 hours','Walk on 2026-02-29 at 9am',
+ 'Never Tuesday','Run on Tuesday at 6 am and Thursday at 9pm','Tomorrow at 30:00','Walk before dinner'])
+ assert(timePreference(text,monday).clarify,text);
 
 const measure='Monthly income';
 assert.deepEqual(targetHint('from $6k to $20k a month, $3500 per sale'),{from:'6000',to:'20000',rate:'3500',measure});

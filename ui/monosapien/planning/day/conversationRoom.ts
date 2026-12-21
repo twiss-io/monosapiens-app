@@ -9,7 +9,7 @@ export type RoomOptions={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,escape:(s:string)=>string,
  fig:{react:(s:'confirm'|'think'|'listen'|'idle')=>void,speak:(t:number,line:string)=>void,typing:()=>void,presence:(v:number)=>void},
  speech:{stop:()=>void,read:(button:HTMLElement,text:string)=>Promise<void>,clear:()=>void},
- spoken:()=>boolean
+ spoken:()=>boolean,voiceAvailable?:()=>boolean
 };
 export type Turn={
  key:string,prompt:string,emphasis?:string,kicker?:string,pillar?:string,intro?:string,content?:string,
@@ -26,7 +26,7 @@ function silk(){
   '<path fill="none" stroke="currentColor" opacity="'+(.18+.34*Math.sin(Math.PI*i/32))+'" stroke-width=".64" d="M-70 '+(37+3.5*i)+'C 58 '+(5+2*i)+' 127 '+(216-4*i)+' 372 '+(139+.5*i)+' S 640 '+(-61+i*7)+' 793 '+(36+3*i)+'"/>').join('')+'</svg>'
 }
 
-export function conversationRoom({api,show,escape:e,fig,speech,spoken}:RoomOptions){
+export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvailable}:RoomOptions){
  if(!document.getElementById('journeyCSS')){
   const tag=document.createElement('style');tag.id='journeyCSS';tag.textContent=styles;document.head.append(tag)
  }
@@ -55,6 +55,8 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken}:RoomOptio
  const get=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
  const b=(id:string)=>get<HTMLButtonElement>('[data-j="'+id+'"]');
  const input=get<HTMLTextAreaElement>('textarea');
+ const hasVoice=voiceAvailable?.()??true;
+ if(!hasVoice){b('mic').hidden=true;b('sound').hidden=true}
  const sheet=root.closest<HTMLElement>('.sheet')!;
  const dialog=document.getElementById('dialog')!;
  let current:Turn|undefined,locked=false,alive=true,speaking=false,dictated=false,dirty=false,liveId=0,recording=false;
@@ -157,10 +159,11 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken}:RoomOptio
    (t.intro?'<p class="jrNote">'+e(t.intro)+'</p>':'')+
    '<h3 tabindex="-1" aria-live="polite">'+(t.emphasis&&t.prompt.endsWith(t.emphasis)?
     e(t.prompt.slice(0,-t.emphasis.length))+'<em>'+e(t.emphasis)+'</em>':e(t.prompt))+'</h3>'+(t.content||'');
+  b('play').hidden=!hasVoice;
   player.observe(b('play'),{attributes:true,attributeFilter:['class']});
   get('.jrLinks').innerHTML=(t.respond||'')+(t.skip?control('skip','Skip for now'):'');
   get('.jrComposer').hidden=!t.answer;
-  input.value=t.prefill||'';input.maxLength=t.limit||360;input.placeholder=t.placeholder||'Tell me in your own words…';
+  input.value=t.prefill||'';input.maxLength=t.limit||360;input.placeholder=hasVoice?(t.placeholder||'Tell me in your own words…'):'Type your answer…';
   fit();get('.jrScroll').scrollTop=0;
   if(!t.answer||document.activeElement!==input)get('h3').focus({preventScroll:true});
   article.getAnimations().forEach(a=>a.cancel());

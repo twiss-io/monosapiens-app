@@ -29,6 +29,22 @@ assert(slots.every(slot=>slot.writable&&slot.known&&slot.minutes===25));
 const paired=await proposeWeek(async()=>({...calendar,editable:false}),{...request,local:false,window:'Evening'});
 assert.equal(paired.length,3);
 assert(paired.every(s=>!s.writable&&s.known&&s.time==='17:00'));
+// One-off, user-specified times are binding, even outside automatic hours.
+const tuesday={...request,window:'Any time',minutes:30,day:'2026-12-21',now:new Date('2026-12-21T01:00Z'),
+ preference:{day:'2026-12-22',at:'07:00'},titles:['Go for a walk']};
+const exact=await proposeWeek(async()=>calendar,tuesday);
+assert.deepEqual(exact.map(({day,time,minutes})=>[day,time,minutes]),[['2026-12-22','07:00',30]]);
+const spanish=await proposeWeek(async()=>calendar,{...tuesday,preference:{day:'2026-12-27',after:1081}});
+assert.deepEqual(spanish.map(({day,time,minutes})=>[day,time,minutes]),[['2026-12-27','18:15',30]]);
+const conflict={...calendar,events:[{start:'2026-12-22T07:15+08:00',end:'2026-12-22T08:00+08:00'}]};
+assert.deepEqual(await proposeWeek(async()=>conflict,tuesday),[]);
+assert.deepEqual(await proposeWeek(async()=>calendar,{...tuesday,tasks:[{text:'07:00 · Breakfast · 30 min',tags:['on-2026-12-22']}]}),[]);
+assert.deepEqual(await proposeWeek(async()=>calendar,{...tuesday,preference:{day:'2026-12-21',at:'07:00'}}),[]);
+assert.deepEqual(await proposeWeek(async()=>calendar,{...tuesday,day:'2027-03-14',zone:'America/New_York',preference:{day:'2027-03-14',at:'02:15'}}),[]);
+const tasksOnly=await proposeWeek(async()=>({connected:false,events:[]}),{...tuesday,allowTaskOnly:true});
+assert.equal(tasksOnly.length,1);
+assert.equal(tasksOnly[0].known,false);
+assert.equal(tasksOnly[0].writable,false);
 const one=await proposeWeek(async()=>({...calendar,events:[{all_day:true,start:day,end:'2099-06-07'}]}),request);
 assert.deepEqual(one.map(s=>s.day),['2099-06-07']);
 for(const result of [null,{}, {events:[],connected:false},{...calendar,events:null},

@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 
-const dir=new URL('../release-review/',import.meta.url);
+const dir=new URL(process.env.MS_TEST_DIR || '../release-review/',import.meta.url);
 const html=await readFile(new URL('Monosapiens-Connected.html',dir));
 const base=new URL('https://cockpit.invalid/hud/cockpit/');
 const pc='qwen3.5-4b-instruct',provider='openai-codex',plan='gpt-6.3-astra';
@@ -143,7 +143,7 @@ async function exercise(browser,width,height,remote){
  }
  try{
   await page.goto(base+'?open=welcome');await press(el('#arrivalNext'));await trigger.waitFor();
-  assert.equal(await el('#arrivalSteps').getAttribute('aria-label'),'Step 2 of 3');
+  assert.equal(await el('#arrivalSteps').getAttribute('aria-label'),'Step 2 of 2');
   await fits(profile);
   await name.fill('Avery Tan');await press(profile.locator('label:has(input[name=voice][value=text])'));
   await open(trigger);await press(cloud);await choice.waitFor();
@@ -167,12 +167,14 @@ async function exercise(browser,width,height,remote){
   await press(apply);await picker.waitFor({state:'hidden'});
   assert.deepEqual(writes,[selection]);assert.equal(await name.inputValue(),'Avery Tan');
   assert(await profile.locator('input[name=voice][value=text]').isChecked());
-  assert.equal(await el('#arrivalSteps').getAttribute('aria-label'),'Step 2 of 3');
+  assert.equal(await el('#arrivalSteps').getAttribute('aria-label'),'Step 2 of 2');
   assert.equal(await page.evaluate(()=>localStorage.getItem('monosapiens.arrival.v1')),null);
   await fits(profile);await snapshot('profile-plan');
   // Restore the original name to verify the rest of onboarding without a vault write.
   await name.fill('Jeremy');await press(profile.locator('#arrivalSave'));
-  await el('#phone[data-meeting="3"] #arrivalTitle').waitFor();await press(el('#arrivalSkip'));
+  await el('#firstMeeting').waitFor({state:'detached'});
+  assert.equal(await el('.jr').count(),0);
+  assert.match(await el('#hello').textContent(),/Jeremy/i);
   await draftCheck('.dcTalk',el('#dcInput'),false);
   const overview=el('#dcComposer .chatModel');
   failLoad=true;await press(overview);await press(menu.locator('.quickRetry'));

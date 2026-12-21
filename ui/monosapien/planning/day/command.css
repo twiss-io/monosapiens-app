@@ -9,6 +9,13 @@
 .cmSwitch{font:500 12px Manrope;gap:7px;color:#e2c8a6;padding:0 10px;min-height:42px}
 .cmSwitch i,.cmBead{display:inline-block;width:5px;height:5px;flex:none;border-radius:100%;background:#edd1a8;box-shadow:0 0 8px 2px #eec4894a}
 .cmSwitch:hover{color:white}
+.linked .commandDeck .dcProfile.cmSwitch{
+ display:inline-flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;
+ margin-left:3px;padding:0
+}
+.linked .commandDeck .dcProfile.cmSwitch .dcFace{font-size:15px}
+.linked .commandDeck .dcProfile.cmSwitch:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
+.linked .commandDeck .dcTools:has(.dcProfile.cmSwitch) .dcIcon{min-width:44px;min-height:44px}
 #cmPeek{display:none}
 .cockpit #desktop.commandDeck{grid-template-rows:clamp(67px,8.6cqh,92px) minmax(0,1fr) clamp(83px,10cqh,115px);--rail:clamp(223px,20.6vw,356px);--gap:clamp(28px,4.4vw,96px)}
 .cockpit .commandDeck .dcGrid{padding-top:clamp(17px,2.7cqh,36px);padding-bottom:2cqh}

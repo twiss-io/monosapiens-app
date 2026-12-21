@@ -4,6 +4,7 @@ import {createTimeline} from './timeline';
 import {$,icon,names} from './craft';
 import {preview,standalone,now} from './showcase';
 import {dailyTasks,due} from './dayContext';
+import {dayText} from './dayPicker';
 
 const num=(x:number)=>x.toFixed(2);
 const sequence=(count:number,fn:(index:number)=>string)=>Array.from({length:count},(_,i)=>fn(i)).join('');
@@ -20,9 +21,10 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
  mountScenery(host);
  $('dcStage').insertAdjacentHTML('beforeend','<div id="cmLabel" hidden></div>');
  const toggle=preview?'tour-intro':'tour-open';
- const switcher=release?btn('personal','<i></i><span>Your space</span>'+icon('chev',14),'cmSwitch','Personalize Monosapiens'):
-  btn(toggle,'<i></i><span>'+(preview?'Sample day':'View sample')+'</span>'+icon(preview&&!standalone?'open':'chev',14),'cmSwitch',preview?(standalone?'Sample data':'Sample day · About this preview'):'Explore sample dashboards');
- host.querySelector('.dcTools')!.insertAdjacentHTML('afterbegin',switcher);
+ // In the release the avatar is the single profile menu. The separate
+ // switch is only for moving in and out of the offline presentation.
+ if(!release)host.querySelector('.dcTools')!.insertAdjacentHTML('afterbegin',
+  btn(toggle,'<i></i><span>'+(preview?'Sample day':'View sample')+'</span>'+icon(preview&&!standalone?'open':'chev',14),'cmSwitch',preview?(standalone?'Sample data':'Sample day · About this preview'):'Explore sample dashboards'));
  $('dcFollow').classList.add('cmPrimary');
  const ribbon=()=>'<i aria-hidden="true" class="cmBead"></i>';
  const header=(t:string,k:string,meta='')=>btn(k,ribbon()+'<span>'+t+'</span><small>'+meta+'</small>'+icon('chev',15),'cmHead');
@@ -133,7 +135,7 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
   const {events,approvals,tasks,people,calendarState,taskState,queueState,peopleState,timeFor,clock}=s;
   const open=dailyTasks(tasks,s.life.today);
   const personal=host.querySelector('.cmSwitch');
-  if(!preview&&(s.native||release)){
+  if(!release&&!preview&&s.native){
    personal.dataset.act='personal';
    personal.setAttribute('aria-label','Personalize Monosapiens');
    personal.querySelector('span').textContent=s.life.person?.alias?'Your space':'Make it yours';
@@ -149,7 +151,11 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
   const count=approvals.length;
   $('dcActions').innerHTML=header(count?'Approvals':'Priorities',count?'queue':'rec-tasks',count||open.length?String(count||open.length).padStart(2,'0'):'')+
    (count?btn('queue',icon('shield',20)+e(approvals[0].text||'Review an action')+icon('chev',15),'cmTask'):
-    open.length?open.slice(0,2).map((t,j)=>btn('rec-task-'+Number(t.id),'<span class="cmPriority">'+(t.star?icon('star',16):'0'+(j+1))+'</span><span>'+e(t.text||t.title)+'</span>'+icon('chev',15),'cmTask')).join(''):
+    open.length?open.slice(0,2).map((t,j)=>{
+     const d=due(t),dated=release&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d));
+     const when=dated?(d===s.life.today?'Today':(d<s.life.today?'Earlier · ':'')+dayText(d)):'';
+     return btn('rec-task-'+Number(t.id),'<span class="cmPriority">'+(t.star?icon('star',16):'0'+(j+1))+'</span><span>'+(when?'<small style="display:block;color:#e2c399">'+e(when)+'</small>':'')+e(t.text||t.title)+'</span>'+icon('chev',15),'cmTask')
+    }).join(''):
     btn('rec-addTask','<span>'+e(taskState||'Nothing pending.')+'</span><small>New task '+icon('plus',14)+'</small>','cmEmpty'))+
     (queueState?btn('queue',e(queueState),'cmMinor'):'')+
     btn('rec-people','<span class="cmStack">'+(people.length?people.slice(0,3).map(p=>'<i>'+e(String(p.name||'').split(/\s+/).slice(0,2).map(w=>w[0]).join(''))+'</i>').join(''):'<i>'+icon('plus',16)+'</i>')+'</span><span>'+e(peopleState||'People')+'</span>'+icon('chev',15),'cmPeople');

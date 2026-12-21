@@ -28,6 +28,9 @@ import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
 import {directMic,spokenReplies,pulse,personalSpace,rememberQuick} from './feedback';
 import {setupNudge} from './setupNudge';
+import {nextStep,reviewStep} from './nextStep';
+import {healthIntent,healthConversation} from './healthConversation';
+import {readSeasons,seasonPath,type Season} from './seasonPlan';
 import {presence} from './presence';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
@@ -72,7 +75,7 @@ const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
  btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('');
 host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapiens</span></div><nav aria-label="Workspace">'+
  workspaceNav(false)+
- '</nav><div class="dcTools">'+btn('refresh',i('reset',18),'dcIcon','Refresh')+toolbar+btn('guide-profile',face('M'),'dcProfile','My profile')+'</div></header>'+
+ '</nav><div class="dcTools">'+(release?'':btn('refresh',i('reset',18),'dcIcon','Refresh'))+toolbar+btn(release?'personal':'guide-profile',face('M'),release?'dcProfile cmSwitch':'dcProfile',release?'Profile and settings':'My profile',release?'aria-haspopup="dialog" title="Profile and settings"':'')+'</div></header>'+
  '<div class="dcGrid"><div class="dcLeft"><div class="dcTime"><div><strong id="clock">–</strong><span id="zone"></span></div><span class="dcDemo" id="status">Connecting</span></div><section id="dcAgenda"><div class="dcHead"><h2>Today</h2><small id="savedSchedule"></small>'+btn('calendar',i('calendar',19),'dcIcon','Open calendar')+'</div><div class="dcDay" id="events"></div></section></div>'+
  '<div class="dcCore"><div class="dcIntro"><div id="date"></div><h1 id="hello">Welcome.</h1></div><div id="dcStage"></div>'+
  '<div id="cmPeek"></div><div class="dcTalk"><div class="dcReply">'+btn('thread',i('note',18)+'<span id="sentence" aria-live="polite">Opening your workspace…</span>','dcLine')+
@@ -98,6 +101,7 @@ visual.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="0" height
 spin(orbitEngraving);
 const deck=commandDeck({host,visual,btn,escape,handle,api,show,small,tone});
 const guide=arrival({fig,api,canDictate:()=>!preview&&!fixture&&(native||localTrial),handle,escape,icon:i,host,phone,mark,
+ guided:()=>guidedSetup(),
  fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,devices:()=>windowsSettings(),
  async personalize(initial:string,name:string,spoken:boolean){
   await makeFirstProfile({api,initial:()=>initial,localOnly:()=>preview||fixture||localTrial&&!native,
@@ -179,6 +183,7 @@ function login(signingOut=false){
  changes.reset();$('checkChanges').hidden=true;entities=[];displayed=[];zone=undefined;loadedDay='';
  launched=false;
  locked=true;voice.cancel();life=null;people=[];events=[];tasks=[];activity=[];approvals=[];reply=lastQuestion=field.value='';
+ currentPlans=[];stepPause='';planChanged=false;
  paint();status('Sign in');
  if(session){
   say('Sign in to open your workspace.','refresh');
@@ -220,6 +225,7 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal)
  if(!r.ok||!body||body.ok===false||body.error)throw Error(body?.message||body?.error||('Unavailable ('+r.status+')'));
  if(path==='/api/life'&&Array.isArray(body.pillars))localSettings=r.headers.get('X-Monosapien-Settings')==='local';
  if(path==='/api/connections/models'&&method==='POST')void refresh();
+ if(path===seasonPath&&method==='PUT')planChanged=true;
  if(release&&path==='/api/life'){
   if(Array.isArray(body.pillars))session.connected(r.headers);
   // Treat the profile's day as canonical for journal, tasks and the overview.
@@ -245,12 +251,13 @@ function filed(label:string,action=''){
  void refresh()
 }
 const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
+ guidedSetup:()=>guidedSetup(),hasPlan:()=>hasPlan(),
  isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,profileZone:()=>zone};
 const intake=makeIntake({...components,icon:i,field});
 const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
- begin:(n?:number)=>journey.open('goal',n)});
+ begin:(n?:number)=>journey.open('goal',n),voiceAvailable:()=>native});
 const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,
- later:()=>setup?.later(),
+ later:()=>setup?.later(),voiceAvailable:()=>native,link:k=>{close();handle(k)},
  manual:n=>coach.open(n,true),details:n=>studio.action('guide-'+String(n+1).padStart(2,'0')),finish:()=>{close();void refresh()}});
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
@@ -286,6 +293,7 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
+ if(dialog.querySelector('.healthPanel [data-health-stage][aria-busy="true"]'))return false;
  if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
  if(!unsavedMeeting())return true;
  return window.confirm(meeting?.path
@@ -367,10 +375,15 @@ async function fileMeeting(d:Meeting){
 }
 let zone:string|undefined,loadedDay='';
 const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32).replace(/^\p{Ll}/u,c=>c.toLocaleUpperCase());
-const guidedSetup=()=>native&&release&&!fixture&&!localTrial&&!preview;
+const guidedSetup=()=>release&&!fixture&&!localTrial&&!preview;
+let currentPlans:Season[]=[],stepPause='',planChanged=false;
+const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
+const activeStep=()=>guidedSetup()&&life&&life.today!==stepPause?nextStep(currentPlans,tasks,life.today,clock(sceneTime())):undefined;
 const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue')):null;
+const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
+const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
 function updateSetup(){
- if(life&&guidedSetup())setup?.paint(life.pillars,firstName());
+ if(life&&guidedSetup()&&!hasPlan()&&!taskState&&(!knownPillar()||life.pillars.some(p=>p.answered>0||p.placeholders>0)))setup?.paint(life.pillars,firstName());
  else setup?.clear()
 }
 function reminderChanged(){setup?.readDay();updateSetup()}
@@ -407,13 +420,21 @@ function paint(){
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
  const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone});
- const daily=day.paint({life,events,open,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()});
+ const step=pending?undefined:activeStep();
+ const labelled=open.map(task=>{
+  const plan=currentPlans.find(p=>task.tags?.includes(p.tag));
+  return plan?{...task,n:names.indexOf(plan.pillar)}:task
+ });
+ const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(starting()?'What would make today a little better?':undefined));
  if(!typed&&!voiceActive){
   if(savedAction&&savedUntil>Date.now())return;
   if(savedAction){savedAction='';if(reply)say(reply)}
   if(reply)return;
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
+  else if(step)say(step.when+' · '+step.label,'my-step');
+  else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
+  else if(starting())say('Try “Show me my day”','brief-today');
   else if(native){
    if(release&&!fixture&&!localTrial)say(tasks.some(t=>!t.done&&t.tags?.includes('focus')&&t.tags.includes('on-'+life.today))?'Review today’s focus':'Plan my day','coach');
    else if(viewport.matches||innerHeight<=725)say(daily.detail,daily.action);
@@ -461,9 +482,13 @@ async function refresh(){
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
   }
   const {start,end}=calendarBounds(today,zone);
-  const [t,p,q,c]=await Promise.all(['/api/vault/tasks','/api/vault/people',fixture||nativeRemote()?'':'/api/chat/approvals',
-   '/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()})].map(path=>path?api(path).catch(()=>null):null));
+  const loadPlans=guidedSetup()&&(planChanged||currentPlans.length||snap.pillars.some(p=>p.parts?.card>0));
+  const [t,p,q,c,season]=await Promise.all(['/api/vault/tasks','/api/vault/people',fixture||nativeRemote()?'':'/api/chat/approvals',
+   '/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}),loadPlans?seasonPath:''].map(path=>path?api(path).catch(()=>null):null));
   if(n!==epoch||locked)return;
+  const saved=season||(!loadPlans&&guidedSetup()&&t?.tasks?.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)))?await api(seasonPath).catch(()=>null):null);
+  if(n!==epoch||locked)return;
+  try{currentPlans=saved?readSeasons(saved):[]}catch{currentPlans=[]}
   life=snap;activity=snap.activity||[];tasks=t?.tasks||[];people=p?.people||[];approvals=q?.approvals||[];
   people.sort((a,b)=>String(b.last_met||b.updated||'').localeCompare(String(a.last_met||a.updated||'')));
   taskState=t?'':'Tasks unavailable';peopleState=p?'':'People unavailable';
@@ -476,7 +501,7 @@ async function refresh(){
    const cachedDay=dateInProfile(String(snap.calendar?.synced||''));
    events=eventsForDay(events,snap.today,zone,live||cachedDay===snap.today);
   }
-  calendarState=windowsCalendar?'Windows calendar':live?(events.length?'Calendar':'No events today'):events.length?'Cached schedule':c?'Calendar disconnected':'Calendar unavailable';
+  calendarState=windowsCalendar?'Monosapiens calendar':live?(events.length?'Calendar':'No events today'):events.length?'Cached schedule':c?'Calendar disconnected':'Calendar unavailable';
   events.sort((a,b)=>timeFor(a).localeCompare(timeFor(b)));
   loadedDay=dateText(start);
   status(fixture?'Test vault':native?'Windows vault':localTrial?'Local trial':'Vault');paint();
@@ -523,7 +548,20 @@ function watchVault(){
   if(id!==checkId||locked)return;
   const count=countRows(result.rows);
   showCount(count);
-  if(count)void refresh();
+  if(count){
+   // Another device can also write to these indexes. Show the destination,
+   // never attribute an unrelated change to this message.
+   if(dialog.hidden&&!answer.journaling()){
+    const row=result.rows.find(r=>r.kind==='people')||result.rows[0];
+    const key=row.value?.id;
+    const target=count>1?['Records','changes']:
+     row.kind==='people'?['People',key?'rec-person-'+key:'rec-people']:
+     row.kind==='notes'?['Notes',key?'rec-note-'+key:'rec-notes']:
+     row.kind==='tasks'?['Tasks','rec-tasks']:['Records','changes'];
+    answer.recent(target[0],target[1])
+   }
+   void refresh()
+  }
   if(round<2&&result.missing.length<4&&!count)checkTimer=window.setTimeout(()=>void run(round+1),round===0?6300:15500);
  };
  checkTimer=window.setTimeout(()=>void run(0),1450)
@@ -639,7 +677,8 @@ async function submit(){
  if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
  guide.end();composer.release();
  if(walkthrough?.question(text))return;
- if(release&&native&&!fixture&&!localTrial&&/^(?:help me )?plan my (?:day|season)[.!?]?$/i.test(text.trim())){
+ if(guidedSetup()&&!journalIntent(text)&&showRequest(text,false))return;
+ if(guidedSetup()&&/^(?:help me )?plan my (?:day|season)[.!?]?$/i.test(text.trim())){
   field.value='';inputState();handle('coach');return
  }
  if(!journalIntent(text)&&brief.present(text)){field.value='';inputState();return}
@@ -738,8 +777,11 @@ function microphone(state:string){
    if(reply)say(reply);
   }
   voicePrior=null;
-  if(!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'&&brief.present(lastQuestion,voiceViews)){
-   phone.classList.add('voiceReveal')
+  if(!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'){
+   // Only the gallery owns voiceReveal and removes it on exit. A sheet
+   // opened from speech must leave the composer available when it closes.
+   const handled=guidedSetup()&&showRequest(lastQuestion,true);
+   if(!handled&&brief.present(lastQuestion,voiceViews))phone.classList.add('voiceReveal')
   }
   voiceReady=false;voiceViews=[];return
  }
@@ -776,10 +818,39 @@ const voice=makeLiveVoice({
   show('Review this request','<pre class="liveDetail">'+escape(description)+'</pre>'+main('permit','Allow once')+small('refuse','Deny','close'),'Voice request')
  }
 });
+function showRequest(text:string,voice:boolean){
+ if(!dialog.hidden||brief.active()||!life||locked)return false;
+ const clean=text.trim().replace(/^(?:hey |hi )?monosapiens?[,! ]+/i,'').replace(/[.!?]+$/,'');
+ const take=()=>{if(!voice){field.value='';inputState()}};
+ if(healthIntent(text)){
+  take();healthConversation(text,{api,show,escape,handle,compose,refresh,voice,canDictate:native});return true
+ }
+ const open=clean.match(/^(?:please )?(?:open|show|show me|pull up|go to|bring up|take me to|let me see) (?:my |the )?(calendar|tasks|to-do list|journal|notes|contacts|people|files|messages|chat|settings|tools|timeline|goals|plan|business card scanner)(?: please)?$/i);
+ if(open){
+  const routes={calendar:'calendar',tasks:'rec-tasks','to-do list':'rec-tasks',journal:'rec-journal',notes:'rec-notes',contacts:'rec-people',people:'rec-people',files:'rec-files',messages:'chat-main',chat:'chat-main',settings:'tools-settings',tools:'tools-all',timeline:'timeline',goals:'coach',plan:'coach','business card scanner':'rec-scan'};
+  take();handle(routes[open[1].toLowerCase()]);return true
+ }
+ if(/^(?:help me (?:get started|choose)|how do i (?:begin|get started)|i (?:don.t|dont) know (?:where|how) to start|i.m not sure(?: where to start)?|not sure|no idea)$/i.test(clean)||
+    starting()&&/^(?:hi|hey|hello|where (?:do|should) i start)$/i.test(clean)){
+  take();handle('first-help');return true
+ }
+ if(!voice&&clean.length<=360&&!text.includes('?')&&/^(?:i (?:want|would like) to |help me |can you help me |make time (?:to |for )?|please )?(?:learn|practise|practice|study|walk|go for a walk|make time for family|do deep work)\b/i.test(clean)&&
+   /\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|minutes?|mins?|hours?|am|pm)\b/i.test(clean)){
+  take();journey.open('quick',undefined,text);return true
+ }
+ return false
+}
 function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
+ if(guidedSetup()&&(/^first-(?:2|3|4|help)$/.test(k)||k==='day-ask'&&starting())){
+  if(!typed&&!voiceActive&&canLeave()){
+   const n=Number(k.slice(6)),word={2:'Take a walk',3:'Deep work',4:'Family time'}[n];
+   if(word)journey.open('quick',n,word);else journey.open('unsure')
+  }
+  return
+ }
  if(k==='focus'){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
    if(windowsSettings())journey.open('focus');
@@ -793,6 +864,13 @@ function handle(k:string){
   return
  }
  if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
+ if(!voiceActive&&!typed&&(k==='my-step'||k==='day-ask'&&!approvals.length&&activeStep())){
+  const step=activeStep();
+  if(step&&canLeave()){
+   day.silence();reviewStep(step,{api,show,escape,handle,refresh,zone:()=>zone,paused:()=>{stepPause=life.today;paint()}})
+  }else if(!step)paint();
+  return
+ }
  if(!voiceActive&&!typed&&day.action(k))return;
  if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach','meet','goal'].includes(k))){
   guide.end();composer.release();if(k==='talk')k='voice-offer'
@@ -801,13 +879,13 @@ function handle(k:string){
  if(guidedSetup()&&(k==='meet'||k==='guide-resume'||k==='setup-continue'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
    if(brief.inPanel())brief.end();
-   journey.open(k==='goal'?'goal':k==='setup-continue'?'resume':'course',/^guide-\d+$/.test(k)?Number(k.slice(6))-1:undefined)
+   journey.open(k==='goal'?'goal':k==='setup-continue'?'resume':k==='guide-resume'?'chapters':'course',/^guide-\d+$/.test(k)?Number(k.slice(6))-1:undefined)
   }
   return
  }
  if(k==='coach'||/^coach-(?:[0-9]|1[01])$/.test(k)){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
-   if(native&&release&&!fixture&&!localTrial){
+   if(guidedSetup()){
     if(brief.inPanel())brief.end();
     coach.open(k==='coach'?undefined:Number(k.slice(6)))
    }else handle('brief-today')

@@ -1,4 +1,5 @@
 import {release} from './release';
+import {syncMotionOption} from './visualMotion';
 
 // Per-device interaction preferences only. Never persist a name, prompt or turn.
 const canVibrate=typeof navigator.vibrate==='function';
@@ -23,28 +24,35 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  const alias=String(life.person?.alias||'').trim();
  const completed=(life.pillars||[]).reduce((a,p)=>a+(Number(p.answered)||0),0);
  const switcher=(id:string,label:string,on:boolean,hint:string)=>'<button type="button" role="switch" aria-checked="'+on+'" data-option="'+id+'" class="personalSwitch"><span><b>'+label+'</b><small>'+hint+'</small></span><i></i></button>';
- show(alias?'Your space':'Make it yours',
+ show('Profile',
  '<div class="personalList">'+
- (release?item('brief-today','Show my day','Your priorities, schedule and recent activity','chev',icon('rise',18)):'')+
- (release?item('chat-main','Main chat','Your messages and spoken conversations','chev',icon('mic',18)):'')+
+ item('guide-profile','Edit my profile',escape([alias,life.person?.timezone].filter(Boolean).join(' · ')||'Name, time zone and interests'),'chev',icon('pen',18))+
+ (release?item('tools-settings','Settings',remote?'Access, connections and privacy':'Accounts, preferences and privacy','chev',icon('shield',18)):'')+
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
- item('guide-profile',alias?escape(alias):'What should I call you?',escape([life.person?.timezone,'Name, focus and personal context'].filter(Boolean).join(' · ')),'chev',icon('pen',18))+
- item('guide-resume',release&&native?'Guided onboarding':'Get to know me',completed?completed+' answers saved · Continue at your pace':'I’ll guide you through your twelve pillars','chev',icon('star',19))+
- item('rec-memory','What I remember','Review and edit personal details and preferences','chev',icon('note',18))+
- item('widgets',release?'Browser shortcuts':'Widgets & shortcuts',release?'Save a direct link to a favorite view':'iPhone, Android and Mac','chev',icon('open',18))+
- item('recall-history','Our conversations','Revisit your words and my replies','chev',icon('time',18))+
- '</div><h3>On this device</h3><div class="personalList">'+
- (setupChanged?switcher('setup','Onboarding reminders',setupReminders(),'Invite me to continue on Overview until all 12 pillars are complete.'):'')+
+ '</div>'+
+ (release?'<div class="personalActions">'+btn('refresh',icon('reset',16)+'Refresh overview','profileAction')+btn('guide',icon('play',14)+'Replay welcome','profileAction')+'</div>':'')+
+ '<h3>On this device</h3><div class="personalList">'+
+ (release?'<button hidden type="button" role="switch" aria-checked="false" data-motion class="personalSwitch"><span><b>Animate the sculpture and pillars</b><small>Reduced motion is on. Allow movement in this tab until you reload.</small></span><i></i></button>':'')+
+ (setupChanged?switcher('setup','Onboarding reminders',setupReminders(),'Show an invitation on Overview while I’m getting started.'):'')+
  (native?item('voice-personal','Voice & rhythm','Hear the voice and choose how it adapts','chev',icon('sound',18)):'')+
  (native?switcher('speak','Spoken replies',spokenReplies(),'After a voice message, speak and show text. Turn off to read in silence.'):'')+
  (native?switcher('quick','One-tap voice chat',directMic(),'Tap the waveform to start a voice chat. The mic next to it only dictates a draft.'):'')+
  (canVibrate?switcher('haptics','Gentle vibrations',tactile(),'For voice, gallery steps and confirmed saves.'):'')+
  item('cc-appearance','Reading size','Adjust the text in panels','chev',icon('open',18))+
+ '</div><h3>Personal details</h3><div class="personalList">'+
+ item('guide-resume','Get to know me',completed?completed+' answers saved · Continue at your pace':'Explore the twelve pillars at your own pace','chev',icon('star',19))+
+ item('rec-memory','What I remember','Review and edit personal details and preferences','chev',icon('note',18))+
+ item('recall-history','Our conversations','Revisit your words and my replies','chev',icon('time',18))+
+ '</div><h3>Shortcuts</h3><div class="personalList">'+
+ (release?item('brief-today','Show my day','Your priorities, schedule and recent activity','chev',icon('rise',18)):'')+
+ (release?item('chat-main','Main chat','Your messages and spoken conversations','chev',icon('mic',18)):'')+
+ item('widgets',release?'Browser shortcuts':'Widgets & shortcuts',release?'Save a direct link to a favorite view':'iPhone, Android and Mac','chev',icon('open',18))+
  '</div><p id="optionStatus" role="status"></p>'+
  (!release&&native?btn('tour-open','View sample day'+icon('chev',15),'link'):''),
  'Monosapiens','personalSpace');
+ syncMotionOption();
  const status=document.querySelector<HTMLElement>('#optionStatus')!;
- for(const b of document.querySelectorAll<HTMLButtonElement>('.personalSwitch')){
+ for(const b of document.querySelectorAll<HTMLButtonElement>('.personalSwitch[data-option]')){
   b.onclick=()=>{
    const enabled=b.getAttribute('aria-checked')!=='true';
    try{

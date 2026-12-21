@@ -95,7 +95,10 @@ const signals=[
  ['What do you want to leave behind','Which causes do you support']
 ];
 export function suggestedGoal(n:number,d:PillarRecord){
- if(d.goals.trim())return d.goals.split(' • ')[0].replace(/^Season \([^)]+\): “(.+)”$/,'$1').trim();
+ if(d.goals.trim()){
+  const entries=d.goals.split(' • ');
+  return (entries.findLast(v=>v.startsWith('Season ('))||entries[0]).replace(/^Season \([^)]+\): “(.+)”$/,'$1').trim()
+ }
  for(const start of signals[n]){
   const a=d.onboarding.find(v=>v.q.startsWith(start))?.a?.trim();
   if(a&&a.length<=240&&!/^(no|none|n\/a|unsure|not sure|skip|pass|nothing|none yet|prefer not to say)\.?$/i.test(a))return a

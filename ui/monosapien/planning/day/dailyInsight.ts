@@ -41,7 +41,7 @@ export function dailyInsight({life,events=[],open=[],people=[],approvals=[],cale
  const period=hour<5?'night':hour<12?'morning':hour<18?'afternoon':'evening';
  const fresh=!life?.today||life.today===day;
  const agenda:{index:number;when:string;title:string;event:Event}[]=[];
- if(!calendarState||calendarState==='Calendar'||calendarState==='Windows calendar'){
+ if(!calendarState||calendarState==='Calendar'||calendarState==='Monosapiens calendar'||calendarState==='Windows calendar'){
   events.forEach((event,index)=>{
    if(event.done)return;
    const raw=clean(event.start)||clean(event.time);

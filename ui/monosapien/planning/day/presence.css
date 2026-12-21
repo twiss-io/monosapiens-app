@@ -58,6 +58,15 @@
 .linked .dcLine[data-act=thread] span:empty{display:none}
 #dialog .personalSpace h3{text-align:left;font:500 11px Manrope;letter-spacing:.15em;text-transform:uppercase;color:#e7c99f;margin:27px 0 4px}
 #dialog .personalList :is(.item,.personalSwitch){display:flex;align-items:center;gap:15px;width:100%;padding:14px 2px;min-height:72px;text-align:left;border-bottom:1px solid #dac8ab20}
+#dialog .personalList .personalSwitch[hidden]{display:none!important}
+#dialog .personalActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+#dialog .personalActions .profileAction{gap:7px;min-height:44px;padding:6px 8px;border:1px solid #e8ca9c2b;background:#edd09d0a;border-radius:16px;color:#eddbbd;font:500 13px/1.28 Hanken,Manrope,sans-serif}
+#dialog .personalActions .ico{flex:none}
+#dialog .personalSpace :is(button:focus-visible,.profileAction:hover){background-color:#e7cca216}
+#dialog .personalSpace button:focus-visible{outline:1px solid #f8d6a0;outline-offset:-2px}
+#dialog .personalSpace .personalList :is(.item,.personalSwitch){font-family:Hanken,Manrope,sans-serif;min-height:61px;padding:10px 3px}
+#dialog .personalSpace .personalList b{font:500 15px/1.28 Hanken,Manrope,sans-serif}
+#dialog .personalSpace .personalList small{font:400 13.5px/1.35 Hanken,Manrope,sans-serif;margin-top:3px}
 .personalList .ico{flex:none;color:#e6c69a}
 .personalList span{min-width:0;flex:1}
 .personalList b,.personalList small{display:block;overflow-wrap:anywhere}

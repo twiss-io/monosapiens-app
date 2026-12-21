@@ -53,6 +53,8 @@ try{
    '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/chats/main/messages':{messages:[]},
    [taskPath]:book,[docPath]:doc,[chatPath]:chats
   };
+  const cards=['06-learning','03-health'].map(id=>({id,goals:'Another personal note.',version:'v1'}));
+  const cardWrites=[];
   const sendPath=chatPath+'/'+topic+'/send';
   const createChat='POST '+chatPath,askCoach='POST '+sendPath,saveDoc='PUT '+docPath,
    addTask='POST '+taskPath,complete='PATCH '+taskPath+'/2';
@@ -64,6 +66,15 @@ try{
    if(url.origin===host){
     if(op==='GET '+entry)return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
     if(op==='GET /favicon.ico')return route.fulfill({status:204});
+    const card=cards.find(c=>path==='/api/vault/pillars/'+c.id);
+    if(card&&req.method()==='GET')return ok(card);
+    if(card&&req.method()==='PUT'){
+     const body=req.postDataJSON();
+     assert.equal(body.version,card.version);
+     assert(body.goals.startsWith('Another personal note. • '));
+     cardWrites.push(card.id);card.version='v'+(1+cardWrites.length);card.goals=body.goals;
+     return ok({version:card.version})
+    }
     if(req.method()==='GET'&&api[path]){reads.push(path);return ok(api[path])}
     if([createChat,askCoach,saveDoc,addTask,complete].includes(op)){
      const data=req.postDataJSON();writes.push({op,data});
@@ -216,6 +227,8 @@ try{
   await action('save').click();
   await action('meal').waitFor();
   const second=[...first,saveDoc,saveDoc,addTask];
+  assert.deepEqual(cardWrites,['06-learning','03-health']);
+  assert(cards[0].goals.includes(goal)&&cards[1].goals.includes(health));
   expectWrites(...second);
   assert(doc.body.includes('Checkup preference: '+check));
   assert(doc.body.includes('Goal: '+health));
