@@ -1,0 +1,139 @@
+/* A shallow version of the pillar gallery's glass face. The centre stays
+   dark and quiet. Reflections live at the rim, outside the reading area. */
+.linked .dcReply .answerWrap[hidden],.linked .dcReply .dcLine[hidden],.linked .dcReply .answerWrap [hidden]{display:none!important}
+.linked #desktop.hasReply .dcTalk .dcReply{
+ display:block;position:relative;min-height:0;text-align:left;padding:0;margin:0 0 14px
+}
+.linked #desktop.hasReply #cmPeek,.linked #desktop.hasReply .dcIntro #dayWelcome{display:none}
+.linked #desktop.hasReply .dcTalk{flex:none;min-width:0}
+.linked #desktop.hasReply .dcTalk .dcReply:after{
+ content:'';pointer-events:none;position:absolute;top:100%;left:10%;width:80%;height:15px;
+ background:radial-gradient(ellipse 52% 14% at 50% 2%,#ffe6bd91,transparent),radial-gradient(ellipse 50% 78% at 50% 0,#eecca333,transparent);
+ filter:blur(2px)
+}
+.linked .dcReply .answerWrap{
+ --quiet:#c1bab1;--ink:#f7f3ed;--gold:#edce9c;--curve:cubic-bezier(.22,.72,.17,1);
+ position:relative;isolation:isolate;min-width:0;width:100%;border-radius:23px;
+ border:1px solid transparent;background:
+  radial-gradient(ellipse 64% 55% at 50% 112%,#83695136,transparent) padding-box,
+  radial-gradient(ellipse 30% 30% at 50% 0%,#e6c2911a,transparent) padding-box,
+  linear-gradient(150deg,#282729 0%,#111114 29%,#101013 72%,#252322 100%) padding-box,
+  linear-gradient(132deg,#f8f2e4,#c9b89788 17%,#7a736259 34%,#c5baa789 51%,#a99d8838 73%,#e5d6b9ad 92%,#fff7e6) border-box;
+ box-shadow:inset 1px 1px 3px #fff2,inset -1px -1px 7px #ebddd211,0 15px 34px -19px #000c;
+ padding:1px 23px 12px;overflow:hidden;color:var(--ink)
+}
+.answerWrap:before,.answerWrap:after{content:'';position:absolute;pointer-events:none}
+.answerWrap:before{
+ top:-1px;left:23%;width:54%;height:2px;
+ background:linear-gradient(90deg,transparent,#ecc4928c 27%,#fff6e6 50%,#ecc4928c 73%,transparent);
+ filter:drop-shadow(0 1px 5px #ffe1ad)
+}
+.answerWrap:after{
+ inset:0;transform:translateX(-112%);z-index:-1;
+ background:linear-gradient(117deg,transparent 24%,#ffe8c503 32%,#fff1d316 47%,#ede5df07 55%,transparent 68%)
+}
+.answerHead,.answerFoot{display:flex;align-items:center;min-width:0;position:relative;flex:none}
+.answerHead{min-height:41px;justify-content:flex-end;margin:0 -12px;color:var(--gold)}
+.answerHead .answerCrest{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38%;max-width:180px;
+ pointer-events:none;filter:drop-shadow(0 0 5px #e1be9252)
+}
+.answerCrest canvas{display:block;width:100%;height:auto}
+.linked #desktop .dcLine.answerWaiting{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;
+ font:400 16px/1.4 Hanken,Manrope,sans-serif;color:#f3ddbe
+}
+.linked .dcLine.answerWaiting>.ico,.linked .dcLine.answerWaiting:after{display:none}
+.dcLine.answerWaiting .answerCrest{width:82px;flex:none;filter:drop-shadow(0 0 5px #e1be9252)}
+.linked .dcReply .answerHead :is(.returnToday,.answerCopy,.dcChanges){
+ display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;
+ padding:0;margin:0;color:var(--quiet);background:transparent;border:0;transition:color .24s,background-color .24s
+}
+.linked .dcReply .answerHead .dcChanges{margin-right:auto;gap:7px;width:auto;min-width:40px;border-radius:15px;font:500 13px Hanken,Manrope,sans-serif}
+.linked .dcReply .answerHead .dcChanges.found{color:var(--gold);padding-inline:7px}
+.linked .dcReply .answerHead .dcChanges.found:before{
+ content:'';width:5px;height:5px;border-radius:50%;background:#f3d9b4;box-shadow:0 0 9px #eec4898c
+}
+.linked .dcReply .answerHead button:is(:hover,:focus-visible){background:#ffffff09;color:white}
+.linked .answerWrap button:focus-visible,.linked .answerReading:focus-visible{outline:1px solid #eddabe;outline-offset:-2px}
+.linked .answerReading.replyProse{
+ font:400 clamp(16px,1.18vw,18px)/1.54 Hanken,Manrope,sans-serif;letter-spacing:.002em;
+ color:var(--ink);text-align:start;overflow-wrap:anywhere;white-space:normal;
+ max-height:min(7.7em,17dvh);overflow:clip;user-select:text;-webkit-user-select:text;
+ padding:0;margin:5px 0 14px
+}
+.linked .answerWrap.compactAnswer .answerReading{
+ font:400 clamp(17px,1.22vw,18px)/1.48 Hanken,Manrope,sans-serif;letter-spacing:.001em;
+ text-align:center;text-wrap:balance;margin:2px 0 14px;max-height:min(4.5em,16dvh)
+}
+.answerWrap.compactAnswer .answerReading>p{font:inherit;text-align:center;letter-spacing:inherit;text-wrap:balance}
+.answerWrap.hasMore .answerReading{mask-image:linear-gradient(black calc(100% - 1.5em),transparent)}
+.answerFoot{gap:16px;justify-content:center}
+.linked .dcReply .answerFoot button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;
+ font:400 14px/1.24 Hanken,Manrope,sans-serif;color:#f3dfc1;white-space:nowrap;
+ border-radius:30px;padding:0 20px;border:1px solid transparent;
+ background:linear-gradient(158deg,#302b26,#141316 85%) padding-box,linear-gradient(150deg,#efd6ae,#9d856860 47%,#e1c39d99) border-box;
+ box-shadow:inset 0 0 15px #e9bd8111,0 8px 24px #0005;transition:box-shadow .32s,color .24s,transform .32s var(--curve)
+}
+.linked .dcReply .answerFoot .answerMore:not([hidden])+.answerChat{
+ padding:0 5px;background:transparent;border:0;box-shadow:none;color:#e0d6c7
+}
+.linked .dcReply .answerFoot button svg{transition:transform .3s var(--curve)}
+.linked .dcReply .answerFoot .answerMore svg{transform:rotate(90deg)}
+.linked .readingReply .dcReply .answerFoot .answerMore svg{transform:rotate(-90deg)}
+@media(hover:hover){
+ .linked .dcReply .answerFoot button:hover{color:white;box-shadow:inset 0 0 15px #efce9820,0 3px 20px #efce9810;transform:translateY(-1px)}
+ .linked .dcReply .answerFoot .answerChat:is(:hover,:focus-visible) svg{transform:translateX(3px)}
+}
+.linked .dcReply .answerNotice:not(:empty){position:absolute;left:50%;transform:translateX(-50%);top:8px;color:#f6e1be;font:500 14px Hanken;background:#181719;border-radius:14px;padding:5px 14px;white-space:nowrap}
+.linked #phone:not(.withCue,.inArrival,.inBrief,.dcFull) #desktop.readingReply .dcCore{justify-content:center}
+.linked #phone:not(.withCue,.inArrival,.inBrief,.dcFull) #desktop.readingReply .dcCore :is(#dcStage,.dcIntro){display:none}
+.linked #phone:not(.withCue,.inArrival,.inBrief,.dcFull) #desktop.readingReply .dcTalk{max-height:100%;width:min(100%,680px);flex:1;justify-content:flex-end}
+.linked #desktop.readingReply .dcTalk .dcReply{display:flex;align-items:stretch;flex:1 1 0;min-height:0}
+.linked #desktop.readingReply .answerWrap{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.linked #desktop.readingReply .answerWrap .answerReading{
+ flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;
+ scrollbar-color:#c5ad8b5e transparent;scrollbar-width:thin;padding:5px 8px 12px 0
+}
+.linked #desktop.readingReply .dcTalk>:not(.dcReply){flex-shrink:0}
+.linked #dialog .wfLog article .replyProse,.linked #rrRoot .rrResponse .replyProse{
+ font:400 var(--ccSize,17px)/1.55 Hanken,Manrope,sans-serif;color:#faf8f4;white-space:normal;
+ text-align:start;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text
+}
+.linked #dialog .wfLog article.wfMe p{font:400 var(--ccSize,16px)/1.5 Hanken,Manrope,sans-serif}
+.linked #dialog .wfLog article:not(.wfMe) small{font:500 13px Hanken,Manrope,sans-serif}
+@media(prefers-reduced-motion:no-preference){
+ #desktop.hasReply .answerWrap{animation:answerIn .58s var(--curve) backwards}
+ #desktop.hasReply .answerWrap:after{animation:answerGlint 1.25s .09s var(--curve) both}
+ #desktop.hasReply .answerWrap .answerReading{animation:answerWords .42s .08s ease-out backwards}
+ @keyframes answerIn{from{transform:perspective(900px) translateY(10px) rotateX(-8deg);opacity:.14}to{transform:none;opacity:1}}
+ @keyframes answerWords{from{transform:translateY(4px);opacity:.05}to{transform:none;opacity:1}}
+ @keyframes answerGlint{to{transform:translateX(112%)}}
+}
+@media(max-width:980px){
+ .linked #desktop.hasReply .dcTalk .dcReply{margin-bottom:11px}
+ .linked .dcReply .answerWrap{padding:1px 17px 12px;border-radius:20px}
+ .linked .answerReading.replyProse{font-size:16px;max-height:min(7.7em,17dvh);margin:4px 0 13px}
+ .linked .answerWrap.compactAnswer .answerReading{font-size:16px;margin:0 0 13px}
+ .answerHead{margin:0 -10px}
+ .answerHead .answerCrest{width:36%}
+ .answerFoot{gap:14px}
+ .linked .dcReply .answerFoot button{min-height:42px;padding:0 16px}
+ .linked #phone.dcWriting:not(.dcFull) #desktop.hasReply .dcCore :is(#dcStage,.dcIntro){display:none}
+ .linked #phone.dcWriting:not(.dcFull,.dcShort) #desktop.hasReply .dcCore .dcTalk{max-height:100%;flex:1}
+ .linked #phone.dcWriting:not(.dcFull,.dcShort,.withCue,.inArrival) #desktop.hasReply .dcCore .dcReply{display:flex!important;align-items:stretch;flex:1 1 0;min-height:0}
+ .linked #phone.dcWriting #desktop.hasReply .answerWrap{display:flex;flex-direction:column;min-height:0}
+ .linked #phone.dcWriting #desktop.hasReply .answerReading{flex:1;min-height:0;overflow:auto;max-height:none;mask-image:none}
+ .linked #phone.dcWriting #desktop.hasReply .answerFoot .answerMore{display:none!important}
+}
+@media(max-height:680px){
+ .linked #desktop.hasReply .dcIntro #date{display:none}
+ .linked #desktop.hasReply .dcIntro #hello{font-size:26px;margin:0}
+ .linked .answerReading.replyProse{max-height:14dvh;font-size:16px}
+}
+@media(max-width:365px){
+ .linked .dcReply .answerFoot button{padding:0 12px;gap:6px}
+ .answerFoot{gap:9px}
+ .answerHead .answerCrest{width:31%}
+}

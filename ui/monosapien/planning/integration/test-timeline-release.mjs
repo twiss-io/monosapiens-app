@@ -82,7 +82,7 @@ try{
    await page.clock.setFixedTime(new Date(instant));
    await page.goto(home);
    const footer=page.locator('#dcActivity');
-   const open=()=>page.locator((mobile?'.liveDock':'#dcActivity')+' [data-act="timeline"]').click();
+   const open=()=>page.locator((mobile?'#date':'#dcActivity')+' [data-act="timeline"]').click();
    const panel=page.locator('#timelinePanel'),entries=panel.locator('#timelineEntries');
    const pick=label=>panel.locator('.dayPicker [aria-label="'+label+'"]').click();
    const close=async()=>{

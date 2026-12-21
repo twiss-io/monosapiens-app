@@ -20,6 +20,7 @@ type ToolsOptions = {
 const sections:[string,string[][]][]=[
  ['Plan your day',[
   ['calendar','Calendar','calendar','event schedule appointment today'],
+  ...(release?[['timeline','Timeline','time','date day schedule activity']]:[]),
   ['rec-tasks','Tasks','check','follow up reminder to do'],
   ['rec-people','People','people','contacts follow up message'],
   ['meeting','Meeting','mic','record audio transcript summary'],

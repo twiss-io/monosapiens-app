@@ -84,7 +84,31 @@ async function exercise(browser,width,height,remote){
  async function draftCheck(container,input,escape){
   const chip=el(container+' .chatModel'),text='Keep this draft while I check the model.';
   await chip.waitFor();assert.match(await chip.innerText(),/GPT-6\.3 Astra/);
-  await input.fill(text);await open(chip);await cancel(escape);
+  const overview=container==='.dcTalk';
+  const bar=el(overview?'#dcComposer':'.chatEntry');
+  assert.equal(await bar.locator('.chatModel').count(),1);
+  const bounds=await bar.boundingBox();
+  assert.equal(bounds.height,overview?60:58,'The empty composer should stay one line high');
+  const checkButton=async()=>{
+   await fits(bar);
+   const box=await bar.boundingBox(),b=await chip.boundingBox(),t=await input.boundingBox();
+   const normal=await chip.evaluate(n=>{
+    const container=n.closest('#dcComposer,.chatEntry');
+    n.hidden=true;
+    const {width,height}=container.getBoundingClientRect();
+    n.hidden=false;
+    return {width,height}
+   });
+   assert.equal(box.width,normal.width,'Picking a model should not widen the composer');
+   assert.equal(box.height,normal.height,'Picking a model should not add another row');
+   assert(b.height>=44&&b.width>=44&&b.x>=box.x&&b.y>=box.y&&b.x+b.width<=box.x+box.width&&b.y+b.height<=box.y+box.height);
+   assert(t.width>=48&&(t.x+t.width<=b.x+1||t.y+t.height<=b.y+1),'Picker overlaps the text');
+  };
+  await checkButton();
+  await open(chip);await cancel(false);
+  assert.equal(await input.inputValue(),'');
+  await input.fill(text);await checkButton();await snapshot(overview?'model-overview-writing':'model-chat-writing');
+  await open(chip);await cancel(escape);
   assert(await input.isVisible());assert.equal(await input.inputValue(),text);
   assert.deepEqual(writes,[selection]);assert.deepEqual(errors,[])
  }
@@ -126,6 +150,14 @@ async function exercise(browser,width,height,remote){
   await el('.mainComposer .chatModel').waitFor();
   await snapshot('model-chat');
   await draftCheck('.mainComposer',el('.mainComposer textarea'),true);
+  // Actually change the model inside the conversation, on the simulated PC.
+  await open(el('.mainComposer .chatModel'));await press(picker.locator('[data-provider="local"]'));
+  await press(apply);await picker.waitFor({state:'hidden'});
+  assert.deepEqual(writes,[selection,{provider:'local',model:pc,confirm:true}]);
+  for(const selector of ['#dcComposer','.chatEntry']){
+   assert.match(await el(selector+' .chatModel').textContent(),/Qwen 3\.5 4B Instruct/);
+   assert.equal(await el(selector+' textarea').inputValue(),'Keep this draft while I check the model.');
+  }
   assert(await el('.wfLog').isVisible());assert(!await page.evaluate(()=>window.unexpectedMic));
   assert.deepEqual(errors,[]);
   console.log('PASS model picker, explicit confirmation, preserved profile and drafts',width,remote?'remote':'local')

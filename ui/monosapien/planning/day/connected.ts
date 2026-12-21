@@ -19,6 +19,7 @@ import {destination,makeShortcuts,type Destination} from './shortcuts';
 import {arrival,firstVisit} from './arrival';
 import {openDevices} from './devices';
 import {pairCompanion} from './companion';
+import {makeReplyPanel} from './replyPanel';
 import {acknowledgement} from './respond';
 import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
@@ -33,7 +34,7 @@ import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
 import {makeWorkflows} from './workflows';
 import {makeMainChat} from './mainChat';
-import {caption,modelLabels,planPicker} from './modelPicker';
+import {modelLabels,planPicker} from './modelPicker';
 import {makeControlCenter} from './controlCenter';
 import {makeTools} from './liveTools';
 import {memo} from './memo';
@@ -56,8 +57,17 @@ function resize(){document.body.classList.toggle('cockpit',viewport.matches)}
 resize();viewport.addEventListener('change',resize);
 const host=document.createElement('div');host.id='desktop';phone.insertBefore(host,dialog);
 phone.setAttribute('aria-label','Monosapien cockpit');phone.dataset.scene='live';
+// Primary navigation covers the workspace. Individual record types live
+// in All tools and in the relevant day or pillar.
+const destinations=[
+ ['home','Overview','rise'],
+ ...(release?[['chat-main','Chat','chat']]:[['calendar','Today','calendar'],['rec-tasks','Tasks','check']]),
+ ['pillars','Pillars','star']
+];
+const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
+ btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('');
 host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapien</span></div><nav aria-label="Workspace">'+
- [['home','Overview'],...(release?[['chat-main','Chat']]:[]),['pillars','Pillars'],['rec-people','People'],['rec-journal','Journal']].map(([k,t])=>btn(k,t,'dcTab','',k==='home'?'aria-current="page"':'')).join('')+
+ workspaceNav(false)+
  '</nav><div class="dcTools">'+btn('refresh',i('reset',18),'dcIcon','Refresh')+toolbar+btn('guide-profile',face('M'),'dcProfile','My profile')+'</div></header>'+
  '<div class="dcGrid"><div class="dcLeft"><div class="dcTime"><div><strong id="clock">–</strong><span id="zone"></span></div><span class="dcDemo" id="status">Connecting</span></div><section id="dcAgenda"><div class="dcHead"><h2>Today</h2><small id="savedSchedule"></small>'+btn('calendar',i('calendar',19),'dcIcon','Open calendar')+'</div><div class="dcDay" id="events"></div></section></div>'+
  '<div class="dcCore"><div class="dcIntro"><div id="date"></div><h1 id="hello">Welcome.</h1></div><div id="dcStage"></div>'+
@@ -65,11 +75,12 @@ host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Mono
  btn('changes','Check vault'+i('chev',14),'dcChanges','','id="checkChanges" hidden')+
  btn('return-today',i('close',17),'returnToday','Dismiss reply and return to today')+'</div>'+
  composerHTML(btn)+
- '<section id="micCue" aria-label="Voice" hidden></section>'+caption+'</div><div class="liveDock">'+
- [[release?'timeline':'calendar','calendar',release?'Timeline':'Today'],['rec-tasks','check','Tasks'],['rec-people','note','People'],['pillars','star','Pillars']].map(([k,g,t])=>btn(k,i(g,18)+t,'liveTab')).join('')+'</div></div>'+
+ '<section id="micCue" aria-label="Voice" hidden></section></div><div class="liveDock" role="navigation" aria-label="Workspace">'+
+ workspaceNav(true)+'</div></div>'+
  '<div class="dcRight"><section id="dcFollow"></section><section id="dcActions"></section></div></div><footer id="dcActivity"></footer>';
 $('dcStage').append(visual);host.querySelector('.dcTime')!.append($('sky'));
 const assets=(window as any).pictures;
+const answer=makeReplyPanel(host);
 $('fallback').style.backgroundImage='url('+assets['F-home.png']+')';
 const fig=mountFigure($('sculpture') as HTMLCanvasElement,assets);
 // Keep the twelve original engravings, using their light strokes as opacity.
@@ -147,6 +158,7 @@ function show(title:string,html:string,tag='Monosapien',cls=''){
  dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ answer.clear();
  plan.close();modelLabels({});
  localSettings=false;
  session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
@@ -211,8 +223,8 @@ async function api(path:string,method='GET',payload?:object){
 }
 function status(s:string){$('status').textContent=s;phone.dataset.source=s}
 function say(text:string,key='thread'){
- $('sentence').textContent=text;$('sentence').parentElement!.dataset.act=key;
- $('sentence').parentElement!.title=text;
+ if(reply&&text===reply&&key==='thread')answer.show(text);
+ else answer.status(text,key,typed)
 }
 let savedAction='',savedUntil=0;
 function filed(label:string,action=''){
@@ -352,7 +364,11 @@ function updateClock(){
  $('clock').textContent=time;
  $('zone').textContent=zone==='Asia/Singapore'?'SGT':fmt(now,{timeZoneName:'short'}).split(' ').at(-1)!;
  const first=firstName();
- $('date').innerHTML=i(night?'moon':h<10?'rise':'sun',16)+dateText(now);
+ const stamp=i(night?'moon':h<10?'rise':'sun',16)+dateText(now);
+ if($('date').dataset.stamp!==stamp){
+  $('date').dataset.stamp=stamp;
+  $('date').innerHTML=release?btn('timeline',stamp+i('down',12),'dateTimeline','Open timeline · '+dateText(now)):stamp
+ }
  $('hello').innerHTML=(h<5?(first?'Welcome back':'A quiet moment'):h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(first?', <span>'+escape(first)+'</span>':'')+'.';
  sky(night?7:h<10?0:h<14?3:h<18?4:5)
 }
@@ -461,9 +477,10 @@ function stopChecking(){
  checkId++;clearTimeout(checkTimer);
 }
 function showCount(count=0){
- const caption=count?count+(count===1?' change':' changes'):'Check vault';
- checkButton.innerHTML=caption+i('chev',14);
- checkButton.title=count?'Review recent vault changes':'Check for recent vault changes';
+ const caption=count+(count===1?' change':' changes');
+ checkButton.innerHTML=count?caption:i('note',17);
+ checkButton.title=count?'Review '+caption:'Check for changes since your message';
+ checkButton.setAttribute('aria-label',checkButton.title);
  checkButton.classList.toggle('found',!!count)
 }
 function countRows(rows:any[]){
@@ -515,6 +532,21 @@ const recall=makeRecall({...components,icon:i,mark,getDraft:()=>field.value,
  current:()=>({question:lastQuestion,reply,changes:!checkButton.hidden,via,pending:typed,timezone:zone})});
 const shortcuts=makeShortcuts({show,btn,escape,launch,assets,remote:isRemote,windowsSettings});
 function thread(){recall.open(lastQuestion?'latest':undefined)}
+async function latestReply(){
+ const at=sessionEpoch;
+ const stillHere=()=>at===sessionEpoch&&!locked&&!typed&&!voiceActive&&!reply&&!field.value&&dialog.hidden;
+ try{
+  const {messages}=await api('/api/chats/main/messages');
+  if(!stillHere())return;
+  const latest=Array.isArray(messages)?messages.at(-1):undefined;
+  if(latest?.role!=='assistant'||typeof latest.content!=='string'||!latest.content.trim()){handle('chat-main');return}
+  const prior=messages.at(-2);
+  lastQuestion=prior?.role==='user'?String(prior.content||''):'';
+  via=latest.via==='voice'?'voice':'hud';
+  // A historical reply has no before/after snapshot. Don't infer any changes.
+  reply=latest.content;answer.show(reply)
+ }catch{if(stillHere())say('Open chat to check your last reply.','chat-main')}
+}
 function launch(key:Destination){
  if(!life||typed||voiceActive||locked||!canLeave())return;
  close();
@@ -522,6 +554,7 @@ function launch(key:Destination){
   case 'voice':handle('voice-offer');break;
   case 'write':compose();break;
   case 'chat':handle('chat-main');break;
+  case 'reply':void latestReply();break;
   case 'settings':handle('tools-settings');break;
   case 'devices':handle('devices');break;
   case 'models':if(native&&life?.chatModels)void plan.open();else handle(windowsSettings()?'cc-connections':'tools-settings');break;
@@ -730,7 +763,7 @@ function handle(k:string){
   if(typed||voiceActive||locked)return;
   if(reply||!checkButton.hidden){
    // Only clear the temporary overview. Our conversations still holds the turn.
-   stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';
+   stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';answer.clear();
    paint();
    if(k==='return-today')$('sentence').parentElement?.focus({preventScroll:true})
   }
@@ -805,7 +838,7 @@ function handle(k:string){
    if(native&&dialog.querySelector<HTMLInputElement>('#quickNext')?.checked)rememberQuick();
    close();stopChecking();savedAction='';voiceReady=false;voiceViews=[];
    voicePrior={question:lastQuestion,reply,baseline:changes,hidden:!!checkButton.hidden};
-   changes=vaultChanges(api);reply=lastQuestion='';checkButton.hidden=true;
+   changes=vaultChanges(api);reply=lastQuestion='';checkButton.hidden=true;answer.clear();
    microphone('prepare');void changes.begin();void voice.start();break;
   case 'changes':void checkChanges();break;
   case 'meeting':openMeeting({text:'',source:'raw'});break;
@@ -822,6 +855,9 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||plan.active())return;
+ if(e.key==='Escape'&&dialog.hidden&&host.classList.contains('readingReply')&&!voiceActive&&!guide.active()){
+  e.preventDefault();answer.collapse();return
+ }
  if(session&&locked&&e.key==='Escape'){e.preventDefault();return}
  if(e.key==='Escape'){e.preventDefault();if(!canLeave())return;if(!dialog.hidden&&brief.inPanel()&&dialog.querySelector('.psSheet:not(.psEdit)'))handle('brief-back');else if(!dialog.hidden)close();else if(voiceActive)handle('cancel')}
  if(e.key==='Tab'&&!dialog.hidden){

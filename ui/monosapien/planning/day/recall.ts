@@ -1,6 +1,7 @@
 import {savedNoteAction} from './liveRecords';
 import {uploadPath} from './attachmentPath';
 import {pulse} from './feedback';
+import {replyText} from './replyText';
 
 type Now={question:string;reply:string;changes:boolean;pending?:boolean;via?:string;timezone?:string};
 type Options={
@@ -256,7 +257,7 @@ export function makeRecall({api,show,btn,escape:e,icon,mark,current,compose,getD
    const n=copyBlocks.push(text)-1;
    const copy=typeof navigator.clipboard?.writeText==='function'?block('copy-'+n,copyGlyph,'rrCopy','aria-label="Copy '+e(label)+'"'):'';
    return '<section class="rrSection'+(response?' rrResponse':'')+'"><header>'+(response?mark:'')+'<span>'+e(label)+'</span>'+copy+'</header>'+
-    '<p dir="auto">'+e(text)+'</p></section>'
+    (response?'<div class="replyProse">'+replyText(text)+'</div>':'<p dir="auto">'+e(text)+'</p>')+'</section>'
   }
   function renderExchange(row:Exchange){
    const hint=row.transient?'<p class="rrHint">'+(row.pending?'A reply is still pending.':'This exchange hasn’t been confirmed in history.')+'</p>':'';

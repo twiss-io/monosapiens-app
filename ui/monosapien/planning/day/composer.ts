@@ -1,13 +1,14 @@
 import {makeDictation} from './dictate';
 import {icon as i} from './craft';
 import {pulse} from './feedback';
+import {caption} from './modelPicker';
 
 export const waves='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-13v8M21 10v4"/></svg>';
 const expand=(close=false)=>'<svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+(close?'M10.6 2v5h5M2.4 11h5v5':'M10.6 2h5v5M2.4 11v5h5')+'"/></svg>';
 export const composerHTML=(btn)=>'<form id="dcComposer" aria-label="Message">'+
  '<textarea id="dcInput" rows="1" aria-label="Message Monosapien" placeholder="What’s on your mind?" maxlength="6000" inputmode="text" enterkeyhint="enter" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>'+
  '<button type="button" id="dcExpand" aria-label="Expand message" aria-expanded="false">'+expand()+'</button>'+
- '<div class="dcComposeKeys">'+btn('capture',i('plus',24),'dcAttach','Add a photo, file or record')+
+ '<div class="dcComposeKeys">'+btn('capture',i('plus',24),'dcAttach','Add a photo, file or record')+caption+
  '<button type="button" id="dcSpeak" data-act="talk" aria-label="Talk to Monosapien">'+waves+'<span>Voice chat</span></button>'+
  '<span id="dcCount"></span>'+
  '<button type="button" id="dcDictate" title="Dictate into your message" aria-label="Dictate into your message" hidden>'+i('mic',23)+'</button>'+
@@ -21,6 +22,7 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
  const el=(s:string)=>document.getElementById(s)!;
  const form=el('dcComposer'),cap=el('dcExpand'),note=el('dcNotice'),count=el('dcCount');
  const mic=el('dcDictate') as HTMLButtonElement,talk=el('dcSpeak') as HTMLButtonElement,send=el('dcSend') as HTMLButtonElement;
+ const model=form.querySelector<HTMLButtonElement>('.chatModel')!;
  const ok=el('dcDictateDone') as HTMLButtonElement,record=ok.parentElement!,timer=el('dcTimer'),keys=talk.parentElement!;
  const input=field as HTMLTextAreaElement;
  const vv=window.visualViewport;
@@ -29,11 +31,13 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
  function message(text=''){note.hidden=!text;note.textContent=text}
  function size(){
   if(!input.isConnected||!input.offsetWidth)return;
+  const width=input.clientWidth;
+  input.placeholder=width<76?'Ask…':width<183?'Ask me…':'What’s on your mind?';
   const mobile=innerWidth<=980,h=vv?.height||innerHeight;
   const maximum=wide?Math.min(620,Math.max(66,h-(mobile?174:260))):Math.max(48,Math.min(158,h*.32));
   const y=input.scrollTop;
   input.style.height='0px';
-  const required=input.scrollHeight;
+  const required=input.value?input.scrollHeight:26;
   input.style.height=(wide?maximum:Math.max(26,Math.min(required,maximum)))+'px';
   input.style.overflowY=required>maximum?'auto':'hidden';
   if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight;else input.scrollTop=y
@@ -48,6 +52,7 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   cap.setAttribute('aria-label',wide?'Collapse message':'Expand message');
   if(cap.dataset.wide!==String(wide)){cap.innerHTML=expand(wide);cap.dataset.wide=String(wide)}
   mic.hidden=!canDictate()||active;mic.disabled=input.disabled;
+  model.disabled=input.disabled||active;
   talk.disabled=active||input.disabled;
   send.hidden=!editing||active;send.disabled=!has||input.disabled||active;
   count.textContent=input.value.length>5400||wide?input.value.length+' / 6000':'';
@@ -119,6 +124,11 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
  });
  form.onsubmit=e=>{e.preventDefault();if(!input.disabled&&!active)void submit()};
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.stopImmediatePropagation();e.preventDefault();dictation.cancel()}},true);
+ // A model can arrive after the initial layout or change while a draft is open.
+ let measured=0;
+ new ResizeObserver(()=>{
+  if(measured!==input.clientWidth){measured=input.clientWidth;size()}
+ }).observe(input);
  layout();update();
  return {update,active:()=>active,stop(){dictation.cancel();message();cancelEdit()},release:cancelEdit}
 }

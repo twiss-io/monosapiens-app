@@ -8,7 +8,7 @@ const subscription='openai-codex',claude='hermes-anthropic',route='/api/chat/mod
 let selected:Models={};
 const pretty=(id:string)=>id==='qwen3.5-4b-instruct'?'Qwen 3.5 4B Instruct':id==='qwen2.5-1.5b-instruct'?'Qwen 2.5 1.5B Instruct':
  id.replace(/^gpt-/,'GPT-').replace(/-(codex|astra|sol|terra|luna)\b/g,(_,tier)=>' '+tier[0].toUpperCase()+tier.slice(1)).replace(/-900k$/,' · 900K');
-export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" data-plan hidden>'+mark+'<span></span>'+icon('chev',12)+'</button>';
+export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" aria-controls="modelPicker" data-plan hidden><span></span>'+icon('down',12)+'</button>';
 export const setupPlan='<button type="button" id="arrivalPlan" data-plan aria-haspopup="dialog"><span>AI plan</span><b></b>'+icon('chev',16)+'</button>';
 
 export function modelLabels(models?:Models){
@@ -17,9 +17,11 @@ export function modelLabels(models?:Models){
   const voice=!!button.closest('.withCue .dcTalk,.mainComposer[data-speaking]');
   const name=voice?selected.voice:selected.typing;
   button.hidden=!name;
-  button.querySelector('span')!.textContent=name?pretty(name):'';
-  button.title=name?'Choose AI plan · '+name:'';
-  button.setAttribute('aria-label','Choose AI plan. Selected for '+(voice?'voice':'typing')+' · '+(name?pretty(name):''));
+  const label=name?pretty(name):'';
+  const text=button.querySelector('span')!;
+  if(text.textContent!==label)text.textContent=label;
+  button.title='Change model · '+label;
+  button.setAttribute('aria-label','Change model. Selected for '+(voice?'voice':'typing')+' · '+label);
  }
  const hint=document.querySelector('#arrivalPlan b');
  if(hint)hint.textContent=selected.typing?pretty(selected.typing):'Choose a model'

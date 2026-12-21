@@ -6,6 +6,7 @@ const choices={
  voice:['Speak','mic','Talk to Monosapien'],
  write:['Write','pen','Start typing'],
  chat:['Chat','note','Main chat'],
+ reply:['Last reply','note','Read the last reply'],
  settings:['Settings','shield','Settings'],
  devices:['Devices','shield','Paired devices'],
  models:['Models','star','AI models'],

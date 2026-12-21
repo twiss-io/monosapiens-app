@@ -1,4 +1,5 @@
 import {icon} from './craft';
+import {replyText} from './replyText';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
 import {mainComposer, type MainChat, type Message} from './mainChat';
@@ -495,7 +496,8 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
               const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
-                e([m.role==='user'?'You':'Monosapien',when(m.ts),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small><p class="wfText">'+e(m.content)+'</p>'+log+'</article>';
+                e([m.role==='user'?'You':'Monosapien',when(m.ts),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
+                (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(m.content)+'</div>':'<p class="wfText">'+e(m.content)+'</p>')+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
           const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats(),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
             '<div class="wfLog" role="log" aria-label="Messages" tabindex="0">'+render(messages)+'</div>'+

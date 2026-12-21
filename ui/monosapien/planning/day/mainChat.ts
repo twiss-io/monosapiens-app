@@ -31,14 +31,14 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<button data-approval type="button" data-act="queue" hidden>Review request '+icon('chev',15)+'</button>'+
  '<div class="chatEntry">'+
  '<textarea aria-label="Message Monosapien" placeholder="Message Monosapien…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
- control('mic','Dictate into your message',icon('mic',21))+
+ caption+control('mic','Dictate into your message',icon('mic',21))+
  control('voice','Voice chat',waves)+
  '<button type="submit" aria-label="Send message" title="Send message" hidden>'+icon('send',22)+'</button></div>'+
  '<div class="chatConsent" hidden><p></p><div><button type="button" data-back>Cancel</button>'+
  '<button type="button" data-start>'+icon('mic',18)+'Start listening</button></div></div>'+
  '<div class="chatRecording" hidden>'+control('cancel','Cancel recording',icon('close',20))+
  '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span></span></div>'+
- control('stop','Send voice message',icon('send',22))+'</div>'+caption+'</form>';
+ control('stop','Send voice message',icon('send',22))+'</div></form>';
 
 export function makeMainChat(ui:Context){
  let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void}|undefined;
@@ -75,6 +75,13 @@ export function makeMainChat(ui:Context){
   row.append(...Array.from(actions.children));actions.remove();
   const atEnd=()=>log.scrollHeight-log.scrollTop-log.clientHeight<32;
   function bottom(){log.scrollTop=log.scrollHeight;follow=true;latest.hidden=true}
+  function showAnswer(){
+   const article=log.lastElementChild;
+   if(!article?.querySelector('.replyProse')||article.clientHeight<=log.clientHeight){bottom();return}
+   // Start long replies at the first line, never at the last paragraph.
+   log.scrollTop+=article.getBoundingClientRect().top-log.getBoundingClientRect().top;
+   follow=atEnd();latest.hidden=follow
+  }
   log.onscroll=()=>{follow=atEnd();latest.hidden=follow};
   latest.onclick=bottom;
   const size=new ResizeObserver(()=>{if(follow)bottom()});
@@ -91,7 +98,7 @@ export function makeMainChat(ui:Context){
    while(log.children.length>first)log.lastElementChild!.remove();
    if(items.length>first||!items.length)log.insertAdjacentHTML('beforeend',render(items.slice(first)));
    shown=items;
-   if(follow)bottom();else{log.scrollTop=y;latest.hidden=false}
+   if(follow)showAnswer();else{log.scrollTop=y;latest.hidden=false}
   }
   function notice(message='',busy=false){
    status.textContent=message;status.classList.toggle('pending',busy)
@@ -101,11 +108,18 @@ export function makeMainChat(ui:Context){
    sheet.classList.toggle('chatShort',h<540);
    sheet.classList.toggle('chatTiny',h<330);
    if(input.hidden||!input.offsetWidth)return;
+   input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message Monosapien…';
    input.style.height='0px';
-   input.style.height=Math.min(Math.max(44,h*.19),Math.min(input.scrollHeight,152))+'px';
+   input.style.height=input.value?Math.min(Math.max(44,h*.19),Math.min(input.scrollHeight,152))+'px':'44px';
    if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
   }
   window.visualViewport?.addEventListener('resize',fit,{signal});
+  let measured=0;
+  const textBox=new ResizeObserver(()=>{
+   if(measured!==input.clientWidth){measured=input.clientWidth;fit()}
+  });
+  textBox.observe(input);
+  signal.addEventListener('abort',()=>textBox.disconnect(),{once:true});
   window.addEventListener('resize',fit,{signal});
   function controls(){
    const has=!!input.value.trim(),busy=waiting||ui.busy();
@@ -302,7 +316,7 @@ export function makeMainChat(ui:Context){
    }
   };
   if(ui.busy())notice('Waiting for a reply…',true);
-  controls();bottom()
+  controls();showAnswer()
  }
  return {mount,settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible)}
 }

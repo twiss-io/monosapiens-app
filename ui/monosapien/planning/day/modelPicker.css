@@ -1,15 +1,31 @@
 /* Keep the selected language model with its composer. */
-#phone .chatModel{display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:6px;max-width:94%;min-width:0;height:30px;flex:none;padding:0 7px;border-radius:16px;color:#c9c2b8;font:500 12px/1.35 Manrope,sans-serif;letter-spacing:.01em}
+#phone .chatModel{display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:4px;max-width:140px;min-width:44px;width:auto;height:44px;flex:none;padding:0 8px;border-radius:18px;color:#e1c9a8;font:500 12px/1.35 Manrope,sans-serif;letter-spacing:0;cursor:pointer;touch-action:manipulation}
 #phone .chatModel[hidden],#modelPicker [hidden]{display:none!important}
 #phone .chatModel>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#phone .chatModel svg{width:13px;height:13px;flex:none;color:#d8b88e}
-#phone .chatModel svg:last-child{width:12px;height:12px;color:#c6bbae}
-#phone .chatModel:disabled{opacity:.88;cursor:default}
+#phone .chatModel svg{width:12px;height:12px;flex:none;color:#c8ad8c}
+#phone .chatModel:disabled{opacity:.64;cursor:default}
 #phone .chatModel:hover:not(:disabled){background:#ffffff0b;color:white}
-#phone .mainComposer .chatModel{margin:-4px 0 -8px}
-#phone .dcTalk .chatModel{margin:3px auto -3px}
-.linked #phone.withCue .dcTalk:has(.chatModel:not([hidden])){min-height:149px}
-.linked #phone.withCue .dcTalk:has(.chatModel:not([hidden])) #micCue{bottom:26px}
+#phone .mainComposer .chatModel{align-self:flex-end;max-width:min(32%,140px)}
+#phone .mainComposer .chatEntry textarea{min-width:0}
+/* Reserve a single slot between text and microphone. In edit mode the same
+   button joins the lower toolbar, leaving the entire first row to the draft. */
+.linked #desktop #dcComposer:not(.dcEditing,.isRecording){
+ grid-template-columns:46px minmax(0,1fr) fit-content(32%) auto auto
+}
+#dcComposer .chatModel{grid-area:1/3}
+#dcComposer:not(.dcEditing) #dcDictate{grid-column:4}
+#dcComposer:not(.dcEditing) #dcSpeak{grid-column:5}
+#phone #dcComposer.dcEditing .chatModel{flex:0 1 auto}
+@media(max-width:480px){
+ #phone .chatModel{padding:0 4px;gap:3px;font-size:11.5px;max-width:clamp(74px,100vw - 255px,124px)}
+ #dcComposer.dcEditing:has(.chatModel:not([hidden])) #dcSpeak{width:44px;flex:none}
+ #dcComposer.dcEditing:has(.chatModel:not([hidden])) #dcSpeak span{display:none}
+ #dcComposer.dcEditing:has(.chatModel:not([hidden])) #dcSpeak svg{display:block;width:20px;height:20px}
+}
+@media(max-width:355px){
+ #phone .chatModel{font-size:11px;gap:2px;padding-inline:2px}
+ #phone .chatModel span{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+}
 #phone.inArrival #arrivalProfile #arrivalPlan{width:100%;min-height:48px;padding:10px 14px;display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:flex-start;background:linear-gradient(115deg,#2322259c,#ffffff06);border:1px solid #e6d4ba32;border-radius:15px;font:500 14px Manrope;color:#f5f0ea}
 #arrivalPlan span,#arrivalPlan svg{flex:none}
 #arrivalPlan b{font:500 13px Manrope;color:#e0c59f;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
