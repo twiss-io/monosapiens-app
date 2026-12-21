@@ -97,13 +97,38 @@ More: [how Monosapiens works](docs/how-monosapiens-works.html) · [pillar map](d
 
 The short version (details, the command-line route, uninstalling: **[docs/INSTALL.md](docs/INSTALL.md)**):
 
-1. Build the installer once: `app/build.sh` → `dist/Monosapiens Setup.app` (needs the Xcode command-line tools).
-2. Double-click **Monosapiens Setup**. It installs Python, Hermes, the Monosapiens profile, the voice server
+1. Get the code and build the installer (needs the Xcode command-line tools: `xcode-select --install`):
+
+   ```sh
+   git clone https://github.com/twiss-io/monosapiens-app.git ~/src/monosapiens   # first time only
+   cd ~/src/monosapiens
+   git pull
+   bash app/build.sh          # → dist/Monosapiens Setup.app
+   open dist                  # shows the app in Finder
+   ```
+
+2. Double-click **Monosapiens Setup** (if macOS can't check it: right-click → **Open** → **Open**). It installs Python, Hermes, the Monosapiens profile, the voice server
    and the vault, then signs you in to an AI (Claude, ChatGPT, an API key, or Nous Portal's free tier).
 3. Follow the guided pages: AI models → Google → Telegram → Your Mac's apps → From anywhere → Preferences (all skippable).
 4. **Open Monosapiens** (`https://localhost:8766/`), paste the HUD code it copied for you, and onboard.
 
 Requirements: macOS 14 or later (Apple Silicon tested), ~5 GB free, an internet connection during install.
+
+**Rebuilding after a change, or trying another branch.** Setup carries the files of whatever is checked out when
+you build it:
+
+```sh
+cd ~/src/monosapiens
+git fetch
+git checkout <branch>      # e.g. main, or a feature branch to try
+git pull
+bash app/build.sh          # then open dist/Monosapiens Setup.app and run it again
+```
+
+Running Setup over an existing install updates it in place; your vault and sign-ins stay. For a clean start,
+uninstall first (`bash install/uninstall.sh`, which backs up and keeps your vault; see
+[docs/INSTALL.md](docs/INSTALL.md)). Note that **Update now** in the HUD always follows `main`, so while you are
+testing another branch, rebuild Setup from that branch instead.
 
 ## Updating
 
