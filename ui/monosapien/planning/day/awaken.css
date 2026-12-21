@@ -1,0 +1,112 @@
+@font-face{font-family:Hanken;src:@font(HankenGrotesk-400);font-weight:100 449;font-display:swap}
+@font-face{font-family:Hanken;src:@font(HankenGrotesk-500);font-weight:450 700;font-display:swap}
+@font-face{font-family:Signed;src:@font(NothingYouCouldDo-400);font-weight:400;font-display:swap}
+body.linked{--display:Hanken,Manrope,sans-serif}
+.linked #dialog #sheetTitle,.linked #desktop #voiceHeading{font-family:var(--display);font-weight:400;letter-spacing:-.036em;line-height:1.12}
+/* Keep the original First Meeting typography in the welcome and daily greeting. */
+.linked #arrivalTitle,.linked #desktop #hello{--display:Fraunces,Georgia,serif}
+.linked #desktop #hello span{font:normal 1.15em/1.04 Script,Georgia,serif;letter-spacing:-.022em;color:#edcfa2}
+.linked .psReflection .psHeadline{font-family:var(--display);letter-spacing:-.022em}
+.linked .psMonogram{font:400 43px/1 Signed,Hanken,sans-serif}
+#firstMeeting #arrivalSound{display:inline-flex;justify-content:center;align-items:center;min-width:42px;min-height:44px;margin-left:auto;color:#d6c9b7;border-radius:50%}
+#firstMeeting #arrivalSound:hover{background:#ffffff08}
+#firstMeeting #arrivalSound:not([hidden])+#arrivalSkip{margin-left:10px}
+#phone.inArrival #firstMeeting .arrTop{z-index:8}
+#firstMeeting #arrivalContent{z-index:3}
+#phone #desktop :is(.wakeWaiting,.wakeActive) #firstMeeting #arrivalNext{font:inherit;letter-spacing:inherit;color:inherit;display:inline-block;min-height:52px}
+#phone.inArrival[data-meeting="1"] #desktop .dcCore:is(.wakeWaiting,.wakeActive){display:flex;min-height:0;background:radial-gradient(ellipse 48% 52% at 50% 43%,#1b1b1c 0,#0c0c0e 55%,#030304 100%);cursor:pointer;touch-action:manipulation}
+#phone.inArrival[data-meeting="1"] #desktop.commandDeck :is(.wakeWaiting,.wakeActive) #dcStage{position:absolute;inset:9% 0 auto;height:61%;width:100%;z-index:1;will-change:transform;pointer-events:none}
+#phone.inArrival[data-meeting="1"] #desktop.commandDeck :is(.wakeWaiting,.wakeActive) #dcStage #visual{width:min(128cqh,118cqw);height:min(112cqh,136cqw)}
+#phone.inArrival[data-meeting="1"] :is(.wakeWaiting,.wakeActive) #silk{animation:none}
+#phone.inArrival[data-meeting="1"] #desktop.commandDeck .wakeWaiting :is(#arrCloth,#dcStage){opacity:0;visibility:hidden;animation:none}
+#phone.inArrival .wakeActive #arrCloth{opacity:calc(var(--birth,0)*.91);animation:none}
+.wakeActive #silk .wakeContour{position:absolute;z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:var(--tracing,0);filter:brightness(3.6) sepia(.21)}
+.wakeActive #silk :is(#sculpture,#fallback){opacity:var(--birth,0)}
+#phone :is(#wakeThread,#wakeFilm){position:absolute;inset:0;width:100%;height:100%;z-index:2;mix-blend-mode:screen;pointer-events:none}
+#phone.inArrival[data-meeting="1"] #desktop :is(.wakeWaiting,.wakeActive) #arrivalContent{position:absolute;top:62%;left:50%;translate:-50% -50%;width:min(90%,780px);pointer-events:none;display:block}
+#phone.inArrival[data-meeting="1"] .wakeWaiting #arrivalTitle{font-size:clamp(32px,min(8.8vw,6dvh),60px);letter-spacing:-.048em}
+.wakeWaiting #arrivalNext{pointer-events:auto}
+#firstMeeting :is(#wakeWordmark,#wakeSeal){display:none;position:absolute;z-index:5;pointer-events:none}
+#firstMeeting #wakeSeal{inset:0 auto auto 0;width:clamp(85px,15vmin,138px);aspect-ratio:1;color:#f8f1e4;opacity:var(--seal,1);will-change:transform;filter:drop-shadow(0 0 13px #ffe5bc4e)}
+#firstMeeting #wakeSeal svg{width:100%;height:100%;stroke-width:.46}
+#firstMeeting #wakeSeal ellipse{stroke-dasharray:105;animation:threadSeal 1.6s cubic-bezier(.2,.61,.22,1) backwards}
+#firstMeeting #wakeSeal ellipse:nth-child(3n){animation-delay:.21s}
+#firstMeeting #wakeSeal ellipse:nth-child(3n+1){animation-delay:.1s}
+#firstMeeting #wakeSeal svg{animation:livingSeal 22s linear infinite}
+#firstMeeting #wakeWordmark,.stillMark{font:300 min(54px,6.9vw)/1.2 Fraunces,Georgia,serif;letter-spacing:.46em;padding-left:.46em;text-align:center;color:#faf6f0;text-shadow:0 0 14px #ffefda80}
+#firstMeeting #wakeWordmark{left:50%;top:48%;opacity:var(--letters,0);white-space:nowrap;filter:blur(calc((1 - var(--letters,0))*5px))}
+:is(.wakeWaiting,.wakeActive) #firstMeeting #wakeSeal,.wordMoment #firstMeeting #wakeWordmark{display:block}
+.wakeActive.wordMoment #dcStage{filter:brightness(calc(1 - var(--focus)*.68)) blur(calc(var(--focus)*15px))}
+.wakeActive.wordMoment #firstMeeting #arrCloth,.wakeActive.wordMoment #firstMeeting .arrTop,.wakeActive.wordMoment #firstMeeting #arrivalSteps,.wakeActive.wordMoment #firstMeeting #arrivalForward{opacity:calc(1 - var(--focus))}
+.wakeActive.wordMoment #firstMeeting :is(button:focus-visible,.arrTop:focus-within){opacity:1!important}
+.wakeActive #firstMeeting #wakeResume{position:absolute;z-index:10;inset:49% auto auto 50%;translate:-50% -50%;min-width:143px}
+.wakePaused #firstMeeting #wakeResume{display:inline-flex}
+.wakePaused #firstMeeting :is(#arrivalContent,#wakeWordmark,#wakeSeal){visibility:hidden}
+.wakePaused #dcStage{opacity:.24}
+#firstMeeting .stillMark{font-size:clamp(15px,4.5vw,23px);margin-bottom:16px}
+#firstMeeting .stillMark~.arrBegin{margin-top:18px}
+@keyframes threadSeal{from{stroke-dashoffset:105;opacity:.18}to{stroke-dashoffset:0;opacity:1}}
+@keyframes livingSeal{to{transform:rotate(180deg)}}
+@media(max-width:980px){
+ #firstMeeting #wakeWordmark{top:47%;font-size:min(28px,6.9vw)}
+}
+@media(max-height:535px) and (orientation:landscape){
+ #phone.inArrival[data-meeting="1"] #desktop.commandDeck .dcCore.wordMoment #dcStage{width:100%;height:100%;top:0}
+}
+.wakeActive #firstMeeting .arrTop{transition:opacity .35s;background:linear-gradient(#050506ae,transparent);text-shadow:0 1px 5px #000}
+#firstMeeting #arrivalNext em{margin-left:.045em}
+#phone.inArrival[data-meeting="1"] .wakeWaiting #arrivalFoot{width:100%;color:#a9a5a1;font-size:12px;margin-top:14px}
+#phone.inArrival[data-meeting="1"] .wakeWaiting #arrivalSteps{visibility:hidden}
+#phone.inArrival[data-meeting="1"] #desktop .wakeActive #arrivalContent{top:76%;width:min(87%,710px)}
+#phone.inArrival[data-meeting="1"] .wakeActive #arrivalTitle{font-size:clamp(32px,min(10.8vw,6.1dvh),65px);animation:titleLight 1.18s cubic-bezier(.17,.67,.21,1) both}
+.wakeActive #arrivalTitle em{display:inline-block;animation:titleLight 1.13s .21s ease both}
+@keyframes titleLight{from{opacity:0;transform:translateY(8px);filter:blur(5px)}}
+#phone.inArrival .wakeActive #arrivalFoot,.wakeActive #arrivalSteps i{display:none}
+#firstMeeting #arrivalCaption:not(:empty){display:block;color:#f9f3eb;font:300 clamp(25px,min(7.1vw,4.8dvh),46px)/1.17 Fraunces,Georgia,serif;letter-spacing:-.038em;margin:0 auto;min-height:0;max-width:16.8em;text-wrap:balance}
+#firstMeeting #arrivalForward{position:absolute;left:50%;translate:-50%;bottom:calc(3.5% + env(safe-area-inset-bottom));font:500 14px Manrope;min-height:44px;gap:12px;color:#decbaa;z-index:7;padding:0 16px}
+.wakeActive #arrivalSteps{position:absolute;left:50%;translate:-50%;bottom:calc(3.5% + env(safe-area-inset-bottom));width:98px;height:1px;background:#f9dcb229}
+.wakeActive #arrivalSteps:after{content:"";width:100%;height:1px;transform-origin:left;transform:scaleX(var(--elapsed,0));background:#f4dfc2}
+.arrField{display:block;position:relative}
+#firstMeeting .arrField:has(button) input{padding-right:52px}
+#firstMeeting #arrivalNameMic{position:absolute;right:2px;bottom:0;height:100%;width:48px;color:#ecd4b1}
+#arrivalNameVoice{display:flex;align-items:center;justify-content:space-between;color:#f4d3aa;font:500 13px Manrope}
+#arrivalNameVoice button{min-height:44px;min-width:44px}
+#phone.inArrival.arrOrbit:not(.dcWriting) #desktop.commandDeck #dcStage #orbit{display:block!important;pointer-events:none;width:min(90%,104cqw);height:84%;inset:7% auto auto 50%;translate:-50%;animation:orbitLift 4.45s both}
+#phone.inArrival.arrOrbit #dcStage #orbit .wakeSign{animation:openPillar 1.4s calc(.68s + var(--sequence)*.111s) cubic-bezier(.16,.71,.22,1) backwards}
+#phone.inArrival.arrOrbit #dcStage #orbit .gem{animation:none}
+.arrInvitation{display:grid;place-items:center}
+.arrInvitation>span{grid-area:1 / 1}
+.arrInvitation .arrPromise{display:none}
+.arrOrbit .arrInvitation .arrPromise{display:block;animation:welcomeWords 4.45s both;color:#e5d4bd}
+.arrOrbit .arrInvitation .arrQuestion{animation:readyToTalk .9s 3.31s both}
+#phone.inArrival.arrOrbit #dcStage #silk{animation:litByName 2.2s .1s both}
+#phone.inArrival.arrOrbit #dcStage #orbit .wakeSign{pointer-events:auto}
+@keyframes litByName{0%,100%{filter:brightness(1)}42%{filter:brightness(1.15) sepia(.16)}}
+@keyframes welcomeWords{0%,12%,73%,100%{opacity:0}28%,63%{opacity:1}}
+@keyframes readyToTalk{from{opacity:0;translate:0 5px}}
+@keyframes orbitLift{0%,14%{opacity:0;scale:.34}46%,78%{opacity:.96;scale:1}100%{opacity:0;scale:1.14}}
+@keyframes openPillar{0%{opacity:0;scale:.05;filter:blur(7px)}}
+@media(max-height:535px) and (orientation:landscape){
+ #phone.inArrival[data-meeting="1"] #desktop .wakeWaiting #arrivalContent{top:70%}
+ #phone.inArrival[data-meeting="1"] #desktop .wakeActive #arrivalContent{top:56%;width:49%;left:73%}
+ #phone.inArrival[data-meeting="1"] #desktop.commandDeck .dcCore.wakeActive #dcStage{width:46%;height:77%;top:15%}
+ #firstMeeting #arrivalCaption:not(:empty){font-size:clamp(19px,5.3dvh,28px)}
+}
+#phone.inArrival[data-meeting="3"] #arrivalTitle em{display:inline-block;animation:signName .83s .16s cubic-bezier(.17,.62,.31,.95) backwards}
+@keyframes signName{0%{clip-path:inset(-10% 100% -30% -5%)}100%{clip-path:inset(-10% -15% -30% -5%)}}
+@media(max-width:980px){
+ #firstMeeting #arrivalSound:not([hidden])+#arrivalSkip{margin-left:6px}
+}
+@media(orientation:landscape) and (min-width:550px) and (max-height:535px){
+ #phone.inArrival[data-meeting="1"] #desktop .dcCore{display:grid;min-height:0;grid-template-columns:45% 55%;grid-template-rows:50px 1fr 26px;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+ #phone[data-meeting="1"] #firstMeeting .arrTop,#phone[data-meeting="1"] #arrivalSteps{grid-column:1/-1;height:100%}
+ #phone.inArrival[data-meeting="1"] #desktop.commandDeck #dcStage{grid-column:1;grid-row:2;height:100%}
+ #phone.inArrival[data-meeting="1"] #arrivalContent{width:100%;grid-column:2;grid-row:2;align-self:center}
+ #phone.inArrival[data-meeting="1"] #arrivalTitle{font-size:clamp(27px,8.6dvh,40px)}
+ #firstMeeting :is(.arrLead,#arrivalCaption,#arrivalFoot,#arrivalKeys){margin-top:clamp(7px,2.6dvh,14px)}
+ #firstMeeting #arrivalKeys .arrBegin{min-width:144px;min-height:46px;padding-inline:17px}
+}
+@media(prefers-reduced-motion:reduce){
+ #phone.inArrival #firstMeeting #arrivalTitle em{animation:none}
+ #firstMeeting .arrTop .dcBrand,#firstMeeting #arrivalContent,#firstMeeting #arrivalSteps{transition:none}
+}

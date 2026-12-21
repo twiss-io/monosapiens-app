@@ -1,0 +1,86 @@
+#dayWelcome{display:none}
+#daySpeechStatus{font:400 12px/1.5 Manrope;color:#e0c294;display:block;max-width:300px;margin:0 auto}
+#daySpeechStatus:empty{display:none}
+.daySheet .draftKept{color:#e0c294;margin:14px 0;font-size:14px}
+.linked .dcReply button.returnToday{display:none}
+.linked .dcReply .dcChanges:not([hidden])+.returnToday{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#c6c1b9;width:40px;height:42px;margin-left:-8px;border-radius:50%}
+.linked .dcReply button.returnToday:is(:hover,:focus-visible){background:#fff1;color:#fff}
+#dialog .voiceTuning{background:radial-gradient(ellipse at 50% 21%,#242224 0,#131315 44%,#0b0a0b 88%);text-align:center;max-width:540px}
+#dialog .voiceTuning #sheetTitle{font:300 clamp(32px,7vw,48px)/1.1 Fraunces,serif;letter-spacing:-.05em;margin:8px 0}
+.voiceTuning #sheetTitle em{font:normal 1.1em/1.15 Script,Georgia,serif;letter-spacing:-.018em;color:#eccfa5}
+.voiceTrace{height:clamp(82px,14dvh,125px);display:flex;gap:3px;align-items:center;justify-content:center;position:relative}
+.voiceTrace:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 46% 55%,#ffc48211,transparent)}
+.voiceTrace i{width:1.3px;background:linear-gradient(transparent,#fff6dc 35%,#ffdcab 65%,transparent);transform:scaleY(var(--amplitude,.92));opacity:.82}
+.voiceTrace.lit i{filter:drop-shadow(0 0 5px #f3cd99);opacity:1}
+.tuneLine{font:300 23px/1.27 Fraunces,Georgia,serif;letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;margin:0 auto 20px;max-width:17em}
+.tunePlayers,.tuneActions{display:flex;gap:8px;align-items:center;justify-content:center}
+.tunePlay{font:500 14px Manrope;gap:9px;color:#141210;border-radius:30px;min-height:46px;background:linear-gradient(110deg,#ccc6bf,#fffdf5,#dfd6c9);padding:4px 17px}
+.tunePlay+.tunePlay{background:#211e1c;border:1px solid #e2cfb899;color:#ecd4b3}
+#tuneStatus,#tuneProgress{font:500 13px/1.42 Manrope;color:#deb989;margin:12px 0;text-wrap:balance}
+#tuneStatus:empty{height:0;margin:0}
+.voiceTuning .personalSwitch{width:100%;margin-top:22px;padding:18px 0;gap:18px;border-block:1px solid #ddd0b929;text-align:left;justify-content:space-between}
+.voiceTuning .personalSwitch :is(b,small){display:block}
+.voiceTuning .personalSwitch b{font:600 16px/1.45 Manrope}
+.voiceTuning .personalSwitch small{font:400 13px/1.55 Manrope;color:#c1bcb4;margin-top:3px}
+@media(max-height:700px){
+ .voiceTuning .voiceTrace{height:65px}
+ .voiceTuning .personalSwitch{margin-top:12px;padding-block:12px}
+ .voiceTuning .tuneLine{font-size:19px;margin-bottom:12px}
+}
+.tuneConsent{font:400 13px/1.6 Manrope;color:#c1bcb4;margin:0 auto 17px;text-wrap:pretty;max-width:31em}
+.tuneActions{justify-content:space-between}
+#dialog .voiceTuning [hidden]{display:none!important}
+@media(max-width:380px){.tunePlay{font-size:13px;padding-inline:10px}.tuneActions button{font-size:12px}}
+
+.dayReady .dcIntro #dayWelcome{display:flex;align-items:center;justify-content:center;text-transform:none;letter-spacing:0;gap:0;margin-top:4px;color:#ebe1d2}
+#dayWelcome .dayAsk{font:400 clamp(14px,1.7dvh,17px)/1.45 Manrope;min-height:38px;padding:5px 6px;color:#ddd6cc;letter-spacing:-.012em;text-align:center}
+#dayWelcome .dayAsk svg{color:var(--gold);flex:none}
+#dayWelcome .dayRead{width:39px;min-height:39px;justify-content:center;color:#e7cba3;border-radius:50%}
+#dayWelcome .dayRead:hover{background:#ffedce11}
+#dayWelcome .dayRead[hidden],#phone:is(.inBrief,.dcWriting,.withCue,.inArrival) #desktop .dcIntro #dayWelcome{display:none}
+#phone:not(.inArrival) #orbit button.dayFocus .gem{color:#fff6e7}
+#phone:not(.inArrival) #desktop #hello{overflow:visible;line-height:1.15}
+#desktop #hello span{padding-left:.03em}
+#dcFollow:has(.dayNow) .cmMeterWrap{display:none}
+.dcGrid:has(#orbit button:hover) #dcFollow .dayNow,#dcFollow.dayMeter .dayNow{display:none}
+.dcGrid:has(#orbit button:hover) #dcFollow .cmMeterWrap,#dcFollow.dayMeter .cmMeterWrap{display:flex}
+.dayNow{width:100%}
+.dayNow .cmHead small{letter-spacing:0;text-transform:none}
+.dayResume{min-height:55px;display:flex;align-items:center;text-align:left;justify-content:flex-start;width:100%;border-bottom:1px solid #ffffff15;padding:0 2px;gap:13px;font:400 15px Manrope}
+.dayResume svg{color:#d9c09d}
+.dayResume svg:last-child{margin-left:auto}
+.dayPillars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+.dayPillar{position:relative;display:flex;justify-content:flex-start;gap:9px;min-width:0;min-height:clamp(58px,8cqh,86px);font:500 clamp(12px,1vw,16px) Manrope}
+.dayPillar img{height:clamp(34px,3.45vw,58px);width:37%;object-fit:cover;filter:saturate(.5);mask-image:radial-gradient(ellipse closest-side,#000 46%,#000a 78%,transparent);transition:filter .45s,transform .45s}
+.dayPillar:hover img{transform:scale(1.13);filter:saturate(.9)}
+.dayPillar:hover,.dayResume:hover{color:var(--gold)}
+#dialog .daySheet{text-align:center;max-width:535px;background:linear-gradient(#161719,#09090b)}
+#dialog .daySheet #sheetTitle{font:300 clamp(31px,6vw,42px)/1.1 Fraunces,Georgia,serif;letter-spacing:-.048em;color:#f5eee4;text-wrap:balance;margin:6px auto 0;max-width:13em}
+.dayView{height:clamp(94px,20dvh,182px);position:relative;overflow:hidden;mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent)}
+.dayView canvas{position:absolute;left:50%;width:100%;max-width:450px;top:50%;transform:translate(-50%,-53%);mix-blend-mode:screen}
+.dayChoices{display:flex;justify-content:center;gap:7px;align-items:stretch}
+.dayChoice{flex:1;flex-direction:column;justify-content:center;border:1px solid #f5dec12b;border-radius:16px;background:#ffffff06;padding:15px 6px;font:500 14px/1.35 Manrope}
+.dayChoice:hover{background:#ecd1a817;border-color:#efd2a8a6}
+.dayChoice svg,.dayPicked{color:#e6c99f}
+.dayPicked{display:flex;align-items:center;justify-content:center;gap:6px}
+.dayPrivacy{color:#b4b0aa;font-size:13px;line-height:1.6;max-width:31em;margin:18px auto;text-wrap:balance}
+.daySheet .metal{width:100%;justify-content:center;min-height:51px;gap:12px}
+.daySheet .link{margin-top:10px}
+@media(prefers-reduced-motion:no-preference){
+ #phone:not(.inArrival,.inBrief,.withCue) .dayArrive #silk{animation:morningBreath 1.52s cubic-bezier(.22,.67,.19,1) both}
+ #phone:not(.inArrival,.inBrief,.withCue) .dayArrive :is(.dcIntro,.dcLeft,.dcRight,#dcActivity){animation:dayLight .94s .22s cubic-bezier(.15,.72,.21,1) backwards}
+ #phone:not(.inArrival,.inBrief,.withCue) .dayArrive #orbit{animation:dayArc 1.19s .24s cubic-bezier(.19,.69,.23,1) backwards}
+ .daySheet .dayView{animation:dayLight 1.1s both}
+}
+@keyframes dayLight{from{opacity:0;translate:0 7px}}
+@keyframes morningBreath{0%{filter:brightness(.56);scale:.956}63%{filter:brightness(1.09);scale:1.022}100%{filter:brightness(1);scale:1}}
+@keyframes dayArc{from{opacity:0;scale:.84}}
+@media(max-width:980px){
+ #dayWelcome .dayAsk{max-width:82vw;font-size:clamp(13px,3.5vw,16px);min-height:38px}
+ .dayReady .dcIntro #dayWelcome{margin-top:0}
+ .dayReady .dcIntro #dayWelcome button{margin-bottom:0}
+}
+@media(max-height:675px) and (max-width:980px){
+ .dayReady #desktop #hello{font-size:25px}
+ #phone:not(.inArrival) .dayReady .dcIntro #dayWelcome .dayAsk{min-height:32px}
+}

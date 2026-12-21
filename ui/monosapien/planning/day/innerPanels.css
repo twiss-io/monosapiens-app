@@ -1,0 +1,98 @@
+/* Life OS • first four pillar instruments */
+.ipPanel{container-type:inline-size;--ip-metal:#eac899;--ip-fog:#b7b6b7;--ip-edge:#ffffff1e;isolation:isolate;position:relative;padding:16px 18px;border:1px solid var(--ip-edge);border-radius:18px;background:radial-gradient(ellipse at 8% -10%,#39373575,transparent 70%),linear-gradient(140deg,#19191c,#0e0f11);font:400 14px/1.45 Manrope,sans-serif;color:#f3f0ec;font-variant-numeric:tabular-nums;text-align:left;overflow-wrap:anywhere;min-width:0}
+.ipPanel svg{width:100%;height:auto;overflow:visible;pointer-events:none}
+.ipPanel svg[width="0"]{position:absolute;width:0;height:0}
+.ipPanel button{font:inherit;line-height:1.3;background:none;border:0;padding:0;border-radius:10px;gap:0;text-transform:none;letter-spacing:normal;box-shadow:none;min-width:0}
+.ipPanel button:hover{color:white;background:#ffffff07}
+.ipPanel button[aria-pressed=true]{color:var(--ip-metal)}
+.ipPanel p,.ipSun>div>span:last-child{font-size:13px;line-height:1.45;color:var(--ip-fog);margin:0}
+.ipHead,.ipTrendTop,.ipPanel3 .ipFace{display:flex;justify-content:space-between;gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+.ipHead{align-items:center;color:var(--ip-fog);font-size:12px}
+.ipHead>span:first-child{color:var(--ip-metal);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:1.42px}
+.ipReading{border-top:1px solid var(--ip-edge);padding-top:12px}
+.ipReading b{display:block;font-size:14px;font-weight:500;line-height:1.45}
+.ipReading p{margin-top:3px}
+.ipValue{display:block;font:300 34px/1.1 Numerals,Manrope,sans-serif;letter-spacing:-1px;color:#f8f5f1}
+.ipValue>span{padding-left:4px;color:var(--ip-fog);font:400 14px/1 Manrope,sans-serif;letter-spacing:0}
+.ipMark{transition:opacity .5s;cursor:pointer;pointer-events:visiblePainted}
+.ipMark:hover{filter:brightness(1.22)}
+.ipMark:not(.ipLit){opacity:.55}
+.ipNode{fill:#fff5e3;stroke:#fff4de;stroke-width:1.25;transition:fill .3s,stroke .3s}
+.ipLit .ipNode{fill:#ffdc9e;stroke:#fee8c752;stroke-width:9;paint-order:stroke;filter:drop-shadow(0 0 4px #ffd290bd)}
+.ipSun{position:relative;display:flex;justify-content:space-between;margin:7px 0 4px;align-items:end;background:radial-gradient(ellipse at 50% 93%,#d6b17629 0%,transparent 66%)}
+.ipSun>svg{width:58%;max-width:199px;position:relative;margin:auto;align-self:center}
+.ipSun>div{position:absolute;bottom:9%}
+.ipSun>div:last-child{right:0;text-align:right}
+.ipOrbit{stroke:#b7b2a785;transition:stroke .4s}
+.ipLit .ipOrbit{stroke:#ffe4c2}
+.ipDawn{filter:drop-shadow(0 -4px 10px #ffcf85a8)}
+.ipWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:2px 0 11px}
+.ipWeek button{display:flex;flex-direction:column;gap:3px;min-height:49px;font-size:11px;color:#aba7a3}
+.ipWeek button span:last-child{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:13px;color:#aaa;transition:background-color .3s,color .3s}
+.ipWeek .ipRecorded span:last-child{border:1px solid #e8cc9f5a;color:#ebddc8}
+.ipWeek button[aria-pressed=true] span:last-child{background:linear-gradient(155deg,#fff4dd,#ccad88);color:#0c0c10;border-color:transparent}
+.ipRadar,.ipBudget{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px;margin:11px 0}
+.ipRadar>svg,.ipDial{width:100%;max-width:192px;justify-self:center}
+.ipRadar>svg{background:radial-gradient(circle,#b3936925,transparent 68%)}
+.ipAxes,.ipLegend{display:grid;gap:1px;min-width:0}
+.ipAxes button,.ipLegend button{justify-content:space-between;text-align:left;font-size:13px;min-height:34px;color:#bcbcc1;align-items:center;padding:5px 9px;gap:6px}
+.ipAxes button b,.ipLegend button b{font-size:13px;font-weight:500;flex:none}
+.ipAxes [aria-pressed=true],.ipLegend [aria-pressed=true]{background:linear-gradient(92deg,#f4ce981d,#f4ce9809)}
+.ipRadar .ipMark:not(.ipLit) path{opacity:0}
+.ipTabs{display:flex;align-items:stretch;margin-bottom:17px;border-radius:12px;padding:3px;background:#09090b86;border:1px solid #fff1}
+.ipTabs button{flex:1;min-height:35px;color:var(--ip-fog);font-size:13px}
+.ipTabs [aria-pressed=true]{background:linear-gradient(120deg,#373633,#211f1e);box-shadow:inset 0 0 0 1px #e9c79625,0 2px 5px #0003}
+.ipTrendTop{align-items:center;padding:0 3px}
+.ipTrendTop>div:last-child{text-align:right}
+.ipTrendTop .ipValue{font-size:39px}
+.ipTrendTop p{font-size:12px}
+.ipTrendTop b{font-size:16px;color:#ece0cf}
+.ipPlot{display:flex;position:relative;height:138px;isolation:isolate;margin-top:8px;touch-action:pan-y}
+.ipPlot svg{position:absolute;inset:0 0 24px;height:calc(100% - 24px);z-index:-1}
+.ipPlot button{flex:1;align-items:end;color:var(--ip-fog);font-size:12px;position:relative}
+.ipPlot i{position:absolute;inset:0 0 24px}
+.ipPlot i:before{content:"";position:absolute;top:var(--ip-y);left:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:#1b1917;border:1px solid #f7e4c3;transition:background-color .3s,box-shadow .3s}
+.ipPlot button[aria-pressed=true] i:before{box-shadow:0 0 0 5px #f5cc8d26,0 0 16px #e8c592ad;background:#ffe1b4}
+.ipPlot button[aria-pressed=true] i:after{content:"";position:absolute;top:calc(var(--ip-y) + 9px);bottom:0;left:50%;width:1px;background:linear-gradient(#ffe8c699,#ffe8c611)}
+.ipDial{position:relative;background:radial-gradient(circle,#413c3544 0%,transparent 70%)}
+.ipDial>div{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;text-align:center;pointer-events:none}
+.ipDial .ipValue{font-size:clamp(22px,6cqw,32px)}
+.ipRim{stroke:#a6a4a3;transition:stroke .42s}
+.ipLit .ipRim{stroke:url(#ipMetal)}
+.ipLegend{max-height:208px;overflow:auto;scrollbar-width:thin}
+.ipLegend button{min-height:31px;gap:7px}
+.ipLegend i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.7;flex:none}
+.ipLegend span{flex:1;text-transform:capitalize}
+.ipLegend b{white-space:nowrap}
+.ipPanel3 .ipReading b{text-transform:none}
+.ipMeter{width:100%;height:3px;border-radius:3px;background:#ffffff1c}
+.ipMeter i{display:block;height:100%;background:linear-gradient(90deg,#907d64,#ffe8be);border-radius:3px;transform-origin:left}
+@container(max-width:312px){
+ .ipHead{font-size:11px}
+ .ipHead>span:first-child{font-size:10px;letter-spacing:1.1px}
+ .ipValue{font-size:27px}
+ .ipValue>span{font-size:12px}
+ .ipRadar,.ipBudget{gap:7px;grid-template-columns:46% 1fr}
+ .ipAxes button,.ipLegend button,.ipLegend button b{font-size:12px;gap:4px;padding-inline:5px}
+ .ipLegend i{display:none}
+ .ipDial .ipValue{font-size:19px}
+ .ipDial p{font-size:11px}
+ .ipTrendTop .ipValue{font-size:31px}
+ .ipTrendTop{gap:4px}
+ .ipTrendTop p{font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ipFace:not([hidden]){animation:ipEnter .38s ease-out both}
+ .ipDawn{transform-origin:100px 100px;animation:ipMorning 6s ease-in-out infinite alternate}
+ .ipRadarFill{transform-origin:center;animation:ipMap .8s cubic-bezier(.2,.74,.34,1) both}
+ .ipMeter i{animation:ipFill .65s ease-out both}
+ .ipTrace{stroke-dasharray:1;animation:ipSweep 1.15s ease-out both}
+ .ipLit .ipNode{animation:ipBeacon 3.8s ease-in-out infinite alternate}
+ .ipDial .ipLit{animation:ipBeacon 4.5s ease-in-out infinite alternate}
+}
+@keyframes ipEnter{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes ipMap{from{transform:scale(.3);opacity:.05}to{transform:scale(1);opacity:1}}
+@keyframes ipFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ipMorning{from{opacity:.8;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+@keyframes ipSweep{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ipBeacon{from{opacity:.74}to{opacity:1}}

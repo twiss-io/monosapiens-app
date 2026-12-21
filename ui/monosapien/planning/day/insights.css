@@ -1,0 +1,9 @@
+.dcByline time{display:flex;align-items:center;gap:6px;color:#e1d0b9;font-size:13px;white-space:nowrap}
+.dcByline .miniDial{width:29px;height:29px;color:var(--accent);margin:-6px 0}
+
+.dcTrailItem>svg{flex:none}
+.dcTrailItem .miniDial{width:clamp(39px,3.5vw,55px)}
+.dcTrailItem .miniCard{width:clamp(49px,4.2vw,72px)}
+.dcTrailItem .miniVoice{width:clamp(54px,5vw,86px)}
+.dcTrailItem{gap:1.2vw;padding-inline:2vw}
+.dcTrailItem:hover svg{color:#f8e0bd}

@@ -1,0 +1,109 @@
+/* One stage, with the controls at rest until the microphone is requested. */
+.linked .dcIntro{position:relative;width:100%}
+.linked .dcIntro #voiceHeadline{position:absolute;inset:0;display:flex;flex-direction:column;gap:clamp(7px,1.15cqh,15px);justify-content:center;text-transform:none;letter-spacing:0}
+.linked #voiceHeading{color:#f5efe7;font:300 clamp(28px,3.25vw,54px)/1.14 var(--display);letter-spacing:-.047em;overflow-wrap:anywhere;text-wrap:balance}
+#voiceDetail{display:flex;align-items:center;gap:10px;font:600 11px/1.2 Manrope;letter-spacing:.18em;color:#efd5b1;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#voiceDetail:before{content:"";width:5px;height:5px;display:inline-block;border:1px solid #c2b199;border-radius:100%}
+[data-voice=listen] #voiceDetail:before{background:#ffdeb0;border-color:#ffe1b7;box-shadow:0 0 12px 2px #edd2a998}
+[data-voice=speak] #voiceDetail:before{background:#fff;border-color:#fff;box-shadow:0 0 13px 2px #ffffff75}
+.linked .withCue :is(#date,#hello,#cmLabel){visibility:hidden}
+.linked #phone.withCue:not(.inBrief) .commandDeck :is(.dcLeft,.dcRight,#dcActivity,.liveDock,.dcHeader nav,.dcTools){opacity:.10}
+.linked #phone.withCue .commandDeck .dcBrand{opacity:.60}
+.linked #phone.withCue #orbit{opacity:.16;transform:scale(1.07)}
+.linked #phone.withCue .dcTalk{width:min(100%,570px);min-height:128px}
+.linked #phone.withCue #micCue{left:0;bottom:0;width:100%;background:none;border:0;box-shadow:none;padding:0;flex-direction:column;gap:5px;justify-content:center;min-height:117px}
+.linked #micCue .vLine{display:grid;grid-template-columns:84px minmax(0,1fr) 84px;align-items:center;justify-items:center;width:100%;gap:0;flex:none;order:2}
+.linked #micCue canvas{width:100%;height:58px;opacity:.93}
+#micCue .vKey{display:flex;flex-direction:column;color:#e6ded3;gap:5px;font:500 11px Manrope;width:84px}
+.vKey .ico{border-radius:50%;border:1px solid #f5d5b44a;width:47px;height:47px;padding:12px;background:linear-gradient(153deg,#272525b0,#09090a);transition:transform .24s,background-color .2s}
+.vKey.voiceFinish .ico{background:var(--iris);color:#151212;box-shadow:0 0 0 3px #0b0a0a,0 0 0 4px #ceb28952,0 0 22px #e7bc862c}
+.vKey:hover .ico{transform:scale(1.04);border-color:#f2dabbcc}
+.vKey:active .ico{transform:scale(.925)}
+.linked #micCue #voiceCopy{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;flex:none;padding-inline:10px}
+.linked #micCue #voiceCopy b{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.linked #micCue #voiceWords{display:-webkit-box;overflow:hidden;width:100%;text-wrap:balance;line-height:1.48;font-size:14px;color:#ddd4c7;-webkit-line-clamp:2}
+.linked [data-voice=speak] #micCue #voiceWords{color:#f6f0e6;font-size:16px;letter-spacing:.01em}
+.linked #phone #dcStage #silk{transform-origin:50% 67%}
+/* The neck and shoulders now move within the weave. Keep framing steady
+   through listening, thought and speech, including pauses in the audio. */
+.linked.artMotion #phone.withCue #dcStage #silk{transform:scale(1.022)}
+.linked #checkChanges.found{color:#ffe5bc;border-color:#e4c6997a;background:#e6c68e1c}
+.linked .dcLine:not([data-act=thread]) .ico:first-child{display:none}
+.linked .dcLine:after{content:"";border:solid #ebcba6;border-width:1px 1px 0 0;transform:rotate(45deg);width:6px;height:6px;margin-inline:2px;flex:none}
+.vQuiet{display:grid;justify-items:center;gap:9px;color:#e7d0b1;font-size:11px}
+.linked #phone.voiceReveal .commandDeck :is(.dcHeader,.dcLeft,.dcRight,.dcTalk,.liveDock,#cmPeek,#dcActivity,.dcIntro){opacity:0;pointer-events:none;transition-duration:.22s}
+.linked #phone.voiceReveal .commandDeck :is(.dcTalk,.dcIntro,#cmPeek){visibility:hidden;transition:none}
+.linked #phone.voiceReveal .commandDeck #cmPeek{display:none}
+.linked #phone.voiceReveal .dcTalk{min-height:128px}
+.linked #phone:is(.withCue,.voiceReveal) .dcReply{position:absolute;pointer-events:none}
+.linked #phone.voiceReveal #orbit{opacity:.34;pointer-events:none}
+.linked #phone.voiceReveal #cmLabel{display:none}
+.linked #phone.voiceReveal #dcStage #silk{transform:scale(1.045)}
+.voiceExample{padding:25px 16px;text-align:center;border-block:1px solid #f0d2a52e;background:radial-gradient(ellipse at bottom,#e7cfa210,transparent 70%);margin-bottom:21px}
+.voiceExample small,.dcSpeech>small{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:#e6c194}
+.voiceExample p{font:300 24px/1.24 var(--display);letter-spacing:-.035em;color:#f8e6cb;max-width:15em;text-wrap:balance;margin:10px auto 0}
+.voicePrivacy{font:13px/1.55 Manrope;color:#bfbab2;display:flex;gap:11px;align-items:flex-start;text-align:left;margin:12px auto 24px;max-width:29em}
+.voicePrivacy svg{color:#dcbe91;flex:none;margin-top:2px}
+.vRemember{min-height:49px;display:flex;gap:10px;justify-content:center;align-items:center;color:#ded6ca;margin-top:8px;font:14px Manrope;cursor:pointer}
+#dialog .vRemember input{width:17px;height:17px;margin:0;accent-color:#dfc297;flex:none}
+#dialog .voiceWelcome .link{color:#c4bab1;margin:0 auto 4px;min-height:44px}
+.threadTools{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+#dialog .threadTools .link{flex:auto;border:1px solid #e3d1b736;min-height:44px;border-radius:26px;color:#efd3ac;margin:0}
+.threadView .dcSpeech>small{display:flex;gap:9px;align-items:center;margin:18px 0 5px}
+.threadView .dcSpeech>small svg{width:20px;height:20px}
+#dialog .threadView .dcSpeech .body{white-space:pre-wrap;line-height:1.63;padding:6px 0}
+.linked .threadView .dcSpeech p:first-child{margin-left:12%;border-radius:17px 17px 3px 17px;color:#f4e8d8;border:1px solid #f3dbb820}
+.linked .dcLine{gap:9px}
+.linked .dcLine svg:not(:first-child){display:none}
+.linked .dcLine[data-act=thread] span:empty{display:none}
+#dialog .personalSpace h3{text-align:left;font:500 11px Manrope;letter-spacing:.15em;text-transform:uppercase;color:#e7c99f;margin:27px 0 4px}
+#dialog .personalList :is(.item,.personalSwitch){display:flex;align-items:center;gap:15px;width:100%;padding:14px 2px;min-height:72px;text-align:left;border-bottom:1px solid #dac8ab20}
+.personalList .ico{flex:none;color:#e6c69a}
+.personalList span{min-width:0;flex:1}
+.personalList b,.personalList small{display:block;overflow-wrap:anywhere}
+.personalList b{font:500 16px Manrope;color:#e9e6df}
+.personalList small{color:#bcb6ad;font:400 13px/1.5 Manrope;margin-top:4px}
+.personalSwitch i{flex:none;width:41px;height:24px;border-radius:13px;background:#ffffff20;border:1px solid #ffffff29;padding:3px}
+.personalSwitch i:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:#e6e0d7}
+.personalSwitch[aria-checked=true] i{background:#ecd2ab}
+.personalSwitch[aria-checked=true] i:before{background:#161313;transform:translateX(17px)}
+#optionStatus{font-size:13px;color:#e8cda9}
+#dialog .personalSpace .link{margin:16px auto;color:#c9bfad;min-height:44px}
+@media(max-width:980px){
+ .linked #voiceHeading{font-size:clamp(25px,7.6vw,35px)}
+ #voiceDetail{font-size:10px;letter-spacing:.15em}
+ .linked #phone.withCue .liveDock{opacity:0!important}
+ .linked #phone.withCue #micCue .vLine{width:calc(100% + 20px);grid-template-columns:78px minmax(0,1fr) 78px}
+ .linked #phone.withCue #micCue #voiceCopy{padding-inline:0}
+ .linked [data-voice=speak] #micCue #voiceWords{font-size:15px}
+ .linked #phone.withCue #dcStage #visual{inset:auto}
+ .linked .dcReply:has(.dcChanges:not([hidden])) .dcLine .ico{display:none}
+}
+@media(max-height:690px){
+ .linked #phone.withCue .dcTalk{min-height:105px}
+ .linked #phone.withCue #micCue{min-height:100px;gap:0}
+ .vKey .ico{width:44px;height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .linked #phone .commandDeck :is(.dcTools,.dcHeader nav,.dcBrand){transition:opacity .48s ease}
+ .linked #dcStage #silk,.linked #orbit{transition:opacity .64s ease,transform .91s cubic-bezier(.17,.73,.18,1)}
+ .linked #phone.withCue #micCue{animation:vUnfold .46s cubic-bezier(.21,.74,.25,1)}
+ .personalSwitch i:before{transition:transform .22s}
+ .linked #checkChanges.found{animation:vUnfold .51s ease}
+ .linked #dcSpeak:active,.linked .liveTab:active,.linked .cmSwitch:active{transform:scale(.95)}
+ .linked #fileAck:not([hidden]){animation:receiptUp .48s cubic-bezier(.17,.7,.2,1)}
+}
+@keyframes receiptUp{from{opacity:0;translate:0 6px}}
+@keyframes vUnfold{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){
+ .linked #phone.voiceReveal #dcStage #silk{transform:none}
+ .linked #phone.withCue #dcStage #silk,.linked #phone.withCue #orbit,.vKey:active .ico,.vKey:hover .ico{transform:none!important}
+ .linked #micCue canvas{height:1px;background:linear-gradient(90deg,transparent,#eed9ba69,transparent)}
+}
+.voiceWelcome .answerMode{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0 18px}
+.voiceWelcome .answerMode>span{grid-column:1/-1;font:500 13px Manrope;color:#d0c7ba}
+.voiceWelcome .answerMode label{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font:500 14px Manrope;color:#c7c1b9;min-height:46px;border-radius:26px;border:1px solid #fff2}
+.voiceWelcome .answerMode input{position:absolute;inset:0;opacity:0;width:100%;margin:0;cursor:pointer}
+.voiceWelcome .answerMode label:has(input:checked){background:linear-gradient(160deg,#3f3930,#201f1c);color:#ffe3ba;border-color:#eacf9e99}
+.voiceWelcome .answerMode label:focus-within{outline:1px solid #ffebce;outline-offset:2px}
+@media(max-width:360px){.voiceWelcome .answerMode label{font-size:12px}}

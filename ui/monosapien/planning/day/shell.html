@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Monosapien · A day in the life</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; media-src blob:; worker-src blob:; connect-src 'none'; base-uri 'none'">
+<style>/*styles*/</style></head>
+<body>
+<main id="show">
+ <aside id="intro">
+  <div class="identity"><span id="sigil"></span>Monosapien</div>
+  <div class="timepiece"><canvas id="sky" width="900" height="414" aria-hidden="true"></canvas>
+   <div class="over">A day in the life</div><div id="caption" aria-live="polite"></div>
+  </div>
+  <div class="player" id="player"></div>
+ </aside>
+ <div id="viewport">
+  <div id="frame">
+   <section id="phone" aria-label="Monosapien phone prototype">
+    <header id="top"></header>
+    <div id="visual"><div id="silk"><canvas id="sculpture"></canvas><div id="fallback"></div></div><canvas id="wisps"></canvas><div id="orbit"></div></div>
+    <div id="screen"></div>
+    <footer id="dock"></footer>
+    <div id="dialog" hidden></div>
+    <div id="receive" role="status" hidden></div>
+    <input type="file" accept="image/*" hidden id="photo">
+   </section>
+  </div>
+ </div>
+ <aside id="rail">
+  <div class="over railhead">Thursday &nbsp; / &nbsp; 17 December</div>
+  <nav id="chapters" aria-label="Moments in the day"></nav>
+  <div id="tools"></div>
+ </aside>
+ <div id="compact"></div>
+</main>
+<script>window.pictures=/*data*/;</script><script>/*app*/</script>
+</body>
+</html>

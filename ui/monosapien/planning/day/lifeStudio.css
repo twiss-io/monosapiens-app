@@ -1,0 +1,51 @@
+.lsBody{min-width:0;text-align:left;overflow-wrap:anywhere;font-size:15px;line-height:1.55}
+.lsBody>.link{color:#bdbbc1;flex-direction:row-reverse;min-height:40px;font-size:13px;justify-content:flex-end}
+.lsView{display:grid;grid-template-columns:minmax(0,1fr)}
+.lsView h3{font:600 11px/1.6 Manrope;letter-spacing:1.6px;color:var(--accent);text-transform:uppercase;margin:24px 0 10px}
+.lsView .body{font-size:14px;line-height:1.6;text-align:left;color:#c2c0c3;margin:11px 0!important}
+.lsDuo,.lsOptions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.lsDuo .link{font-size:13px;color:var(--accent)}
+.lsTiles,.lsSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 15px}
+.lsTile,.lsSelect label,.lsStats,.lsHero{display:flex;align-items:center;gap:12px;background:linear-gradient(155deg,#ffffff0c,#ffffff03);border:1px solid #e2dedb24;border-radius:14px;text-align:left;padding:14px 12px}
+.lsTile>span,.lsHero>div{flex:1;min-width:0}
+.lsTile b,.lsHero b{font-size:15px;font-weight:500}
+.lsView small,.lsProgress{display:block;font-size:12px;color:#b6b5bb}
+.lsTrack{display:block;overflow:hidden;height:3px;background:#ffffff16;border-radius:8px;margin:9px 0 2px}
+.lsTrack i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#a5a4ab,#ede4d9)}
+.lsHero{border:0;padding:16px 0;background:none}
+.lsHero b{font-size:18px}
+.lsHero .body{margin:4px 0!important}
+.lsHero .gem,.lsTile .gem{flex:none}
+.lsStats{margin:10px 0 18px;justify-content:space-evenly;gap:0;padding:17px 0}
+.lsStats div{flex:1;display:grid;text-align:center}
+.lsStats div+div{border-left:1px solid #fff2}
+.lsStats b{font-size:25px;font-weight:400;font-variant-numeric:tabular-nums}
+.lsField{display:grid;gap:7px;font-size:14px;color:#d5d4d7;margin-top:14px}
+.lsField input,.lsField textarea{display:block;width:100%;min-width:0;resize:vertical;background:#08080b66;border:1px solid #fff2;border-radius:12px;padding:12px 13px;font:400 16px/1.5 Manrope;color:#f7f6fa;color-scheme:dark}
+.lsField :focus{outline:1px solid #e1c699}
+.lsSelect label{position:relative;cursor:pointer;gap:7px;padding:10px;font-size:14px}
+.lsSelect input{position:absolute;opacity:0}
+.lsSelect label:has(input:checked),.lsTile:hover,.lsOption[aria-pressed=true]{background:#ebc79915;border-color:#e5ca9a8a;color:#ead8bd}
+.lsSelect label:focus-within{outline:1px solid white}
+.lsView .error{color:#f4bdad;margin:10px 0}
+.lsView .metal{margin:6px 0 10px;width:100%}
+.lsView .link{color:#e5d1b6}
+.lsView details{border-top:1px solid var(--line);margin-top:8px}
+.lsView summary{display:flex;list-style:none;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;padding:13px 0;min-height:48px}
+.lsView summary::-webkit-details-marker{display:none}
+.lsView details[open] summary .ico{transform:rotate(180deg)}
+.lsView summary .ico{flex:none}
+.lsView summary b{display:block;font-weight:500;margin-top:4px}
+.lsOptions{justify-content:flex-start;gap:7px;margin:10px 0}
+.lsOption,.lsDays button{border:1px solid #fff2;border-radius:24px;min-height:39px;font-size:13px;padding:6px 14px;color:#d5d2d7}
+.lsDays{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.lsDays button{padding:0;border-radius:10px}
+.lsDays .isMarked{color:#191817;background:#e6d4bb}
+.lsProgress{margin:16px 0 5px}
+.lsMeasure{display:grid;grid-template-columns:76px 1fr 52px;min-height:42px;width:100%;align-items:center;text-align:left;gap:10px}
+.lsMeasure .lsTrack{margin:0;height:5px}
+.lsMeasure b,.lsFact b{font-size:14px;font-weight:500;color:#ddc6a8;text-align:right}
+.lsFact{display:flex;align-items:center;justify-content:space-between;min-height:44px;border-top:1px solid var(--line);gap:15px}
+.lsSeal{text-align:center;margin:15px}
+@media(max-width:410px){.lsTile{padding:11px 9px;gap:6px}.lsTile b{font-size:14px}.lsTile .gem{width:28px}.lsSelect label{padding:8px;font-size:13px}}
+@media(max-width:345px){.lsTile .gem{width:21px}.lsTile b{font-size:13px}.lsTile small{font-size:11px}.lsTile{padding:10px 6px}}

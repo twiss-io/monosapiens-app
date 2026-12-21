@@ -1,0 +1,55 @@
+/* Keep the selected language model with its composer. */
+#phone .chatModel{display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:6px;max-width:94%;min-width:0;height:30px;flex:none;padding:0 7px;border-radius:16px;color:#c9c2b8;font:500 12px/1.35 Manrope,sans-serif;letter-spacing:.01em}
+#phone .chatModel[hidden],#modelPicker [hidden]{display:none!important}
+#phone .chatModel>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phone .chatModel svg{width:13px;height:13px;flex:none;color:#d8b88e}
+#phone .chatModel svg:last-child{width:12px;height:12px;color:#c6bbae}
+#phone .chatModel:disabled{opacity:.88;cursor:default}
+#phone .chatModel:hover:not(:disabled){background:#ffffff0b;color:white}
+#phone .mainComposer .chatModel{margin:-4px 0 -8px}
+#phone .dcTalk .chatModel{margin:3px auto -3px}
+.linked #phone.withCue .dcTalk:has(.chatModel:not([hidden])){min-height:149px}
+.linked #phone.withCue .dcTalk:has(.chatModel:not([hidden])) #micCue{bottom:26px}
+#phone.inArrival #arrivalProfile #arrivalPlan{width:100%;min-height:48px;padding:10px 14px;display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:flex-start;background:linear-gradient(115deg,#2322259c,#ffffff06);border:1px solid #e6d4ba32;border-radius:15px;font:500 14px Manrope;color:#f5f0ea}
+#arrivalPlan span,#arrivalPlan svg{flex:none}
+#arrivalPlan b{font:500 13px Manrope;color:#e0c59f;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arrivalPlan svg{color:#dfc29d}
+#modelPicker{width:min(448px,calc(100vw - 26px));max-width:none;max-height:calc(100dvh - 38px);padding:1px;border:1px solid transparent;border-radius:28px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:#f5f3ef;background:linear-gradient(153deg,#212125,#111113 68%,#171617) padding-box,var(--edge) border-box;box-shadow:0 30px 110px #000a}
+#modelPicker::backdrop{background:rgba(3,3,5,.72);backdrop-filter:blur(11px)}
+#modelPicker section{padding:20px clamp(17px,5vw,29px) 26px}
+#modelPicker header,#modelPicker header span{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#d9c19d;font:600 11px/1.2 Manrope;letter-spacing:.18em}
+#modelPicker header svg{width:27px;height:27px}
+#modelPicker #cancelPlan{height:40px;width:40px;margin-right:-6px;border-radius:50%;border:1px solid #ffffff24;color:#eee}
+#modelPicker #cancelPlan svg{width:18px;height:18px}
+#modelPicker h2{margin:12px 0 8px;font:300 clamp(29px,7vw,36px)/1.08 var(--display);letter-spacing:-.055em}
+#modelPicker em{font:italic 1.2em/1 Script,Georgia,serif;color:#eed0a4;letter-spacing:-.02em}
+#modelPicker p{margin:0 0 21px;color:#bcbabc;font:400 14px/1.55 Manrope}
+#modelPicker .planTabs{display:flex;gap:9px;margin:10px 0 20px}
+#modelPicker .planTabs button{display:flex;justify-content:flex-start;align-items:center;flex:1;gap:10px;background:#ffffff04;border:1px solid #ffffff23;border-radius:17px;min-height:75px;text-align:left;padding:11px 13px;font:500 15px/1.4 Manrope}
+#modelPicker .planTabs span{display:grid;gap:2px}
+#modelPicker .planTabs small{font:400 12px/1.4 Manrope;color:#bdbabc}
+#modelPicker .planTabs.threePlans{flex-wrap:wrap}
+#modelPicker .threePlans button{min-width:104px;padding:10px 7px;justify-content:center}
+#modelPicker .threePlans svg{display:none}
+#modelPicker button[aria-pressed=true]{border-color:#e3bd8788;background:linear-gradient(145deg,#f0c78922,#e1cbb70a);color:#f5debd}
+#modelPicker button[aria-pressed=true] small,#modelPicker .planTabs svg{color:#e0c29e}
+#modelPicker label{display:block;color:#dbd6d0;font:500 13px Manrope}
+#modelPicker select{width:100%;min-height:50px;display:block;appearance:auto;background:#111113;color:#f4f3f0;border:1px solid #ffffff30;padding:9px 12px;border-radius:13px;font:500 16px Manrope;margin:7px 0 15px}
+#modelPicker .planPrimary{background:var(--iris);color:#121214;border-radius:30px;min-height:50px;width:100%;font:600 15px Manrope}
+#modelPicker :is(button,select):focus-visible,#phone .chatModel:focus-visible{outline:2px solid #ecc590;outline-offset:3px}
+#modelPicker :disabled{opacity:.6;cursor:wait}
+#modelPicker #planNotice{color:#efd2ac;margin:10px 0 16px}
+#modelPicker #planNotice:empty{display:none}
+#modelPicker #checkPlan{color:#ecd3ac;min-height:44px;width:100%;margin-top:4px}
+@media(max-height:760px){
+ #phone.inArrival #arrivalProfile #arrivalPlan{min-height:42px;margin-top:10px}
+ #phone.inArrival #arrivalProfile .arrPrivacy{margin:11px auto}
+}
+@media(max-width:390px){
+ #modelPicker .planTabs button{gap:7px;padding:10px;justify-content:center}
+ #modelPicker .planTabs svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #modelPicker[open]{animation:planIn .27s cubic-bezier(.19,.8,.2,1)}
+ @keyframes planIn{from{opacity:.1;transform:translateY(10px) scale(.98)}}
+}

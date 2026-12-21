@@ -1,0 +1,4 @@
+name: cockpit_tasks
+version: 1.0.0
+description: Read the current task list and save explicitly requested tasks through the Monosapiens vault API.
+provides_tools: [list_tasks, save_task]

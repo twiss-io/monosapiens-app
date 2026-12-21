@@ -1,0 +1,7 @@
+node_modules/
+planning/release-review/
+planning/Monosapiens-*.html
+planning/*.inputs.json
+*.log
+*.sqlite3*
+.env*

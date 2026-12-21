@@ -1,0 +1,44 @@
+#phone .relationship,.meetSheet{--accent:#e6caa3;--mist:#d2ae8015}
+#phone .relationship{justify-content:safe center;gap:1.7cqh}
+.meetTabs,.meetPair,.samplePair{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.meetTabs{padding:4px;width:max-content;border:1px solid var(--line);border-radius:40px}
+.meetTabs button{border-radius:40px;min-height:38px;font-size:14px;color:var(--fog);padding:0 16px}
+.meetTabs button[aria-pressed=true]{background:linear-gradient(145deg,#424140,#262527);color:#fff;box-shadow:inset 0 0 0 1px #ffffff29}
+.portraitSeal{position:relative;display:grid;place-items:center;width:118%;height:15.5cqh;isolation:isolate}
+.braid{position:absolute;inset:0;width:100%;height:100%;mask-image:linear-gradient(90deg,transparent,#111 24%,#111 76%,transparent)}
+.portraitSeal div{position:relative;display:grid;place-items:center;width:12cqh;aspect-ratio:1;border-radius:50%;font:300 4.5cqh var(--display);color:#f7ead5;letter-spacing:-.075em;text-indent:-.07em;box-shadow:0 0 0 2px #0c0c0c,0 0 0 3px #e2d8c67d,0 0 0 6px #111,0 0 0 6.7px #e2d8c642,0 15px 36px #000,inset 0 -2px 4px #070707;background:linear-gradient(148deg,#292827,#0c0c0e 67%,#1f2021) padding-box,var(--edge) border-box;border:1px solid transparent}
+.portraitSeal .braid{mask-image:radial-gradient(ellipse 49% 54% at center,#000 46%,transparent 100%)}
+.meetTitle p,.planTag{font-size:14px;color:var(--accent);margin-top:7px;overflow-wrap:anywhere}
+.meetTitle,.relationship h1{max-width:100%;overflow-wrap:anywhere}
+.meetQuote,.nextTouch{display:block;width:100%;text-align:left;background:linear-gradient(145deg,#ffffff08,#ffffff02);border-block:1px solid var(--line);padding:16px 8px;position:relative}
+.meetQuote span,.nextTouch span{display:flex;align-items:center;gap:9px;font:500 12px Manrope;color:var(--accent);letter-spacing:1.4px;text-transform:uppercase}
+.meetQuote span .ico:last-child{margin-left:auto}
+.meetQuote b,.nextTouch b{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:300 calc(19px * var(--s))/1.35 var(--display);letter-spacing:-.3px;margin-top:9px;overflow-wrap:anywhere}
+.meetQuote b:before{content:'“'}.meetQuote b:after{content:'”'}
+.meetPair,.samplePair{justify-content:space-evenly}
+.meetPair button{gap:6px;font-size:14px}
+.meetSheet .planTag{margin-top:-13px;margin-bottom:16px}
+.nextTouch{padding:15px 10px;margin-bottom:8px}
+.nextTouch b{font-size:21px;max-width:87%}
+.nextTouch>svg{position:absolute;right:9px;top:50%;color:var(--accent)}
+#phone .meetSheet h2{margin:7px auto 20px;overflow-wrap:anywhere}
+.meetSheet .item span,.meetSheet .item small{min-width:0;overflow-wrap:anywhere}
+.meetSheet .item{min-height:61px}
+.meetSheet .item>svg:first-child{color:#e0d7cc}
+.meetSheet .metal{margin:10px 1px 14px}
+.meetSheet .finePrint{color:#bbb9ba;line-height:1.52;font-size:14px;margin:4px 0 11px;overflow-wrap:anywhere}
+.meetForm{display:grid;text-align:left;gap:13px;width:100%;padding-top:7px}
+.meetForm>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.meetForm label{width:100%;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--fog)}
+.meetForm :is(input,select,textarea){display:block;width:100%;background:#09090a95;border:1px solid var(--line);border-radius:11px;margin-top:6px;color:var(--ink);font:400 16px/1.45 Manrope;padding:10px;min-height:45px;min-width:0}
+.meetForm :is(input,select,textarea):focus-visible{outline:1px solid var(--accent)}
+.meetForm option{background:#131316}
+.meetForm input[type=date]{font-size:14px}
+.meetForm .meetCheck{display:flex;gap:9px;align-items:center;font-size:14px}
+.meetCheck input[type=checkbox]{margin:0;width:17px;height:17px;min-height:0;accent-color:var(--accent)}
+.messageProof{background:linear-gradient(133deg,#edeae3,#cfc9c0);color:#171617;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35cqh;overflow:auto;padding:20px;font:16px/1.52 Manrope;border-radius:19px 19px 4px 19px;margin:8px 0 18px}
+.waOpen{display:grid;place-items:center;text-decoration:none}
+#show:has([data-scene]) .chapter{min-height:min(6.45vh,74px)}
+@container(max-width:378px){.meetTabs button{padding:0 11px}.meetPair .link{font-size:13px}.meetForm :is(input,select){padding:7px}}
+@container(max-height:795px){#phone .relationship{gap:1.12cqh}.meetQuote b{font-size:17px}.meetQuote{padding-block:12px}}
+.listening .sheet .link{margin-top:0;min-height:42px}

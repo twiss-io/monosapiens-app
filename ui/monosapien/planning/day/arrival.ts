@@ -1,0 +1,226 @@
+import {release} from './release';
+import {awakening} from './awaken';
+import {encounter} from './encounter';
+import {makeDictation} from './dictate';
+import {motionAllowed} from './visualMotion';
+import {pulse,spokenReplies} from './feedback';
+import {setupPlan,modelLabels} from './modelPicker';
+
+const seenKey='monosapiens.arrival.v1';
+export function firstVisit(){
+ try{return localStorage.getItem(seenKey)!=='seen'}catch{return true}
+}
+type ArrivalOptions={
+ fig:{react:(v:'idle'|'listen'|'confirm')=>void;replay:()=>void;output:(n:number)=>void};
+ handle:(action:string)=>void;escape:(s:string)=>string;icon:(id:string,w?:number)=>string;
+ host:HTMLElement;phone:HTMLElement;mark:string;sample:boolean;
+ canDictate:()=>boolean;api:(path:string,method:string,body:Blob)=>Promise<any>;
+ plans:()=>boolean;fullName:()=>string;personalize:(before:string,name:string,spoken:boolean)=>Promise<void>;
+};
+export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize}:ArrivalOptions){
+ const home=host.querySelector<HTMLElement>('.dcCore')!;
+ const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)});
+ const field=document.getElementById('dcInput') as HTMLTextAreaElement;
+ const root=document.createElement('section');
+ root.id='firstMeeting';root.setAttribute('aria-labelledby','arrivalTitle');
+ const still=()=>!motionAllowed();
+ let active=false,started=false,touched=false,first='',before='',name='',speak=true,step=1,busy=false;
+ let surface:ReturnType<typeof encounter>|undefined,previous:HTMLElement|null=null;
+ let launchTimer=0;
+ const interrupted=new AbortController();
+ function note(){touched=true;interrupted.abort()}
+ for(const type of ['pointerdown','keydown','focusin','input'])document.addEventListener(type,note,{capture:true,signal:interrupted.signal});
+ const at=(s:string)=>root.querySelector<HTMLElement>(s)!;
+ const dictation=makeDictation({
+  api,level:n=>{fig.output(n);surface?.feed(n)},
+  state:(state,sec)=>{
+   const mic=at('#arrivalNameMic');if(!mic)return;
+   const recording=state!=='idle';
+   mic.hidden=recording;at('#arrivalNameVoice').hidden=!recording;
+   (at('#arrivalName') as HTMLInputElement).disabled=recording;
+   (at('#arrivalSave') as HTMLButtonElement).disabled=recording;
+   const plan=at('#arrivalPlan') as HTMLButtonElement;if(plan)plan.disabled=recording;
+   (at('#arrivalNameDone') as HTMLButtonElement).disabled=state!=='listening';
+   at('#arrivalNameTimer').textContent=state==='opening'?'Starting…':state==='processing'?'Transcribing…':'Listening · '+sec+'s';
+   fig.react(recording?'listen':'idle');
+   if(state==='opening')at('#arrivalNameCancel').focus({preventScroll:true})
+  },
+  result:text=>{
+   const input=at('#arrivalName') as HTMLInputElement;
+   if(!input)return;
+   name=text.replace(/[.!?]+$/,'').trim().slice(0,60);
+   input.value=name;at('#arrivalError').textContent='Check your name before continuing.';input.focus({preventScroll:true})
+  },
+  error:text=>{if(at('#arrivalError'))at('#arrivalError').textContent=text}
+ });
+ function stopOrbit(){
+  clearTimeout(launchTimer);phone.classList.remove('arrOrbit');
+  home.querySelectorAll('.wakeSign').forEach(key=>key.classList.remove('wakeSign'))
+ }
+ function rememberVisit(){
+  if(!sample)try{localStorage.setItem(seenKey,'seen')}catch{}
+ }
+ function finish(skip=false){
+  if(!active)return;
+  wake.cancel();dictation.cancel();stopOrbit();active=false;busy=false;
+  surface?.stop();surface=undefined;
+  const stage=document.getElementById('dcStage')!,r=stage.getBoundingClientRect();
+  root.remove();root.replaceChildren();
+  phone.classList.remove('inArrival');delete phone.dataset.meeting;
+  field.placeholder=sample?'Ask about your day…':'Ask Monosapien…';
+  rememberVisit();
+  if(skip){
+   const target=previous?.isConnected&&previous!==document.body?previous:document.getElementById('dcSpeak');
+   target?.focus({preventScroll:true});
+   const d=stage.getBoundingClientRect();
+   if(!still()&&d.height>0&&step!==2){
+    const dx=r.left+r.width/2-d.left-d.width/2,dy=r.top+r.height/2-d.top-d.height/2;
+    stage.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1.45,r.height/d.height)+')'},{transform:'none'}],{duration:800,easing:'cubic-bezier(.19,.77,.19,1)'})
+   }
+  }
+  previous=null
+ }
+ function page(n:number){
+  const stage=document.getElementById('dcStage')!,visual=document.getElementById('visual')!;
+  const from=phone.dataset.meeting&&!still()?visual.getBoundingClientRect():null;
+  for(const animation of stage.getAnimations())animation.cancel();
+  dictation.cancel();stopOrbit();step=n;phone.dataset.meeting=String(n);
+  at('#arrivalSound').hidden=n!==1||still();
+  at('#arrivalForward').hidden=true;
+  const h=Number(document.getElementById('clock')?.textContent?.split(':')[0]);
+  const hello=!Number.isFinite(h)||h<5?'Hello':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const who=first&&first.length<21?escape(first):'';
+  const label=who?hello+', <em>'+who+'.</em>':hello+'.';
+  const title=(s:string)=>'<h1 id="arrivalTitle" tabindex="-1" class="arrGreeting">'+s+'</h1>';
+  const main=(id:string,s:string)=>'<button type="button" id="'+id+'" class="arrBegin">'+s+icon('next',18)+'</button>';
+  const detail=at('#arrivalContent');
+  at('#arrivalBack').hidden=n===1;
+  at('#arrivalSkip').innerHTML=(n===3?'Overview':'Skip')+icon('next',16);
+  at('#arrivalSteps').innerHTML=[1,2,3].map(i=>'<i '+(n===i?'class="active"':'')+'></i>').join('');
+  at('#arrivalSteps').setAttribute('aria-label','Step '+n+' of 3');
+  if(n===1){
+   detail.innerHTML=title('<button type="button" id="arrivalNext">Touch to <em>awaken.</em></button>')+
+    '<div id="arrivalCaption" aria-live="polite"></div>'+
+    '<small id="arrivalFoot">'+icon('shield',15)+'Microphone off</small>';
+   if(!still())wake.prepare(()=>{if(active&&step===1)page(2)});
+   else detail.innerHTML='<div class="stillMark">MONOSAPIEN</div>'+title('Meet your <em>digital alter ego.</em>')+
+    '<p class="arrLead">We’ve been talking all your life. In those quiet moments, when you talk to yourself. It’s good to finally meet you.</p>'+
+    main('arrivalNext','Get started')+'<div id="arrivalFoot">'+icon('shield',15)+'Microphone off</div>'
+  }else if(n===2){
+   detail.innerHTML=title('Let’s make this <em>yours.</em>')+
+    '<form id="arrivalProfile"><label class="arrName">What should I call you?<span class="arrField"><input id="arrivalName" maxlength="60" required type="text" autocomplete="given-name" placeholder="Your name" enterkeyhint="done" value="'+escape(name)+'">'+
+    (canDictate()?'<button id="arrivalNameMic" type="button" aria-label="Dictate your name">'+icon('mic',20)+'</button>':'')+'</span></label>'+
+    '<div id="arrivalNameVoice" hidden><button id="arrivalNameCancel" type="button" aria-label="Cancel dictation">'+icon('close')+'</button><span id="arrivalNameTimer" role="status"></span><button id="arrivalNameDone" type="button" aria-label="Transcribe name">'+icon('tick')+'</button></div>'+
+    '<fieldset><legend>When you speak, I’ll reply with</legend>'+
+    '<label><input type="radio" name="voice" value="both" '+(speak?'checked':'')+'>'+icon('sound',17)+'Voice & text</label>'+
+    '<label><input type="radio" name="voice" value="text" '+(!speak?'checked':'')+'>'+icon('note',17)+'Text only</label></fieldset>'+
+    (plans()?setupPlan:'')+
+    '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+' The reply preference stays on this device.</span></p>'+
+    '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">Continue'+icon('next',18)+'</button></form>';
+   const form=at('form') as HTMLFormElement;
+   modelLabels();
+   form.oninput=()=>{name=(at('#arrivalName') as HTMLInputElement).value;speak=(at('input:checked') as HTMLInputElement).value==='both'};
+   form.onsubmit=async e=>{
+    e.preventDefault();if(busy||!active||dictation.active())return;
+    name=(at('#arrivalName') as HTMLInputElement).value.trim();
+    speak=(at('input:checked') as HTMLInputElement).value==='both';
+    const error=at('#arrivalError'),save=at('#arrivalSave');error.textContent='';
+    if(!name){error.textContent='Enter a name or choose Skip.';return}
+    busy=true;save.textContent='Saving…';
+    const lock=(disabled:boolean)=>root.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button').forEach(v=>v.disabled=disabled);
+    lock(true);
+    try{
+     await personalize(before,name,speak);
+     if(!active||!form.isConnected)return;
+     rememberVisit();before=name;first=name.split(/\s+/)[0];pulse('saved');lock(false);page(3)
+    }catch(e){if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
+    finally{busy=false}
+   }
+  }else{
+   detail.innerHTML=title(label)+'<p class="arrLead arrInvitation"><span class="arrPromise">Your life, in twelve pillars.</span><span class="arrQuestion">What’s on your mind?</span></p>'+
+    '<div class="arrSuggestions"><button data-act="brief-today">'+icon('rise',17)+'Show my day</button><button data-act="brief-gallery">'+icon('star',16)+'Explore pillars</button></div>';
+   field.placeholder='Type a thought…';
+   if(!still()){
+    phone.classList.add('arrOrbit');
+    const keys=home.querySelectorAll<HTMLElement>('#orbit button');
+    keys.forEach(key=>key.classList.add('wakeSign'));
+    launchTimer=window.setTimeout(stopOrbit,4450)
+   }
+  }
+  at('#arrivalAfter').hidden=n!==3;
+  if(!still()){
+   if(n!==1&&from&&from.height>0){
+    const dest=visual.getBoundingClientRect();
+    if(dest.height>0){
+     // Match the visible portrait, which fits by width on a narrow stage
+     // and by height on a wide stage. The stage itself can change aspect.
+     const crop=(r:DOMRect)=>Math.min(r.height*.91,r.width*.86);
+     const scale=Math.min(3.5,Math.max(.3,crop(from)/crop(dest)));
+     const box=stage.getBoundingClientRect();
+     const cx=box.left+box.width*.5,cy=box.top+box.height*.5;
+     const dx=from.left+from.width*.5-cx-(dest.left+dest.width*.5-cx)*scale;
+     const dy=from.top+from.height*.541-cy-(dest.top+dest.height*.541-cy)*scale;
+     stage.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')'},{transform:'none'}],{duration:760,easing:'cubic-bezier(.19,.77,.2,1)'})
+    }
+   }
+   detail.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:n===1?820:520,delay:n===2&&from?245:0,fill:'backwards',easing:'cubic-bezier(.18,.76,.15,1)'});
+  }
+  at('#arrivalTitle').focus({preventScroll:true});
+  phone.scrollTop=0
+ }
+ function begin(){
+  if(active||host.inert||phone.classList.contains('withCue'))return;
+  previous=document.activeElement as HTMLElement|null;
+  active=true;interrupted.abort();before=name=fullName();speak=spokenReplies();
+  root.innerHTML='<canvas id="arrCloth" aria-hidden="true"></canvas><header class="arrTop">'+
+    '<button id="arrivalBack" type="button" aria-label="Back">'+icon('left',19)+'</button>'+
+    '<div class="dcBrand">'+mark+'<span>Monosapien</span></div>'+
+    '<button type="button" id="arrivalSound"></button>'+
+    '<button id="arrivalSkip" type="button"></button></header>'+
+    '<div id="wakeSeal" aria-hidden="true">'+mark+'</div><div id="wakeWordmark" aria-hidden="true">MONOSAPIEN</div>'+
+    '<button type="button" id="wakeResume" class="arrBegin" hidden>'+icon('play',16)+'Resume</button>'+
+    '<div id="arrivalContent"></div><button type="button" id="arrivalForward" hidden>Go to setup '+icon('next',17)+'</button>'+
+    '<button id="arrivalAfter" data-act="recall-history">'+icon('time',15)+'Our conversations</button>'+
+    '<div id="arrivalSteps" role="img"></div>';
+  phone.classList.add('inArrival');home.prepend(root);
+  soundLabel();page(1);
+  surface=encounter(at('#arrCloth') as HTMLCanvasElement,still());
+  fig.replay()
+ }
+ function soundLabel(){
+  const key=at('#arrivalSound'),label=wake.enabled()?'Mute introduction':'Enable introduction sound';
+  key.innerHTML=icon(wake.enabled()?'sound':'quiet',17);key.setAttribute('aria-pressed',String(wake.enabled()));
+  key.setAttribute('aria-label',label);key.title=label
+ }
+ root.addEventListener('click',e=>{
+  if(busy||phone.classList.contains('dcRecording'))return;
+  const id=(e.target as Element).closest('button')?.id;
+  if(id==='arrivalSound'){wake.toggle();soundLabel();return}
+  if(id==='arrivalForward'){wake.advance();return}
+  if(wake.active()&&id!=='arrivalSkip')return;
+  if(id==='arrivalNameMic'){at('#arrivalError').textContent='';void dictation.start();return}
+  if(id==='arrivalNameCancel'){dictation.cancel();return}
+  if(id==='arrivalNameDone'){dictation.finish();return}
+  if(id==='arrivalNext'&&step===1){
+   try{wake.play(e,()=>{if(active&&step===1)page(2)})}
+   catch{wake.cancel();if(active&&step===1)page(2)}
+  }
+  if(id==='arrivalBack'){pulse('step');page(Math.max(1,step-1))}
+  if(id==='arrivalSkip')finish(true)
+ });
+ document.addEventListener('keydown',e=>{
+  if(!active||host.inert||busy||phone.classList.contains('dcRecording')||e.defaultPrevented||e.isComposing||document.querySelector('#modelPicker[open]'))return;
+  if(e.key==='Escape'){e.preventDefault();if(dictation.active())dictation.cancel();else finish(true)}
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){dictation.cancel();wake.quiet()}});
+ window.addEventListener('pagehide',()=>{dictation.cancel();wake.quiet()});
+ return {
+  start(value:string,force=false){
+   if(started&&!force)return;first=value;started=true;interrupted.abort();
+   if(!force&&(touched||document.hidden||host.inert||field.value||!firstVisit()))return;
+   begin()
+  },
+  replay:(value='')=>{first=value;begin()},
+  end:()=>finish(),quiet:()=>{dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
+ }
+}

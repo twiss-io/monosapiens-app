@@ -1,0 +1,832 @@
+import {makeBriefStage} from './briefStage';
+import {makeSampleVoice} from './sampleVoice';
+import {release} from './release';
+import {sessions} from './session';
+import {hudUrl,forwardHudBookmark} from './adminRoutes';
+import {preview,standalone,guided,startAt,now as sceneTime,showcaseData,makeTour} from './showcase';
+import {makeWalkthrough} from './walkthrough';
+import {commandDeck} from './command';
+// Authenticated edition, served as /hud/cockpit/ beside the original HUD.
+// Sample data is opt-in and isolated from the API. No hard-coded server address or access token.
+import {$,icon as i,mark,gem,names,spin,sky} from './craft';
+import {mountFigure} from './originalSculpture';
+import {orbitEngraving} from './pillarMotion';
+import {composerHTML,makeComposer} from './composer';
+import {makeFirstProfile} from './firstProfile';
+import {makeRecall} from './recall';
+import {uploadPath} from './attachmentPath';
+import {destination,makeShortcuts,type Destination} from './shortcuts';
+import {arrival,firstVisit} from './arrival';
+import {acknowledgement} from './respond';
+import {makeRecords,savedNoteAction} from './liveRecords';
+import {makeIntake} from './intake';
+import {directMic,spokenReplies,pulse,personalSpace,rememberQuick} from './feedback';
+import {presence} from './presence';
+import {calendarBounds} from './dayContext';
+import {localDates} from './dailyInsight';
+import {eventsForDay} from './timeline';
+import {dailyWelcome} from './dailyWelcome';
+import {narrator} from './narrator';
+import {makeLiveVoice} from './liveVoice';
+import {makeLifeStudio} from './lifeStudio';
+import {makeWorkflows} from './workflows';
+import {makeMainChat} from './mainChat';
+import {caption,modelLabels,planPicker} from './modelPicker';
+import {makeControlCenter} from './controlCenter';
+import {makeTools} from './liveTools';
+import {memo} from './memo';
+import {vaultChanges} from './vaultChanges';
+
+const escape=(v:unknown)=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const btn=(k:string,html:string,c='plain',label='',extra='')=>'<button type="button" data-act="'+k+'" class="'+c+'" '+(label?'aria-label="'+escape(label)+'"':'')+' '+extra+'>'+html+'</button>';
+const main=(k,t,g='')=>btn(k,'<span>'+t+'</span>'+(g?i(g,17):''),'metal');
+const item=(k,t,d='',g='chev',lead='')=>btn(k,lead+'<span><b>'+t+'</b><small>'+d+'</small></span>'+i(g,16),'item');
+const small=(k,t,g='chev')=>btn(k,t+i(g,15),'link');
+const tone=(s:string)=>'<p class="body">'+s+'</p>';
+const initials=(v:string)=>escape(String(v||'M').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase());
+const face=(v:string)=>'<span class="dcFace">'+initials(v)+'</span>';
+const toolsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
+const toolbar=btn('tools-all',toolsIcon,'dcIcon','All tools');
+const phone=$('phone'),visual=$('visual'),dialog=$('dialog');
+const viewport=matchMedia('(min-width:981px)');
+document.body.classList.add('linked');
+function resize(){document.body.classList.toggle('cockpit',viewport.matches)}
+resize();viewport.addEventListener('change',resize);
+const host=document.createElement('div');host.id='desktop';phone.insertBefore(host,dialog);
+phone.setAttribute('aria-label','Monosapien cockpit');phone.dataset.scene='live';
+host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapien</span></div><nav aria-label="Workspace">'+
+ [['home','Overview'],...(release?[['chat-main','Chat']]:[]),['pillars','Pillars'],['rec-people','People'],['rec-journal','Journal']].map(([k,t])=>btn(k,t,'dcTab','',k==='home'?'aria-current="page"':'')).join('')+
+ '</nav><div class="dcTools">'+btn('refresh',i('reset',18),'dcIcon','Refresh')+toolbar+btn('guide-profile',face('M'),'dcProfile','My profile')+'</div></header>'+
+ '<div class="dcGrid"><div class="dcLeft"><div class="dcTime"><div><strong id="clock">–</strong><span id="zone"></span></div><span class="dcDemo" id="status">Connecting</span></div><section id="dcAgenda"><div class="dcHead"><h2>Today</h2><small id="savedSchedule"></small>'+btn('calendar',i('calendar',19),'dcIcon','Open calendar')+'</div><div class="dcDay" id="events"></div></section></div>'+
+ '<div class="dcCore"><div class="dcIntro"><div id="date"></div><h1 id="hello">Welcome.</h1></div><div id="dcStage"></div>'+
+ '<div id="cmPeek"></div><div class="dcTalk"><div class="dcReply">'+btn('thread',i('note',18)+'<span id="sentence" aria-live="polite">Opening your workspace…</span>','dcLine')+
+ btn('changes','Check vault'+i('chev',14),'dcChanges','','id="checkChanges" hidden')+
+ btn('return-today',i('close',17),'returnToday','Dismiss reply and return to today')+'</div>'+
+ composerHTML(btn)+
+ '<section id="micCue" aria-label="Voice" hidden></section>'+caption+'</div><div class="liveDock">'+
+ [[release?'timeline':'calendar','calendar',release?'Timeline':'Today'],['rec-tasks','check','Tasks'],['rec-people','note','People'],['pillars','star','Pillars']].map(([k,g,t])=>btn(k,i(g,18)+t,'liveTab')).join('')+'</div></div>'+
+ '<div class="dcRight"><section id="dcFollow"></section><section id="dcActions"></section></div></div><footer id="dcActivity"></footer>';
+$('dcStage').append(visual);host.querySelector('.dcTime')!.append($('sky'));
+const assets=(window as any).pictures;
+$('fallback').style.backgroundImage='url('+assets['F-home.png']+')';
+const fig=mountFigure($('sculpture') as HTMLCanvasElement,assets);
+// Keep the twelve original engravings, using their light strokes as opacity.
+// Both first paint and animated frames lose the dark card background.
+visual.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs>'+
+ '<filter id="orbitInk" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">'+
+ '<feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 .986  0 0 0 0 .968  .2126 .7152 .0722 0 0"/>'+
+ '<feComponentTransfer><feFuncA type="linear" slope="1.75" intercept="-.245"/></feComponentTransfer></filter></defs></svg>');
+spin(orbitEngraving);
+const deck=commandDeck({host,visual,btn,escape,handle,api,show,small,tone});
+const guide=arrival({fig,api,canDictate:()=>!preview&&!fixture&&(native||localTrial),handle,escape,icon:i,host,phone,mark,
+ fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,
+ async personalize(initial:string,name:string,spoken:boolean){
+  await makeFirstProfile({api,initial:()=>initial,localOnly:()=>preview||fixture||localTrial&&!native,
+   applied:alias=>{if(life){life.person={...life.person,alias};paint()}}
+  }).save(name,spoken)
+ }
+});
+const receipt=acknowledgement(fig,()=>{visual.hidden=false;fig.pause(false)});
+const field=$('dcInput') as HTMLTextAreaElement;
+let native=!preview&&(window as any).monosapiensNative===true;
+// Only the authenticated Windows app advertises settings. A private link or
+// an older PC installation may use the same cockpit without those routes.
+let localSettings=false;
+const speech=narrator({api,fig,show,btn,escape,first:()=>firstName()});
+const day=dailyWelcome({host,phone,field,fig,show,btn,compose,escape,preview,native:()=>native,speechPlayer:speech});
+const localExample='I met Maya Chen from Bright Studio. Follow up next Friday.';
+let life:any=null,people:any[]=[],tasks:any[]=[],approvals:any[]=[],events:any[]=[],activity:any[]=[],calendarState='',peopleState='',taskState='',queueState='';
+let fixture=false,localTrial=false,epoch=0,focus:HTMLElement|null=null,typed=false,voiceActive=false,locked=false,reply='',lastQuestion='',poll=0;
+const wanted=destination();
+if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
+ host.dataset.opening='';host.setAttribute('aria-busy','true');
+ host.insertAdjacentHTML('beforeend','<div class="arrWait" role="status" aria-label="Connecting to Monosapien">'+mark+'Monosapien</div>');
+}
+function ready(){
+ if(!host.hasAttribute('data-opening'))return;
+ delete host.dataset.opening;host.removeAttribute('aria-busy');host.querySelector('.arrWait')?.remove()
+}
+let launched=false,via:'hud'|'voice'='hud';
+const isRemote=()=>!!(window as any).trialFetch;
+const nativeRemote=()=>native&&isRemote();
+const windowsSettings=()=>native&&localSettings&&!isRemote()&&!localTrial&&!fixture&&!preview;
+const plan=planPicker({api,local:windowsSettings,
+ enabled:()=>!!life&&native&&!locked&&!typed&&!voiceActive&&!composer.active()&&!preview&&!fixture&&!localTrial&&!guide.busy(),
+ changed:()=>{if(dialog.querySelector('.ccPlan'))handle('cc-connections');void refresh()}
+});
+let approveSpeech:((allow:boolean)=>void)|null=null;
+const hud=(route='',label='Open dashboard')=>preview||fixture||localTrial||native?'':'<a class="fullHud" rel="noopener noreferrer" target="_blank" href="'+escape(hudUrl(route))+'">'+label+i('open',16)+'</a>';
+let sessionEpoch=0;
+const session=release?sessions({show,main,small,tone,escape,native:()=>native,remote:isRemote,lock:login,
+ retry:()=>handle('refresh'),canLeave:()=>!typed&&!voiceActive&&canLeave()&&(!field.value.trim()||confirm('Sign out and discard your unsent message?'))}):null;
+function close(){
+ walkthrough?.silence();
+ speech.stop();
+ brief.end();
+ intake.close();
+ recorder.stop();meeting=null;
+ if(approveSpeech){const deny=approveSpeech;approveSpeech=null;deny(false)}
+ clearSettingKeys();
+ dialog.hidden=true;dialog.innerHTML='';host.inert=false;
+ if(focus?.isConnected)focus.focus({preventScroll:true});focus=null
+}
+function clearSettingKeys(){
+ // Drop unsaved credentials before replacing the sheet, even if a pending
+ // network callback still holds a reference to the previous DOM.
+ dialog.querySelectorAll<HTMLInputElement>('.ccPanel input[type=password]').forEach(el=>el.value='')
+}
+function show(title:string,html:string,tag='Monosapien',cls=''){
+ clearSettingKeys();
+ if(dialog.hidden)focus=document.activeElement as HTMLElement;
+ host.inert=true;dialog.hidden=false;
+ dialog.innerHTML='<div class="scrim" data-act="close"></div><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" class="sheet '+cls+'"><div class="grip"></div><div class="sheetTop"><div class="eyebrow">'+tag+'</div>'+btn('close','Done '+i('close',17),'disc','Close')+'</div><h2 id="sheetTitle">'+title+'</h2>'+html+'</section>';
+ dialog.querySelector('button')?.focus({preventScroll:true})
+}
+function login(signingOut=false){
+ plan.close();modelLabels({});
+ localSettings=false;
+ session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
+ sessionEpoch++;
+ if(locked&&session){session.gate();return}
+ ready();guide.end();composer.stop();speech.clear();
+ intake.close();
+ brief.reset();voiceViews=[];voiceReady=false;
+ stopChecking();savedAction='';savedUntil=0;voicePrior=null;
+ recorder.stop();meeting=null;epoch++;
+ changes.reset();$('checkChanges').hidden=true;entities=[];displayed=[];zone=undefined;loadedDay='';
+ launched=false;
+ locked=true;voice.cancel();life=null;people=[];events=[];tasks=[];activity=[];approvals=[];reply=lastQuestion=field.value='';
+ paint();status('Sign in');
+ if(session){
+  say('Sign in to open your workspace.','refresh');
+  session.gate();return
+ }
+ if(native){
+  const hint=isRemote()?'Reopen your private link while the Windows server is running.':'Use the Monosapien launcher on this PC to open a new signed-in window.';
+  say(hint,'refresh');
+  show('Reconnect your workspace',tone(hint)+main('refresh','Reconnect'),'Private workspace');return
+ }
+ say('Open the dashboard to sign in.','refresh');
+ show('Sign in first',tone('Use your existing Monosapien sign-in in the dashboard, then return here.')+hud('','Sign in to Monosapien')+main('refresh','Reconnect'),'Private workspace')
+}
+async function api(path:string,method='GET',payload?:object){
+ const started=sessionEpoch;
+ if(preview)throw Error('This is a read-only sample day.');
+ if(!path.startsWith('/api/'))throw Error('Unavailable endpoint.');
+ const r=await fetch(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
+  ...(method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
+  ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}).catch(err=>{
+   if(session&&started===sessionEpoch&&isRemote()&&err?.name==='SessionExpired'&&!locked)login();
+   throw err
+  });
+ if(session&&started!==sessionEpoch)throw Error('This session has ended.');
+ if(r.headers.get('X-Monosapiens-Native')==='windows')native=true;
+ if(r.status===401){if(!locked)login();throw Error('Your session needs attention.')}
+ if(release){
+  if(r.headers.has('X-Monosapiens-Fixture')||r.headers.has('X-Monosapiens-Windows')||(isRemote()&&!native))
+   throw Error('Connect to your personal workspace.');
+ }else{
+  if(r.headers.get('X-Monosapiens-Fixture'))fixture=true;
+  if(r.headers.get('X-Monosapiens-Windows'))localTrial=true;
+ }
+ const body=await r.json().catch(()=>null);
+ if(session&&started!==sessionEpoch)throw Error('This session has ended.');
+ if(r.status===409&&!(windowsSettings()&&/^\/api\/(connections|providers|settings)\//.test(path)))
+  throw Error('This changed elsewhere. Copy any edits before reopening the record.');
+ if(!r.ok||!body||body.ok===false||body.error)throw Error(body?.message||body?.error||('Unavailable ('+r.status+')'));
+ if(path==='/api/life'&&Array.isArray(body.pillars))localSettings=r.headers.get('X-Monosapien-Settings')==='local';
+ if(path==='/api/connections/models'&&method==='POST')void refresh();
+ if(release&&path==='/api/life'){
+  if(Array.isArray(body.pillars))session.connected(r.headers);
+  // Treat the profile's day as canonical for journal, tasks and the overview.
+  // Preserve the server date for any history already aggregated by that host.
+  body.serverDay=body.today;
+  body.today=localDates(body.person?.timezone)(new Date())
+ }
+ return body
+}
+function status(s:string){$('status').textContent=s;phone.dataset.source=s}
+function say(text:string,key='thread'){
+ $('sentence').textContent=text;$('sentence').parentElement!.dataset.act=key;
+ $('sentence').parentElement!.title=text;
+}
+let savedAction='',savedUntil=0;
+function filed(label:string,action=''){
+ close();pulse('saved');receipt.filed(label);
+ if(action){
+  savedAction=action;savedUntil=Date.now()+30000;
+  say(action.startsWith('rec-person-')?'Open saved contact':'Open saved note',action);
+  window.setTimeout(()=>{if(savedAction===action&&Date.now()>=savedUntil&&!locked&&!voiceActive&&!typed)paint()},30100);
+ }
+ void refresh()
+}
+const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
+ isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,profileZone:()=>zone};
+const intake=makeIntake({...components,icon:i,field});
+const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
+ available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
+ snapshot:()=>({life,tasks,activity,events,people,fixture,timeFor,clock})
+});
+const tour=preview?makeTour({...components,close,field,life:()=>life,fig}):null;
+const walkthrough=guided?makeWalkthrough({...components,close,field,fig,host,assets}):null;
+const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief});
+const chat=makeMainChat({
+ api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
+ busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
+ send:(text:string)=>sendText(text,true),
+ beforeVoice(){
+  speech.stop();guide.quiet();
+  const baseline=vaultChanges(api);void baseline.begin();
+  return ()=>{
+   stopChecking();changes=baseline;changes.freeze();savedAction='';
+   via='voice';lastQuestion=reply='';checkButton.hidden=true;say('Listening back…')
+  }
+ },
+ interrupted(){if(!locked){reply='Check the conversation before sending again.';say(reply);watchVault()}},
+ heard(text){lastQuestion=text;say('Thinking…')},
+ answered(text){reply=text;say(text);watchVault()}
+});
+const workflows=makeWorkflows({...components,chat}),controls=makeControlCenter(components);
+let changes=vaultChanges(api);
+const records=makeRecords(components),tools=makeTools(components);
+const recorder=memo({...components,fig,connected:true});
+type Meeting={text:string;source:string;audio?:Blob;path?:string;title?:string;busy?:boolean};
+let meeting:Meeting|null=null;
+function unsavedMeeting(){
+ return !!meeting&&(recorder.unsaved()||!!meeting.title?.trim()||
+  (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
+}
+function canLeave(){
+ if(meeting?.busy||intake.busy()||!records.canLeave())return false;
+ if(!unsavedMeeting())return true;
+ return window.confirm(meeting?.path
+  ?'Discard the unsaved meeting note? The recording has already been uploaded.'
+  :'Discard this meeting and any recording? Choose Cancel to keep working.')
+}
+// Keep private edits in memory. Browsers that support this prompt can warn
+// before reload, Back or closing the tab without storing anything on disk.
+window.addEventListener('beforeunload',event=>{
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved())))return;
+ event.preventDefault();event.returnValue=true
+});
+function openMeeting(draft:Meeting){
+ meeting=draft;
+ recorder.open({...draft,name:'Meeting note',back:()=>{meeting=null;handle('capture')},onSave:(note:Meeting)=>{
+  meeting={...note,title:draft.title};
+  const audio=note.audio?'The recording will be uploaded to the vault and linked from your note. ':'';
+  show('File this meeting?',tone(audio+'The note will go to your inbox. No message will be sent.')+
+   '<label class="recField">Meeting name<input name="subject" maxlength="120" value="'+escape(draft.title||'')+'"></label>'+
+   (note.audio?tone('Recording · '+Math.ceil(note.audio.size/1024)+' KB'):'')+
+   (note.audio&&(localTrial||native)&&!note.text?small('transcribe-meeting',nativeRemote()?'Transcribe on your Windows PC':'Transcribe on this PC','mic')+tone('Review the English transcript before saving. Transcribing alone won’t file anything.'):'')+
+   (note.text?'<pre class="liveDetail">'+escape(note.text)+'</pre>':'')+'<p class="error" role="alert"></p>'+
+   main('file-meeting',note.audio?'Save note and recording':'Save note','check')+small('edit-meeting','Edit','edit'),'Meeting · '+(note.source==='processed'?'Summary':'Raw transcript'),'liveRecords')
+ }})
+}
+async function transcribeMeeting(d:Meeting){
+ if(!(localTrial||native)||!d.audio||d.text||d.busy)return;
+ const status=dialog.querySelector<HTMLElement>('.error')!;
+ d.title=dialog.querySelector<HTMLInputElement>('[name=subject]')!.value;
+ const controls=dialog.querySelectorAll<HTMLInputElement>('input,button:not([data-act=close])');
+ controls.forEach(t=>t.disabled=true);
+ status.textContent='Preparing audio…';
+ let pending=true;
+ try{
+  // The decoder resamples to 16 kHz in the browser. Keep each encrypted request below 2 MB.
+  const context=new OfflineAudioContext(1,1,16000);
+  const sound=await context.decodeAudioData(await d.audio.arrayBuffer());
+  const samples=sound.getChannelData(0),parts:string[]=[];
+  const size=16000*60;
+  for(let i=0;i<samples.length;i+=size){
+   if(!status.isConnected||meeting!==d)return;
+   status.textContent='Transcribing · '+(i/size+1)+' of '+Math.ceil(samples.length/size);
+   const pcm=Int16Array.from(samples.subarray(i,i+size),v=>Math.max(-32768,Math.min(32767,Math.round(v*32767))));
+   const data=await api('/api/trial/transcribe','POST',new Blob([pcm],{type:'application/octet-stream'}));
+   if(data.text)parts.push(data.text)
+  }
+  if(!status.isConnected||meeting!==d)return;
+  if(!parts.length)throw Error('No speech detected. Edit the recording or enter your own notes.');
+  pending=false;openMeeting({...d,text:parts.join(' '),source:'raw'})
+ }catch(err){
+  status.textContent=err instanceof Error?err.message:'Unable to transcribe. Add your own notes instead.'
+ }finally{if(pending)controls.forEach(t=>t.disabled=false)}
+}
+async function fileMeeting(d:Meeting){
+ if(d.busy)return;
+ const error=dialog.querySelector<HTMLElement>('.error')!;
+ const name=dialog.querySelector<HTMLInputElement>('input[name="subject"]')!;
+ const buttons=dialog.querySelectorAll<HTMLButtonElement>('button');
+ d.title=name.value.trim();if(!d.title){error.textContent='Enter a meeting name.';name.focus();return}
+ d.busy=true;name.disabled=true;buttons.forEach(b=>b.disabled=true);
+ error.textContent='Filing…';fig.react('think');
+ try{
+  if(d.audio&&!d.path){
+   if(components.isRemote()&&d.audio.size>2*1024*1024)throw Error('The remote limit is 2 MB. Edit to remove the recording or record a shorter clip.');
+   if(d.audio.size>25*1024*1024)throw Error('The recording exceeds 25 MB.');
+   const ext=d.audio.type.includes('mp4')?'m4a':d.audio.type.includes('ogg')?'ogg':'webm';
+   const saved=await api('/api/vault/upload?name=meeting-'+crypto.randomUUID()+'.'+ext,'POST',d.audio);
+   d.path=uploadPath(saved.path);
+   if(!d.path)throw Error('The recording path is unavailable. Check your vault before retrying.')
+  }
+  const body=[d.text?(d.source==='processed'?'Summary':'Transcript')+'\n\n'+d.text:'',d.path?'Recording · '+d.path:''].filter(Boolean).join('\n\n');
+  const saved=await api('/api/vault/notes','POST',{title:d.title,body,folder:'inbox'});
+  if(error.isConnected)filed('Meeting note',savedNoteAction(saved?.id,'inbox'));else void refresh()
+ }catch(e){
+  fig.react('idle');d.busy=false;name.disabled=false;
+  buttons.forEach(b=>b.disabled=b.dataset.act==='edit-meeting'&&!!d.path);
+  error.textContent=(d.path?'Recording saved at '+d.path+'. Retry to save the note. ':'')+e.message
+ }
+}
+let zone:string|undefined,loadedDay='';
+const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32);
+function fmt(date:Date,options:Intl.DateTimeFormatOptions){
+ return new Intl.DateTimeFormat('en-GB',{...options,timeZone:zone}).format(date)
+}
+const clock=(date:Date)=>fmt(date,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const dateText=(date:Date)=>fmt(date,{weekday:'long',day:'numeric',month:'long'});
+function updateClock(){
+ const now=sceneTime(),time=clock(now),h=+time.slice(0,2),night=h<6||h>=20;
+ $('clock').textContent=time;
+ $('zone').textContent=zone==='Asia/Singapore'?'SGT':fmt(now,{timeZoneName:'short'}).split(' ').at(-1)!;
+ const first=firstName();
+ $('date').innerHTML=i(night?'moon':h<10?'rise':'sun',16)+dateText(now);
+ $('hello').innerHTML=(h<5?(first?'Welcome back':'A quiet moment'):h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(first?', <span>'+escape(first)+'</span>':'')+'.';
+ sky(night?7:h<10?0:h<14?3:h<18?4:5)
+}
+function timeFor(ev:any){
+ if(ev.all_day)return 'All day';
+ const t=String(ev.start||ev.time||'');
+ if(/^\d\d:\d\d/.test(t))return t.slice(0,5);
+ return isNaN(Date.parse(t))?'–':clock(new Date(t))
+}
+function paint(){
+ updateClock();composer.update();
+ host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
+ if(!life){deck.clear();day.clear();return}
+ const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone});
+ const daily=day.paint({life,events,open,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()});
+ if(!typed&&!voiceActive){
+  if(savedAction&&savedUntil>Date.now())return;
+  if(savedAction){savedAction='';if(reply)say(reply)}
+  if(reply)return;
+  if(preview)say('Show me today’s highlights','brief-today');
+  else if(pending)say('You have a request to review.','queue');
+  else if(native){
+   if(viewport.matches||innerHeight<=725)say(daily.detail,daily.action);
+   else say(daily.period==='evening'||daily.period==='night'?'Look back on today':'Show my day','brief-today')
+  }
+  else if(next>=0||activity.length||tasks.some(t=>!t.done&&t.star))say('Show me today’s highlights','brief-today');
+  else say(localTrial?'Tell me who you met today.':'What’s on your mind?','compose')
+ }
+}
+async function refresh(){
+ const n=++epoch;
+ if(preview){
+  const sample=showcaseData();
+  life=sample.life;events=sample.events;activity=life.activity;people=sample.people;tasks=sample.tasks;zone=life.person.timezone;
+  field.placeholder='Ask about your day…';
+  ready();status('Singapore');paint();
+  if(n===1&&wanted==='welcome')guide.start(firstName(),true);
+  else if(n===1&&(assets.gallery||new URLSearchParams(location.search).get('gallery')==='all'))handle('brief-gallery');
+  else if(n===1&&new URLSearchParams(location.search).get('brief')==='today')window.setTimeout(()=>{if(dialog.hidden&&!brief.active()&&!field.value&&!voiceActive&&!document.hidden)handle('brief-today')},2250);
+  else if(n===1&&startAt==='all')handle('pillars');
+  else if(n===1&&/^(0?[1-9]|1[0-2])$/.test(startAt))handle('pillar-'+(Number(startAt)-1));
+  else if(n===1&&walkthrough&&!new URLSearchParams(location.search).has('explore'))walkthrough.intro();
+  return
+ }
+ try{
+  const snap=await api('/api/life');
+  if(n!==epoch)return;
+  locked=false;
+  if(!Array.isArray(snap.pillars))throw Error('Waiting for your vault.');
+  modelLabels(snap.chatModels||{});
+  zone=snap.person?.timezone||undefined;
+  try{clock(new Date())}catch{zone=undefined}
+  // Start the welcome as soon as we know the person, without waiting for the
+  // calendar or the task and contact indexes to arrive.
+  const today=new Date(),dateInProfile=localDates(zone);
+  const recovering=session?.hasDraft();
+  const galleryRequested=!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
+  if(!life){
+   life=snap;activity=snap.activity||[];updateClock();ready();
+   if(!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
+   if(recovering)launched=true;
+   else if(!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
+   else if(wanted==='welcome'){launched=true;guide.start(firstName(),true)}
+   else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
+  }
+  const {start,end}=calendarBounds(today,zone);
+  const [t,p,q,c]=await Promise.all(['/api/vault/tasks','/api/vault/people',fixture||nativeRemote()?'':'/api/chat/approvals',
+   '/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()})].map(path=>path?api(path).catch(()=>null):null));
+  if(n!==epoch||locked)return;
+  life=snap;activity=snap.activity||[];tasks=t?.tasks||[];people=p?.people||[];approvals=q?.approvals||[];
+  people.sort((a,b)=>String(b.last_met||b.updated||'').localeCompare(String(a.last_met||a.updated||'')));
+  taskState=t?'':'Tasks unavailable';peopleState=p?'':'People unavailable';
+  queueState=q||nativeRemote()?'':fixture?'Approvals offline in test':'Cannot check approvals';
+  const windowsCalendar=native&&c?.source==='windows-local';
+  const live=windowsCalendar||c?.connected===true;
+  events=(live?c.events:snap.calendar?.events)||[];
+  if(release){
+   // Cached time-only events without a trustworthy day must not reappear tomorrow.
+   const cachedDay=dateInProfile(String(snap.calendar?.synced||''));
+   events=eventsForDay(events,snap.today,zone,live||cachedDay===snap.today);
+  }
+  calendarState=windowsCalendar?'Windows calendar':live?(events.length?'Calendar':'No events today'):events.length?'Cached schedule':c?'Calendar disconnected':'Calendar unavailable';
+  events.sort((a,b)=>timeFor(a).localeCompare(timeFor(b)));
+  loadedDay=dateText(start);
+  status(fixture?'Test vault':native?'Windows vault':localTrial?'Local trial':'Vault');paint();
+  const draft=session?.restore();
+  if(draft){
+   field.value=draft.message;inputState();
+   if(draft.message)say('Your message has been restored. Review it before sending.','compose');
+   draft.journal?.();
+   return
+  }
+  if(!launched&&wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed){launched=true;launch(wanted)}
+  else if(galleryRequested&&dialog.hidden&&!field.value.trim())handle('brief-gallery');
+ }catch{
+  if(n!==epoch||locked)return;
+  ready();status('Offline');if(!reply&&!voiceActive&&!typed)say(life?'Showing the last snapshot. Retry':'Vault unavailable. Retry','refresh');
+ }
+}
+
+let entities:any[]=[];
+let checkTimer=0,checkId=0;
+const checkButton=$('checkChanges');
+function stopChecking(){
+ checkId++;clearTimeout(checkTimer);
+}
+function showCount(count=0){
+ const caption=count?count+(count===1?' change':' changes'):'Check vault';
+ checkButton.innerHTML=caption+i('chev',14);
+ checkButton.title=count?'Review recent vault changes':'Check for recent vault changes';
+ checkButton.classList.toggle('found',!!count)
+}
+function countRows(rows:any[]){
+ const people=new Set(rows.filter(r=>r.kind==='people').map(r=>r.value.id));
+ return rows.filter(r=>!(r.kind==='entities'&&r.value.type==='person'&&people.has(r.value.id))).length
+}
+function watchVault(){
+ stopChecking();showCount();checkButton.hidden=false;
+ if(preview||!native||locked)return;
+ // A reply is not a save. Check the actual indexes a limited number of times.
+ const id=checkId;
+ const run=async(round:number)=>{
+  if(id!==checkId||locked||document.hidden||(!dialog.hidden&&!dialog.querySelector('.mainComposer'))||brief.active())return;
+  const result=await changes.compare();
+  if(id!==checkId||locked)return;
+  const count=countRows(result.rows);
+  showCount(count);
+  if(count)void refresh();
+  if(round<2&&result.missing.length<4&&!count)checkTimer=window.setTimeout(()=>void run(round+1),round===0?6300:15500);
+ };
+ checkTimer=window.setTimeout(()=>void run(0),1450)
+}
+async function checkChanges(){
+ stopChecking();
+ show('Vault changes','<div id="changeList" aria-live="polite">'+tone('Checking your vault…')+'</div>','Since your last message');
+ const target=$('changeList');
+ const {rows,missing}=await changes.compare();
+ if(!target.isConnected||locked)return;
+ showCount(countRows(rows));
+ entities=[];
+ const contacts=new Set(rows.filter(row=>row.kind==='people').map(row=>row.value.id));
+ const items=rows.map(({kind,value:v,label})=>{
+  if(kind==='entities'){
+   const tags=(v.pillars||[]).map(id=>names[Number(id)-1]||id);
+   const detail=[label,({org:'Company',person:'Contact',event:'Event'})[v.type]||v.type,...tags,v.unconfirmed?'Needs review':''].filter(Boolean).join(' · ');
+   if(v.type==='person'&&contacts.delete(v.id))return item('rec-person-'+escape(v.id),escape(v.name),escape(detail));
+   return item('entity-'+(entities.push(v)-1),escape(v.name),escape(detail))
+  }
+  if(kind==='people')return contacts.has(v.id)?item('rec-person-'+escape(v.id),escape(v.name),label+' · People'):'';
+  if(kind==='notes')return item('rec-note-'+escape(v.id),escape(v.title),label+' · '+escape(v.folder==='inbox'?'Inbox':v.folder));
+  return item('rec-tasks',escape(v.text),label+' · Tasks')
+ }).join('');
+ target.innerHTML=(items||tone(missing.length===4?'No comparison available for this turn.':'No changes visible yet. Filing can continue after a reply.'))+
+  (missing.length?tone('Couldn’t compare '+missing.join(', ')+'.'):'')+
+  main('changes','Check again','reset')+small('thread','Conversation','note')+
+  tone('This checks record summaries. Edits inside a record can be missed, and changes from other devices can appear here.')
+}
+const recall=makeRecall({...components,icon:i,mark,getDraft:()=>field.value,
+ current:()=>({question:lastQuestion,reply,changes:!checkButton.hidden,via,pending:typed,timezone:zone})});
+const shortcuts=makeShortcuts({show,btn,escape,launch,assets,remote:isRemote,windowsSettings});
+function thread(){recall.open(lastQuestion?'latest':undefined)}
+function launch(key:Destination){
+ if(!life||typed||voiceActive||locked||!canLeave())return;
+ close();
+ switch(key){
+  case 'voice':handle('voice-offer');break;
+  case 'write':compose();break;
+  case 'chat':handle('chat-main');break;
+  case 'settings':handle('tools-settings');break;
+  case 'models':if(native&&life?.chatModels)void plan.open();else handle(windowsSettings()?'cc-connections':'tools-settings');break;
+  case 'providers':handle(windowsSettings()?'cc-providers':'tools-settings');break;
+  case 'capture':intake.open();break;
+  case 'history':recall.open();break;
+  case 'today':handle('brief-today');break;
+  case 'gallery':handle('brief-gallery');break;
+  case 'welcome':guide.replay(firstName());break;
+  case 'widgets':shortcuts.open();break;
+ }
+}
+let displayed:any[]=[],busyDecision=false;
+function queue(){
+ if(nativeRemote()){
+  show('Requests',tone('Review requests in your signed-in cockpit on the Windows PC. Remote approvals are off.'),'Your approval');
+  return
+ }
+ displayed=approvals.slice();
+ show('Requests',displayed.map((a,n)=>item('review-'+n,escape(a.text||'Review action'),escape(a.detail||''),'chev',i('shield',20))).join('')||
+  tone(escape(queueState||'Nothing is waiting for approval.')), 'Your approval');
+}
+async function decide(k:string){
+ if(busyDecision)return;
+ const [verb,index]=k.split('-'),a=displayed[+index];
+ if(!a?.id)return;
+ if(verb==='review'){
+  show('Review this request',tone(escape(a.text))+'<pre class="liveDetail">'+escape(a.detail||'')+'</pre>'+
+   main('allow-'+index,'Allow once')+small('deny-'+index,'Deny','close'),'Agent request');
+  return
+ }
+ busyDecision=true;const node=$('sheetTitle');
+ try{
+  await api('/api/chat/approvals/'+encodeURIComponent(a.id),'POST',{decision:verb==='allow'?'once':'deny'});
+  if(node.isConnected)close();
+  approvals=approvals.filter(x=>x.id!==a.id);paint();
+  if(typed)say('Waiting for a reply…');
+ }catch(e){if(node.isConnected)show('Request unavailable',tone(escape(e.message)),'Agent request')}
+ finally{busyDecision=false}
+}
+async function pollQueue(){
+ try{
+  const d=await api('/api/chat/approvals');
+  if(!typed||locked)return;
+  approvals=d.approvals||[];queueState='';paint();
+  chat.approval(approvals.length>0);
+  if(approvals.length)say('An action needs your approval.','queue')
+  else say('Thinking…')
+ }catch{if(typed&&!locked)say('Waiting for a reply. Approval checks unavailable.')}
+ finally{if(typed&&!locked)poll=window.setTimeout(pollQueue,1500)}
+}
+async function submit(){
+ const text=field.value.trim();
+ if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
+ guide.end();composer.release();
+ if(walkthrough?.question(text))return;
+ if(brief.present(text)){field.value='';inputState();return}
+ if(preview){tour.ask();return}
+ if(fixture){show('Test vault',tone('The agent is offline in this test. You can file a real record in the temporary vault.')+main('rec-addNote','Create note'),'Conversation');return}
+ await sendText(text,false)
+}
+// Both composers post to the same main conversation. The inline view stays
+// open even when the text would normally launch a gallery on the overview.
+async function sendText(text:string,inline:boolean){
+ const sessionAtStart=sessionEpoch;
+ stopChecking();savedAction='';pulse('sent');
+ via='hud';lastQuestion=text;reply='';field.value='';typed=true;field.disabled=true;inputState();
+ $('checkChanges').hidden=true;fig.react('think');say('Thinking…');
+ const patient=window.setTimeout(()=>{
+  if(typed&&!locked&&nativeRemote())say('Still waiting. You can check our conversation here.')
+ },13000);
+ try{
+  await changes.begin();
+  if(locked||sessionAtStart!==sessionEpoch)return;
+  if(!nativeRemote())poll=window.setTimeout(pollQueue,650);
+  const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'});
+  if(locked||sessionAtStart!==sessionEpoch)return;
+  reply=String(d.text||'No text came back.');say(reply);fig.react('idle');fig.speak(1.15,reply);
+  return String(d.text||'')
+ }catch{
+  if(!locked&&sessionAtStart===sessionEpoch){
+   fig.react('idle');reply='No reply received. Check the conversation before resending.';
+   if(!inline&&!field.value)field.value=text;
+   say(reply)
+  }
+ }finally{
+  typed=false;field.disabled=false;inputState();clearTimeout(poll);clearTimeout(patient);
+  if(!locked&&sessionAtStart===sessionEpoch){
+   chat.approval(false);chat.settled();
+   if(!reply||(!inline&&field.value)){fig.react('idle');showCount();checkButton.hidden=false}else watchVault();void refresh()
+  }
+ }
+}
+const composer=makeComposer({phone,field,api,fig,guide,submit,
+ canDictate:()=>!preview&&!fixture&&(native||localTrial),
+ available:()=>!!life&&!locked&&!voiceActive&&!typed&&!brief.active()&&dialog.hidden
+});
+function inputState(){composer.update()}
+field.addEventListener('input',()=>{if(!typed&&!locked&&!voiceActive&&dialog.hidden)fig.typing()});
+function acceptFiles(files:FileList){
+ if(composer.active()||!files.length||!dialog.hidden||!life||preview||locked||typed||voiceActive||brief.active()||intake.busy())return;
+ guide.end();
+ if(files.length>1)intake.open('Add one file at a time to review it before saving.');
+ else intake.select(files[0])
+}
+host.addEventListener('dragover',e=>{
+ if(e.dataTransfer?.types.includes('Files')){
+  e.preventDefault();
+  if(life&&!preview&&!voiceActive&&!typed&&!guide.active())host.classList.add('fileOver')
+ }
+});
+host.addEventListener('dragleave',e=>{if(!host.contains(e.relatedTarget as Node|null))host.classList.remove('fileOver')});
+host.addEventListener('drop',e=>{
+ host.classList.remove('fileOver');
+ if(e.dataTransfer?.files.length){e.preventDefault();acceptFiles(e.dataTransfer.files)}
+});
+field.addEventListener('paste',e=>{if(e.clipboardData?.files.length){e.preventDefault();acceptFiles(e.clipboardData.files)}});
+function compose(text=''){
+ const draft=field.value.trim();
+ if(text&&draft&&text!==field.value&&!text.trimStart().startsWith(draft)&&
+    !window.confirm('Replace your unsent draft? Choose Cancel to keep it.'))return;
+ close();if(text)field.value=text;inputState();field.focus({preventScroll:true})
+}
+const stage=presence({host,phone,fig,btn,preview,first:firstName});
+let voicePrior:{question:string,reply:string,baseline:typeof changes,hidden:boolean}|null=null;
+let voiceViews:number[]=[],voiceReady=false,readSilently=false,voiceAudible=false;
+function microphone(state:string){
+ voiceActive=state!=='idle';
+ stage.mode(state);
+ modelLabels();
+ if(state==='think'&&!preview&&readSilently){voice.textOnly();stage.silence()}
+ if(!voiceActive){
+  if(approveSpeech){approveSpeech=null;close()}
+  fig.react('idle');
+  if(voiceReady&&reply&&!voiceAudible&&!locked)fig.speak(1.15,reply);
+  voiceAudible=false;
+  if(voicePrior&&!locked){
+   lastQuestion=voicePrior.question;reply=voicePrior.reply;changes.reset();changes=voicePrior.baseline;checkButton.hidden=voicePrior.hidden;
+   if(reply)say(reply);
+  }
+  voicePrior=null;
+  if(!preview&&voiceReady&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'&&brief.present(lastQuestion,voiceViews)){
+   phone.classList.add('voiceReveal')
+  }else if(voiceReady&&readSilently&&dialog.hidden&&!field.value&&!locked&&!typed&&!document.hidden)thread();
+  voiceReady=false;voiceViews=[];return
+ }
+ fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
+}
+const dictation=!preview?null:makeSampleVoice({
+ phase:microphone,level:v=>{fig.presence(v);stage.level(v)},
+ result:text=>{
+  lastQuestion=text;say('“'+text+'”','brief-today');
+  if(!dialog.hidden||document.hidden||field.value.trim())return;
+  if(!brief.present(text)){field.value=text;inputState();tour.ask()}
+ },
+ error:message=>show('Try typing instead',tone(escape(message))+main('brief-ask','Type a question','pen'),'Sample day')
+});
+const voice=makeLiveVoice({
+ openView:meta=>voiceViews.push(Number(meta.id)-1),
+ phase:microphone,level:v=>{fig.presence(v);stage.level(v)},output:v=>{if(v>.01)voiceAudible=true;fig.output(v);stage.level(v)},
+ transcript:(text,final)=>{if(final){lastQuestion=text;via='voice'}stage.transcript(text)},
+ recording:stage.recording,progress:stage.progress,
+ reply:text=>{voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
+ error:message=>{
+  if(locked)return;
+  if(lastQuestion&&!reply){reply='No reply received. Check our conversation before resending.';say(reply)}
+  show('Voice unavailable',tone(escape(message))+main('compose','Type instead')+small('talk','Try again','mic')+small('thread','Check conversation','note'),'Voice')
+ },
+ approvalClosed:()=>{if(approveSpeech){approveSpeech=null;close()}},
+ approval:(description,answer)=>{
+  approveSpeech=answer;
+  show('Review this request','<pre class="liveDetail">'+escape(description)+'</pre>'+main('permit','Allow once')+small('refuse','Deny','close'),'Voice request')
+ }
+});
+function handle(k:string){
+ receipt.clear();
+ if(session&&locked&&k!=='refresh')return;
+ if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
+ if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
+ if(!voiceActive&&!typed&&day.action(k))return;
+ if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file'].includes(k))){
+  guide.end();composer.release();if(k==='talk')k='voice-offer'
+ }
+ if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
+ if(k==='send'){void submit();return}
+ if(walkthrough?.action(k))return;
+ if(preview&&k==='brief-record'&&!standalone&&(window as any).trialFetch&&!voiceActive){close();lastQuestion='';void dictation.start();return}
+ if(preview&&voiceActive){if(k==='finish')dictation.finish();else if(k==='cancel')dictation.cancel();return}
+ if(native&&k==='pillars'&&!brief.active()&&life&&!locked&&!voiceActive&&!typed&&!field.value.trim())k='brief-gallery';
+ if(!voiceActive&&brief.action(k))return;
+ if(k==='pillar-directory')k='pillars';
+ if(!release&&k==='tour-open'&&!standalone){
+  const target=location.pathname+'?view=showcase';
+  if(voiceActive||typed||field.value.trim())window.open(target,'_blank','noopener,noreferrer');
+  else location.assign(target);
+  return
+ }
+ if(preview&&k==='voice-offer')k='talk';
+ if(preview&&tour.action(k))return;
+ if(k==='return-today'||k==='home'){
+  if(typed||voiceActive||locked)return;
+  if(reply||!checkButton.hidden){
+   // Only clear the temporary overview. Our conversations still holds the turn.
+   stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';
+   paint();
+   if(k==='return-today')$('sentence').parentElement?.focus({preventScroll:true})
+  }
+  if(k==='return-today')return
+ }
+ if(k==='refresh'||k==='home'){if(canLeave()){close();locked=false;status('Connecting');void refresh()}return}
+ if(locked){login();return}
+ if(k.startsWith('memo-')){if(k!=='memo-back'||canLeave())recorder.handle(k);return}
+ if(k==='transcribe-meeting'&&meeting){void transcribeMeeting(meeting);return}
+ if(k==='file-meeting'&&meeting){void fileMeeting(meeting);return}
+ if(k==='edit-meeting'&&meeting&&!meeting.path){meeting.title=dialog.querySelector<HTMLInputElement>('input[name="subject"]')?.value;openMeeting(meeting);return}
+ if(k==='permit'||k==='refuse'){
+  const answer=approveSpeech;approveSpeech=null;close();answer?.(k==='permit');return
+ }
+ if(k==='finish'){
+  voicePrior=null;changes.freeze();pulse('sent');voice.finish();return
+ }
+ if(k==='text-only'&&phone.dataset.voice==='think'){readSilently=true;voice.textOnly();stage.silence();return}
+ if(k==='cancel'||k==='read-reply'){
+  const sent=!voicePrior&&!voiceReady;
+  voiceReady=false;voiceViews=[];voice.cancel();
+  if(sent&&!locked){reply='Check our conversation before sending again.';say(reply);watchVault()}
+  if(k==='read-reply'&&!locked)thread();
+  return
+ }
+ if(voiceActive)return;
+ if(!life){void refresh();return}
+ if(session?.action(k,String(life.person?.alias||'')))return;
+ if(deck.action(k))return;
+ if(localTrial&&k==='try-example'){compose(field.value||localExample);return}
+ if(fixture&&k.startsWith('tools-')&&!['tools-all','tools-chronicle','tools-projects','tools-business'].includes(k)){
+  show('Available with your agent',tone('This test vault is isolated. Open the cockpit on your Monosapien server to use this tool.')+small('tools-all','All tools','left'),'Test vault');return
+ }
+ if(k.startsWith('entity-')){studio.record(entities[+k.slice(7)]);return}
+ if(studio.action(k)||workflows.action(k)||controls.action(k))return;
+ if(/^(review|allow|deny)-/.test(k)){void decide(k);return}
+ if(k.startsWith('event-')){
+  const ev=events[+k.slice(6)];
+  if(ev)show(escape(ev.title||ev.summary||'Event'),tone(escape(ev.location||calendarState))+tone(escape(ev.description||''))+small('calendar','Open calendar','calendar')+hud('calendar','Calendar dashboard'),escape(timeFor(ev)));
+  return
+ }
+ if(k.startsWith('activity-')){
+  const v=activity[+k.slice(9)];
+  if(v)show(escape(v.note||v.kind),tone(escape(v.ts))+(v.pillars||[]).filter(id=>names[Number(id)-1]).map(id=>item('pillar-'+(Number(id)-1),names[Number(id)-1],'Open pillar','chev',gem(Number(id)-1))).join(''),escape(v.kind));
+  return
+ }
+ if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
+ switch(k){
+  case 'guide':close();guide.replay(firstName());break;
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote()});break;
+  case 'voice-offer':case 'talk':
+   if(typed)break;
+   if(k==='talk'&&native&&directMic()){handle('start');break}
+   if(native){
+    const example=tasks.some(t=>!t.done)?'What needs my attention today?':'Show me the twelve pillars.';
+    show('Let’s talk.', '<div class="voiceExample"><small>Try asking</small><p>“'+example+'”</p></div>'+
+     tone('Speak in English for up to 90 seconds. Tap the arrow to send, or × to discard.')+
+     '<p class="voicePrivacy">'+i('shield',17)+'<span>'+(nativeRemote()?'The audio stays in your browser until you send it to your Windows PC.':'Your microphone streams to the voice service on this PC.')+' Your transcript is saved with the conversation.</span></p>'+
+     '<div class="answerMode" role="group" aria-label="Reply to this voice message">'+
+     '<span>Reply with</span><label><input type="radio" name="speakMode" value="speak" '+(spokenReplies()?'checked':'')+'>'+i('mic',16)+'Voice & text</label>'+
+     '<label><input type="radio" name="speakMode" value="silent" '+(!spokenReplies()?'checked':'')+'>'+i('note',16)+'Text only</label></div>'+
+     main('start','Start listening','mic')+
+     '<label class="vRemember"><input type="checkbox" id="quickNext">Start with one tap next time</label>'+
+     small('compose','Type instead','pen'),'Microphone off','voiceWelcome');break
+   }
+   if(fixture){show('Voice in the test vault',tone('This vault is isolated. Your microphone and the live agent are off.')+small('rec-addNote','Write a note','pen'),'Voice');break}
+   show('Talk to Monosapien',tone(localTrial?'Speak in English for up to 90 seconds, then tap the arrow. Your transcript and saved records stay in a test vault on this PC. No messages are sent.':'When you start, the microphone streams to your configured voice service for transcription. Tap the arrow to submit your words or close to cancel.')+
+    (localTrial?tone('“'+localExample+'”'):'')+main('start','Start listening','mic')+small('compose','Type instead'),localTrial?'Local voice':'Voice');break;
+  case 'start':
+   if(typed)break;
+   readSilently=native&&(dialog.querySelector<HTMLInputElement>('[name=speakMode]:checked')?.value|| (spokenReplies()?'speak':'silent'))==='silent';
+   if(native&&dialog.querySelector<HTMLInputElement>('#quickNext')?.checked)rememberQuick();
+   close();stopChecking();savedAction='';voiceReady=false;voiceViews=[];
+   voicePrior={question:lastQuestion,reply,baseline:changes,hidden:!!checkButton.hidden};
+   changes=vaultChanges(api);reply=lastQuestion='';checkButton.hidden=true;
+   microphone('prepare');void changes.begin();void voice.start();break;
+  case 'changes':void checkChanges();break;
+  case 'meeting':openMeeting({text:'',source:'raw'});break;
+  case 'thread':if(fixture)show('Test vault',tone('Shared conversation is offline here. Try saving a meeting to the temporary vault.')+main('meeting','Add a meeting'),'Conversation');else thread();break;
+  case 'queue':queue();break;
+  case 'compose':compose();break;
+ }
+}
+document.addEventListener('click',ev=>{
+ const trigger=(ev.target as Element).closest<HTMLButtonElement>('[data-plan]');
+ if(trigger&&!trigger.disabled&&!ev.defaultPrevented){void plan.open(trigger.dataset.plan==='subscription');return}
+ const b=(ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+ if(b&&!ev.defaultPrevented)handle(b.dataset.act!)
+});
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||plan.active())return;
+ if(session&&locked&&e.key==='Escape'){e.preventDefault();return}
+ if(e.key==='Escape'){e.preventDefault();if(!canLeave())return;if(!dialog.hidden&&brief.inPanel()&&dialog.querySelector('.psSheet:not(.psEdit)'))handle('brief-back');else if(!dialog.hidden)close();else if(voiceActive)handle('cancel')}
+ if(e.key==='Tab'&&!dialog.hidden){
+  const items=Array.from(dialog.querySelectorAll<HTMLElement>('button,input,textarea,select,a[href],summary,[tabindex]'))
+   .filter(v=>v.offsetWidth&&!v.matches(':disabled,[tabindex="-1"],[inert] *')&&
+    (!v.closest('details:not([open])')||v.matches('details:not([open]) > summary')));
+  const a=items[0],z=items.at(-1);
+  if(e.shiftKey&&document.activeElement===a){e.preventDefault();z?.focus()}
+  else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a?.focus()}
+ }
+});
+setInterval(()=>{
+ if(document.hidden||!life||preview||brief.active())return;
+ if(dialog.hidden&&!typed&&!voiceActive&&$('status').textContent!=='Offline'){
+  if(loadedDay&&loadedDay!==dateText(new Date()))void refresh();else paint()
+ }else updateClock()
+},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.hidden&&!typed&&!voiceActive&&!locked&&!brief.active())void refresh()});
+if(!release||!forwardHudBookmark())void refresh();

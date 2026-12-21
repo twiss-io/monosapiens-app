@@ -1,0 +1,110 @@
+/* The four views share a caption and an accessible, persistent readout. */
+.gpInstrument{
+ --gpGold:#eac899;
+ --gpSmoke:#b9b7b7;
+ --gpParchment:#fff8ea;
+ position:relative;min-width:0;padding:18px 20px 16px;container-type:inline-size;
+ background:radial-gradient(ellipse at 30% -10%,#dfc6a511,transparent 77%),linear-gradient(150deg,#1c1c1e,#101113 80%);
+ color:#ecebea;border:1px solid #efdfc926;border-radius:20px;text-align:left;
+ font:400 14px/1.46 Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums
+}
+.gpHead,.gpReadHeading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.gpHead span:first-child{font:600 10.5px/1.5 Manrope;letter-spacing:1.55px;text-transform:uppercase;color:var(--gpGold)}
+.gpHead span:last-child{font-size:12px;color:#ccc9c6;text-align:right}
+.gpInstrument .gpMarks{position:relative;display:flex;justify-content:space-evenly;gap:0;min-width:0;margin:14px 0}
+.gpMarks button{display:flex;align-items:center;min-width:0;flex:1;max-width:120px;flex-direction:column;position:relative;cursor:pointer;border:none;background:none;padding:0;gap:7px;touch-action:manipulation;border-radius:6px;font:500 12px/1.4 Manrope;letter-spacing:0;color:#b7b5b6}
+.gpMarks button[aria-pressed=true]{color:var(--gpGold)}
+.gpMarks button:focus-visible{outline:1px solid var(--gpGold);outline-offset:2px}
+.gpReadout{border-top:1px solid #ffffff1c;padding-top:13px;min-height:88px}
+.gpReadout>div[hidden]{display:none!important}
+.gpReadHeading{gap:8px}
+.gpTitle{font:300 23px/1.24 var(--display,Fraunces,Georgia,serif);letter-spacing:-.045em;overflow-wrap:anywhere;text-wrap:balance;min-width:0}
+.gpTag{flex:none;font-size:13px;line-height:1.35;color:var(--gpGold);max-width:36%;text-align:right}
+.gpMeta,.gpCopy{font:400 13px/1.48 Manrope;margin-top:5px;color:var(--gpSmoke);overflow-wrap:anywhere}
+.gpCopy{color:#ddd9d5;font-size:14px}
+.gpTrack{height:3px;border-radius:5px;background:#ffffff12;margin-top:11px}
+.gpTrack>i{display:block;height:100%;border-radius:5px;background:linear-gradient(to right,#a68b67,#f7ddb6);transform-origin:left}
+
+.gpPeople .gpMarks{margin:14px 0 16px}
+.gpMedal{display:grid;place-items:center;position:relative;width:94%;max-width:76px;aspect-ratio:1/1}
+.gpMedal svg{position:absolute;inset:0;width:100%;height:100%}
+.gpMedal>span{display:grid;place-items:center;width:70%;height:70%;border-radius:50%;font:300 clamp(14px,5cqw,23px)/1 var(--display);letter-spacing:-.045em;box-shadow:inset 0 1px 0 #fff2;background:linear-gradient(145deg,#4b4b50,#1a1a1d 95%);color:#ece8e3}
+.gpMedal i{position:absolute;right:12%;top:10%;width:8px;height:8px;background:#f9d39b;border-radius:50%;border:1px solid #493b29;box-shadow:0 0 8px #f9d39b80}
+.gpMarks button[aria-pressed=true] .gpMedal>span{background:linear-gradient(132deg,#fff6ea,#b09a7d 110%);box-shadow:0 0 24px #f9d39b40,inset 0 1px 1px #ffffffe0;color:#211c17}
+.gpGiven{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:0 1px}
+.gpPeople .gpReadout{min-height:103px}
+
+.gpLearning{background:radial-gradient(ellipse at 46% 60%,#8b694e2b,transparent 74%),linear-gradient(160deg,#1d1c1b,#0e0f11 75%)}
+.gpLearning .gpMarks{align-items:flex-end;isolation:isolate;margin:8px 0 20px;padding:10px 0 0}
+.gpLearning .gpMarks:after{content:"";position:absolute;bottom:-3px;left:-3%;width:106%;height:7px;border-radius:3px;background:linear-gradient(#fff5,#413e39 26%,#262322 63%,#554e46);box-shadow:0 8px 11px #000b;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.gpLearning .gpMarks button{height:109px;justify-content:flex-end;perspective:235px}
+.gpVolume{
+ --v1:#313134;--v2:#111114;--foil:#e0d8c8;
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+ color:var(--foil);height:var(--book);width:min(80%,67px);border-radius:2px 3px 3px 2px;
+ background:linear-gradient(90deg,#ffffff19,transparent 5%,#0005 7%,#ffffff12 9%,transparent 11%),repeating-linear-gradient(0deg,#fff1 0px,transparent 1px 3px),linear-gradient(132deg,var(--v1),var(--v2));border:1px solid #dcd8ce3d;
+ box-shadow:3px 5px 6px #0008,inset 0 1px #ffffff20;
+ transform-style:preserve-3d;transform-origin:left bottom;transform:rotateY(-18deg) rotateZ(-2deg);padding:8px 0 11px
+}
+.gpVolume:before{position:absolute;content:"";top:0;bottom:0;left:-6px;width:6px;background:linear-gradient(90deg,#171616,#898379 58%,#46423f);border-radius:2px 0 0 2px;transform:rotateY(-60deg);transform-origin:right}
+.gpVolume:after{content:"";position:absolute;inset:3px 3px 3px 12%;border:1px solid currentColor;opacity:.22}
+.gpVolume svg{width:75%;height:auto;max-height:57%;transform:translateX(4%)}
+.gpVolume .gpFoil{padding-left:6%;font:300 11px/1 var(--display)}
+.gpVolume i{width:33%;height:1px;background:currentColor;box-shadow:0 2px 0 #fff3}
+.gpLearning button:nth-child(2) .gpVolume{--v1:#dad4ca;--v2:#78736c;--foil:#232226}
+.gpLearning button:nth-child(4) .gpVolume{--v1:#6f6961;--v2:#211f1b}
+.gpLearning button:nth-child(5) .gpVolume{--v1:#d4d2cf;--v2:#434347;--foil:#242323}
+.gpLearning .gpMarks button[aria-pressed=true] .gpVolume{
+ --v1:#f1dfc2;--v2:#997c59;--foil:#312619;transform:translateY(-10px) rotateY(-4deg);
+ box-shadow:0 12px 19px #0009,0 0 25px #ffdf9330,inset 0 1px 0 #fff8;border-color:#efddc0
+}
+.gpLearning .gpReadout{min-height:119px}
+
+.gpCareer .gpMarks{margin:14px 0;isolation:isolate;min-height:122px;overflow:visible}
+.gpCareer .gpMarks>svg{position:absolute;width:100%;top:0;left:0;height:98px;z-index:-1;pointer-events:none}
+.gpCareer .gpMarks button{max-width:none;height:122px;justify-content:flex-end;isolation:isolate}
+.gpCareer .gpMarks button:before{content:"";position:absolute;top:calc(var(--step)*.80328);bottom:23px;left:50%;width:1px;background:linear-gradient(#dfc09280,#ffffff14)}
+.gpStop{width:10px;height:10px;position:absolute;top:calc(var(--step)*.80328);left:50%;transform:translate(-50%,-50%);border:1px solid #e3d5c0;border-radius:50%;box-shadow:0 0 0 4px #eee4d310;background:#343438}
+.gpStop.gpGoal{transform:translate(-50%,-50%) rotate(45deg);border-radius:2px;border-color:var(--gpGold)}
+.gpCareer .gpMarks button[aria-pressed=true] .gpStop{background:#ffeed8;box-shadow:0 0 16px 5px #ffdda954,0 0 0 5px #ffe4bc1a,0 0 0 6px #ffe4bc75}
+.gpCareer .gpMarks button[aria-pressed=true]:before{top:calc(var(--step)*.80328);background:linear-gradient(#eed6ad,#eed6ad44)}
+.gpCareer .gpReadout{min-height:107px}
+
+.gpBrand .gpMarks{margin:15px 0 12px;isolation:isolate}
+.gpBrand .gpMarks:before{content:"";position:absolute;height:1px;left:0;right:0;top:41px;background:#ead4a344;box-shadow:0 -39px #ffffff0d,0 39px #ffffff0d;z-index:-1}
+.gpBrand .gpMarks button{max-width:130px;gap:6px}
+.gpSignal{display:flex;align-items:center;gap:1px;height:82px;width:96%;justify-content:center}
+.gpSignal i{height:2px;max-width:4px;min-width:1px;flex:1;border-radius:3px;background:linear-gradient(#909095,#dfdfdf,#767678);transform-origin:center}
+.gpBrand .gpMarks button[aria-pressed=true] .gpSignal i{background:linear-gradient(#b69973,#ffeacc 44%,#ffe5c2 56%,#ab8960);box-shadow:0 0 5px #ffd9a851}
+.gpBrand .gpDay{font-variant-numeric:tabular-nums;font-size:11px}
+.gpBrand .gpReadout{min-height:94px}
+
+@container (max-width:340px){
+ .gpHead span:first-child{font-size:10px;letter-spacing:1.1px}
+ .gpHead span:last-child,.gpGiven,.gpCareer .gpMarks button{font-size:11.5px}
+ .gpTitle{font-size:21px}.gpTag{font-size:12px}.gpCopy{font-size:13px}
+ .gpBrand .gpDay{font-size:10px}
+ .gpVolume{height:calc(var(--book)*.89)}
+ .gpLearning .gpMarks button{height:98px}
+}
+@media(max-width:380px){.gpInstrument{padding:15px 13px}}
+@media(prefers-reduced-motion:no-preference){
+ .gpReadout>div:not([hidden]){animation:gpFocus .35s ease-out}
+ .gpMedal,.gpVolume,.gpStop{transition:transform .5s cubic-bezier(.2,.75,.2,1),box-shadow .45s ease}
+ .gpMarks button:hover .gpMedal{transform:translateY(-3px)}
+ .gpSweep{animation:gpRing 1s cubic-bezier(.25,.75,.3,1) backwards}
+ .gpPeople button[aria-pressed=true] .gpMedal svg{animation:gpLight 3s ease-in-out infinite alternate}
+ .gpVolume{animation:gpSpine .55s ease-out backwards;animation-delay:calc(var(--spot)*.055s)}
+ .gpLearning button[aria-pressed=false]:hover .gpVolume{transform:translateY(-5px) rotateY(-10deg)}
+ .gpTrack i{animation:gpBar .72s cubic-bezier(.2,.7,.23,1) backwards}
+ .gpCareer .gpMarks button[aria-pressed=true] .gpStop{animation:gpLight 2.9s ease-in-out infinite alternate}
+ .gpSignal i{animation:gpWave .85s cubic-bezier(.23,.72,.3,1) backwards;animation-delay:calc(var(--spot)*.059s)}
+ .gpBrand button[aria-pressed=true] .gpSignal{animation:gpLight 2.9s ease-in-out infinite alternate}
+}
+@media(prefers-reduced-motion:reduce){.gpInstrument *{transition:none!important;animation:none!important}}
+@keyframes gpFocus{from{opacity:.35;transform:translateY(3px)}}
+@keyframes gpRing{from{stroke-dasharray:0 100}}
+@keyframes gpLight{from{filter:brightness(.88)}to{filter:brightness(1.25)}}
+@keyframes gpBar{from{transform:scaleX(0)}}
+@keyframes gpSpine{from{opacity:.2;transform:translateY(6px) rotateY(-42deg)}}
+@keyframes gpWave{from{transform:scaleY(.08);opacity:.35}}

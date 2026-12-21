@@ -1,0 +1,69 @@
+/* Reservation planner. A graphite surface with platinum edges and engraved place settings. */
+#phone .sheet.tables {
+ --accent:#dbc5a1;
+ --mist:#dbc5a116;
+ background:radial-gradient(ellipse 75% 45% at 22% 2%,#29272488,transparent),linear-gradient(157deg,#212125,#121214 36%,#0b0b0d 80%) padding-box,var(--edge) border-box;
+ overflow-wrap:anywhere;
+ padding-bottom:16px;
+}
+#phone .tables h2{margin:11px auto 20px}
+.tables .plain{font-size:14px;color:#d6d5d4;min-height:44px}
+.tables .metal{margin-top:15px}
+.tables .eyebrow{text-align:left;font-size:11.5px;letter-spacing:1.75px}
+.tables textarea{resize:none;line-height:1.48;border-radius:14px;background:#07070870;padding:13px;font-size:16px;color:var(--ink)}
+.tables :is(select,input,textarea):focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+.diningForm{text-align:left}
+.diningForm label{display:block;color:#b8b7b7;font-size:13px}
+.diningForm :is(input,select){margin:0;padding:0;min-width:0;max-width:100%;display:block;width:100%;height:40px;font:16px Manrope,sans-serif;color:var(--ink);border:none;background:none;letter-spacing:-.15px}
+.diningForm option{background:#18181a}
+.diningForm .diningOccasion{display:flex;align-items:center;justify-content:space-between;border-block:1px solid var(--line);padding-block:3px}
+.diningOccasion select{width:auto;cursor:pointer}
+.diningPref{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--accent)}
+.diningPeople{display:grid;grid-template-columns:1fr 128px;align-items:center;text-align:center;min-height:94px;background:radial-gradient(ellipse 60% 86% at 24% 50%,#ecd2aa0b,transparent)}
+.diningPeople label{margin:0 0 4px}
+.placeSetting{width:100%;display:block;height:94px;filter:drop-shadow(0 4px 5px #0009)}
+.diningStep{display:grid;grid-template-columns:42px 44px 42px;align-items:center}
+.diningStep button{height:42px;min-width:0;border:1px solid var(--line);border-radius:50%;font-size:20px;font-weight:300;line-height:1}
+.diningStep button:hover,.venueLine:hover{background:#ffffff07}
+.diningForm input[type=number]{appearance:textfield}
+.diningForm input::-webkit-inner-spin-button,.diningForm input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#tableGuests{text-align:center;font:26px var(--display);letter-spacing:-1px}
+.diningDetails{display:grid;grid-template-columns:1.12fr 1fr;gap:0 16px;margin-bottom:12px}
+.diningDetails label{padding:9px 0 3px;min-width:0;border-top:1px solid var(--line)}
+.diningDetails span{display:flex;gap:6px;align-items:center;font-size:16px;color:var(--ink)}
+.diningDetails span input{width:5ch}
+#tableMinutes{width:3.5ch}
+#tableNeeds{display:block;margin-top:7px;line-height:1.46;padding:11px}
+#tableError:empty,#tableCopied:empty{display:none}
+#tableError,#tableCopied{margin:9px 0 0;color:var(--accent);font-size:14px}
+.tableNote{color:var(--fog);font-size:14px;line-height:1.5;margin:0 auto 12px;max-width:100%;text-wrap:balance}
+.tableRule{background:linear-gradient(90deg,transparent,#e0c19810 40%,#e0c19810 60%,transparent);padding:12px 0;border-block:1px solid var(--line);font-size:14px;color:var(--accent);margin-bottom:14px;line-height:1.65}
+.tableList{margin:-12px 0 14px}
+.venueLine{display:flex;gap:14px;width:100%;align-items:center;justify-content:flex-start;text-align:left;border-bottom:1px solid var(--line);min-height:9.1cqh;padding-block:8px}
+.venueLine span,.diningHost span{display:block;flex:1;min-width:0}
+.venueLine b,.diningHost span{font:300 19px/1.2 var(--display);letter-spacing:-.55px}
+.venueLine strong{font-weight:500;color:#e0dedc;font-size:14px}
+.venueLine small,.diningHost small,.tableRemember small{display:block;font:13px/1.42 Manrope,sans-serif;color:#b7b6bc;letter-spacing:0;margin-top:4px}
+.tableStamp{width:42px;height:42px;color:#e6e4df}
+.venueLine:first-child .tableStamp,.venueLine:first-child strong,.venueLine:hover b{color:var(--accent)}
+.diningHost,.tableRemember{display:flex;align-items:center;text-align:left;gap:16px}
+.diningHost{margin:2px 0 19px;justify-content:center}
+.diningHost span{flex:0 auto}
+.diningHost .tableStamp{width:48px;height:48px;color:var(--accent)}
+.diningHost .placeSetting{width:38%;height:76px}
+.tableRemember{gap:11px;margin:16px 0 4px;font-size:15px;align-items:flex-start;cursor:pointer}
+.tableRemember input{flex:none;width:18px;height:18px;accent-color:var(--accent);margin:2px 0 0}
+.tableRemember small{margin-top:2px}
+@container(max-width:376px){
+ #phone .sheet.tables{padding-inline:18px}
+ .venueLine{gap:9px}
+ .venueLine b{font-size:18px}
+ .venueLine .tableStamp{width:35px}
+ .diningDetails{column-gap:10px}
+}
+@container(max-height:780px){
+ #phone .tables h2{margin:4px auto 15px}
+ .diningPeople,.placeSetting{min-height:84px;height:84px}
+ .tables .metal{margin-top:12px}
+ .tableRule{padding:10px 0}
+}

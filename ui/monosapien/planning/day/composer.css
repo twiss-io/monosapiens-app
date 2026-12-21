@@ -1,0 +1,67 @@
+/* The device owns the keyboard. The dock follows its visible viewport. */
+.linked #desktop #dcComposer{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;grid-auto-rows:auto;align-items:center;gap:0;width:100%;height:auto;min-height:60px;flex:none;padding:7px;border:1px solid transparent;border-radius:33px;color:#f9f8f6;background:linear-gradient(150deg,#272728,#18181a) padding-box,linear-gradient(135deg,#6c6965,#393839 31%,#434243 76%,#827d79) border-box;box-shadow:inset 0 1px 4px #fff1,0 12px 35px #0004;text-align:left}
+#dcComposer :is(button,input,textarea){touch-action:manipulation}
+#dcComposer [hidden]{display:none!important}
+#dcComposer .dcComposeKeys{display:contents}
+#dcComposer button{display:flex;justify-content:center;align-items:center;width:44px;height:44px;flex-shrink:0;cursor:pointer;color:#f6f5f2;gap:7px;border-radius:50%;font:500 14px Manrope}
+#dcComposer button:focus-visible{outline:1px solid #f4d9b1;outline-offset:2px}
+#dcComposer button:disabled{cursor:default;opacity:.46}
+#dcComposer button:not(:disabled):hover{background-color:#ffffff0a}
+#dcComposer button:active{scale:.95}
+#dcComposer .dcAttach{grid-column:1;grid-row:1}
+.linked #dcComposer #dcInput{grid-area:1/2;outline:0;border:0;padding:0 6px;display:block;min-width:0;width:100%;height:26px;max-height:none;margin:0;resize:none;font:400 16px/26px Manrope;letter-spacing:-.025em;background:transparent;color:#f9f8f7;caret-color:#eed1a9;overflow-wrap:anywhere;scrollbar-width:thin;overscroll-behavior:contain;white-space:pre-wrap;text-align:start;color-scheme:dark}
+#dcComposer #dcInput::placeholder{color:#aaa9a9;opacity:1}
+#dcComposer #dcDictate{grid-column:3;grid-row:1}
+#dcComposer #dcSpeak{grid-column:4;grid-row:1;color:#171616;box-shadow:0 1px 3px #0009;background:linear-gradient(132deg,#dbdad8,#fffef9 40%,#c0bbb2);height:43px;width:43px}
+#dcComposer:not(.dcEditing) :is(#dcSpeak span,#dcCount){display:none}
+.linked #desktop #dcComposer.dcEditing,.linked #desktop #dcComposer.isRecording{grid-template-columns:minmax(0,1fr) 39px;padding:8px 7px 6px;min-height:104px;border-radius:27px;background:linear-gradient(140deg,#242426,#1a1a1d) padding-box,linear-gradient(150deg,#737171,#3a3939 60%,#5e5b56) border-box;box-shadow:inset 0 0 15px #ffffff05,0 9px 27px #0003}
+.linked #dcComposer.dcEditing #dcInput,.linked #dcComposer.isRecording #dcInput{grid-area:1/1;padding:0 3px 0 11px;margin:5px 0 8px;font-size:17px;line-height:26px}
+#dcComposer #dcExpand{align-self:start;grid-area:1/2;justify-self:end;width:40px;height:40px;color:#c5c2bf;margin-top:-1px}
+#dcComposer .dcDictating,#dcComposer.dcEditing .dcComposeKeys{grid-row:2;grid-column:1/-1;display:flex;align-items:center;width:100%;gap:2px}
+#dcComposer.dcEditing #dcSpeak{color:#e6e2dc;box-shadow:none;background:none;font:500 14px Manrope;width:auto;height:44px;aspect-ratio:auto;gap:7px;padding:0 4px;border-radius:18px}
+#dcComposer.dcEditing #dcSpeak svg{color:#ccb697;width:17px;height:17px}
+#dcComposer #dcSend,#dcComposer #dcDictateDone{width:42px;height:42px;color:#061826;background:linear-gradient(145deg,#cef0ff,#88c6f4 70%,#82bce3);box-shadow:inset 0 1px 1px #fff8;margin:0 1px 0 3px}
+#dcComposer #dcSend .ico{stroke-width:2.05}
+#dcComposer #dcSend:disabled{background:#ffffff18;color:#e6e6e6;box-shadow:none;opacity:.64}
+#dcComposer #dcCount{flex:1;font:500 10px/1.3 Manrope;color:#c7bbaa;text-align:right;white-space:nowrap}
+#dcComposer .dcSound{flex:1;min-width:0;display:grid;gap:2px;justify-items:center}
+#dcAudioBars{height:28px;display:flex;align-items:center;gap:3px}
+#dcAudioBars i{display:block;width:3px;height:3px;background:#eac895;border-radius:3px;transition:height 65ms}
+#dcTimer{font:500 12px/1.4 Manrope;color:#efe0c9}
+#dcComposer #dcNotice{grid-column:1/-1;margin:6px 10px;font:500 13px/1.45 Manrope;color:#ffcfaa;max-height:80px;overflow:auto;overflow-wrap:anywhere;user-select:text}
+#dcComposer.isRecording #dcInput:placeholder-shown{display:none}
+.linked #desktop #dcComposer.isRecording:has(#dcInput:placeholder-shown){min-height:76px;grid-template-rows:0 auto}
+#phone.dcFull .dcCore :is(.dcIntro,#cmPeek,.dcReply,#dcStage,.liveDock){display:none!important}
+#phone.dcFull .dcCore{justify-content:center}
+#phone.dcFull #desktop .dcTalk{width:min(100%,660px)}
+@media(max-width:980px){
+ .linked #desktop #dcComposer{width:100%;max-width:100%}
+ #phone.dcWriting:not(.withCue) #desktop.commandDeck{position:fixed;inset:var(--keyboardY,0px) 0 auto;width:100%;height:var(--keyboardH,100dvh);min-height:0;max-height:none;grid-template-rows:min(12%,58px) minmax(0,1fr);padding:0 12px max(env(safe-area-inset-bottom),10px);z-index:4}
+ #phone.dcWriting:not(.withCue).dcKeyboard #desktop.commandDeck{padding-bottom:8px}
+ #phone.dcWriting #desktop .dcCore{padding:0;gap:0;justify-content:flex-end;min-height:0}
+ #phone.dcWriting .dcCore :is(.liveDock,#cmPeek,.dcReply,#orbit,#date){display:none!important}
+ #phone.dcWriting .dcCore .dcIntro{margin:0;padding:0}
+ #phone.dcWriting .dcCore #hello{margin:0;font-size:clamp(21px,5.8vw,29px)}
+ #phone.dcWriting #desktop .dcTalk{width:100%;margin:0 auto;min-height:0;flex:none}
+ #phone.dcWriting #desktop #dcStage{margin:0 0 5px;max-height:none}
+ #phone.dcWriting #desktop #visual{pointer-events:none}
+ #phone.dcWriting.dcShort #desktop .dcIntro{display:none}
+ #phone.dcWriting:has(#dcComposer.isWide) .dcTalk{flex:1}
+ #phone.dcWriting.dcShort #desktop .dcHeader{transform:scale(.91)}
+ #phone.dcWriting.dcKeyboard #desktop .dcTalk{padding:0}
+ #phone.dcShort #desktop #dcComposer{max-height:calc(var(--keyboardH) - 14px)}
+ #phone.dcShort #dcComposer.dcEditing #dcInput{max-height:max(27px,calc(var(--keyboardH) - 145px))}
+}
+@media(max-width:374px){
+ #dcComposer.dcEditing #dcSpeak{font-size:12px;gap:4px}
+ #dcComposer.dcEditing #dcSpeak svg{display:none}
+ #dcComposer.dcEditing:has(#dcCount:not(:empty)) #dcSpeak svg{display:block}
+ #dcComposer.dcEditing:has(#dcCount:not(:empty)) #dcSpeak span{display:none}
+ .linked #dcComposer #dcInput{padding-left:1px}
+ #dcComposer #dcAudioBars{gap:2px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #dcComposer button{transition:background-color .2s,scale .17s}
+ #dcSend:enabled{animation:dcReady .24s ease-out}
+ @keyframes dcReady{from{transform:scale(.90);opacity:.6}}
+}

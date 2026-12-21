@@ -1,0 +1,106 @@
+/* Graphite stock, engraved foil and a cut silver edge. */
+#phone .collect,#phone .contact {
+  --accent:#d9c5a3;
+  --stamp:#fffdf9;
+  --cardstock:linear-gradient(125deg,#414245,#242528 41%,#111113 73%,#272728);
+  --engraving:#ead7b9;
+  --cut:#afa79a;
+  --paper-shadow:0 14px 26px #0008,0 29px 48px #0008;
+  --finder:#a49a89;
+  --foil:#b9ae8d;
+}
+#phone .collect{justify-content:safe center;gap:1.45cqh}
+#phone .collect>.body{max-width:305px;min-height:3.2em;text-wrap:balance}
+#phone .collect>.link{margin:-.5cqh 0 0}
+#phone .collect>.metal{margin-top:1.45cqh}
+#phone .collect .eyebrow svg,#phone .contact .connections svg,#phone #receive .receipt svg{color:inherit}
+#phone .viewfinder {
+  display:block;width:100%;position:relative;isolation:isolate;
+  padding:16px 14px;margin:2.9cqh auto 2.3cqh;filter:none;perspective:920px;
+}
+.viewfinder:before,.viewfinder:after {
+  --reg:linear-gradient(var(--finder),var(--finder));
+  content:"";position:absolute;inset:0 0 auto;height:16px;
+  background:var(--reg) top left/1px 16px,var(--reg) top left/16px 1px,
+    var(--reg) top right/1px 16px,var(--reg) top right/16px 1px;
+  background-repeat:no-repeat;opacity:.7;pointer-events:none;
+}
+.viewfinder:after{inset:auto 0 0;transform:scaleY(-1)}
+.filed .viewfinder:before,.filed .viewfinder:after{display:none}
+#phone .viewfinder .cardstage{width:100%;margin:0;isolation:isolate}
+.viewfinder .cardstage:before,.viewfinder .cardstage:after{display:none}
+.viewfinder .cardstage>.namecard,.viewfinder .cardstage>.cardphoto{animation:none}
+.viewfinder .cardstage>.cardphoto{background:#151518;border-radius:5px;box-shadow:var(--paper-shadow)}
+#phone .namecard.stationery {
+  container-type:inline-size;justify-content:space-between;padding:5.8% 6.4%;aspect-ratio:1.78;
+  color:var(--stamp);border:0;border-radius:3px;background:var(--cardstock);
+  box-shadow:inset 0 0 0 .75px #fff5,0 1px var(--cut),0 2px var(--cut),var(--paper-shadow);
+}
+.namecard.stationery:before {
+  inset:0;z-index:1;pointer-events:none;opacity:.29;mix-blend-mode:soft-light;
+  background:url("data:image/svg+xml,%3Csvg width='156' height='156' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+.namecard.stationery:after{display:none}
+.namecard .relief {
+  position:absolute;right:-1%;top:0;height:100%;width:auto;color:var(--engraving);z-index:-1;
+  filter:drop-shadow(.5px .7px .1px var(--foil));
+  mask-image:linear-gradient(118deg,transparent 8%,#000a 23%,#000 57%,#000b 79%,#000);
+}
+.namecard .northline {
+  display:flex;align-items:center;gap:2.5cqw;letter-spacing:.21em;text-transform:uppercase;
+  font:600 3.1cqw/1 Manrope,sans-serif;
+}
+.northline svg{width:10.2cqw;color:var(--engraving);filter:drop-shadow(0 .6px .1px var(--foil))}
+.namecard .identityPrint{max-width:69%;overflow:hidden}
+.namecard .identityPrint strong,.namecard .identityPrint span,.namecard.stationery small {
+  display:block;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  max-width:100%;margin:0;
+}
+.namecard .identityPrint strong{font:300 10.5cqw/1.16 var(--display);letter-spacing:-.055em;padding-right:.12em}
+.namecard .identityPrint span{font:500 4.1cqw/1.5 Manrope,sans-serif;letter-spacing:.01em;opacity:.86}
+.namecard.stationery small{font:500 3.85cqw/1.45 Manrope,sans-serif;letter-spacing:.02em;max-width:66%}
+.namecard.stationery.personal{justify-content:center!important;gap:3cqw}
+.collect .viewfinder .cardstage {
+  animation:alignCard .85s cubic-bezier(.22,.75,.23,1) both;
+  transition:transform .4s cubic-bezier(.25,.6,.25,1);
+}
+.collect.readingcard .viewfinder .cardstage{animation:none}
+.readingcard .viewfinder .scanline {
+  background:linear-gradient(90deg,transparent,#b99c68 8%,#fff 47%,#b99c68 93%,transparent);
+  height:2px;z-index:2;box-shadow:0 1px 19px 2px #97774770;
+  animation:readcard .79s ease-in-out infinite alternate;
+}
+.readingcard .viewfinder:before,.readingcard .viewfinder:after{--finder:var(--accent);opacity:1}
+.collect.filed .viewfinder .cardstage{animation:fileCard .68s cubic-bezier(.19,.63,.15,1) both}
+.cardSeal {
+  position:absolute;bottom:-15px;right:13px;width:44px;height:44px;display:grid;place-items:center;
+  border:1px solid #fbf3df;border-radius:50%;box-shadow:0 3px 8px #251b114a,inset 0 0 0 2px #c9ac7b;
+  background:linear-gradient(130deg,#dec69e,#fff8e8 52%,#c3a472);color:#32200f;
+  animation:pressSeal .43s .25s cubic-bezier(.18,.77,.2,1.3) both;
+}
+.cardSeal svg{stroke-width:2}
+#phone .connections,#phone .collect .connections svg{color:var(--accent)}
+.collect .connections{margin:0;min-height:calc(48px * var(--s))}
+#phone .contact .meetingNote {
+  text-align:left;font:300 calc(17px * var(--s))/1.4 var(--display);
+  border-left:1px solid var(--accent);margin:0 0 18px;padding:0 0 0 14px;overflow-wrap:anywhere;
+}
+#phone .contactValues div{display:grid;grid-template-columns:23% 1fr;align-items:baseline;gap:8px;font-size:14px;line-height:1.45}
+#phone .contactValues small{margin:0}
+#phone .contactValues span{min-width:0}
+#phone .contact .pair{gap:8px}
+#phone .contact .pair .link{font-size:calc(14px * var(--s));gap:4px}
+#phone .contact .sheetTop .eyebrow{text-align:left;letter-spacing:1.45px}
+#phone .contact .item span{min-width:0;overflow-wrap:anywhere}
+#phone .receipt{background:#1e1e20;border-color:#ded6c988;color:#fff}
+@keyframes alignCard{from{opacity:.1;transform:translateY(12px) rotateZ(-7deg) rotateY(-25deg)}to{transform:rotateZ(-2deg) rotateX(1deg)}}
+@keyframes fileCard{from{transform:translateY(-3px)}to{transform:translateY(4px) scale(.955)}}
+@keyframes pressSeal{from{opacity:0;transform:scale(1.6)}to{opacity:1;transform:scale(1)}}
+@container (max-height:780px){
+  #phone .viewfinder{margin-block:1.4cqh}
+  #phone .contactform input{min-height:42px;margin:3px 0 5px}
+  #phone .contact:has(.contactform) h2{margin:4px 0 14px}
+  #phone .contactform~.metal{margin-top:4px}
+  #phone .contactform~.error:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){.readingcard .viewfinder .scanline{display:none}}

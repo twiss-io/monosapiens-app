@@ -1,0 +1,100 @@
+/* Four data instruments, contained inside the pillar rather than the stage. */
+.psFocus:has(>.opInstrument){padding:0;border:0;background:none;overflow:visible}
+.opInstrument{--opGold:#efd2a8;--opLine:#ece6df24;--opMist:#bdbdc3;isolation:isolate;position:relative;min-width:0;border-block:1px solid var(--opLine);padding:16px 0 13px;line-height:1.38;font-size:14px;font-weight:400;color:#f1efec;text-align:left;font-variant-numeric:tabular-nums}
+.opInstrument :is(i,b){font:inherit}
+.opInstrument button{font:inherit;color:inherit;min-width:0}
+.opInstrument button:focus-visible{outline-offset:-2px!important}
+.opRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.opRow>*{min-width:0}
+.opCap,.opTag{display:block;font:600 10.5px/1.5 Manrope,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--opGold)}
+.opTag{font-size:12px;letter-spacing:0;text-transform:none;color:var(--opMist);text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.opTitle{font:300 21px/1.26 var(--display,Georgia);letter-spacing:-.032em;overflow-wrap:anywhere;text-wrap:pretty}
+.opSwitch,.opStrip{display:flex;align-items:stretch;gap:3px;margin-top:12px;padding:3px;border:1px solid var(--opLine);border-radius:14px;background:#07070990}
+.opInstrument .opKey{flex:1;min-height:36px;padding:4px 3px;font-size:13px;color:var(--opMist);border-radius:11px}
+.opInstrument .opKey[aria-pressed=true]{background:linear-gradient(140deg,#efe3d336,#ffffff10);box-shadow:inset 0 0 0 1px #ebd5be40;color:#fff7ee}
+.opInstrument button:hover{color:var(--opGold)}
+.opLinks{display:flex;align-items:center;gap:20px}
+.opInstrument .opShortcut{min-height:40px;font-size:13px;color:var(--opGold)}
+.opInstrument .opShortcut:after{content:'›';font-size:17px}
+.opStrip,.opYears{overflow-x:auto;scrollbar-width:thin}
+.opStrip .opKey{min-width:44px}
+/* Project lanes */
+.opWork{--opCol:32%;--opEnd:40px}
+.opAxis,.opInstrument .opLaneRow{display:grid;grid-template-columns:var(--opCol) minmax(70px,1fr) var(--opEnd);align-items:center;gap:0}
+.opAxis{color:#a29f9b;font-size:11px;margin:16px 0 6px}
+.opAxis>span:last-child{display:flex;justify-content:space-between;margin-inline:-6px}
+.opInstrument .opLaneRow{width:100%;height:45px;text-align:left;font:500 13px/1.4 Manrope;letter-spacing:-.1px;color:var(--opMist);border-top:1px solid #fff1}
+.opInstrument .opLaneRow[aria-pressed=true]{color:var(--opGold)}
+.opProject{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-right:10px;text-overflow:ellipsis}
+.opLane{align-self:stretch;position:relative;display:flex;align-items:center;background:linear-gradient(90deg,#ffffff21 1px,transparent 1px);background-size:33.333% 100%;border-right:1px solid #ffffff21}
+.opLane:before{content:"";width:100%;border-top:1px dotted #ffffff29}
+.opBar,.opBar i{position:absolute;display:block;height:10px;overflow:hidden;border-radius:2px;background:repeating-linear-gradient(-45deg,#44444a,#44444a 1px,#2d2c30 1px,#2d2c30 4px)}
+.opBar i{background:linear-gradient(96deg,#6a6b73,#f0eff3);transform-origin:0 50%}
+.opLaneRow[aria-pressed=true] .opBar{background:repeating-linear-gradient(-45deg,#94754e,#94754e 1px,#443424 1px,#443424 4px);box-shadow:0 0 22px #debc7130}
+.opLaneRow[aria-pressed=true] .opBar i{background:linear-gradient(90deg,#997448,#f1ce9c 78%,#fff3d5)}
+.opPercent{font-size:12px;text-align:right}
+.opDetail{border-top:1px solid var(--opLine);padding-top:12px}
+.opDetail .opTitle{margin-top:6px}
+/* Net worth, date scrubber and cash flows */
+.opWorth strong{font:300 34px/1.3 Numerals,Manrope;letter-spacing:-1.7px}
+.opWorth [data-op-delta]{font-size:16px;color:var(--opGold)}
+.opGraph{height:118px;position:relative;margin:4px 0;isolation:isolate}
+.opGraph svg,.opGraph input{width:100%;height:100%;position:absolute;inset:0}
+.opGraph input{opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}
+.opGraph:focus-within{outline:1px solid #eac8998c;outline-offset:3px;border-radius:6px}
+.opLocator{position:absolute;height:9px;width:9px;border-radius:50%;background:#ffe8c7;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #dfc59d28,0 0 18px #ecc992cd}
+.opLocator:before{content:"";position:absolute;top:-10px;left:4px;height:25px;width:1px;background:linear-gradient(transparent,#fff9d0,transparent)}
+.opDates{display:flex;justify-content:space-between;font-size:11px;color:#ada9a3}
+.opRows{margin:8px 0 0}
+.opRows>div,.opInstrument .opCashRow{display:grid;grid-template-columns:32% minmax(30px,1fr) minmax(60px,25%);align-items:center;width:100%;min-height:36px;gap:10px;font-size:13px}
+.opRows i,.opCashRow i{display:block;background:#ffffff19;height:6px;border-radius:3px}
+.opRows b,.opCashRow b{text-transform:capitalize;color:var(--opMist);text-align:left;overflow-wrap:anywhere}
+.opRows span,.opCashRow span{text-align:right}
+.opRows i span,.opCashRow i span{display:block;height:100%;background:linear-gradient(90deg,#736f6a,#f0dfc4);border-radius:3px;transform-origin:left}
+.opCashRow[aria-pressed=true] b,.opCashRow[aria-pressed=true] span{color:var(--opGold)}
+/* Travel atlas */
+.opMap{display:block;width:100%;height:164px;overflow:visible;mask-image:linear-gradient(90deg,transparent,#000 12% 89%,transparent)}
+.opMap text{font:600 13px Manrope;letter-spacing:1.1px;fill:#fbecda;stroke:#181819;stroke-width:2.8;paint-order:stroke}
+.opTravel{background:radial-gradient(ellipse at 50% 32%,#b5b5c017,transparent 64%)}
+.opTravel .opRow{padding-inline:2px}
+.opRoute{color:#e4ddd7;font-size:14px}
+.opTravel .opTag{flex:none}
+.opTripNote{padding:36px 12px;text-align:center;font:300 24px/1.3 var(--display)}
+/* Correspondence */
+.opLegacy{background:radial-gradient(ellipse at 16% 35%,#94735313,transparent 50%)}
+.opCapsule{display:flex;align-items:center;gap:24px;padding:23px 8px 19px}
+.opEnvelope{position:relative;width:33%;max-width:160px;aspect-ratio:1.48;flex:none;transform:rotate(-6deg);isolation:isolate}
+.opEnvelope:before,.opEnvelope:after{content:"";position:absolute;inset:0;border-radius:3px;background:#554a3c;border:1px solid #c9b28f65;transform:rotate(12deg);box-shadow:0 2px 8px #0007}
+.opEnvelope:after{background:#7b6d5d;transform:rotate(6deg)}
+.opEnvelope>div{position:absolute;z-index:1;inset:0;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #f4ebd255,0 2px 10px #08070560;background:linear-gradient(32deg,#d8c9b1 48%,transparent 49%),linear-gradient(-32deg,#e9e0d2 48%,transparent 49%),linear-gradient(#e0d2bd,#aa9c8a);border-radius:3px}
+.opEnvelope>div:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,#fcf8ee,#baac94);clip-path:polygon(0 0,100% 0,50% 58%)}
+.opEnvelope svg{position:relative;width:29%;height:auto;transform:translateY(8%);filter:drop-shadow(0 2px 1px #472d1777)}
+.opLetter .opCap{letter-spacing:1px;font-size:10px;margin-bottom:6px}
+.opLetter .opTitle{font-size:23px}
+.opWords{color:#d3cfca;font:300 17px/1.5 var(--display);letter-spacing:-.015em;text-wrap:pretty;margin:0 4px 14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.opYears{display:flex;gap:0;background:linear-gradient(var(--opLine),var(--opLine)) center 11px / 100% 1px no-repeat}
+.opInstrument .opYear{position:relative;flex:1;min-width:54px;font-size:13px;padding:22px 4px 5px;color:#b9b6b3}
+.opYear:before{content:"";position:absolute;left:50%;top:8px;width:7px;height:7px;transform:translateX(-50%);border-radius:50%;background:#a6a2a0;box-shadow:0 0 0 4px #191819}
+.opYear[aria-pressed=true]:before{background:#ffebc3;box-shadow:0 0 0 4px #3e3429,0 0 0 5px #947450,0 0 16px #eac89977}
+.opYear[aria-pressed=true]{color:var(--opGold)}
+@media(max-width:395px){
+ .opInstrument .opKey{font-size:12px}
+ .opCapsule{gap:19px;padding-inline:3px}
+ .opLetter .opTitle{font-size:21px}
+ .opWork{--opEnd:33px;--opCol:31%}
+ .opInstrument .opLaneRow,.opRows>div,.opInstrument .opCashRow{font-size:12px}
+ .opMap{height:auto;margin:6px 0}
+ .opRoute{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .opLaneRow[aria-pressed=true] .opBar i,.opRows i span,.opCashRow[aria-pressed=true] i span{animation:opAdvance .55s cubic-bezier(.19,.71,.24,.98) both}
+ .opTrend,.opFly{stroke-dasharray:1 1;animation:opStroke 1.05s cubic-bezier(.19,.66,.22,1) both}
+ .opWave{animation:opWave 3.6s ease-in-out infinite}
+ .opEnvelope{animation:opSeal .65s cubic-bezier(.2,.7,.22,1) both}
+ .opDetail .opTitle,.opLetter,.opFill,.opWords,.opWorth,.opRoute{animation:opIn .5s ease-out both}
+}
+@keyframes opAdvance{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes opStroke{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes opWave{0%,100%{opacity:.42;r:7px}50%{opacity:.1;r:18px}}
+@keyframes opSeal{from{transform:translateY(4px) rotate(2deg)}to{transform:translateY(0) rotate(-6deg)}}
+@keyframes opIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}

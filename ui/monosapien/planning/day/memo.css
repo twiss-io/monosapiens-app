@@ -1,0 +1,41 @@
+#phone .memoSheet{
+  --accent:#eed3ad;
+  --mist:#e9cfaa14;
+  background:radial-gradient(ellipse 82% 33% at 50% 25%,#39393966,transparent),
+    linear-gradient(155deg,#202124,#101113 47%,#0a0a0b) padding-box,var(--edge) border-box;
+  padding-bottom:16px
+}
+#phone .memoSheet .sheetTop .eyebrow{font-size:12px;overflow-wrap:anywhere;max-width:80%;text-align:left}
+#phone .memoSheet h2{margin:6px auto 9px}
+#memoWave{width:100%;height:8cqh;display:block}
+.memoStrip,.memoFile,.memoKeys,.memoTypes,.memoSheet #memoReplace>div{display:flex;align-items:center;justify-content:space-between}
+.memoStrip{margin:5px 0 11px;font-size:13px;color:var(--fog);gap:8px}
+.memoStrip time{font-variant-numeric:tabular-nums;letter-spacing:1px;color:var(--ink);font-size:15px}
+.memoSheet.recording #memoLabel{color:var(--accent)}
+.memoSheet.recording #memoLabel:before{content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:var(--accent);margin:0 7px 2px 0}
+.memoKeys{justify-content:center;gap:9px}
+.memoKeys button{padding:0 14px;gap:7px;min-height:45px;border-radius:26px;font-size:14px;background:#ffffff05;box-shadow:inset 0 0 0 1px var(--line)}
+.memoKeys .memoRecord{background:linear-gradient(120deg,#44444a,#26272b 51%,#333336);box-shadow:inset 0 0 0 1px #ffffff32,inset 0 1px 1px #ffffff36,0 2px 8px #05050655}
+.memoKeys .memoRecord:only-child,.memoKeys .memoRecord:has(+[hidden]){min-width:146px}
+.memoKeys .memoRecord svg{color:var(--accent)}
+.memoKeys .memoRemove{box-shadow:none;background:none;padding:0 4px;color:var(--fog)}
+.memoHint{margin:11px 0 15px;font-size:13px;text-wrap:balance;line-height:1.45;color:var(--fog)}
+.memoTypes{border-radius:15px 15px 0 0;padding:3px 4px;border:1px solid var(--line);border-bottom:none;background:#ffffff05}
+.memoType{min-height:41px;flex:1;font-size:14px;border-radius:11px;color:var(--fog)}
+.memoType[aria-pressed="true"]{background:linear-gradient(121deg,#323338,#232325);color:var(--ink);box-shadow:inset 0 1px 1px #ffffff20,0 1px 3px #0006}
+#memoText{border-radius:0 0 15px 15px;padding:12px 14px;line-height:1.45;min-height:84px}
+#memoText::placeholder{color:#aaaab0}
+.memoFile{color:#a3a3a8;font-size:12px;letter-spacing:.3px}
+.memoImport{color:var(--ink);font-size:14px;gap:7px;min-height:44px}
+.memoImport svg{color:var(--accent)}
+#memoReplace{margin-top:7px;font-size:14px;line-height:1.55}
+#memoReplace>div{justify-content:center;gap:25px}
+#memoReplace [data-act="memo-replace"]{color:var(--accent)}
+#memoError:empty{display:none}
+#phone .memoSheet .metal{margin:6px 0 0}
+#phone .memoSheet button:disabled{opacity:.48;cursor:default;pointer-events:none}
+@container(max-width:375px){
+ .memoKeys button{padding-inline:11px;font-size:13px}
+ .memoKeys{gap:6px}
+ .memoFile{letter-spacing:0}
+}

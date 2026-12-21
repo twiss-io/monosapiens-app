@@ -1,0 +1,308 @@
+import {icon} from './craft';
+import {waves} from './composer';
+import {caption,modelLabels} from './modelPicker';
+import {makeDictation} from './dictate';
+import {makeLiveVoice} from './liveVoice';
+import {directMic,pulse,spokenReplies} from './feedback';
+import type {mountFigure} from './originalSculpture';
+
+export type Message={role:string,content:string,ts?:string|number,via?:string,filed?:string[]};
+type Context={
+ api:(path:string,method?:string,body?:object)=>Promise<any>
+ field:HTMLTextAreaElement
+ fig:ReturnType<typeof mountFigure>
+ inputState:()=>void
+ refresh:()=>unknown
+ native:()=>boolean
+ remote:()=>boolean
+ busy:()=>boolean
+ send:(text:string)=>Promise<string|undefined>
+ beforeVoice:()=>()=>void
+ interrupted:()=>void
+ heard:(text:string)=>void
+ answered:(text:string)=>void
+};
+export type MainChat=ReturnType<typeof makeMainChat>;
+const control=(key:string,label:string,art:string)=>'<button type="button" data-'+key+' aria-label="'+label+'" title="'+label+'">'+art+'</button>';
+export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></div>'+
+ '<form class="mainComposer" aria-label="Reply to Main chat">'+
+ '<button type="button" data-latest hidden>Latest '+icon('send',14)+'</button>'+
+ '<div class="chatStatus" role="status" aria-live="polite"></div>'+
+ '<button data-approval type="button" data-act="queue" hidden>Review request '+icon('chev',15)+'</button>'+
+ '<div class="chatEntry">'+
+ '<textarea aria-label="Message Monosapien" placeholder="Message Monosapien…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
+ control('mic','Dictate into your message',icon('mic',21))+
+ control('voice','Voice chat',waves)+
+ '<button type="submit" aria-label="Send message" title="Send message" hidden>'+icon('send',22)+'</button></div>'+
+ '<div class="chatConsent" hidden><p></p><div><button type="button" data-back>Cancel</button>'+
+ '<button type="button" data-start>'+icon('mic',18)+'Start listening</button></div></div>'+
+ '<div class="chatRecording" hidden>'+control('cancel','Cancel recording',icon('close',20))+
+ '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span></span></div>'+
+ control('stop','Send voice message',icon('send',22))+'</div>'+caption+'</form>';
+
+export function makeMainChat(ui:Context){
+ let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void}|undefined;
+ // Reuse the overview draft so closing the drawer, switching input modes
+ // and recovering after a local sign-in do not fork the shared conversation.
+ function mount(root:HTMLElement,initial:Message[],render:(items:Message[])=>string){
+  view?.detach();
+  const get=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
+  const form=get<HTMLFormElement>('.mainComposer'),input=get<HTMLTextAreaElement>('textarea');
+  const entry=get('.chatEntry'),status=get('.chatStatus'),log=get('.wfLog'),latest=get('[data-latest]');
+  const approval=get('[data-approval]'),consent=get('.chatConsent'),record=get('.chatRecording');
+  const mic=get<HTMLButtonElement>('[data-mic]'),voice=get<HTMLButtonElement>('[data-voice]');
+  const submit=get<HTMLButtonElement>('[type=submit]'),stop=get<HTMLButtonElement>('[data-stop]'),cancel=get('[data-cancel]');
+  const meter=get('.chatRecording span'),bars=Array.from(get('.chatLevels').children) as HTMLElement[];
+  const dialog=root.closest<HTMLElement>('#dialog')!,sheet=root.closest<HTMLElement>('.sheet')!;
+  const silk=document.getElementById('silk')!,home=silk.parentNode!,next=silk.nextSibling;
+  const motion=document.getElementById('playArt'),toolbar=motion?.parentElement;
+  if(motion)sheet.querySelector('.sheetTop')!.insertBefore(motion,sheet.querySelector('.sheetTop .disc'));
+  const small=matchMedia('(max-width:980px)'),portrait=get('.chatPortrait');
+  const life=new AbortController(),{signal}=life;
+  const valid=()=>root.isConnected&&!signal.aborted;
+  const {fig,field}=ui;
+  let messages=initial,waiting=false,mode:'idle'|'dictate'|'voice'|'intro'='idle';
+  let sent=false,heard='',answered=false,follow=true,lastBar=0;
+  let audible=false,answer='',commitVoice:(()=>void)|undefined;
+  const place=()=>{
+   if(small.matches)portrait.append(silk);
+   else if(silk.parentNode!==home)home.insertBefore(silk,next?.parentNode===home?next:null)
+  };
+  place();small.addEventListener('change',place,{signal});
+  // Keep the sheet controls fixed. Only the message log scrolls, including
+  // while the mobile keyboard changes the visual viewport.
+  const row=get('.wfBar'),actions=row.nextElementSibling!;
+  row.append(...Array.from(actions.children));actions.remove();
+  const atEnd=()=>log.scrollHeight-log.scrollTop-log.clientHeight<32;
+  function bottom(){log.scrollTop=log.scrollHeight;follow=true;latest.hidden=true}
+  log.onscroll=()=>{follow=atEnd();latest.hidden=follow};
+  latest.onclick=bottom;
+  const size=new ResizeObserver(()=>{if(follow)bottom()});
+  size.observe(log);
+  let shown=initial;
+  function paint(items:Message[]){
+   // Scroll events may arrive a frame after a fast network response.
+   const y=log.scrollTop;
+   follow=atEnd();
+   // Keep earlier articles mounted for text selections and screen readers.
+   let first=0;
+   while(first<shown.length&&first<items.length&&
+    (items[first]===shown[first]||JSON.stringify(items[first])===JSON.stringify(shown[first])))first++;
+   while(log.children.length>first)log.lastElementChild!.remove();
+   if(items.length>first||!items.length)log.insertAdjacentHTML('beforeend',render(items.slice(first)));
+   shown=items;
+   if(follow)bottom();else{log.scrollTop=y;latest.hidden=false}
+  }
+  function notice(message='',busy=false){
+   status.textContent=message;status.classList.toggle('pending',busy)
+  }
+  function fit(){
+   const h=window.visualViewport?.height||innerHeight;
+   sheet.classList.toggle('chatShort',h<540);
+   sheet.classList.toggle('chatTiny',h<330);
+   if(input.hidden||!input.offsetWidth)return;
+   input.style.height='0px';
+   input.style.height=Math.min(Math.max(44,h*.19),Math.min(input.scrollHeight,152))+'px';
+   if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
+  }
+  window.visualViewport?.addEventListener('resize',fit,{signal});
+  window.addEventListener('resize',fit,{signal});
+  function controls(){
+   const has=!!input.value.trim(),busy=waiting||ui.busy();
+   submit.hidden=!has;submit.disabled=!has||busy;
+   mic.hidden=!ui.native();mic.disabled=busy;
+   voice.hidden=has;voice.disabled=busy;
+   consent.hidden=mode!=='intro';entry.hidden=mode!=='idle';
+   record.hidden=mode!=='dictate'&&mode!=='voice';
+   form.toggleAttribute('data-speaking',mode==='voice'||mode==='intro');
+   modelLabels();
+   get<HTMLButtonElement>('.chatModel').disabled=busy||mode!=='idle';
+   fit()
+  }
+  function sync(){
+   field.value=input.value;ui.inputState();controls()
+  }
+  function draft(value:string){
+   input.value=value;sync()
+  }
+  function problem(text:string){notice(text);fig.react('idle')}
+  // The API returns the saved thread without message IDs. A confirmed reply
+  // remains readable even if rereading history fails. Never repeat the POST.
+  async function reconcile(question:string,response:string|undefined,via:'hud'|'voice'){
+   const previous=messages;
+   const user={role:'user',content:question,via};
+   let saved:Message[]|undefined;
+   try{
+    const data=await ui.api('/api/chats/main/messages');
+    if(Array.isArray(data.messages))saved=data.messages
+   }catch{}
+   if(!valid())return;
+   const matched=saved?.some((m,n,history)=>m.role==='user'&&m.content.trim()===question.trim()&&history[n+1]?.role==='assistant'&&
+    (!response||history[n+1].content.trim()===response.trim())&&
+    (n>=previous.length||m.ts!==previous[n]?.ts||previous[n]?.content!==question||previous[n+1]?.content!==history[n+1].content));
+   if(saved&&matched){messages=saved;notice('')}
+   else if(response){
+    messages=[...(saved||previous),...(question?[user]:[]),{role:'assistant',via,content:response}];
+    notice('Reply received. Saved history couldn’t be confirmed.')
+   }else{
+    messages=saved||previous;
+    if(via==='hud'&&!input.value)draft(question);
+    notice('No reply confirmed. Check the conversation before sending again.')
+   }
+   paint(messages)
+  }
+  input.value=field.value;
+  input.oninput=()=>{if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
+  input.onkeydown=ev=>{
+   if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ev.keyCode===229)return;
+   if(ev.metaKey||ev.ctrlKey||!matchMedia('(pointer:coarse)').matches){ev.preventDefault();form.requestSubmit()}
+  };
+  submit.onpointerdown=e=>e.preventDefault();
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const text=input.value.trim();
+   if(!valid()||mode!=='idle'||!text||waiting||ui.busy())return;
+   waiting=true;draft('');notice('Thinking…',true);
+   paint([...messages,{role:'user',content:text,via:'hud'}]);
+   const response=await ui.send(text);
+   if(!valid())return;
+   if(response){notice('');paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:response,via:'hud'}])}
+   await reconcile(text,response,'hud');
+   if(!valid())return;
+   waiting=false;controls()
+  };
+  function trace(value:number){
+   if(!value||performance.now()-lastBar<45)return;
+   lastBar=performance.now();
+   const bar=bars.shift()!;
+   bar.style.height=(3+Math.sqrt(Math.min(1,value))*22)+'px';
+   bar.parentElement!.append(bar);bars.push(bar)
+  }
+  function level(value:number){fig.presence(value);trace(value)}
+  function label(el:HTMLElement,caption:string,art:string){
+   el.title=caption;el.setAttribute('aria-label',caption);el.innerHTML=icon(art,21)
+  }
+  function elapsed(sec:number){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
+  function begin(kind:'dictate'|'voice'){
+   mode=kind;sent=false;heard=answer='';answered=audible=false;input.blur();notice();
+   label(cancel,'Cancel recording','close');cancel.hidden=false;
+   label(stop,kind==='voice'?'Send voice message':'Transcribe into draft',kind==='voice'?'send':'tick');
+   stop.hidden=false;stop.disabled=true;meter.textContent='Opening microphone…';
+   bars.forEach(b=>b.style.height='3px');
+   controls();cancel.focus({preventScroll:true});pulse('ready')
+  }
+  function idle(){
+   mode='idle';commitVoice=undefined;fig.presence(0);fig.output(0);fig.react('idle');
+   if(valid()&&answer&&!audible)fig.speak(1.15,answer);
+   if(valid())controls()
+  }
+  let from=0,to=0;
+  const dictation=makeDictation({
+   api:ui.api,level,
+   state(state,sec){
+    if(state==='idle'){idle();return}
+    if(state==='opening')return;
+    stop.disabled=state!=='listening';stop.hidden=state==='processing';
+    meter.textContent=state==='processing'?'Transcribing…':sec>=60?'Tap ✓ to transcribe':'Dictating · '+elapsed(sec);
+    if(!sec||state==='processing'||sec>=60)fig.react(state==='processing'?'think':sec>=60?'idle':'listen')
+   },
+   result(text){
+    if(!valid())return;
+    const left=input.value.slice(0,from),right=input.value.slice(to);
+    const part=(left&&!/\s$/.test(left)?' ':'')+text+(right&&!/^[\s,.!?]/.test(right)?' ':'');
+    if((left+part+right).length>input.maxLength){notice('This won’t fit. Copy the transcript first. '+text);return}
+    input.setRangeText(part,from,to,'end');sync();input.focus({preventScroll:true});pulse('ready')
+   },
+   error:problem
+  });
+  mic.onclick=()=>{
+   if(mode!=='idle'||ui.busy()||waiting||!ui.native())return;
+   from=input.selectionStart;to=input.selectionEnd;begin('dictate');void dictation.start()
+  };
+  let quiet=false;
+  const live=makeLiveVoice({
+   phase(state){
+    if(state==='idle'){
+     idle();
+     if(sent&&!answered){ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
+     return
+    }
+    if(state==='listen'){
+     stop.disabled=false;fig.react('listen')
+    }else{
+     stop.hidden=true;label(cancel,state==='speak'?'Stop playback':'Stop waiting','stop');
+     meter.textContent=state==='speak'?'Speaking…':'Thinking…';
+     if(state==='think'){fig.react('think');if(quiet)live.textOnly()}
+    }
+   },
+   recording(sec,limit,full){
+    meter.textContent=full?'Tap ↑ to send':'Listening · '+elapsed(sec);
+    if(full)fig.react('idle')
+   },
+   level,output:v=>{if(v>.01)audible=true;fig.output(v);trace(v)},
+   transcript(text,final){
+    if(!valid())return;
+    if(!final){notice(text);return}
+    heard=text;ui.heard(text);notice('');
+    paint([...messages,{role:'user',via:'voice',content:text}])
+   },
+   reply(text){
+    if(!valid())return;
+    answered=true;waiting=true;answer=text;ui.answered(text);
+    if(text)paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',content:text,via:'voice'}]);
+    void reconcile(heard,text,'voice').finally(()=>{if(valid()){waiting=false;controls()}})
+   },
+   refresh:()=>{if(valid())void ui.refresh()},
+   error:problem
+  });
+  function startVoice(){
+   if(!valid()||waiting||ui.busy()||input.value.trim()||document.hidden)return;
+   quiet=ui.native()&&!spokenReplies();
+   begin('voice');commitVoice=ui.beforeVoice();void live.start()
+  }
+  voice.onclick=()=>{
+   if(mode!=='idle'||waiting||ui.busy())return;
+   if(ui.native()&&directMic()){startVoice();return}
+   mode='intro';notice('');
+   get('.chatConsent p').textContent=(ui.remote()?'Audio stays in this browser until you send it to your PC. ':'Your microphone streams to the voice service while you speak. ')+
+    'Tap ↑ to send. The transcript stays in this chat.'+(ui.native()?(spokenReplies()?' Replies play aloud.':' Replies appear as text.'):'');
+   controls();get('[data-start]').focus({preventScroll:true})
+  };
+  get('[data-start]').onclick=startVoice;
+  get('[data-back]').onclick=()=>{mode='idle';controls();voice.focus({preventScroll:true})};
+  stop.onclick=()=>{
+   if(mode==='dictate')dictation.finish();
+   else if(mode==='voice'&&!sent&&!stop.disabled){
+    sent=true;commitVoice?.();commitVoice=undefined;pulse('sent');live.finish()
+   }
+  };
+  cancel.onclick=()=>{
+   if(mode==='dictate')dictation.cancel();
+   else if(mode==='voice')live.cancel()
+  };
+  function detach(){
+   if(signal.aborted)return;
+   life.abort();watch.disconnect();size.disconnect();
+   if(motion&&toolbar)toolbar.prepend(motion);
+   if(silk.parentNode!==home)home.insertBefore(silk,next?.parentNode===home?next:null);
+   dictation.cancel();live.cancel();
+   view=undefined
+  }
+  // Closing the dialog and navigating within a workflow replace different
+  // ancestors. Either must release the microphone, even during permission UI.
+  const watch=new MutationObserver(()=>{if(!root.isConnected)detach()});
+  watch.observe(dialog,{childList:true,subtree:true});
+  view={detach,approval:visible=>{approval.hidden=!visible},
+   settled(){
+    if(waiting||!valid())return;
+    notice('');controls();
+    void ui.api('/api/chats/main/messages').then(data=>{
+     if(valid()&&!waiting&&mode==='idle'&&Array.isArray(data.messages)){messages=data.messages;paint(messages)}
+    }).catch(()=>{if(valid())notice('Reopen chat to refresh this conversation.')})
+   }
+  };
+  if(ui.busy())notice('Waiting for a reply…',true);
+  controls();bottom()
+ }
+ return {mount,settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible)}
+}

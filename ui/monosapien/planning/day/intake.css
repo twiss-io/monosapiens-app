@@ -1,0 +1,76 @@
+/* Capture shares the cockpit's platinum surfaces and the figure's weave. */
+#dialog .intake{--ia-warm:#efd1a8;--ia-soft:#c1bbb3;--ia-hair:#e1ceb126;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+#phone #dialog .intake h2{letter-spacing:-.046em;line-height:1.13;text-wrap:balance;font-size:clamp(26px,3.6cqh,34px);margin-bottom:clamp(17px,2.7cqh,30px)}
+.iaBoard,.iaReview{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.iaPair,.iaOptions,.iaQuick{display:grid;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.iaLead{position:relative;isolation:isolate;flex-direction:column;overflow:hidden;gap:12px;min-height:clamp(94px,13.5cqh,132px);border:1px solid transparent;border-radius:21px;background:radial-gradient(ellipse at bottom,#342d27,#171616 83%) padding-box,linear-gradient(138deg,#d6c6b8b0,#ae815244 38%,#58443646 54%,#eed4b660) border-box;box-shadow:inset 0 1px #ffffef12,0 11px 27px -15px #000a}
+.iaLead span{color:#fff0da;font:300 clamp(20px,2.75cqh,26px)/1 var(--display);letter-spacing:-.04em}
+.iaLead .ico{color:var(--ia-warm);filter:drop-shadow(0 0 8px #debc8888)}
+.iaWaves{position:absolute;left:0;bottom:0;width:100%;height:100%;z-index:-1;stroke:#fce4bd;stroke-width:.44;opacity:.35;mask-image:linear-gradient(90deg,#000,#0002 41% 59%,#000);pointer-events:none}
+.iaLead:last-child{background:radial-gradient(ellipse at bottom,#2a2c30,#141418 83%) padding-box,linear-gradient(139deg,#dfd8d17f,#bbb9b737 36%,#94949431 52%,#d5d3ce67) border-box}
+.iaLead:last-child :is(.ico,span){color:#f6f2ee}
+.iaLead:last-child .iaWaves{transform:scaleX(-1) rotate(-8deg);stroke:#e0e4ec}
+.iaSource{margin:14px 0 12px;background:linear-gradient(146deg,#16161955,#fffefd05);border:1px solid var(--ia-hair);border-radius:19px;padding:7px 5px 10px;transition:border-color .2s,background-color .2s}
+.iaSource.drag{background-color:#d79e4628;border-color:var(--ia-warm)}
+.iaOptions,.iaQuick{grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
+.iaOption{position:relative;flex-direction:column;color:#f3eee8;min-height:72px;gap:7px;font-size:14px}
+.iaOptions .iaOption:not(:first-child):after{content:"";position:absolute;left:-1px;top:22%;bottom:22%;width:1px;background:var(--ia-hair)}
+.iaOption .ico,.iaRow .ico{color:#dcc5a8}
+.iaHint,.iaStatus,.iaError{color:var(--ia-soft);font:400 13px/1.5 Manrope}
+.iaSource .iaHint{margin-top:3px;color:#b2ada6;font-size:12px}
+.iaRow{display:flex;align-items:center;min-height:72px;text-align:left;gap:14px;padding:11px 5px;border-bottom:1px solid var(--ia-hair);font-size:16px}
+.iaRow span{flex:1;text-align:left}
+.iaRow small{display:block;margin-top:3px;color:var(--ia-soft);font:400 13px/1.45 Manrope}
+.iaQuick{grid-template-columns:repeat(4,minmax(0,1fr));padding-top:9px}
+.iaQuick .iaOption{font-size:13px;min-height:65px;color:#dfdbd6}
+.iaOption:focus-visible,.iaRead:focus-visible,.iaRow:focus-visible{outline-color:var(--ia-warm);outline-offset:-2px;border-radius:12px}
+.iaReview{gap:10px;text-align:left}
+.iaReview .iaMedia{display:grid;place-items:center;position:relative;overflow:hidden;border:1px solid var(--ia-hair);border-radius:19px;background:radial-gradient(ellipse at bottom,#202022,#0a0a0d);min-height:70px}
+.iaDocument{display:flex;align-items:center;gap:10px;letter-spacing:.12em;font-size:14px;color:var(--ia-warm)}
+.iaMedia img,.iaMedia video{display:block;width:100%;max-height:clamp(130px,24dvh,285px);object-fit:contain;min-height:70px}
+.iaMedia audio{width:95%;margin-inline:auto;min-width:0}
+.iaMeta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-inline:1px}
+.iaMeta b{font-weight:500;font-size:15px;min-width:0}
+.iaMeta span,.iaNote span{font-size:12px;color:var(--ia-soft);white-space:nowrap}
+.iaRead,.iaReview .link{min-height:44px;color:var(--ia-warm);font-size:14px}
+.iaRead{background:#d2ae6e0d;border:1px solid #d2ae6e40;border-radius:26px;margin-top:3px}
+.iaRaw{padding:0 13px 12px;border:1px solid var(--ia-hair);border-radius:16px;background:#0d0d0f}
+.iaRaw label{display:flex;align-items:center;gap:10px;min-height:46px;font-size:14px;color:#f0d8b9;cursor:pointer}
+.iaRaw input{accent-color:#e6c597;width:17px;height:17px;margin:0}
+.iaRaw pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:clamp(83px,17dvh,170px);overflow:auto;margin:0;font:400 14px/1.5 Manrope;color:#d9d3ca;scrollbar-width:thin}
+.iaRaw:has(input:not(:checked)) pre{opacity:.6}
+.iaNote{font-size:14px;padding-top:4px}
+.iaNote span{padding-left:5px}
+#dialog .iaNote textarea{padding:12px 14px;font:400 16px/1.5 Manrope;margin-top:6px;display:block;min-height:75px}
+#dialog .iaNote textarea:focus-visible,.iaRaw pre:focus-visible{outline:1px solid #edd3a8;outline-offset:2px}
+#dialog .iaReview .metal{margin:4px 2px}
+#dialog .iaReview button:disabled{opacity:.42;cursor:wait}
+.iaReview>.link{justify-self:center;align-self:center}
+.iaStatus,.iaDestination,.iaDraft{text-align:center}
+.iaStatus{color:var(--ia-warm)}
+.iaError{color:#ffd1b4;text-align:left;border-left:2px solid #e1bd90a6;padding:5px 0 5px 13px}
+.iaDraft .link{margin:0 auto;min-height:44px}
+.iaHint:empty,.iaStatus:empty,.iaError:empty{display:none}
+@media(pointer:coarse),(max-width:420px){.iaSource .iaHint span{display:none}}
+@media(max-height:705px){
+ .iaRow{min-height:61px;padding-block:8px}
+ .iaSource{margin-block:9px;padding:1px 4px 8px}
+ .iaOption{min-height:62px}
+ .iaQuick{padding-top:2px}
+}
+@media(max-height:620px){
+ #phone #dialog .intake h2{font-size:23px;margin-bottom:11px}
+ .iaLead{min-height:73px;gap:6px}
+ .iaOption,.iaQuick .iaOption{min-height:52px;gap:4px}
+ .iaRow{min-height:54px;padding-block:6px}
+ .iaRow small{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .iaLead .iaWaves{animation:iaBreathe 5.1s ease-in-out infinite alternate}
+ .iaLead:last-child .iaWaves{animation-delay:-3.6s}
+ .iaOption .ico{transition:transform .24s ease}
+ .iaOption:is(:hover,:focus-visible) .ico{transform:translateY(-2px)}
+ .iaMedia img,.iaRaw{animation:iaResolve .43s ease-out}
+}
+@keyframes iaBreathe{from{translate:0 -4%;opacity:.27}to{translate:0 6%;opacity:.54}}
+@keyframes iaResolve{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}

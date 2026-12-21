@@ -1,0 +1,35 @@
+.tmDock,.tmOpen,.tmOpen strong,.tmLinks,.tmStatus,.dpMonths{display:flex;align-items:center}
+.tmDock{gap:2px;margin-left:-10px}
+.tmOpen{flex-direction:column;gap:3px;align-items:flex-start;min-height:50px;justify-content:center;padding-inline:6px}
+.tmOpen span,.tmDate span{font-size:10px;letter-spacing:.15em;color:var(--accent);text-transform:uppercase;font-weight:600}
+.tmOpen strong{font-size:14px;font-weight:500;gap:5px;white-space:nowrap}
+.tmStep{width:40px;height:44px;color:#d8c9b5}
+.tmToday,.dayPicker [data-pick=today]{border:1px solid #eac69147;border-radius:24px;color:var(--accent);font-size:13px;padding:6px 12px}
+.linked .sheet.timelineSheet{max-width:500px}
+.dayPicker{border:1px solid #ffffff1c;background:linear-gradient(140deg,#ede1cf0a,transparent 77%);padding:9px 10px 12px;border-radius:20px;margin:14px auto 20px}
+.dpBar{display:grid;grid-template-columns:40px 1fr 40px auto;align-items:center}
+.dpBar button,.dpMonths button{min-height:42px;display:flex;gap:5px;align-items:center;justify-content:center;font-size:15px;font-weight:500;color:#e9e2dc}
+.dpBar [data-pick=today]{min-height:34px;margin:0 3px 0 6px}
+.dpBar [aria-expanded=true] svg{transform:rotate(180deg)}
+.dpMonths{justify-content:space-between}
+.dpMonths button{font-size:12px;color:#cdbca2}
+.dpWeek,.dpDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dpWeek span{text-align:center;font-size:11px;line-height:28px;color:#b3aba2}
+.dpDays button{position:relative;min-height:38px;border-radius:12px;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;color:#e8e5e2}
+.dpDays .adjacent{color:#9f9893}
+.dpDays [aria-current=date]{box-shadow:inset 0 0 0 1px #e5c69e68}
+.dpDays .marked:after{content:"";position:absolute;bottom:4px;left:calc(50% - 1.5px);border-radius:50%;width:3px;height:3px;background:currentColor}
+.dpDays [aria-pressed=true]{background:linear-gradient(120deg,#e1bb8c,#f7e5c8);color:#171513;box-shadow:0 5px 17px #ebc69515}
+.dpRead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tmDate{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:20px;letter-spacing:-.025em;margin-bottom:8px}
+.tmRow{border-top:1px solid #ffffff14;display:grid;align-items:center;grid-template-columns:57px minmax(0,1fr) 20px;min-height:64px;text-align:left;width:100%;padding:12px 0;gap:10px}
+.tmRow b,.tmRow small{display:block;overflow-wrap:anywhere;font-size:16px;line-height:1.4;font-weight:500}
+.tmRow time{color:var(--accent);font-size:14px;font-variant-numeric:tabular-nums}
+.tmRow small,.tmHint,.tmStatus,.tmQuiet{font-size:13px;color:#c0b9b2;line-height:1.5;font-weight:400}
+.tmStatus{gap:10px;color:var(--accent);margin-top:10px}
+.tmLinks{justify-content:space-between;border-top:1px solid #ffffff18;padding-top:5px}
+.tmLinks .link{font-size:14px;color:var(--accent);min-height:44px;width:auto}
+.tmHint{font-size:12px;margin:14px 0 18px}
+@media(hover:hover){.dayPicker button:hover,.tmStep:hover{background:#ffffff18;border-radius:12px;color:#fff}.dpDays [aria-pressed=true]:hover{background:#f7e5c8;color:#151213}.tmOpen:hover,.tmRow:hover{color:var(--accent)}}
+@media(max-width:380px){.dayPicker{padding-inline:4px}.dpBar{grid-template-columns:32px 1fr 32px auto}.dpBar button{font-size:13px}.dpBar [data-pick=today]{padding:4px 8px;margin-left:0}.dpDays button{font-size:14px}.tmLinks .link{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.tmRow,.dpDays{animation:tmEnter .24s ease-out both}@keyframes tmEnter{from{opacity:0;transform:translateY(4px)}}}

@@ -1,0 +1,74 @@
+/* Main chat shares one live sculpture and one draft with the cockpit. */
+#phone:has(.mainComposer) #desktop[inert] .dcTalk{display:none}
+#phone #dialog .wfSheet:has(.mainComposer){overflow:hidden;padding-bottom:max(19px,env(safe-area-inset-bottom))}
+#phone #dialog .wfSheet:has(.mainComposer) .sheetTop{margin-bottom:9px;flex:none}
+#phone #dialog .wfSheet:has(.mainComposer) #sheetTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+#phone #dialog .sheetTop #playArt{width:40px;height:40px;flex:none;margin-left:auto;margin-right:6px;border-radius:50%}
+.wfBody:has(.mainComposer){flex:1;min-height:0;gap:10px}
+.wfBody:has(.mainComposer) .wfBar{flex-wrap:nowrap;flex:none;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.wfBody:has(.mainComposer) .wfBack{margin-right:auto}
+.wfBody:has(.mainComposer) .wfLog{flex:1 1 0;min-height:0;max-height:none;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;padding-block:3px}
+.wfBody:has(.mainComposer) .wfLog:focus-visible{outline-offset:-1px}
+.wfBody .mainComposer{position:relative;flex:none;gap:7px;isolation:isolate}
+.mainComposer button{flex:none;min-width:44px;height:44px;gap:6px;border-radius:50%;color:#f7f5f0}
+.wfBody .mainComposer [hidden]{display:none}
+.mainComposer :is(.chatEntry,.chatRecording,.chatConsent){
+ display:flex;align-items:flex-end;gap:2px;padding:6px;
+ background:linear-gradient(145deg,#222225,#151517) padding-box,var(--edge) border-box;
+ border-radius:29px;border:1px solid transparent;box-shadow:0 6px 28px #0004
+}
+.mainComposer .chatEntry:focus-within{border-color:#e6d5b768}
+.wfBody .mainComposer textarea{font:400 16px/23px Manrope,sans-serif;flex:1;background:none;resize:none;outline:none;border:none;
+ min-height:44px;padding:10px 1px 10px 12px;margin:0;overscroll-behavior:contain;scrollbar-width:thin;scroll-margin:0}
+.mainComposer textarea::placeholder{color:#aeaeb2;letter-spacing:-.3px}
+.mainComposer [data-voice],.mainComposer [data-start]{background:var(--iris);color:#121215}
+.mainComposer [type=submit],.mainComposer [data-stop]{background:linear-gradient(138deg,#d2eeff,#8ac5f1);color:#091827}
+.mainComposer [data-stop] svg,.mainComposer [type=submit] svg{stroke-width:2}
+.mainComposer [data-latest]{position:absolute;left:50%;bottom:calc(100% + 16px);transform:translateX(-50%);padding:0 14px;background:#242428;box-shadow:0 3px 14px #0009;border:1px solid #ffffff30;border-radius:22px;height:36px;font-size:13px}
+.mainComposer [data-latest] svg{transform:rotate(180deg)}
+.mainComposer [data-approval]{color:var(--accent);border-radius:14px;background:#ffffff0b}
+.wfBody .mainComposer .chatStatus[role=status]{max-width:100%;max-height:min(14vh,84px);overflow:auto;text-align:left;margin-inline:9px;user-select:text}
+.mainComposer .chatRecording{align-items:center;justify-content:space-between;min-height:68px}
+.mainComposer .chatRecording>div{min-width:0;text-align:center;color:#efdbbe;font-size:12px}
+.chatLevels{height:27px;display:flex;align-items:center;justify-content:center;gap:3px}
+.chatLevels i{height:3px;width:3px;border-radius:4px;background:#e6c297}
+.mainComposer .chatConsent{display:block;padding:15px 18px 9px;border-radius:22px}
+.mainComposer .chatConsent p{max-height:15vh;overflow:auto;color:#ded7cd;font-size:14px}
+.mainComposer .chatConsent>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.mainComposer .chatConsent button{border-radius:22px;font-size:14px}
+.mainComposer .chatConsent [data-start]{padding:0 15px}
+.chatPortrait{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .chatLevels i{transition:height 65ms}
+ .mainComposer .pending:before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;border-radius:50%;background:currentColor;animation:mainPulse 1.45s ease-in-out infinite alternate}
+ .mainComposer button:active:not(:disabled){scale:.94}
+ @keyframes mainPulse{from{opacity:.42}to{opacity:1}}
+}
+@media(max-width:980px){
+ #phone #dialog:has(.mainComposer){position:fixed;inset:var(--keyboardY,0px) 0 auto;height:var(--keyboardH,100dvh)}
+ #phone #dialog .sheet.wfSheet:has(.mainComposer){--portrait:clamp(90px,16dvh,152px);height:96%;max-height:100%;padding-inline:clamp(13px,4vw,24px);background:linear-gradient(160deg,#18181b,#0d0d10 55%,#09090a) padding-box,var(--edge) border-box}
+ #phone #dialog .wfSheet:has(.mainComposer) .sheetTop{justify-content:flex-end;margin-bottom:0;position:relative;z-index:1}
+ #phone #dialog .wfSheet:has(.mainComposer) .eyebrow{display:none}
+ #phone #dialog .wfSheet:has(.mainComposer) #sheetTitle{margin:calc(var(--portrait) - 54px) 0 6px;text-align:center;font-size:24px}
+ .chatPortrait{display:block;pointer-events:none;position:absolute;top:12px;left:50%;width:calc(var(--portrait)*1.22);height:var(--portrait);transform:translateX(-50%);mix-blend-mode:screen}
+ .chatPortrait #silk{inset:0;width:100%;height:100%}
+ .wfBody:has(.mainComposer) .wfChip{font-size:12px;min-height:40px;padding-inline:11px}
+ .wfBody:has(.mainComposer) .wfLog{padding-right:2px}
+ .wfBody:has(.mainComposer) .wfBar{gap:4px;padding-bottom:7px}
+ #phone #dialog .wfSheet.chatShort:has(.mainComposer){height:100%;padding-block:4px 8px;border-radius:18px 18px 0 0;--portrait:74px}
+ #phone #dialog .wfSheet.chatShort:has(.mainComposer) :is(.grip,.wfBar){display:none}
+ #phone #dialog .wfSheet.chatShort:has(.mainComposer) #sheetTitle{text-align:left;font-size:18px;max-width:34%;margin:-34px 0 44px}
+ #phone #dialog .wfSheet.chatShort .sheetTop #playArt{display:none}
+ #phone #dialog .wfSheet:not(.chatShort) .sheetTop #playArt{margin-left:0;margin-right:auto}
+ .chatShort .chatPortrait{top:0}
+ .chatShort .wfBody:has(.mainComposer){gap:6px}
+ #phone #dialog .wfSheet.chatTiny:has(.mainComposer){--portrait:46px}
+ #phone #dialog .wfSheet.chatTiny:has(.mainComposer) #sheetTitle{margin-bottom:9px}
+ .chatShort .mainComposer .chatConsent p{max-height:45px}
+}
+@media(max-width:365px){
+ .wfBody:has(.mainComposer) .wfChip svg{display:none}
+ .wfBody:has(.mainComposer) .wfChip{padding-inline:9px}
+ .mainComposer .chatEntry{padding-inline:4px}
+ .wfBody .mainComposer textarea{padding-left:8px}
+}

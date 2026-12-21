@@ -1,0 +1,117 @@
+#desktop[data-opening]>:not(.arrWait){visibility:hidden!important}
+#desktop .arrWait{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:18px;background:#050506;z-index:25;font:500 12px Manrope;text-transform:uppercase;letter-spacing:.2em;color:#e1d5c6;pointer-events:none}
+#desktop .arrWait svg{width:42px;height:42px}
+body.cockpit:has(.inArrival) #show{min-height:0}
+.linked #phone.inArrival{background:#050506}
+.linked #phone.inArrival #desktop.commandDeck{display:block;max-width:none;min-height:0;padding:0;height:100%;isolation:isolate;mix-blend-mode:normal}
+#phone.inArrival .commandDeck>:not(.dcGrid),#phone.inArrival #desktop:before,#phone.inArrival #desktop .dcGrid>:not(.dcCore),#phone.inArrival #desktop .dcCore>:is(.dcIntro,#cmPeek,.liveDock),#phone.inArrival #desktop :is(.dcReply,#cmLabel,#orbit),#phone.inArrival:not([data-meeting="3"]) #desktop .dcTalk{display:none!important}
+#phone.inArrival #desktop .dcGrid{display:block;width:100%;height:100%;padding:0}
+#phone.inArrival #desktop .dcCore{height:100%;min-height:536px;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);gap:0;justify-content:flex-start;width:100%;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse 39% 60% at 50% 37%,#232322,#0f1011 52%,#05050600 85%),#050506}
+#phone.inArrival #firstMeeting{display:contents}
+#phone.inArrival #arrCloth{position:absolute;inset:0;width:100%;height:88%;z-index:-1;mask-image:linear-gradient(transparent 2%,black 23%,black 48%,transparent 86%);opacity:.8;pointer-events:none}
+#phone.inArrival #desktop.commandDeck #dcStage{order:1;position:relative;flex:1;min-height:0;margin:0;width:100%;pointer-events:none}
+#phone.inArrival #desktop.commandDeck #dcStage #visual{position:absolute;top:50%;left:50%;translate:-50% -49%;width:min(135cqh,118cqw);height:min(118cqh,146cqw);mix-blend-mode:screen}
+#phone.inArrival #dcStage #silk{mask-image:linear-gradient(#000 68%,transparent 99%);transform-origin:50% 54%}
+#firstMeeting .arrTop{display:flex;order:0;isolation:isolate;align-items:center;width:100%;padding:0 clamp(17px,4vw,66px);flex:none;height:clamp(60px,9.6dvh,102px);z-index:2}
+#firstMeeting .dcBrand{color:#f0ece6;gap:11px}
+#firstMeeting .dcBrand svg{width:33px;height:33px}
+#firstMeeting #arrivalSkip,#firstMeeting #arrivalBack{font:500 14px Manrope;color:#dfd7c9;gap:8px;min-height:44px;min-width:44px}
+#firstMeeting #arrivalSkip{margin-left:auto}
+#firstMeeting #arrivalBack{margin-right:10px;justify-content:start}
+#firstMeeting :is(button:hover,button:focus-visible){filter:brightness(1.14)}
+#firstMeeting [hidden]{display:none!important}
+#arrivalContent{order:2;position:relative;flex:none;text-align:center;max-width:100%;width:min(93vw,840px);font-family:Manrope}
+#arrivalTitle{outline:none;font:300 clamp(40px,min(7.1dvh,5.7vw),80px)/1.03 var(--display);letter-spacing:-.055em;color:#f7f3ed;margin:0 auto;text-wrap:balance;overflow-wrap:anywhere}
+#arrivalTitle em{font:normal 1.15em/1.04 Script,Georgia,serif;letter-spacing:-.022em;color:#edcfa2}
+#firstMeeting .arrLead,#firstMeeting #arrivalCaption{font:400 clamp(15px,1.8dvh,18px)/1.57 Manrope;color:#c1bdb7;margin:clamp(11px,1.9dvh,26px) auto 0;max-width:27em;text-wrap:balance}
+#firstMeeting.narrating .arrLead,#arrivalCaption:empty{display:none}
+#firstMeeting #arrivalCaption{color:#f9ebd6;min-height:3.14em}
+#arrivalKeys{display:flex;align-items:center;justify-content:center;gap:22px;margin:clamp(21px,3.55dvh,44px) auto 0}
+#firstMeeting .arrBegin{display:inline-flex;align-items:center;justify-content:center;min-height:55px;padding:0 28px;min-width:194px;gap:20px;border-radius:100px;color:#161411;font:600 15px Manrope;background:linear-gradient(113deg,#b7b4b1,#fffdf6 30%,#ddd7cf 59%,#faf7f0 77%,#c8beb1);box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #57493421,0 0 0 3px #09090b,0 0 0 4px #edd3b246,0 0 24px #f6d2a315}
+#firstMeeting #arrivalHear{color:#f0e5d5;gap:10px;font:500 15px Manrope;min-height:48px;min-width:95px}
+#firstMeeting #arrivalHear svg{color:#f2d2a5}
+#arrivalFoot,#arrivalAfter{display:flex;align-items:center;justify-content:center;color:#bdb5ac;font:400 13px Manrope;gap:8px;margin:clamp(16px,2.6dvh,36px) auto 0}
+#arrivalFoot svg,#arrivalAfter svg{color:#d1b990}
+#arrivalSteps{order:5;height:clamp(38px,6.2dvh,69px);align-items:center;justify-content:center;display:flex;gap:7px}
+#arrivalSteps i{border-radius:8px;background:#565453;width:5px;height:5px}
+#arrivalSteps .active{width:21px;background:#d4c0a0}
+#arrivalProfile{width:min(92%,396px);margin:clamp(20px,3.8dvh,46px) auto 0;text-align:left}
+#arrivalProfile label,#arrivalProfile legend{font:500 15px Manrope;color:#e7e1da}
+#arrivalProfile .arrName{display:block}
+#arrivalName{width:100%;font:400 19px Manrope;background:#161618;border:1px solid #f7dfb541;color:#f9f5ec;caret-color:#e1be90;outline:none;margin-top:11px;display:block;border-radius:17px;padding:13px 16px}
+#arrivalName:focus{border-color:#ebd2a6}
+#arrivalProfile fieldset{display:flex;gap:9px;border:none;margin:23px 0 0;padding:0;min-width:0}
+#arrivalProfile legend{margin-bottom:11px;padding:0}
+#arrivalProfile fieldset label{position:relative;display:flex;flex:1;gap:8px;cursor:pointer;border:1px solid #eee2d035;background:#19191a;align-items:center;justify-content:center;min-height:49px;border-radius:18px;color:#ccc6c1;font-size:14px}
+#arrivalProfile fieldset label:has(:checked){background:linear-gradient(153deg,#38332e,#211e1a);color:#ffe7c2;border-color:#e5c39191}
+#arrivalProfile fieldset label:focus-within{outline:2px solid #e8c294;outline-offset:2px}
+#arrivalProfile fieldset input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#arrivalProfile .arrPrivacy{display:flex;align-items:flex-start;gap:11px;color:#b6afa7;margin:21px 0;font:400 13px/1.57 Manrope}
+#arrivalProfile .arrPrivacy svg{flex:none;color:#dbc49e}
+#arrivalError{color:#ffc9a2;font:500 14px/1.4 Manrope;margin:0 0 15px}
+#arrivalError:empty{display:none}
+#firstMeeting #arrivalSave{width:100%;min-height:52px}
+#phone[data-meeting="2"] #arrivalTitle{font-size:clamp(31px,5.4dvh,54px)}
+#phone[data-meeting="2"] #arrCloth{opacity:.42;height:55%}
+#phone[data-meeting="2"] #desktop.commandDeck #dcStage #visual{height:min(114cqh,350px);width:min(125cqh,380px)}
+#phone[data-meeting="3"] #arrivalTitle{font-size:clamp(34px,5.6dvh,62px)}
+#phone[data-meeting="3"] #desktop .dcTalk{order:3;width:min(94%,580px);min-height:0;flex:none;margin:0 auto}
+#phone[data-meeting="3"] #desktop #arrivalAfter{order:4;min-height:39px;margin:8px auto 0}
+#phone[data-meeting="3"] #desktop #arrivalSteps{height:32px}
+#phone[data-meeting="3"] #desktop .arrLead{margin-top:9px;font-size:18px;color:#d8d3cb}
+.arrSuggestions{display:flex;justify-content:center;gap:12px;margin:clamp(15px,2.8dvh,30px) auto}
+.arrSuggestions button{color:#e1dbd2;font:500 14px Manrope;background:#18181aab;border:1px solid #e4d9bf26;border-radius:30px;min-height:44px;padding:0 16px;gap:9px}
+.arrSuggestions svg{color:#eac899}
+#phone.inArrival.dcWriting #desktop.commandDeck .dcCore{min-height:0}
+#phone.dcWriting.inArrival #desktop :is(.arrSuggestions,#arrivalAfter,#arrivalSteps){display:none}
+#phone.dcWriting.inArrival #desktop #arrivalContent{margin:0 auto 19px}
+#phone.dcFull.inArrival #desktop #arrivalContent,#phone.dcShort.dcWriting #desktop #arrivalContent{display:none}
+@media(min-width:981px) and (min-height:710px){
+ #phone[data-meeting="2"] #desktop.commandDeck .dcCore{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:11% auto 10%;padding-inline:6%}
+ #phone[data-meeting="2"] #firstMeeting .arrTop{grid-column:1/-1;padding-inline:0}
+ #phone[data-meeting="2"] #desktop.commandDeck #dcStage{grid-column:1;grid-row:2;height:100%}
+ #phone[data-meeting="2"] #desktop.commandDeck #dcStage #visual{height:95cqh;width:min(97cqh,106cqw)}
+ #phone[data-meeting="2"] #arrivalContent{align-self:center;text-align:left}
+ #phone[data-meeting="2"] #arrivalTitle,#phone[data-meeting="2"] #arrivalProfile{width:min(100%,420px)}
+ #phone[data-meeting="2"] #arrivalSteps{grid-column:1/-1}
+}
+@media(max-width:980px){
+ #phone.inArrival #desktop .dcCore{background:radial-gradient(ellipse 80% 45% at 50% 29%,#252526,#111113 55%,#05050600),#050506}
+ #firstMeeting .dcBrand{font-size:11px;letter-spacing:1.5px;gap:8px}
+ #firstMeeting .dcBrand svg{width:29px;height:29px}
+ #firstMeeting #arrivalBack{min-width:32px;margin-right:0}
+ #firstMeeting #arrivalSkip{font-size:13px}
+ #arrivalTitle{font-size:clamp(35px,min(6.4dvh,11.8vw),58px)}
+ #phone[data-meeting="2"] #arrivalTitle{font-size:clamp(31px,8.4vw,46px)}
+ #firstMeeting .arrLead{font-size:15px;max-width:91%}
+ #arrivalKeys{gap:12px}
+ #firstMeeting .arrBegin{min-width:167px;min-height:52px}
+ #phone[data-meeting="3"] #arrivalTitle{font-size:clamp(30px,8.2vw,45px)}
+ #phone.inArrival.dcWriting #desktop.commandDeck{padding-inline:0}
+ #phone.inArrival.dcWriting #desktop .dcCore{padding-bottom:9px}
+ #phone.inArrival.dcWriting #desktop .arrTop{height:56px}
+ #phone.inArrival.dcWriting #desktop #arrivalContent{margin-bottom:12px}
+ #phone.inArrival.dcWriting.dcShort #desktop #arrivalContent{display:none}
+ #phone.inArrival.dcWriting.dcFull #desktop #dcStage{display:block!important;visibility:hidden}
+ #phone.inArrival.dcWriting.dcFull #desktop .dcTalk{flex:none}
+ #phone.inArrival[data-meeting="2"] #desktop .dcCore{min-height:570px}
+ #phone.inArrival[data-meeting="2"] #desktop{overflow:auto}
+}
+@media(max-width:365px),(max-height:666px){
+ #arrivalKeys{margin-top:17px}
+ #firstMeeting .arrLead{font-size:14px}
+ #arrivalFoot{margin-top:16px}
+ #arrivalSteps{height:32px}
+ #firstMeeting .arrTop{height:55px}
+ .arrSuggestions button{font-size:12px;padding-inline:11px;gap:5px}
+ #firstMeeting #arrivalProfile{margin-top:17px}
+ #firstMeeting .arrPrivacy{margin:16px 0}
+ #firstMeeting fieldset{margin-top:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #phone.inArrival[data-meeting="1"] #silk{animation:arriveClose 2.6s cubic-bezier(.16,.67,.26,1) both}
+ #phone.inArrival #arrCloth{animation:arriveCloth 2.2s ease both}
+ #arrivalSteps i{transition:width .4s}
+}
+@keyframes arriveCloth{from{opacity:0}}
+@keyframes arriveClose{from{opacity:.09;transform:scale(1.64) translateY(10%);filter:blur(8px)}45%{opacity:.83;filter:blur(.3px)}to{opacity:1;transform:none;filter:none}}

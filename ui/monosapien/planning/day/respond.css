@@ -1,0 +1,28 @@
+/* The microphone, its state and the current utterance share the same shelf. */
+.dcTalk{position:relative}
+#micCue{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;position:absolute;bottom:0;left:0;z-index:5;background:linear-gradient(170deg,#242325,#101012 90%) padding-box,var(--edge) border-box;border:1px solid transparent;padding:12px;border-radius:32px;box-shadow:0 12px 35px #0006}
+.withCue .dcTalk> :is(.dcReply,#dcComposer),.withCue #dock{visibility:hidden}
+#micCue>button{border-radius:50%;width:44px;height:44px;background:#ffffff0a;color:#e3e0dc;flex:none}
+#micCue>button.voiceFinish{background:var(--iris);color:#181719;box-shadow:0 0 0 3px #0007,0 0 0 4px #ebcd9d3b}
+#micCue>div{display:grid;justify-items:center;gap:3px;flex:1;min-width:0;text-align:center}
+#micCue b{font:300 clamp(19px,2.6cqh,26px)/1.2 var(--display);color:var(--ink);letter-spacing:-.5px}
+#micCue small{font-size:13px;color:#c2bbb2}
+.soundBars{width:100%;max-width:235px;height:30px;display:flex;gap:2px;align-items:center;justify-content:center;mask-image:linear-gradient(90deg,#0004,#000 17% 83%,#0004)}
+.soundBars i{flex:1;max-width:3px;height:3px;background:linear-gradient(#e1bb8c,#fff3de,#e1bb8c);border-radius:3px;transition:height .065s linear}
+body:not(.cockpit) #micCue{bottom:6%;width:calc(100% - 32px);left:16px;border-radius:26px;min-height:132px;padding:10px}
+body:not(.cockpit) #micCue small{font-size:12px;text-wrap:balance}
+body:not(.cockpit) .withCue #screen{visibility:hidden}
+body:not(.cockpit) #phone.withCue:not(.setting) #visual{height:min(57%,115cqw);top:13%;left:0;width:100%;opacity:1}
+#fileAck{position:absolute;top:10.6%;left:50%;width:max-content;max-width:94%;transform:translateX(-50%);border:1px solid #dec49959;z-index:26;background:linear-gradient(155deg,#2b2926,#111113);border-radius:25px;display:flex;gap:9px;align-items:center;padding:10px 18px;color:#eee3d2;font-size:14px;box-shadow:0 10px 26px #0007;pointer-events:none}
+#fileAck svg{color:#e7c49c}
+#phone.fileMini #fileAck{top:9px;padding-left:59px;min-height:55px;border-radius:19px;width:calc(100% - 32px)}
+#phone.fileMini #visual{position:absolute;z-index:27;top:10px!important;left:20px!important;width:54px!important;height:52px!important;opacity:1!important;pointer-events:none;transform:none;transition:none;mix-blend-mode:screen}
+#phone.fileMini :is(#wisps,#orbit){visibility:hidden}
+.dcName,.dcEvent b,.dcConflict b,.dcPerson b,.dcTrailItem b{font-weight:500}
+.dcName{font-weight:300}
+.dcEvent small,.dcPerson small,.dcConflict small,.dcTrailItem small{color:#b3b1b1}
+#phone:not(.setting) .dcEvent.next:after{content:"";position:absolute;left:0;bottom:3px;width:31px;height:1px;background:linear-gradient(90deg,#dcbd8c88,transparent)}
+.dcApproval{box-shadow:inset 0 1px #ffffff08,0 10px 24px #0002}
+.dcHeader .dcTab,.dcLine,.dcAll{font-weight:500}
+.microphone,#dcSpeak{box-shadow:inset 0 1px 1px white,0 0 0 2px #121214,0 0 0 3px #f7dfba4d,0 0 17px #f6c48121}
+@media(prefers-reduced-motion:reduce){.soundBars i{transition:none}}

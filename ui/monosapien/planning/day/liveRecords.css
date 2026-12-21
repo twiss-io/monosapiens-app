@@ -1,0 +1,112 @@
+.sheet.liveRecords h2{overflow-wrap:anywhere}
+.liveRecords .recHost{display:flex;flex-direction:column;min-width:0;gap:7px;overflow-wrap:anywhere;color-scheme:dark}
+.liveRecords .recHost[aria-busy=true]{min-height:135px;justify-content:center}
+.liveRecords .recHost .metal{margin:12px 2px}
+.liveRecords .recField,.liveRecords .recSearch,.liveRecords .recField input,.liveRecords .recField select{display:block;width:100%;min-width:0}
+.liveRecords .recField,.liveRecords .recScanStatus,.liveRecords .recMsg,.liveRecords .recRaw{font-size:13px;line-height:1.55;text-align:left;color:#c3bdb5}
+.liveRecords .recField{padding-top:5px}
+.liveRecords .recField input,.liveRecords .recField select,.liveRecords .recField textarea,.liveRecords .recSearch{
+ margin-top:5px;padding:11px 14px;border:1px solid var(--line);border-radius:13px;
+ color:var(--ink,#f0efeb);font:400 16px/1.5 Manrope,sans-serif;background:#09090b99
+}
+.liveRecords .recField textarea{display:block;min-height:112px}
+.liveRecords :is(input,textarea,select):focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.liveRecords .recField select option{background:#161618;color:#ece9e4}
+.liveRecords .recPair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:11px}
+.liveRecords .recPriority,.liveRecords .recDuplicate{display:flex;text-align:left;align-items:center;font-size:14px;gap:10px;padding:11px 0;cursor:pointer}
+.liveRecords input[type=checkbox]{height:18px;width:18px;flex:none;accent-color:var(--accent)}
+.liveRecords .recMsg{color:#efcba7}
+.liveRecords :is(.recMsg,.recRaw):empty,.liveRecords [hidden]{display:none}
+.liveRecords .recMsg button{display:flex}
+.liveRecords .recSearch{margin:5px 0 12px}
+.liveRecords .recList .item{padding:11px 0}
+.liveRecords .recList .item>span{min-width:0;text-align:left}
+.liveRecords .recList .item b,.liveRecords .recList .item small{line-height:1.5}
+.liveRecords .recList .item small{margin-top:3px}
+.liveRecords .recList .item>svg{flex:none;color:var(--accent)}
+.liveRecords .recList .item .recAvatar{display:grid;place-items:center;flex:none;width:39px;height:39px;letter-spacing:-.05em;font:300 17px var(--display);color:#eaddca;border-radius:50%;border:1px solid #e1d9ca42;background:linear-gradient(145deg,#33302d,#121214)}
+.liveRecords .recProse{border-block:1px solid var(--line);white-space:pre-wrap;text-align:left;line-height:1.65;padding:18px 0;margin:0 0 10px;color:#e5e3df;font-size:16px;overflow-wrap:anywhere}
+.liveRecords .recScan{gap:10px;min-height:48px;border:1px solid #d5bc963d;color:var(--accent);background:linear-gradient(140deg,#fff1c610,#f6d3ab04);border-radius:15px;font-size:15px}
+.liveRecords .recScanStatus{margin:0 auto 3px;text-align:center;text-wrap:pretty}
+.liveRecords .recRaw summary{padding:6px 0;cursor:pointer;color:var(--accent)}
+.liveRecords .recRaw .recProse{font-size:14px;margin-top:8px}
+.liveRecords :disabled{cursor:wait;opacity:.6}
+.liveRecords .recHost{container-type:inline-size;--rec-panel:linear-gradient(145deg,#ffffff0d,#ffffff03);--rec-sub:#bcbcc1}
+.liveRecords .recHost>*{min-width:0}
+.liveRecords .recHelp,.liveRecords .recTransfer{font-size:13px;line-height:1.6;color:var(--rec-sub);text-align:left;text-wrap:pretty}
+.liveRecords .recTransfer:empty{display:none}
+.liveRecords .recTransfer>div{border-inline-start:1px solid var(--accent);padding-left:11px;margin-top:6px}
+.liveRecords .recFind{display:flex;gap:9px;margin:5px 0 8px}
+.liveRecords .recSearch{margin:0;flex:1}
+.liveRecords .recSelect{width:43%;min-width:0;padding:0 8px;color:var(--ink);border:1px solid var(--line);border-radius:13px;background:#171719;font:400 15px Manrope,sans-serif}
+.liveRecords .recTabs{display:flex;align-items:stretch;gap:2px;justify-content:space-between;flex-wrap:wrap;padding-block:7px}
+.liveRecords .recTabs button{flex:1 0 auto;flex-direction:column-reverse;gap:1px;padding:7px 4px;border-radius:12px;font-size:12px;color:var(--rec-sub)}
+.liveRecords .recTabs span{font:300 22px var(--display);color:var(--ink)}
+.liveRecords .recTabs [aria-pressed=true]{color:var(--accent);background:var(--rec-panel);box-shadow:inset 0 0 0 1px #e5d0b333}
+.liveRecords .recTabs [aria-pressed=true] span{color:inherit}
+.liveRecords .recActions,.liveRecords .recLinks,.liveRecords .recCoverGrid,.liveRecords .recTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.liveRecords .recActions{margin:1px 0 6px}
+.liveRecords .recActions .link,.liveRecords .recActions a,.liveRecords .recTile{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;margin:0;
+ font-size:14px;letter-spacing:0;color:var(--ink);background:var(--rec-panel);border-radius:14px;border:1px solid var(--line);text-decoration:none
+}
+.liveRecords .recActions a:not([href]){opacity:.37}
+.liveRecords .recActions a[href] svg,.liveRecords .recTile svg{color:var(--accent)}
+.liveRecords .recActions .link:hover,.liveRecords .recTile:hover,.liveRecords .recMeter:hover,.liveRecords .recActions a[href]:hover{background-color:#ffffff0b}
+.liveRecords summary{cursor:pointer;min-height:44px;padding:11px 0;text-align:left;color:var(--accent);font-size:14px}
+.liveRecords .recDisclosure{border-block:1px solid var(--line);margin-block:6px}
+.liveRecords .recDisclosure summary svg{float:right;margin-top:2px}
+.liveRecords .recDisclosure[open]{padding-bottom:12px}
+.liveRecords .recDisclosure .recHelp{margin:10px 0 15px}
+.liveRecords .recDisclosure .recCopy{display:flex;width:100%}
+.liveRecords .recDanger{margin-top:10px;border-top:1px solid var(--line)}
+.liveRecords .recDanger summary,.liveRecords .recConfirm{color:#f2b7ac}
+.liveRecords .recConfirm{font-size:14px;border:1px solid #e39a8a48;border-radius:15px;background:#f49f9112;width:100%;min-height:48px;margin-top:12px}
+.liveRecords .recReceipt svg{margin:10px auto;color:var(--accent)}
+.liveRecords .recCalendar,.liveRecords .recCrumbs,.liveRecords .recArchive{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px}
+.liveRecords .recCalendar{justify-content:space-between}
+.liveRecords .recCalendar .link,.liveRecords .recCrumbs button{font-size:14px;min-height:44px}
+.liveRecords .recArchive{max-height:180px;overflow:auto;justify-content:space-between;padding:0 10px}
+.liveRecords .recCrumbs{color:var(--rec-sub);gap:0 4px}
+.liveRecords .recCrumbs button:last-child{color:var(--accent)}
+.liveRecords .recFile:hover{background:transparent}
+.liveRecords .recFile:active{transform:none}
+.liveRecords .recState{font:500 13px Manrope,sans-serif;color:#b7b6b3}
+.liveRecords .recState:before{content:'';display:inline-block;margin-right:7px;width:6px;height:6px;vertical-align:2px;border-radius:50%;border:1px solid currentColor}
+.liveRecords .recState.isOn{color:#bee7d9}
+.liveRecords .recState.isOn:before{background:currentColor;box-shadow:0 0 10px #bee7d966}
+.liveRecords .recIdentity,.liveRecords .recCover{
+ display:flex;align-items:center;gap:16px;padding:20px 16px;margin-bottom:10px;text-align:left;
+ border-radius:22px;border:1px solid transparent;background:radial-gradient(ellipse at 0 0,#343435,#131315 72%) padding-box,var(--edge) border-box
+}
+.liveRecords .recIdentity .recAvatar,.liveRecords .recRing{
+ width:68px;aspect-ratio:1;flex:none;position:relative;display:grid;place-items:center;
+ font:300 24px var(--display);border-radius:50%;background:var(--iris);color:#262629
+}
+.liveRecords .recCover b{font:300 19px/1.2 var(--display)}
+.liveRecords .recCover .recHelp,.liveRecords .recIdentity .recHelp{margin-top:5px}
+.liveRecords .recRing{background:conic-gradient(#fff9ef,#cbb292 var(--arc),#ffffff17 var(--arc));width:76px}
+.liveRecords .recRing b{display:grid;place-items:center;width:calc(100% - 8px);aspect-ratio:1;color:var(--ink);background:linear-gradient(145deg,#2c2d30,#151517);border-radius:inherit;font-size:21px}
+.liveRecords .recSection{font:300 22px var(--display);margin:18px 0 0;text-align:left}
+.liveRecords .recLinks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.liveRecords .recLinks .recTile{flex-direction:column;min-height:73px;gap:6px;font-size:13px}
+.liveRecords .recTiles .recTile{padding:17px 14px;flex-direction:column;gap:6px;align-items:stretch;text-align:left}
+.liveRecords .recTiles b{font:300 30px var(--display)}
+.liveRecords .recTiles span{display:flex;justify-content:space-between;align-items:center;color:var(--rec-sub);font-size:13px}
+.liveRecords .recCoverGrid{gap:0 13px;margin-top:8px}
+.liveRecords .recMeter{gap:7px;text-align:left;font-size:13px;border-top:1px solid var(--line);min-height:58px}
+.liveRecords .recMeter>span{flex:1}
+.liveRecords .recMeter small{font-size:12px;color:var(--rec-sub);font-variant-numeric:tabular-nums}
+.liveRecords .recTrack,.liveRecords .recTrack i{display:block;height:3px;border-radius:9px;margin-top:5px;background:#ffffff1a}
+.liveRecords .recTrack i{background:linear-gradient(90deg,#98999c,#f6f0e7)}
+@container (max-width:320px){
+ .liveRecords .recMeter{gap:5px;font-size:12px}
+ .liveRecords .recMeter svg{width:23px}
+ .liveRecords .recActions .link,.liveRecords .recCalendar .link{font-size:13px;gap:5px}
+ .liveRecords .recRing,.liveRecords .recIdentity .recAvatar{width:60px}
+ .liveRecords .recCover,.liveRecords .recIdentity{padding:15px 12px;gap:12px}
+}
+@container (max-width:285px){
+ .liveRecords .recCoverGrid,.liveRecords .recPair{grid-template-columns:minmax(0,1fr)}
+ .liveRecords .recTabs button{font-size:11px;letter-spacing:-.2px}
+}

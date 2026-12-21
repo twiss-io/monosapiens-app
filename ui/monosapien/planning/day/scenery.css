@@ -1,0 +1,30 @@
+/* The threads sit on the stage behind the UI, outside the sculpture's canvas. */
+.commandDeck .scenery {
+  position:absolute;
+  inset:40% 0 9%;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 42% 42% at 48% 54%,#e1c5960f,transparent),
+    radial-gradient(ellipse 22% 56% at -3% 62%,#f2d3a915,transparent),
+    radial-gradient(ellipse 24% 58% at 102% 50%,#c5c5d117,transparent);
+  mask-image:linear-gradient(transparent,#000 23%,#000 75%,transparent);
+}
+.scenery canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  mask-image:
+    radial-gradient(ellipse 43% 97% at 50% 0%,transparent 55%,#000 91%),
+    linear-gradient(90deg,#000,#000b 8%,#0006 20%,#000 30%,#000 69%,#0006 80%,#000b 92%,#000);
+  mask-composite:intersect;
+}
+.inArrival .scenery {visibility:hidden}
+.commandDeck[inert] .scenery {opacity:.32}
+@media(max-width:980px) {
+  .commandDeck .scenery {inset:28% 0 22%}
+  .scenery canvas {mask-image:radial-gradient(ellipse 53% 96% at 50% 0%,transparent 74%,#000 99%)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .commandDeck .scenery {transition:opacity .6s ease}
+}
