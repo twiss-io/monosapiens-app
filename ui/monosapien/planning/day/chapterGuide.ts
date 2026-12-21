@@ -3,6 +3,30 @@ import type {PillarRecord} from './pillarGoal';
 // Chapter order is independent of the permanent vault IDs and orbit positions.
 export const chapterOrder=[1,2,3,4,5,6,7,8,9,10,0,11];
 
+// A partly answered chapter takes priority over the next blank one.
+// Both the invitation and the course use the same rule and ignore missing data.
+export type ChapterStatus={count:number,total:number,complete:boolean};
+export function nextChapter(stats:(ChapterStatus|undefined)[]){
+ const open=chapterOrder.filter(i=>stats[i]?.total&&!stats[i]?.complete);
+ return open.find(i=>stats[i]!.count>0)??open[0]??-1
+}
+
+// The overview can be visible to other people. Show a benefit, never quote an answer.
+export const invitation=[
+ 'Shall we make room for a quiet moment in your day?',
+ 'Tell me what matters to you, so we can plan around it.',
+ 'Let’s find a routine that fits how you feel this week.',
+ 'When do you feel sharpest? Let’s plan around that.',
+ 'Let’s leave more time for the people you love.',
+ 'Let’s make time to practise something you care about.',
+ 'Where would you like your next project to take you?',
+ 'Let’s find the words for what you want to be known for.',
+ 'Let’s decide which project deserves your best hour.',
+ 'Let’s connect a money goal to one step this week.',
+ 'What would make this week feel a little more yours?',
+ 'Let’s make room for something you’d like to pass on.'
+];
+
 // Only soften known template questions. User-authored prompts stay intact.
 const prompts=new Map([
  ["Write who you will be as 'I am…' declarations, one per area of life.",'When you picture the person you’re becoming, how would you finish “I am…”?'],
@@ -74,7 +98,7 @@ export function suggestedGoal(n:number,d:PillarRecord){
  if(d.goals.trim())return d.goals.split(' • ')[0].replace(/^Season \([^)]+\): “(.+)”$/,'$1').trim();
  for(const start of signals[n]){
   const a=d.onboarding.find(v=>v.q.startsWith(start))?.a?.trim();
-  if(a&&a.length<=240&&!/^(no|none|n\/a|unsure|not sure|skip|pass|nothing|none yet)\.?$/i.test(a))return a
+  if(a&&a.length<=240&&!/^(no|none|n\/a|unsure|not sure|skip|pass|nothing|none yet|prefer not to say)\.?$/i.test(a))return a
  }
  return ''
 }

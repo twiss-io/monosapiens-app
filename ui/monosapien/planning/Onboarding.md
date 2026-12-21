@@ -10,6 +10,36 @@ Open the desktop launcher and choose **Let’s onboard you**, or use **Your spac
 - **Talk it through** is optional. Sending here opens a separate topic with the selected AI. Review any suggested wording before sending it to your pillar. The other chapters are not attached to that prompt. Voice uses the installed transcriber and narrator. A recording is transcribed to an editable draft.
 - To revisit a plan, open **Plan my day** or choose the relevant pillar. The detailed planner and the full answers editor remain available.
 
+## The return visit
+
+The first visit should give you something you can use today. Pick a priority and review a possible time for it. The twelve chapters can unfold over days. You can start with one, leave to use the app, and come back on another device.
+
+On Overview a warm copper invitation appears under Today on desktop and below the sculpture on a phone. Its engraving belongs to the next pillar. The twelve marks fill as answers are saved. The label shows progress within the first unfinished chapter until there is a whole pillar to count. Halfway through, you might see “Halfway there, Jeremy. Let’s make time to practise something you care about.” Only the chapter and progress appear here. The card never quotes a saved answer.
+
+1. **Continue** checks the latest saved answers. It prioritises a partly answered chapter in course order, then the first open chapter. It takes you straight to the first unanswered question. A different device might have saved an answer since you last looked.
+2. **Type or speak** and review the draft. **Send** saves it to the pillar. **Skip for now** leaves the question open. In Health, Finance and Faith, **Prefer not to say** prepares those exact words as an editable answer. Send that answer if you want to close the question without sharing details.
+3. **Keep going** continues the conversation. **That’s enough for today** returns to Overview after one saved answer. A finished chapter offers a useful next action. After the twelfth, review your answers or make a plan. The invitation retires automatically.
+4. **Tomorrow** hides the invitation until the next date in your profile time zone. **Your space → Onboarding reminders** lets you turn it off or bring it back. These controls are local to this browser. Saved answers travel with the vault. There are no push notifications. The invitation steps aside while you’re speaking, writing or reading a reply.
+
+### What each chapter is for
+
+These are conversation starters and suggested ways to use the answers. You choose what to share and which suggestions to act on. Answering a question alone never books a calendar event.
+
+| Chapter | What to learn together | A useful next step |
+| --- | --- | --- |
+| Identity | The roles that matter and the person you want to become | Pick one thing to protect in an ordinary week |
+| Health | Current energy, routines, preferred movement and personal limits | Draft a routine you can actually fit in |
+| Time | Where your hours go and which dates are fixed | Review a free block for your most important work |
+| People | Who you want to see and how often | Plan a catch-up or draft a message |
+| Learning | Strengths and the next skill you want to practise | Find a short practice session |
+| Career | Responsibilities, proud moments and your next role | Save a win or choose a career milestone |
+| Brand | What you want people to know you for and who you want to reach | Turn one story into a draft |
+| Work | Current projects and the next opportunity | Turn one project into the next task |
+| Finance | Optional rough costs and commitments | Connect a chosen money goal to a weekly action |
+| Lifestyle | Interests, trips and things you miss | Reserve time for a hobby |
+| Faith | Beliefs, values and optional practices | Choose a reflection or a practice that fits your beliefs |
+| Legacy | People and causes you care about over the long term | Name one contribution to revisit |
+
 ## Focus insights on Windows
 
 Open **All tools → Focus insights** or `?open=focus` on the signed-in PC. Timing is off by default. Enable it and start a timer from a saved plan. Switch to the work app within eight seconds. Only run this when using one main app is a useful signal for your task.

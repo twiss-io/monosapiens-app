@@ -8,7 +8,7 @@ import {goalJourney} from './goalJourney';
 
 type Options=RoomOptions & {
  local:()=>boolean,zone:()=>string|undefined,name:()=>string,refresh:()=>void,
- manual:(n?:number)=>void,details:(n:number)=>void,finish:()=>void
+ manual:(n?:number)=>void,details:(n:number)=>void,finish:()=>void,later:()=>void
 };
 
 // One conversation retains the actual WebGL portrait, voice preference and
@@ -19,7 +19,7 @@ export function makeConversation(opts:Options){
   room?.dispose();
   room=undefined
  }
- function open(kind:'course'|'goal'|'focus',index?:number){
+ function open(kind:'course'|'goal'|'focus'|'resume',index?:number){
   dispose();
   const session=room=conversationRoom(opts);
   const end=(leave:()=>void)=>{
@@ -40,9 +40,9 @@ export function makeConversation(opts:Options){
     actions:{finish:common.finish,plan:()=>plan(3,'Protect time for deep work',true)}});
    session.onExit(mountFocusOptIn(session.get('.jrFocus'),{api:opts.api,local:opts.local,today:()=>localDates(opts.zone())(new Date())}))
   };
-  const course=(n?:number)=>pillarCourse(session,{...common,plan,insights:opts.local()?insights:undefined},n);
+  const course=(n?:number|'resume')=>pillarCourse(session,{...common,plan,insights:opts.local()?insights:undefined},n);
   const plan=(n?:number,goal?:string,quick=false)=>goalJourney(session,{...common,course},n,goal,quick);
-  if(kind==='course')course(index);else if(kind==='focus')insights();else plan(index)
+  if(kind==='resume')course('resume');else if(kind==='course')course(index);else if(kind==='focus')insights();else plan(index)
  }
  return {open,dispose,canLeave:()=>room?.canLeave()??true,dirty:()=>room?.dirty()??false}
 }

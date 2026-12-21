@@ -7,6 +7,7 @@ function value(id:string,base=false){
  try{return (localStorage.getItem(key(id))??(base?'on':'off'))==='on'}catch{return base}
 }
 export const spokenReplies=()=>value('speak',true);
+export const setupReminders=()=>value('setup',true);
 export const directMic=()=>value('quick');
 export function rememberQuick(){try{localStorage.setItem(key('quick'),'on');return true}catch{return false}}
 export const tactile=()=>canVibrate&&value('haptics',!matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -18,7 +19,7 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
  try{navigator.vibrate(({step:7,open:12,ready:15,sent:10,saved:[10,46,13]})[what])}catch{}
 }
 
-export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false}){
+export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,setupChanged=undefined}){
  const alias=String(life.person?.alias||'').trim();
  const completed=(life.pillars||[]).reduce((a,p)=>a+(Number(p.answered)||0),0);
  const switcher=(id:string,label:string,on:boolean,hint:string)=>'<button type="button" role="switch" aria-checked="'+on+'" data-option="'+id+'" class="personalSwitch"><span><b>'+label+'</b><small>'+hint+'</small></span><i></i></button>';
@@ -33,6 +34,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  item('widgets',release?'Browser shortcuts':'Widgets & shortcuts',release?'Save a direct link to a favorite view':'iPhone, Android and Mac','chev',icon('open',18))+
  item('recall-history','Our conversations','Revisit your words and my replies','chev',icon('time',18))+
  '</div><h3>On this device</h3><div class="personalList">'+
+ (setupChanged?switcher('setup','Onboarding reminders',setupReminders(),'Invite me to continue on Overview until all 12 pillars are complete.'):'')+
  (native?item('voice-personal','Voice & rhythm','Hear the voice and choose how it adapts','chev',icon('sound',18)):'')+
  (native?switcher('speak','Spoken replies',spokenReplies(),'After a voice message, speak and show text. Turn off to read in silence.'):'')+
  (native?switcher('quick','One-tap voice chat',directMic(),'Tap the waveform to start a voice chat. The mic next to it only dictates a draft.'):'')+
@@ -47,6 +49,10 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
    const enabled=b.getAttribute('aria-checked')!=='true';
    try{
     localStorage.setItem(key(b.dataset.option!),enabled?'on':'off');
+    if(b.dataset.option==='setup'){
+     if(enabled)localStorage.removeItem(key('setupDay'));
+     setupChanged?.()
+    }
     b.setAttribute('aria-checked',String(enabled));
     if(enabled)pulse('ready');
     status.textContent='';

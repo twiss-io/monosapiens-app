@@ -1,6 +1,6 @@
 import {thinkTogether} from './thinkTogether';
 import {icon,names} from './craft';
-import {chapterOrder,conversational,opening,lesson,suggestedGoal} from './chapterGuide';
+import {chapterOrder,conversational,opening,lesson,suggestedGoal,nextChapter} from './chapterGuide';
 import {engraving} from './pillarMotion';
 import {card,colour,control} from './conversationRoom';
 import type {ConversationRoom} from './conversationRoom';
@@ -9,7 +9,7 @@ import type {PillarRecord} from './pillarGoal';
 import type {CoachApi} from './seasonPlan';
 
 type Options={
- api:CoachApi,escape:(s:string)=>string,name:()=>string,refresh:()=>void,
+ api:CoachApi,escape:(s:string)=>string,name:()=>string,refresh:()=>void,later:()=>void,
  insights?:(back:()=>void)=>void,plan:(n?:number,goal?:string,quick?:boolean)=>void,details:(n:number)=>void,finish:()=>void
 };
 type Index=number|'goals'|'why'|'current_state';
@@ -43,7 +43,8 @@ const answered=(q:Question)=>!!q.a.trim();
 const chaptersLink=()=>control('chapters','All chapters');
 const detailsLink=()=>control('details','All answers');
 
-export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,plan,details,finish,insights}:Options,start?:number){
+export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,plan,details,finish,insights,later}:Options,start?:number|'resume'){
+ let shortVisit=start==='resume';
  const records:(PillarRecord|undefined)[]=names.map(()=>undefined);
  const summary:({count:number,total:number,complete:boolean}|undefined)[]=names.map(()=>undefined);
  const raw=name().trim().split(/\s+/)[0].slice(0,40);
@@ -77,7 +78,7 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   const done=stats.filter(s=>s.complete).length,complete=done===names.length;
   const saved=stats.reduce((v,s)=>v+s.count,0),total=stats.reduce((v,s)=>v+s.total,0);
   const percent=total?Math.round(100*saved/total*available/names.length):0;
-  const resume=chapterOrder.find(i=>stats[i].count>0&&!stats[i].complete)??chapterOrder.find(i=>stats[i].total>0&&!stats[i].complete)??-1;
+  const resume=nextChapter(stats);
   const actions:Actions={plan:()=>plan(),finish,'start-course':()=>chapter(resume),'retry-chapter':()=>void prepare()};
   if(invite&&available){
    const startNow=(value:string,n?:number)=>{
@@ -169,6 +170,24 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   const field=room.get<HTMLTextAreaElement>('textarea');
   field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()
  }
+ // The overview offers a single question. Give the person a natural stopping
+ // point after the verified save, even in the middle of a long chapter.
+ function checkIn(n:number,advance:()=>void){
+  shortVisit=false;
+  const s=progress(n),done=names.filter((_,i)=>progress(i).complete).length;
+  if(done===names.length){recap(n);return}
+  const other=s.complete?next(n):n;
+  const feedback=s.complete?lesson[n]:'You can stop here. I’ll keep your place in '+names[n]+'.';
+  room.ask({key:'course-check-in',pillar:names[n],group:done+' of 12 pillars complete',
+   kicker:names[n]+' · '+s.count+' of '+s.total+' saved',progress:s.count/s.total*100,
+   prompt:s.complete?names[n]+' is complete.':'Thank you'+(firstName?', '+firstName:'')+'.',
+   content:caption(e(feedback))+
+    control('continue',other<0?'See my progress':s.complete?'Next · '+names[other]:'Keep going','jrPrimary','next')+
+    control('pause','That’s enough for today','jrSecondary','moon'),
+   respond:chaptersLink()+control('recap','Review '+names[n]),
+   actions:{continue:()=>other<0?welcome():s.complete?chapter(other):advance(),
+    pause:()=>{later();finish()},chapters:welcome,recap:()=>recap(n)},back:()=>recap(n)})
+ }
  function question(n:number,index:Index,editing=false,conflict=false){
   const d=records[n]!,label=names[n],rows=questions(d),s=progress(n);
   const position=rows.findIndex(row=>row.id===index);
@@ -184,6 +203,9 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   });
   const options=Array.from(new Set((q.options||[]).map(o=>o.trim()).filter(o=>o&&o.length<=96&&
    !/[<>\p{Cc}\p{Cf}]|https?:|javascript:/iu.test(o)))).slice(0,12);
+  // Explicitly choosing privacy is a valid answer. The chip only fills the
+  // draft, so sending it (unlike skipping) is a deliberate, editable choice.
+  if(position>=0&&[0,2,9].includes(n)&&d.onboarding.length&&!options.includes('Prefer not to say'))options.push('Prefer not to say');
   const chips=options.map((text,i)=>{
    const id='option-'+i;
    actions[id]=()=>prefill(text);
@@ -222,7 +244,9 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
      return
     }
     if(!room.active())return;
-    room.remember(value);clear();advance();refresh()
+    room.remember(value);clear();
+    if(shortVisit&&!editing)checkIn(n,advance);else advance();
+    refresh()
    }})
  }
  async function prepare(){
@@ -243,7 +267,10 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   async function worker(){while(room.active()&&queue.length)await load(queue.shift()!)}
   await Promise.all([worker(),worker(),worker(),worker()]);
   if(!room.active())return;
-  if(start!==undefined&&names[start])chapter(start);else welcome(true)
+  if(start==='resume'){
+   const n=nextChapter(names.map((_,i)=>progress(i)));
+   if(n>=0)chapter(n);else{welcome();refresh()}
+  }else if(start!==undefined&&names[start])chapter(start);else welcome(true)
  }
  void prepare()
 }

@@ -27,6 +27,7 @@ import {acknowledgement} from './respond';
 import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
 import {directMic,spokenReplies,pulse,personalSpace,rememberQuick} from './feedback';
+import {setupNudge} from './setupNudge';
 import {presence} from './presence';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
@@ -249,6 +250,7 @@ const intake=makeIntake({...components,icon:i,field});
 const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
  begin:(n?:number)=>journey.open('goal',n)});
 const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,
+ later:()=>setup?.later(),
  manual:n=>coach.open(n,true),details:n=>studio.action('guide-'+String(n+1).padStart(2,'0')),finish:()=>{close();void refresh()}});
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
@@ -364,7 +366,17 @@ async function fileMeeting(d:Meeting){
  }
 }
 let zone:string|undefined,loadedDay='';
-const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32);
+const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32).replace(/^\p{Ll}/u,c=>c.toLocaleUpperCase());
+const guidedSetup=()=>native&&release&&!fixture&&!localTrial&&!preview;
+const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue')):null;
+function updateSetup(){
+ if(life&&guidedSetup())setup?.paint(life.pillars,firstName());
+ else setup?.clear()
+}
+function reminderChanged(){setup?.readDay();updateSetup()}
+window.addEventListener('storage',ev=>{
+ if(ev.key==='ms.interaction.setupDay'||ev.key==='ms.interaction.setup')reminderChanged()
+});
 function fmt(date:Date,options:Intl.DateTimeFormatOptions){
  return new Intl.DateTimeFormat('en-GB',{...options,timeZone:zone}).format(date)
 }
@@ -391,6 +403,7 @@ function timeFor(ev:any){
 }
 function paint(){
  updateClock();composer.update();
+ updateSetup();
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
  const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone});
@@ -785,10 +798,10 @@ function handle(k:string){
   guide.end();composer.release();if(k==='talk')k='voice-offer'
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
- if(native&&release&&!fixture&&!localTrial&&(k==='meet'||k==='guide-resume'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
+ if(guidedSetup()&&(k==='meet'||k==='guide-resume'||k==='setup-continue'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
    if(brief.inPanel())brief.end();
-   journey.open(k==='goal'?'goal':'course',/^guide-\d+$/.test(k)?Number(k.slice(6))-1:undefined)
+   journey.open(k==='goal'?'goal':k==='setup-continue'?'resume':'course',/^guide-\d+$/.test(k)?Number(k.slice(6))-1:undefined)
   }
   return
  }
@@ -870,7 +883,8 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:windowsSettings()});break;
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:windowsSettings(),
+   setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;
    if(k==='talk'&&native&&directMic()){handle('start');break}
