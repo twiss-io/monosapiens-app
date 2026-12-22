@@ -786,6 +786,43 @@ final class Installer: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }
         }
     }
+    /// The signed bundle also upgrades older installations. Its check is read-only.
+    @Published var phoneBusy = false
+    @Published var phoneMessage = ""
+    @Published var confirmPhoneUpdate = false
+    func pairPhone(install: Bool = false) {
+        guard !dryRun, !phoneBusy, !rmBusy, let payload else { return }
+        phoneBusy = true
+        phoneMessage = install ? "Updating this Mac. Keep Setup open…" : "Checking this Mac…"
+        let helper = payload.appendingPathComponent("install/pair_phone.py").path
+        let python = appDir.appendingPathComponent("server/.venv/bin/python")
+        Task { @MainActor in
+            let (status, text) = await Task.detached { () -> (Int32, String) in
+                let task = Process(), pipe = Pipe()
+                task.executableURL = python
+                task.arguments = ["-I", "-B", "-X", "utf8", helper, install ? "--install" : "--check"]
+                task.standardOutput = pipe
+                task.standardError = FileHandle.nullDevice
+                do { try task.run() } catch { return (1, "Reopen the latest Monosapiens Setup on this Mac.") }
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                return (task.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }.value
+            phoneBusy = false
+            phoneMessage = ""
+            if status == 3 {
+                confirmPhoneUpdate = true
+            } else if status == 0 {
+                phoneMessage = "If asked, sign in on this Mac with your private access code. Follow the steps in Paired devices, then match the numbers on both screens."
+                if !NSWorkspace.shared.open(URL(string: "http://localhost:8765/hud/cockpit/?open=devices")!) {
+                    phoneMessage = "Open Monosapiens on this Mac and choose Paired devices in your profile."
+                }
+            } else {
+                phoneMessage = text.isEmpty ? "Couldn’t open pairing. Check this Mac and try again." : text
+            }
+        }
+    }
+
     // MARK: Telegram
     // connect-telegram.sh asks Hermes's pairing service for a link, prints it as JSON, then
     // waits until the person taps "Create Bot" in Telegram and saves the bot to the profile.
@@ -1489,6 +1526,24 @@ struct SignInView: View {
     }
 }
 
+private struct PhoneAction: View {
+    @ObservedObject var m: Installer
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button { m.pairPhone() } label: {
+                Label("Pair a phone", systemImage: "qrcode.viewfinder")
+            }
+            .buttonStyle(.link).foregroundColor(.gold)
+            .disabled(m.phoneBusy || m.rmBusy)
+            if !m.phoneMessage.isEmpty {
+                Text(m.phoneMessage).font(.system(size: 12)).foregroundColor(.dim)
+                    .multilineTextAlignment(.center).frame(maxWidth: 380).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct DoneView: View {
     @ObservedObject var m: Installer
     @State private var copied = false
@@ -1506,6 +1561,7 @@ struct DoneView: View {
                 .multilineTextAlignment(.center).frame(maxWidth: 370)
             SetupAction(title: m.dryRun ? "Finish preview" : "Open Monosapiens") { m.openHUD() }
                 .frame(maxWidth: 310)
+            if !m.dryRun { PhoneAction(m: m) }
             VStack(alignment: .leading, spacing: 14) {
                 if !m.hudCode.isEmpty {
                     DisclosureGroup("Private access code", isExpanded: $showCode) {
@@ -1808,7 +1864,7 @@ struct RemoteView: View {
                         .disabled(!m.cfSignedIn)
                 }
             } else {
-                Text("Open your HUD from another computer or your phone, on any wifi. Tailscale links your own devices privately: nothing goes on the public internet, and your HUD access code still applies. Install Tailscale on the other device too, with the same login.")
+                Text("Sign in to Tailscale on this Mac and your phone with the same account. Turn on private access here, then choose Pair a phone to scan a QR code. Keep this Mac awake while you use your phone.")
                     .font(.system(size: 12.5)).foregroundColor(.dim).multilineTextAlignment(.center)
                 step(1, "Install Tailscale", "Free for personal use, from the App Store.", on: m.rmInstalled, enabled: true,
                      button: "Get Tailscale", "get")
@@ -1826,6 +1882,7 @@ struct RemoteView: View {
             Text((cf ? m.cfMsg : m.rmMsg) + (ready ? " Keep this Mac awake (plugged in) so it can answer." : ""))
                 .font(.system(size: 11.5)).foregroundColor(ready ? .confirmed : .dim).multilineTextAlignment(.center)
             SetupAction(title: m.guided ? (m.rmReady || m.cfReady ? "Continue" : "Skip for now") : "Back") { m.advance() }
+            if ready && !m.guided && !m.dryRun { PhoneAction(m: m) }
             if ready { Button("Turn off") { cf ? m.cloudflareAction("disable") : m.remoteAction("disable") }.buttonStyle(.link).foregroundColor(.dim) }
             Spacer()
         }.padding(.horizontal, 40)
@@ -2169,6 +2226,13 @@ struct RootView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: m.phase)
             .transaction { if reduceMotion { $0.disablesAnimations = true; $0.animation = nil } }
+        }
+        .disabled(m.phoneBusy)
+        .alert("Add phone pairing to this Mac?", isPresented: $m.confirmPhoneUpdate) {
+            Button("Update and continue") { m.pairPhone(install: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Finish any conversation first. Setup will update the dashboard, install the QR package and briefly restart Monosapiens. Your vault and sign-ins stay in place.")
         }
         .frame(width: 540, height: 640)
         .preferredColorScheme(.dark)

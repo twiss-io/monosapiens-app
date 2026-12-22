@@ -1,5 +1,7 @@
 # Monosapiens
 
+[Pair an iPhone or Android phone with your Mac](docs/PAIR-PHONE.md) · [Set up spoken replies](docs/PAIR-PHONE.md#have-a-conversation)
+
 **A private AI chief of staff for your whole life, running on your own Mac.**
 
 You talk to it by voice, typing or Telegram, about anything: a meeting, a workout, money, a goal, a person.
@@ -66,7 +68,7 @@ like. They're interchangeable views of one Monosapiens.
 - **From anywhere.** Open your HUD from another computer or your phone on any wifi, privately through
   Tailscale (only your own devices can reach it; nothing goes on the public internet), or at your own address
   like `hud.yourdomain.com` through your own Cloudflare account (nothing to install on the other computer).
-- **Voice.** Speech to text on your Mac (Whisper) or streamed to Soniox; spoken replies with ElevenLabs.
+- **Voice.** Speech to text on your Mac (Whisper) or streamed to Soniox; spoken replies in the cockpit with ElevenLabs or the built-in Mac voice.
 - **Every setting in one place.** All of Hermes (models, keys, MCP servers, channels, skills, plugins,
   scheduled jobs…) through its dashboard, plus Monosapiens' own: voice, speech, notifications and quiet
   hours, backup and export, appearance, AI providers, connections, usage, updates.

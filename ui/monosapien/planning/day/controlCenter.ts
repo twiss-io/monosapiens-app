@@ -11,6 +11,8 @@ type Options = {
   isTrial:()=>boolean
   isRemote:()=>boolean
   isNative:()=>boolean
+  macDesktop?:()=>boolean
+  macPhone?:()=>boolean
   windowsSettings:()=>boolean
 };
 type Row = Record<string,any>;
@@ -57,7 +59,7 @@ const description:Record<string,string>={
   mcp:'Connect external tools by adding a trusted web server.'
 };
 
-export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,isNative,windowsSettings}:Options){
+export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,isNative,windowsSettings,macDesktop=()=>false,macPhone=()=>false}:Options){
   const e=(s:unknown)=>escape(String(s??''));
   const trial=()=>isTrial()||(isRemote()&&!isNative());
   const title=(s:string)=>'<h3>'+e(s)+'</h3>';
@@ -192,7 +194,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
           nav('update','Installed versions and update status','reset')+
           nav('admin','Hermes controls and the classic dashboard','open'))+
         bar(hermes()+btn('guide','Replay welcome'+icon('reset',16),'ccLink'));
-      return group(session()+nav('guide-profile','Name, time zone and personal context','pen','Your profile')+
+      return group(session()+(macDesktop()?nav('devices','Pair a phone or remove browser access','shield','Paired devices'):'')+nav('guide-profile','Name, time zone and personal context','pen','Your profile')+
         nav('preferences',demo?'Spoken replies and answer length':'Speech, notifications and backups','sound')+
         nav('appearance','Reading size'+(demo?'':' and classic dashboard display'),'moon'))+
         title('Intelligence')+group(nav('connections','Models, voice and accounts','mic')+
@@ -681,6 +683,13 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
       return note('Open the signed-in app on the Windows PC to manage this setting.')+bar(action('cc-admin','See access limits')+action('tools-settings','Settings'));
     }
     async function load():Promise<string>{
+      if(macPhone()){
+        const info=note('Your Mac keeps your data. Manage paired devices, services and AI settings there.');
+        if(key==='appearance')return preferences([]);
+        if(key==='settings')return group(session()+nav('personal','Voice and interaction','mic','On this device')+
+          nav('guide-profile','Name, time zone and personal context','pen','Your profile'))+info;
+        return info+bar(action('tools-settings','Settings'))
+      }
       if(native&&(!local||key==='guild'))return nativePanel();
       if(demo&&macOnly.has(key))return '<div class="ccHero">'+icon('shield',26)+text('Connected Mac required',description[key])+'</div>'+
         note('This trial has no access to the Mac or its credentials.')+to('connections','View trial connections');

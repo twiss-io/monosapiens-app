@@ -21,6 +21,7 @@ import {destination,makeShortcuts,type Destination} from './shortcuts';
 import {arrival,firstVisit} from './arrival';
 import {openDevices} from './devices';
 import {pairCompanion} from './companion';
+import {macPair,leaveMacPhone,watchMacPhone} from './macPhone';
 import {makeReplyPanel} from './replyPanel';
 import {appendJournal,journalIntent} from './journalCapture';
 import {acknowledgement} from './respond';
@@ -102,7 +103,7 @@ spin(orbitEngraving);
 const deck=commandDeck({host,visual,btn,escape,handle,api,show,small,tone});
 const guide=arrival({fig,api,canDictate:()=>!preview&&!fixture&&(native||localTrial),handle,escape,icon:i,host,phone,mark,
  guided:()=>guidedSetup(),
- fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,devices:()=>windowsSettings(),
+ fullName:()=>String(life?.person?.alias||''),sample:preview,plans:()=>!!life?.chatModels&&native,devices:()=>canPair(),
  async personalize(initial:string,name:string,spoken:boolean){
   await makeFirstProfile({api,initial:()=>initial,localOnly:()=>preview||fixture||localTrial&&!native,
    applied:alias=>{if(life){life.person={...life.person,alias};paint()}}
@@ -120,7 +121,12 @@ const day=dailyWelcome({host,phone,field,fig,show,btn,compose,escape,preview,nat
 const localExample='I met Maya Chen from Bright Studio. Follow up next Friday.';
 let life:any=null,people:any[]=[],tasks:any[]=[],approvals:any[]=[],events:any[]=[],activity:any[]=[],calendarState='',peopleState='',taskState='',queueState='';
 let fixture=false,localTrial=false,epoch=0,focus:HTMLElement|null=null,typed=false,voiceActive=false,locked=false,reply='',lastQuestion='',poll=0;
+const macInvite=release&&!preview&&!native&&!(window as any).trialFetch&&location.protocol==='https:'&&
+ (location.hash.startsWith('#pair=')||new URLSearchParams(location.search).get('open')==='pair');
+if(macInvite)(window as any).monoPair=macPair;
 const companion=typeof (window as any).monoPair==='function';
+let macDesktop=false,macPhone=false,pairAvailable=false;
+const canPair=()=>windowsSettings()||macDesktop&&!locked&&!preview&&!fixture&&!localTrial;
 let authorized=!companion;
 const wanted=destination();
 if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
@@ -140,9 +146,9 @@ const plan=planPicker({api,local:windowsSettings,
  changed:()=>{if(dialog.querySelector('.ccPlan'))handle('cc-connections');void refresh()}
 });
 let approveSpeech:((allow:boolean)=>void)|null=null;
-const hud=(route='',label='Open dashboard')=>preview||fixture||localTrial||native?'':'<a class="fullHud" rel="noopener noreferrer" target="_blank" href="'+escape(hudUrl(route))+'">'+label+i('open',16)+'</a>';
+const hud=(route='',label='Open dashboard')=>preview||fixture||localTrial||native||macPhone?'':'<a class="fullHud" rel="noopener noreferrer" target="_blank" href="'+escape(hudUrl(route))+'">'+label+i('open',16)+'</a>';
 let sessionEpoch=0;
-const session=release?sessions({show,main,small,tone,escape,native:()=>native,remote:isRemote,lock:login,
+const session=release?sessions({show,main,small,tone,escape,native:()=>native,remote:isRemote,lock:login,macPhone:()=>macPhone,pairAvailable:()=>pairAvailable,
  retry:()=>handle('refresh'),canLeave:()=>!typed&&!voiceActive&&canLeave()&&(!field.value.trim()||confirm('Sign out and discard your unsent message?'))}):null;
 function close(){
  journey.dispose();
@@ -169,6 +175,9 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ if(macPhone){leaveMacPhone();return}
+ macDesktop=false;
+ document.getElementById('closeDevices')?.click();
  answer.clear();
  plan.close();modelLabels({});
  localSettings=false;
@@ -210,6 +219,12 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal)
   });
  if(session&&started!==sessionEpoch)throw Error('This session has ended.');
  if(r.headers.get('X-Monosapiens-Native')==='windows')native=true;
+ if(release&&!native&&!isRemote()&&!preview&&path==='/api/life'){
+  const mode=r.headers.get('X-Monosapiens-Pairing');
+  macDesktop=mode==='desktop'&&r.ok;
+  pairAvailable=mode==='available';
+  if(mode==='phone'&&r.ok){macPhone=true;watchMacPhone()}
+ }
  if(r.status===401){if(!locked)login();throw Error('Your session needs attention.')}
  if(release){
   if(r.headers.has('X-Monosapiens-Fixture')||r.headers.has('X-Monosapiens-Windows')||(isRemote()&&!native))
@@ -252,7 +267,7 @@ function filed(label:string,action=''){
 }
 const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
  guidedSetup:()=>guidedSetup(),hasPlan:()=>hasPlan(),
- isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,profileZone:()=>zone};
+ isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,macDesktop:()=>macDesktop,macPhone:()=>macPhone,profileZone:()=>zone};
 const intake=makeIntake({...components,icon:i,field});
 const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
  begin:(n?:number)=>journey.open('goal',n),voiceAvailable:()=>native});
@@ -482,7 +497,7 @@ async function refresh(){
    life=snap;activity=snap.activity||[];updateClock();ready();
    if(!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
    if(recovering)launched=true;
-   else if(!companion&&!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
+   else if(!companion&&!macPhone&&!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
    else if(wanted==='welcome'){launched=true;guide.start(firstName(),true)}
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
   }
@@ -908,8 +923,8 @@ function handle(k:string){
   return
  }
  if(k==='devices'){
-  if(windowsSettings())openDevices();
-  else say('Open Monosapiens from the launcher on your PC to pair a phone.');
+  if(canPair())openDevices(macDesktop);
+  else say(native?'Open Monosapiens from the launcher on your PC to pair a phone.':'Open Paired devices on your Mac at localhost:8765. If it’s missing, run Pair a Phone.command on that Mac.');
   return
  }
  if(native&&!typed&&!voiceActive&&!locked&&k!=='day-listen'&&speech.action(k))return;
@@ -1014,21 +1029,21 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:windowsSettings(),
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,
    setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;
    if(k==='talk'&&!fixture&&!localTrial&&directMic()){handle('start-live');break}
-   if(native){
+   if(native||macDesktop||macPhone){
     const example=tasks.some(t=>!t.done)?'What needs my attention today?':'Show me the twelve pillars.';
     show('Let’s talk.', '<div class="voiceExample"><small>Try asking</small><p>“'+example+'”</p></div>'+
      tone('Speak for up to 90 seconds. Tap ↑ to send or × to discard. To keep a reflection, start with “Add to my journal…”')+
-     '<p class="voicePrivacy">'+i('shield',17)+'<span>'+(nativeRemote()?'The audio stays in your browser until you send it to your Windows PC.':'Your microphone streams to the voice service on this PC.')+' Your transcript is saved with the conversation.</span></p>'+
+     '<p class="voicePrivacy">'+i('shield',17)+'<span>'+(!native?'Your microphone streams to the voice service on your Mac.':nativeRemote()?'The audio stays in your browser until you send it to your Windows PC.':'Your microphone streams to the voice service on this PC.')+' Your transcript is saved with the conversation.</span></p>'+
      '<div class="answerMode" role="group" aria-label="Reply to this voice message">'+
      '<span>Reply with</span><label><input type="radio" name="speakMode" value="speak" '+(spokenReplies()?'checked':'')+'>'+i('mic',16)+'Voice & text</label>'+
      '<label><input type="radio" name="speakMode" value="silent" '+(!spokenReplies()?'checked':'')+'>'+i('note',16)+'Text only</label></div>'+
      main('start','Start listening','mic')+
-     small('dictate-long','Dictate up to 5 minutes and review','pen')+
+     (native?small('dictate-long','Dictate up to 5 minutes and review','pen'):'')+
      '<label class="vRemember"><input type="checkbox" id="quickNext">Use hands-free voice chat next time</label>'+
      small('compose','Type instead','pen'),'Microphone off','voiceWelcome');break
    }
@@ -1051,7 +1066,7 @@ function handle(k:string){
    if(typed||document.hidden||fixture||locked)break;
    handsFree=k==='start-live';
    readSilently=(dialog.querySelector<HTMLInputElement>('[name=speakMode]:checked')?.value|| (spokenReplies()?'speak':'silent'))==='silent';
-   if(native&&dialog.querySelector<HTMLInputElement>('#quickNext')?.checked)rememberQuick();
+   if(dialog.querySelector<HTMLInputElement>('#quickNext')?.checked)rememberQuick();
    close();prepareVoice();void voice.start(handsFree);break;
   case 'changes':void checkChanges();break;
   case 'meeting':openMeeting({text:'',source:'raw'});break;
@@ -1091,7 +1106,7 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.hidden&&!typed&&!voiceActive&&!locked&&!brief.active())void refresh()});
 async function enter(){
  if(companion){
-  await pairCompanion();
+  await pairCompanion(macInvite);
   authorized=true;
   (window as any).watchCompanion?.()
  }

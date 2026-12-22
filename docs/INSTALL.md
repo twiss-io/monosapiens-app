@@ -1,5 +1,7 @@
 # Installing Monosapiens
 
+Already installed? [Pair an iPhone or Android phone and test spoken replies](PAIR-PHONE.md).
+
 Monosapiens installs on a Mac in about 15 minutes, most of it downloading. It runs entirely on your Mac and
 starts by itself at login.
 

@@ -1,0 +1,176 @@
+"""Disposable Mac installer exercises. No user files, networking or real launchctl."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "install"))
+import pair_phone as phone
+sys.path.pop(0)
+
+
+class PhoneUpdate(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix="installer test ")
+        self.addCleanup(scratch.cleanup)
+        self.home = Path(scratch.name)
+        self.base = self.home / ".monosapiens"
+        self.server = self.base / "app/server"
+        self.source = self.home / "Setup.app/Contents/Resources/payload/server"
+        self.old = {"server.py": b"old service", "requirements.txt": b"old packages",
+                    phone.PAGE: b"old cockpit", ".env": b"unchanged", "hud/index.html": b"classic"}
+        self.new = {key: ("new " + key).encode() for key in phone.SUPPORTED}
+        for root, data in ((self.server, self.old), (self.source, self.new)):
+            for key, contents in data.items():
+                file = root / key
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(contents)
+        # Replace only the installer fixture's allowlist. Production has no test override.
+        known = {name: values.copy() for name, values in phone.SUPPORTED.items()}
+        for name, contents in self.old.items():
+            if name in known:
+                known[name].add(hashlib.sha256(contents).hexdigest())
+        self.enterContext(patch.object(phone, "SUPPORTED", known))
+        self.enterContext(patch.object(phone, "__file__", str(self.source.parent / "install/pair_phone.py")))
+        self.enterContext(patch.object(phone.sys, "platform", "darwin"))
+        self.enterContext(patch.object(os, "geteuid", return_value=501, create=True))
+        self.enterContext(patch.object(phone.Path, "home", return_value=self.home))
+        self.status = self.enterContext(patch.object(phone, "probe", return_value=False))
+        self.qr = self.enterContext(patch.object(phone, "ensure_qr"))
+        self.restart = self.enterContext(patch.object(phone, "restart"))
+
+    def test_update_and_repeat(self):
+        self.assertEqual(phone.main("--check"), 3)
+        self.assertFalse((self.base / "cockpit-versions").exists())
+        self.qr.assert_not_called()
+        with patch("builtins.input", return_value="n"):
+            self.assertEqual(phone.main("--interactive"), 2)
+        self.restart.assert_not_called()
+        self.assertEqual(phone.main("--install"), 0)
+        for name, data in {**self.old, **self.new}.items():
+            self.assertEqual((self.server / name).read_bytes(), data)
+        backup, = (self.base / "cockpit-versions").glob("before-phone-*")
+        self.assertEqual((backup / phone.PAGE).read_bytes(), self.old[phone.PAGE])
+        self.assertFalse((backup / ".env").exists())
+        self.status.return_value = True
+        self.assertEqual(phone.main("--check"), 0)
+        self.assertEqual(phone.main("--install"), 0)
+        self.qr.assert_called_once_with(self.base)
+        self.restart.assert_called_once_with(True)
+
+    def test_dashboard_managed_installation_and_receipt(self):
+        old = b"managed by dashboard updater"
+        (self.server / phone.PAGE).write_bytes(old)
+        history = self.base / "cockpit-versions"
+        history.mkdir()
+        phone.record_page(history, self.old[phone.PAGE], old)
+        self.assertEqual(phone.main("--install"), 0)
+        current = hashlib.sha256(self.new[phone.PAGE]).hexdigest()
+        self.assertEqual((history / f"{current}.previous").read_text().strip(), hashlib.sha256(old).hexdigest())
+        self.assertEqual((history / f"{current}.html").read_bytes(), self.new[phone.PAGE])
+
+    def test_tampered_dashboard_history(self):
+        history = self.base / "cockpit-versions"
+        history.mkdir()
+        expected = hashlib.sha256(self.new[phone.PAGE]).hexdigest()
+        (history / f"{expected}.html").write_bytes(b"unexpected")
+        with self.assertRaisesRegex(phone.UpdateError, "different update history"):
+            phone.main("--install")
+        self.assertEqual((self.server / phone.PAGE).read_bytes(), self.old[phone.PAGE])
+        self.restart.assert_not_called()
+
+    def test_original_mac_without_cockpit(self):
+        (self.server / phone.PAGE).unlink()
+        (self.server / "hud/cockpit").rmdir()
+        self.assertEqual(phone.main("--install"), 0)
+        self.assertEqual((self.server / phone.PAGE).read_bytes(), self.new[phone.PAGE])
+
+    def test_failed_restart_rolls_back(self):
+        self.restart.side_effect = [phone.UpdateError("restart failed"), None]
+        with self.assertRaisesRegex(phone.UpdateError, "previous files"):
+            phone.main("--install")
+        for name, data in self.old.items():
+            self.assertEqual((self.server / name).read_bytes(), data)
+        self.assertFalse((self.server / "mac_pairing.py").exists())
+        self.assertEqual([c.args[0] for c in self.restart.call_args_list], [True, False])
+
+    def test_changed_or_unknown_files_left_alone(self):
+        for name in self.new:
+            file = self.server / name
+            file.write_bytes(b"local edits")
+            with self.assertRaisesRegex(phone.UpdateError, "left untouched"):
+                phone.main("--install")
+            self.assertEqual(file.read_bytes(), b"local edits")
+            if name in self.old:
+                file.write_bytes(self.old[name])
+            else:
+                file.unlink()
+        self.qr.assert_not_called()
+        self.restart.assert_not_called()
+
+    def test_concurrent_edit_after_preflight(self):
+        editor = self.server / phone.PAGE
+        self.qr.side_effect = lambda _: editor.write_bytes(b"concurrent")
+        with self.assertRaises(phone.UpdateError):
+            phone.main("--install")
+        self.assertEqual(editor.read_bytes(), b"concurrent")
+        self.assertEqual((self.server / "server.py").read_bytes(), self.old["server.py"])
+        self.assertFalse((self.server / "mac_pairing.py").exists())
+        self.restart.assert_not_called()
+
+    def test_no_writes_on_missing_dependency_or_offline(self):
+        self.status.side_effect = phone.UpdateError("offline")
+        with self.assertRaisesRegex(phone.UpdateError, "offline"):
+            phone.main("--install")
+        self.qr.assert_not_called()
+        self.status.side_effect = None
+        self.qr.side_effect = phone.UpdateError("package unavailable")
+        with self.assertRaisesRegex(phone.UpdateError, "package unavailable"):
+            phone.main("--install")
+        self.assertFalse((self.base / "cockpit-versions/busy").exists())
+        for name, data in self.old.items():
+            self.assertEqual((self.server / name).read_bytes(), data)
+        self.restart.assert_not_called()
+
+
+class MacEntry(unittest.TestCase):
+    def test_loopback_only(self):
+        with patch.object(phone.http.client, "HTTPConnection") as connect:
+            client = connect.return_value
+            result = client.getresponse.return_value
+            result.status = 401
+            result.getheader.return_value = "desktop"
+            self.assertTrue(phone.probe())
+            connect.assert_called_once_with("127.0.0.1", 8765, timeout=4)
+            client.request.assert_called_once_with("GET", "/api/life", headers={"Host": "localhost:8765"})
+            result.getheader.return_value = None
+            self.assertFalse(phone.probe())
+            for status in (200, 302, 500):
+                result.status = status
+                with self.assertRaises(phone.UpdateError):
+                    phone.probe()
+
+    def test_supported_commits_if_available(self):
+        for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
+                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"])]:
+            result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
+            if result.returncode:
+                self.skipTest("Full Git history unavailable")
+            self.assertIn(hashlib.sha256(result.stdout).hexdigest(), phone.SUPPORTED[name])
+
+    def test_packaged_and_checkout_paths(self):
+        self.assertIn("qrcode==8.2", (ROOT / "server/requirements.txt").read_text(encoding="utf8"))
+        for launcher in ("app/Pair a Phone.command", "app/MonosapiensSetup.swift"):
+            text = (ROOT / launcher).read_text(encoding="utf8")
+            self.assertIn("install/pair_phone.py", text)
+            self.assertIn("http://localhost:8765/hud/cockpit/?open=devices", text)
+            self.assertNotIn("open=devices#code", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

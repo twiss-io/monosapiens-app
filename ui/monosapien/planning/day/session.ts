@@ -1,8 +1,9 @@
 import {hudUrl} from './adminRoutes';
+import {macPair} from './macPhone';
 
 // The installed Windows host owns its session. The Mac HUD accepts the same
 // browser cookie at /hud/ and /hud/cockpit/. Never copy it between hosts.
-export function sessions({show,main,small,tone,escape:e,native,remote,retry,canLeave,lock}){
+export function sessions({show,main,small,tone,escape:e,native,remote,retry,canLeave,lock,macPhone=()=>false,pairAvailable=()=>false}){
  const secure=window.isSecureContext;
  let code='',attempted=false,localLogout=false;
  let workspace='',expiresAt=0,expireTimer=0,discardTimer=0;
@@ -74,7 +75,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
     '<label>Access code<input required type="password" id="sessionCode" autocomplete="current-password" maxlength="512" autocapitalize="none" spellcheck="false"></label>')+
    '<p id="sessionError" role="alert">'+(attempted?'That code wasn’t accepted. Check it and try again.':'')+'</p>'+
    '<button type="submit" class="metal">Sign in</button></form>';
-  show('Sign in to Monosapiens',tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+form+
+  show('Sign in to Monosapiens',(pairAvailable()?'<a class="fullHud" href="/hud/cockpit/?open=pair">Pair with your Mac</a>':'')+tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+form+
    '<a href="'+e(hudUrl())+'" class="fullHud" rel="noopener noreferrer" target="_blank">Open the sign-in dashboard</a>'+
    small('refresh','I’ve signed in. Reconnect','reset'),title,'sessionSheet');
   const el=document.querySelector<HTMLFormElement>('#sessionForm')!;
@@ -105,7 +106,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
   if(expiresAt)expireTimer=window.setTimeout(checkTime,Math.max(0,expiresAt-Date.now()+20))
  }
  function account(name:string){
-  const info=remote()?'You’re using a private link to your Windows PC. Closing this tab leaves your PC running. The link expires separately.':
+  const info=macPhone()?'This browser is paired with your Mac. Signing out removes its access. To reconnect, make a new code on your Mac.':remote()?'You’re using a private link to your Windows PC. Closing this tab leaves your PC running. The link expires separately.':
    native()?'Your session was opened by the Windows launcher. Open the launcher again if your session expires.':
    'This browser shares sign-in with the dashboard on your Mac.';
   show('Your session',tone(name?'Signed in as '+e(name)+'.':'Your workspace is connected.')+tone(info)+
@@ -118,7 +119,9 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
   const button=document.querySelector<HTMLButtonElement>('[data-act="account-end"]')!;
   button.disabled=true;
   try{
-   if(native()){
+   if(macPhone()){
+    if((await macPair('forget')).status!=='unpaired')throw Error()
+   }else if(native()){
     if(!localLogout||!(await window.fetch('/_signout',{method:'POST',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store'})).ok)throw Error()
    }else{
     document.cookie=cookie('');

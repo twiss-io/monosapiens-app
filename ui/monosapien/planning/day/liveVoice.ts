@@ -196,7 +196,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(!bytes||(!heardSound&&'trialFetch' in window)){end(noSpeech);return}
       sent=true;
       timeout(replyWait,timedOut);
-      send({type:'stop'});
+      send('trialFetch' in window?{type:'stop'}:{type:'stop',speak:!skipAudio});
     }
     function hold(){
       // At the relay's exact byte limit, retire the microphone but keep the
@@ -298,7 +298,8 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(skipAudio||document.hidden||!text)return false;
       try{
         const synth=window.speechSynthesis;
-        const voice=synth?.getVoices().find(v=>v.localService&&/^en[-_]/i.test(v.lang));
+        const voices=synth?.getVoices().filter(v=>v.localService);
+        const voice=voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
         if(!voice||synth.speaking||synth.pending)return false;
         const line=fallback=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
         line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
@@ -392,7 +393,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           // done can arrive several seconds before the scheduled audio ends.
           if(!playing.size){
             if(!playhead&&hasReply&&!skipAudio){
-              if(localReply(response))return;
+              if(localReply(typeof event.spoken_text==='string'?event.spoken_text:response))return;
               end();ui.unavailable?.();return
             }
             complete()

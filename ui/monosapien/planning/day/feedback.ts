@@ -1,4 +1,5 @@
 import {release} from './release';
+import {soundCheck} from './macPhone';
 import {syncMotionOption} from './visualMotion';
 
 // Per-device interaction preferences only. Never persist a name, prompt or turn.
@@ -22,7 +23,7 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
 
 // Retain only the originating control, never form values or account data.
 let profileReturn='',fromTools=false;
-export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,setupChanged=undefined}){
+export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,macAudio=false,setupChanged=undefined}){
  const returning=!!document.querySelector('#dialog .ccBar [data-act="personal"]')&&
   !document.activeElement?.matches('.ccBody [data-act="personal"]');
  const voiceSettings=!returning&&!!document.querySelector('#dialog .ccBody [data-act="personal"]');
@@ -41,7 +42,8 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (release?'<button hidden type="button" role="switch" aria-checked="false" data-motion class="personalSwitch"><span><b>Animate the sculpture and pillars</b><small>Reduced motion is on. Allow movement in this tab until you reload.</small></span><i></i></button>':'')+
  (setupChanged?switcher('setup','Onboarding reminders',setupReminders(),'Show an invitation on Overview while I’m getting started.'):'')+
  (native?item('voice-personal','Voice & rhythm','Hear the voice and choose how it adapts','chev',icon('sound',18)):'')+
- switcher('speak','Spoken replies',spokenReplies(),'Hear replies in voice chat. Turn off to read in silence.')+
+ switcher('speak','Spoken replies',spokenReplies(),'Tap the waveform to talk and hear replies on this device.')+
+ (macAudio?'<button type="button" class="personalSwitch" data-sound-test aria-pressed="false"><span><b>Test speaker</b><small aria-live="polite">Play a sample from your Mac on this device.</small></span>'+icon('sound',18)+'</button>':'')+
  switcher('quick','Hands-free voice chat',directMic(),'Tap the waveform to start. A pause sends your words. After a spoken reply, the mic turns back on. Turn off to send each turn yourself.')+
  (canVibrate?switcher('haptics','Gentle vibrations',tactile(),'For voice, gallery steps and confirmed saves.'):'')+
  item('cc-appearance','Reading size','Adjust the text in panels','chev',icon('open',18))+
@@ -58,6 +60,8 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  'Monosapiens','personalSpace');
  syncMotionOption();
  const root=document.querySelector<HTMLElement>('#dialog .personalSpace')!;
+ const sample=root.querySelector<HTMLButtonElement>('[data-sound-test]');
+ if(sample)soundCheck(sample);
  const focusAction=returning?profileReturn:voiceSettings?'voice-personal':'';
  if(focusAction)root.querySelector<HTMLButtonElement>('[data-act="'+focusAction+'"]')?.focus();
  profileReturn='';

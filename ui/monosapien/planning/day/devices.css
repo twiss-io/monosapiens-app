@@ -69,3 +69,24 @@
  #pairedDevices[open]{animation:dpOpen .28s cubic-bezier(.2,.76,.18,1)}
  @keyframes dpOpen{from{opacity:0;transform:translateY(8px) scale(.98)}}
 }
+
+#pairedDevices .dpSetup .dpPrimary{margin-top:18px;width:100%}
+#pairedDevices .dpSteps{
+ margin:0 0 18px;padding:0 0 16px;list-style:none;border-bottom:1px solid #ffffff17;
+ display:flex;gap:clamp(8px,3vw,22px);justify-content:space-between;align-items:center;flex-wrap:wrap
+}
+#pairedDevices .dpSteps li{
+ display:flex;align-items:center;gap:6px;font:500 13px Manrope;color:#bab7b3
+}
+#pairedDevices .dpSteps li span{
+ display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-variant-numeric:tabular-nums;
+ color:#e6d8c8;font-size:12px;border:1px solid #ffffff28
+}
+#pairedDevices .dpSteps [aria-current]{color:#f3e9de}
+#pairedDevices .dpSteps [aria-current] span{background:#efcfaa;color:#231a15}
+#pairedDevices .dpSteps .dpDone span{color:#efd1a5;border-color:#efd1a566;background:#efd1a511}
+@media(max-width:410px){
+ #pairedDevices .dpSteps{gap:6px}
+ #pairedDevices .dpSteps li{gap:4px;font-size:12px}
+ #pairedDevices .dpSteps li span{width:20px;height:20px}
+}

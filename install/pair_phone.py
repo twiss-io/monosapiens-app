@@ -1,0 +1,237 @@
+"""Add phone pairing to an existing Mac without reinstalling the vault or agent.
+
+Run with the installed voice Python from Setup.app or Pair a Phone.command.
+Only those entry points may choose to install. Checking never starts a service,
+generates an invitation, reads a HUD token, or enables remote networking.
+"""
+import hashlib
+import http.client
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+PAGE = "hud/cockpit/index.html"
+# Known, unmodified Mac releases. The server stayed at 9e441d8 through c5a29ca.
+# A cockpit is optional on an original installation.
+SUPPORTED = {
+    "mac_pairing.py": {None},
+    "requirements.txt": {"e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15"},
+    "server.py": {"b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5"},
+    PAGE: {
+        None,
+        "33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a",  # 38a0490
+        "7c51ade9ea4e79f5a5c14e5044a502060ed57704126e668a8b162850575dcb03",  # 6adccb5
+        "3bb1d0a812085591b96a2bce43ee62046697a7f2992c48241a145d30da4ecb8f",  # c5a29ca
+    },
+}
+
+
+class UpdateError(Exception):
+    pass
+
+
+def probe():
+    """The unauthenticated response must require a code. No proxies or redirects."""
+    connection = http.client.HTTPConnection("127.0.0.1", 8765, timeout=4)
+    try:
+        connection.request("GET", "/api/life", headers={"Host": "localhost:8765"})
+        response = connection.getresponse()
+        if response.status != 401:
+            raise UpdateError("Turn on dashboard sign-in on this Mac before pairing a phone.")
+        return response.getheader("X-Monosapiens-Pairing") == "desktop"
+    except (OSError, http.client.HTTPException) as exc:
+        raise UpdateError("Start Monosapiens on this Mac, then try again.") from exc
+    finally:
+        connection.close()
+
+
+def restart(expect_pairing):
+    """Use launchd directly so no access codes are read or passed to commands."""
+    service = f"gui/{os.getuid()}/com.monosapiens.voice"
+    subprocess.run(["/bin/launchctl", "kickstart", "-k", service], check=True, timeout=30,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(60):
+        time.sleep(2)
+        try:
+            if probe() == expect_pairing:
+                return
+        except UpdateError:
+            pass
+    raise UpdateError("The local service did not restart in time.")
+
+
+def ensure_qr(base):
+    # Avoid rerunning the full voice, model or account setup.
+    try:
+        import qrcode
+    except ImportError:
+        uv = base / "bin" / "uv"
+        if not uv.is_file():
+            raise UpdateError("The package installer is missing. Reopen Monosapiens Setup.")
+        try:
+            subprocess.run([str(uv), "--no-config", "pip", "install", "--python", sys.executable,
+                            "--no-deps", "qrcode==8.2"], check=True, timeout=120,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            import qrcode
+        except (ImportError, OSError, subprocess.SubprocessError) as exc:
+            raise UpdateError("Couldn’t install the QR package. Check your internet connection and try again.") from exc
+
+
+def read_file(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise UpdateError(f"Cannot update a linked or unusual file ({path.name}).")
+    return path.read_bytes() if path.exists() else None
+
+
+def managed_page(base, digest, content):
+    # Accept pages installed by the dashboard updater when its archived copy
+    # still matches the installed page byte-for-byte.
+    history = base / "cockpit-versions"
+    return (not history.is_symlink() and bool(read_file(history / f"{digest}.previous"))
+            and read_file(history / f"{digest}.html") == content)
+
+
+def record_page(history, old, new):
+    """Keep dashboard-only updates and restores working after this install."""
+    parent = hashlib.sha256(old).hexdigest() if old is not None else "absent"
+    current = hashlib.sha256(new).hexdigest()
+    entries = [(f"{current}.html", new), (f"{current}.previous", f"{parent}\n".encode())]
+    if old is not None:
+        entries.insert(0, (f"{parent}.html", old))
+    for name, contents in entries:
+        dest = history / name
+        existing = read_file(dest)
+        if existing is None:
+            replace(dest, None, contents)
+        elif existing != contents:
+            raise UpdateError("This dashboard has a different update history. The installed copy is unchanged.")
+
+
+def changes(base, source):
+    server = base / "app" / "server"
+    for folder in (base, base / "app", server, server / "hud", server / "hud/cockpit",
+                   source, source / "hud", source / "hud/cockpit"):
+        if folder.is_symlink() or (not folder.is_dir() and folder != server / "hud/cockpit"):
+            raise UpdateError("Use a regular Monosapiens installation and an intact update.")
+    if server.resolve() == source.resolve() or not read_file(server / "server.py"):
+        raise UpdateError("Open the new Setup app or run Pair a Phone from the separate Git checkout.")
+    result = {}
+    for name, known in SUPPORTED.items():
+        new = read_file(source / name)
+        if not new:
+            raise UpdateError("The phone update is incomplete. Download a fresh copy.")
+        old = read_file(server / name)
+        if old == new:
+            continue
+        digest = hashlib.sha256(old).hexdigest() if old is not None else None
+        if digest not in known and not (name == PAGE and managed_page(base, digest, old)):
+            raise UpdateError(f"Your copy of {name} has changes or a different version. It was left untouched.")
+        result[name] = old, new
+    return result
+
+
+def replace(path, expected, data):
+    if data is None:
+        if read_file(path) != expected:
+            raise UpdateError(f"{path.name} changed during the update.")
+        path.unlink()
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as pending:
+        temp = Path(pending.name)
+        try:
+            pending.write(data)
+            pending.close()
+            if read_file(path) != expected:
+                raise UpdateError(f"{path.name} changed during the update.")
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def install(base, files, was_ready):
+    server = base / "app/server"
+    # Share the dashboard updater’s lock. Keep previous files outside the served tree.
+    history = base / "cockpit-versions"
+    if history.is_symlink():
+        raise UpdateError("The update history must be a regular folder.")
+    history.mkdir(mode=0o700, exist_ok=True)
+    lock = history / "busy"
+    try:
+        lock.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise UpdateError("Another dashboard update is underway. Try again when it finishes.") from exc
+    try:
+        ensure_qr(base)
+        backup = Path(tempfile.mkdtemp(prefix="before-phone-", dir=history))
+        for name, (old, _) in files.items():
+            if old is not None:
+                save = backup / name
+                save.parent.mkdir(parents=True, exist_ok=True)
+                save.write_bytes(old)
+        if PAGE in files:
+            record_page(history, *files[PAGE])
+        (server / PAGE).parent.mkdir(exist_ok=True)
+        applied = []
+        restarted = False
+        try:
+            for name, (old, new) in files.items():
+                replace(server / name, old, new)
+                applied.append(name)
+            if not was_ready or "server.py" in files or "mac_pairing.py" in files:
+                restarted = True
+                restart(True)
+        except (Exception, KeyboardInterrupt) as exc:
+            try:
+                conflicts = []
+                for name in reversed(applied):
+                    old, new = files[name]
+                    try:
+                        replace(server / name, new, old)
+                    except (OSError, UpdateError):
+                        conflicts.append(name)
+                if conflicts:
+                    raise UpdateError("A file changed during recovery.")
+                if restarted:
+                    restart(was_ready)
+            except Exception as recovery:
+                raise UpdateError(f"Couldn’t restart or restore automatically. Previous files are in {backup}.") from recovery
+            raise UpdateError("Couldn’t finish the update. The previous files are back in place.") from exc
+    finally:
+        lock.rmdir()
+
+
+def main(action):
+    if sys.platform != "darwin" or os.geteuid() == 0:
+        raise UpdateError("Use your usual Mac account without sudo.")
+    base = Path.home() / ".monosapiens"
+    source = Path(__file__).resolve().parents[1] / "server"
+    ready = probe()
+    files = changes(base, source)
+    if ready and not files:
+        return 0
+    if action == "--check":
+        return 3
+    if action == "--interactive":
+        print("This adds phone pairing and restarts Monosapiens briefly. Finish any conversation first.")
+        if input("Continue? [y/N] ").strip().lower() not in {"y", "yes"}:
+            print("Nothing changed.")
+            return 2
+    elif action != "--install":
+        raise UpdateError("Run Pair a Phone.command or use Monosapiens Setup.")
+    install(base, files, ready)
+    return 0
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        sys.exit(main(sys.argv[1] if len(sys.argv) == 2 else "--check"))
+    except UpdateError as error:
+        print(error)
+    except (OSError, EOFError):
+        print("Couldn’t access the local Monosapiens files. Check your Mac installation.")
+    sys.exit(1)

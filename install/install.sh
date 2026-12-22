@@ -179,7 +179,7 @@ stage_packages() {
     || { fail "Package install failed. See $LOG."; return; }
   "$UV" pip install --python "$VENV/bin/python" --no-deps "realtimestt==1.2.0" >>"$LOG" 2>&1 \
     || { fail "RealtimeSTT install failed. See $LOG."; return; }
-  "$VENV/bin/python" -c "import sys;sys.modules['pyaudio']=None;from RealtimeSTT import AudioToTextRecorder;import fastapi,faster_whisper" >>"$LOG" 2>&1 \
+  "$VENV/bin/python" -c "import sys;sys.modules['pyaudio']=None;from RealtimeSTT import AudioToTextRecorder;import fastapi,faster_whisper,qrcode" >>"$LOG" 2>&1 \
     || { fail "Packages installed but don't import. See $LOG."; return; }
   done_ "All voice packages installed."
 }

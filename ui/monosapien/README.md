@@ -2,7 +2,9 @@
 
 The redesigned dashboard is available alongside the original dashboard at `/hud/cockpit/`. The classic entry point is still `/hud/`. The update channel is unchanged.
 
-On an existing Mac installation, run **Update Dashboard.command** in the top-level **app** folder after pulling this branch. For the new installer UI, rebuild **Monosapiens Setup.app** with the top-level **app/build.sh**. It opens the cockpit when available.
+For Mac pairing and spoken replies, [update both the cockpit and server](../../docs/PAIR-PHONE.md). Run **app/Pair a Phone.command** in a separate Git checkout, or choose **Pair a phone** in Setup built from this branch.
+
+For dashboard-only changes on an existing Mac installation, run **Update Dashboard.command** in the top-level **app** folder after pulling this branch. For the new installer UI, rebuild **Monosapiens Setup.app** with the top-level **app/build.sh**. It opens the cockpit when available.
 
 ## Rebuild from this directory
 
@@ -13,7 +15,7 @@ npm ci --prefix cockpit
 node build.mjs
 ```
 
-The build runs the release packager, updates the dashboard served by the app at `server/hud/cockpit/index.html` and prepares both standalone clients in `planning/`. The inventory with SHA-256 checksums and the separate Mac package are under `planning/release-review/`. The build never installs a service, uploads a client, opens a vault or signs in. The Mac package has no Windows pairing service.
+The build runs the release packager, updates the dashboard served by the app at `server/hud/cockpit/index.html` and prepares both standalone clients in `planning/`. The inventory with SHA-256 checksums and the separate Mac package are under `planning/release-review/`. The build never installs a service, uploads a client, opens a vault or signs in. The dashboard package only ships the client. Mac pairing runs in the Mac server and is independent of the Windows relay.
 
 ## Desktop and phone
 

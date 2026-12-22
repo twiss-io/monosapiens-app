@@ -48,6 +48,7 @@ from fastapi.staticfiles import StaticFiles
 from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
+from mac_pairing import MacPairing
 import connections  # the HUD's Connections page (server/connections.py)
 import app_settings  # Monosapiens's own settings in server.yaml (server/app_settings.py)
 from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
@@ -127,6 +128,43 @@ def load_config() -> dict:
     return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
 
 
+async def mac_spoken_wav(text: str) -> bytes:
+    """Render into a private temporary file. Never play the user's reply on the host speakers."""
+    import io
+    import tempfile
+    import wave
+
+    if sys.platform != "darwin" or not text or len(text) > 4000:
+        raise ValueError("Mac speech isn’t available.")
+    with tempfile.TemporaryDirectory(prefix="ms-voice-") as folder:
+        output = Path(folder) / "reply.wav"
+        # Read stdin so no part of a private reply appears in the process list.
+        proc = await asyncio.create_subprocess_exec(
+            "/usr/bin/say", "-o", str(output), "--file-format=WAVE", "--data-format=LEI16@16000", "-f", "-",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            await asyncio.wait_for(proc.communicate(text.replace("[[", "").replace("]]", "").encode("utf8")), 20)
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+        if proc.returncode or not output.is_file() or output.stat().st_size > 16_000_000:
+            raise ValueError("The Mac couldn’t read this reply aloud.")
+        wav = output.read_bytes()
+        with wave.open(io.BytesIO(wav), "rb") as sound:
+            if (sound.getnchannels(), sound.getframerate(), sound.getsampwidth()) != (1, 16000, 2) or not sound.getnframes():
+                raise ValueError("Unsupported Mac voice format.")
+        return wav
+
+
+def speech_key(voice):
+    return (os.environ.get(voice.get("api_key_env") or "ELEVENLABS_API_KEY")
+            or os.environ.get("ELEVEN_API_KEY") or os.environ.get("XI_API_KEY"))
+
+
 @dataclass
 class TurnTiming:
     turn_id: int
@@ -145,6 +183,10 @@ class TurnTiming:
     stt_model: str = ""
     llm_provider: str = ""
     llm_model: str = ""
+    speak: bool | None = None
+    tts_failed: bool = False
+    sentence_started: bool = False
+    mac_speech_failed: bool = False
     tts_model: str = ""
     voice_id: str = ""
     run_id: str = ""
@@ -471,7 +513,7 @@ class VoicePipelineServer:
 
     def tts_chunks_sync(self, text: str, timing: TurnTiming) -> Iterator[bytes]:
         voice = self.cfg["voice"]
-        key = os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("ELEVEN_API_KEY") or os.environ.get("XI_API_KEY")
+        key = speech_key(voice)
         if not key:
             raise RuntimeError("ElevenLabs API key not found")
         timing.tts_model = voice["model"]
@@ -547,6 +589,9 @@ class VoicePipelineServer:
                                         "tool": info.get("name"), "preview": info.get("preview", "")})
                     continue
                 if kind == "approval":
+                    if ws in PHONE.sockets:
+                        await ws.send_json({"type": "error", "message": "Review this request on your Mac."})
+                        continue
                     conn.pending_approval = json.loads(value)   # its request_id/execution_generation answer it
                     await ws.send_json({"type": "approval_request", "data": conn.pending_approval,
                                         "run_id": conn.current_run_id})
@@ -604,27 +649,41 @@ class VoicePipelineServer:
         await worker_task
 
     async def _send_tts_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
-        if not sentence:
+        if not sentence or timing.speak is False:
             return
         voice = self.cfg.get("voice") or {}
-        has_key = bool(os.environ.get(voice.get("api_key_env", "ELEVENLABS_API_KEY")))
-        if not connections.speech_ready(str(voice.get("voice_id") or ""), has_key):
-            return   # no voice chosen yet: the reply is shown as text, no error
-        if getattr(timing, "tts_failed", False):
-            return   # speech already failed this turn: finish in text
+        if (not timing.tts_failed and connections.speech_ready(str(voice.get("voice_id") or ""),
+                                                               bool(speech_key(voice)))):
+            try:
+                timing.sentence_started = False
+                await self._speak_sentence(ws, sentence, timing)
+                if not timing.sentence_started:
+                    raise RuntimeError("Empty audio stream")
+                return
+            except (WebSocketDisconnect, asyncio.CancelledError):
+                raise
+            except Exception:
+                timing.tts_failed = True
+                timing.errors.append("Configured speech unavailable")
+                if timing.sentence_started:
+                    return  # Do not repeat a sentence after a partial stream.
+        if timing.speak is not True or timing.mac_speech_failed:
+            return  # Only the cockpit's explicit spoken mode opts into Mac speech.
         try:
-            await self._speak_sentence(ws, sentence, timing)
+            import io
+            import wave
+            timing.tts_request_start_monotonic = timing.tts_request_start_monotonic or time.perf_counter()
+            audio = await mac_spoken_wav(sentence)
+            timing.tts_model, timing.voice_id = "macOS", "system"
+            timing.first_tts_audio_byte_monotonic = timing.first_tts_audio_byte_monotonic or time.perf_counter()
+            with wave.open(io.BytesIO(audio), "rb") as source:
+                while block := source.readframes(4096):
+                    await ws.send_bytes(block)
         except (WebSocketDisconnect, asyncio.CancelledError):
             raise
-        except Exception as exc:   # a speech hiccup must not cut the reply off
-            timing.tts_failed = True
-            timing.errors.append(f"tts: {exc}")
-            print(f"TTS failed, finishing in text: {exc}", flush=True)
-            try:
-                await ws.send_json({"type": "agent_status", "state": "thinking",
-                                    "note": "Spoken reply unavailable; showing text."})
-            except Exception:
-                pass
+        except Exception:
+            timing.mac_speech_failed = True
+            timing.errors.append("Mac speech unavailable")
 
     async def _speak_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
         q: asyncio.Queue = asyncio.Queue()
@@ -646,6 +705,7 @@ class VoicePipelineServer:
             if isinstance(item, Exception):
                 raise item
             await ws.send_bytes(item)
+            timing.sentence_started = True
         await worker_task
 
     @staticmethod
@@ -765,19 +825,27 @@ def _request_authed(request: Request) -> bool:
     return supplied == token
 
 
+PHONE = MacPairing(Path.home() / ".monosapiens", int(CFG["server"].get("port", 8765)), hud_token)
+
+
+async def _phone_network():
+    # The installer can start Tailscale while this panel is open.
+    return (await _PAIR_NETWORK.get()) or {}
+
+
 @app.middleware("http")
 async def api_auth_middleware(request: Request, call_next):
-    if request.url.path.startswith("/api/") and not _request_authed(request):
-        return Response(status_code=401, content="jarvis auth required")
     # The login cookie also rides along on requests from other apps on this machine (other
     # localhost ports count as the same site), so writes must come from the HUD's own page.
     if (request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS")
             and not connections.write_allowed(request.headers.get("origin"), request.headers.get("host", ""), REMOTE_HOSTS)):
         return Response(status_code=403, content="writes must come from the HUD")
+    if request.url.path.startswith("/api/"):
+        return await PHONE.handle(request, call_next, _request_authed(request), _phone_network)
     resp = await call_next(request)
     # The HUD page itself is never kept stale: an open tab picks up updates on a normal reload.
     path = request.url.path
-    if path in ("/hud", "/hud/") or (path.startswith("/hud/") and path.endswith((".html", ".js"))):
+    if path in ("/hud", "/hud/", "/hud/cockpit/", "/hud/cockpit") or (path.startswith("/hud/") and path.endswith((".html", ".js"))):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -1769,6 +1837,10 @@ _REMOTE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "re
                 ttl=60.0, good=lambda d: bool(d) and "installed" in d)
 
 
+_PAIR_NETWORK = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "remote.sh"), "status"],
+                                                    timeout=10), ttl=4.0, good=lambda d: isinstance(d, dict))
+
+
 @app.post("/api/connections/remote")
 async def connections_remote(request: Request) -> JSONResponse:
     """Use from anywhere (Tailscale): {action: get|signin|enable|disable}. enable/disable restart this server, so they
@@ -1776,6 +1848,7 @@ async def connections_remote(request: Request) -> JSONResponse:
     action = str((await request.json()).get("action") or "")
     if action not in ("get", "signin", "enable", "disable"):
         return JSONResponse({"ok": False, "message": "Unknown action."}, status_code=400)
+    _PAIR_NETWORK.invalidate()
     cmd = ["/bin/bash", str(INSTALL_DIR / "remote.sh"), action]
     if action in ("enable", "disable"):
         log = open(Path.home() / "Library/Logs/monosapiens-install.log", "a")
@@ -1920,6 +1993,16 @@ async def connections_open_setup(request: Request) -> JSONResponse:
     screen = (await request.json()).get("screen", "")
     ok = await asyncio.to_thread(connections.open_setup, screen)
     return JSONResponse({"ok": ok, "message": "" if ok else "Open Monosapiens Setup once from Finder, then try again."})
+
+
+@app.post("/api/voice/sample")
+async def test_mac_speaker():
+    """A fixed phrase, never an arbitrary speech endpoint or a paid voice call."""
+    try:
+        data = await mac_spoken_wav("Hello. This is how I sound using your Mac’s built-in voice.")
+        return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    except Exception:
+        return Response(status_code=503)
 
 
 @app.get("/api/life")
@@ -2236,7 +2319,10 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             timing.total_done_monotonic = time.perf_counter()
             if timing.response_text and not timing.interrupted:
                 share_exchange("voice", getattr(timing, "hermes_session", ""), transcript, timing.response_text)
-            await ws.send_json({"type": "done", "turn_id": timing.turn_id, "timing": timing.summary()})
+            done = {"type": "done", "turn_id": timing.turn_id, "timing": timing.summary()}
+            if timing.speak is True:
+                done["spoken_text"] = pipeline._clean_for_tts(timing.response_text)
+            await ws.send_json(done)
     except asyncio.CancelledError:
         timing.errors.append("turn cancelled (barge-in or stop)")
         raise
@@ -2302,7 +2388,9 @@ def _maybe_schedule_partial(ws: WebSocket, pipeline: VoicePipelineServer, conn: 
 
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket) -> None:
-    if not _ws_allowed(ws):
+    primary = _ws_allowed(ws)
+    companion = None if primary else await PHONE.device(ws)
+    if companion is None and not primary:
         print(f"voice socket refused: origin={ws.headers.get('origin')} "
               f"cookie={'present' if ws.cookies.get('jarvis_token') else 'missing'} "
               f"query_token={'present' if ws.query_params.get('token') else 'missing'}", flush=True)
@@ -2310,14 +2398,22 @@ async def websocket_endpoint(ws: WebSocket) -> None:
         return
     print(f"voice socket connected (origin={ws.headers.get('origin')})", flush=True)
     await ws.accept()
-    WS_CLIENTS.add(ws)
     pipeline = get_pipeline()
     conn = ConnState(conversation=(CFG.get("hermes") or {}).get("conversation", "jarvis-main"))
-    await ws.send_json({"type": "status", "message": "Hermes voice server connected."})
+    watcher = None
+    if companion:
+        PHONE.sockets[ws] = companion
+        watcher = asyncio.create_task(PHONE.guard_voice(ws, companion))
+    else:
+        WS_CLIENTS.add(ws)
     try:
+        if companion and await PHONE.device(ws) != companion:
+            await ws.close(code=4401)
+            return
+        await ws.send_json({"type": "status", "message": "Hermes voice server connected."})
         while True:
             message = await ws.receive()
-            if message.get("type") == "websocket.disconnect":
+            if message.get("type") == "websocket.disconnect" or (companion and ws not in PHONE.sockets):
                 break
             if "text" in message and message["text"] is not None:
                 event = json.loads(message["text"])
@@ -2341,12 +2437,17 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                         await ws.send_json({"type": "error", "message": "Received stop before start."})
                         continue
                     conn.recording = False
+                    if isinstance(event.get("speak"), bool):
+                        conn.timing.speak = event["speak"]
                     conn.timing.end_of_speech_monotonic = time.perf_counter()
                     conn.turn_task = asyncio.create_task(_run_turn(ws, pipeline, conn))
                 elif etype == "stop_run":
                     await _cancel_active_turn(ws, pipeline, conn)
                     await ws.send_json({"type": "agent_status", "state": "stopped"})
                 elif etype == "approval_decision":
+                    if companion:
+                        await ws.send_json({"type": "error", "message": "Review this request on your Mac."})
+                        continue
                     chat = await _answer_chat_approval(str(event.get("approval_id") or ""), event.get("decision", "deny"))
                     if chat is not None:   # a typed-chat approval, answered from this HUD
                         await ws.send_json({"type": "status", "message": f"Approval sent ({chat['status_code']})."})
@@ -2371,13 +2472,17 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     else:
                         _maybe_schedule_partial(ws, pipeline, conn)
     except WebSocketDisconnect:
+        pass
+    finally:
+        WS_CLIENTS.discard(ws)
+        PHONE.sockets.pop(ws, None)
+        if watcher:
+            watcher.cancel()
         if conn.turn_task and not conn.turn_task.done():
             conn.turn_task.cancel()
         if conn.soniox is not None:
             await conn.soniox.close()
         print("Client disconnected", flush=True)
-    finally:
-        WS_CLIENTS.discard(ws)
 
 
 def main() -> int:
