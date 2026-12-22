@@ -139,7 +139,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
       busy=false;finish(true);
       document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true})
      }else page(3)
-    }catch(e){if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
+    }catch(e){if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}
    }
   }else{

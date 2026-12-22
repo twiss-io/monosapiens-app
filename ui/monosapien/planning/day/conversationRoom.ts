@@ -60,7 +60,7 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
  const sheet=root.closest<HTMLElement>('.sheet')!;
  const dialog=document.getElementById('dialog')!;
  let current:Turn|undefined,locked=false,alive=true,speaking=false,dictated=false,dirty=false,liveId=0,recording=false;
- const log:{q:string,a:string}[]=[];
+ const log:{q:string,a:string,pillar?:string}[]=[];
  let onExit:(()=>void)|undefined;
  function releaseTurn(){onExit?.();onExit=undefined}
  const active=()=>alive&&root.isConnected;
@@ -74,7 +74,17 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
   const keyboard=v&&v.height<innerHeight-100&&v.scale===1;
   root.classList.toggle('jrTyping',!!keyboard);
   sheet.style.setProperty('--roomH',(keyboard?v!.height:innerHeight)+'px');
-  sheet.style.setProperty('--roomY',(keyboard?v!.offsetTop:0)+'px')
+  sheet.style.setProperty('--roomY',(keyboard?v!.offsetTop:0)+'px');
+  // A landscape keyboard can leave less than 200px. Keep secondary actions
+  // reachable in the scrolling question area and reserve space for Send.
+  const compact=keyboard&&v.height<320;
+  const links=get('.jrLinks'),scroll=get('.jrScroll'),target=compact?scroll:get('.jrBottom');
+  if(links.parentElement!==target){
+   target.append(links);
+   const prompt=scroll.querySelector('h3');
+   if(prompt&&compact)scroll.scrollTop+=prompt.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+   else scroll.scrollTop=0
+  }
  };
  const voice=()=>{const button=b('sound');button.innerHTML=icon(speaking?'sound':'quiet',18);button.setAttribute('aria-pressed',String(speaking));button.setAttribute('aria-label',speaking?'Turn off spoken questions':'Read questions aloud');button.title=button.getAttribute('aria-label')!};
  function fit(){
@@ -137,7 +147,7 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
     '<small>This conversation stays here until you close it. Saved answers live in your pillars.</small>';b('resume').focus()
   }else info.innerHTML=''
  }
- function remember(a:string){if(current&&a)log.push({q:current.prompt,a})}
+ function remember(a:string){if(current&&a)log.push({q:current.prompt,a,pillar:current.pillar})}
  function lock(on:boolean,status=''){
   locked=on;root.setAttribute('aria-busy',String(on));get('.jrBody').inert=on;
   if(on){speech.stop();state(status||'Thinking…');notice(status);fig.react('think')}
@@ -151,13 +161,15 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
   get('.jrTop span').textContent=t.group||'Getting to know you';
   get('.jrTop').hidden=t.group==='';
   b('back').hidden=!t.back;get('.jrTrack').hidden=t.progress===undefined;get('.jrTrack i').style.width=(t.progress||0)+'%';
-  const post=log.at(-1);
+  // A new chapter should never lead with a private answer from a different
+  // pillar. The full conversation is still available on request in History.
+  const last=log.at(-1),post=last?.pillar===t.pillar?last:undefined;
   const article=get('.jrTurn');
   article.innerHTML=(post?'<button class="jrLast" type="button" data-j="history"><span>'+e(post.a)+'</span></button>':'')+
    '<div class="jrSpeaker"><div class="jrMiniWave">'+Array.from({length:7},(_,i)=>'<i style="height:'+([4,9,16,11,18,9,4][i])+'px"></i>').join('')+'</div><span>'+e(t.kicker||'Monosapiens')+'</span>'+
    '<button data-j="play" aria-label="Listen to this question">'+icon('sound',16)+'</button></div>'+
    (t.intro?'<p class="jrNote">'+e(t.intro)+'</p>':'')+
-   '<h3 tabindex="-1" aria-live="polite">'+(t.emphasis&&t.prompt.endsWith(t.emphasis)?
+   '<h3 id="jrQuestion" tabindex="-1" aria-live="polite">'+(t.emphasis&&t.prompt.endsWith(t.emphasis)?
     e(t.prompt.slice(0,-t.emphasis.length))+'<em>'+e(t.emphasis)+'</em>':e(t.prompt))+'</h3>'+(t.content||'');
   b('play').hidden=!hasVoice;
   player.observe(b('play'),{attributes:true,attributeFilter:['class']});
@@ -165,7 +177,11 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
   get('.jrComposer').hidden=!t.answer;
   input.value=t.prefill||'';input.maxLength=t.limit||360;input.placeholder=hasVoice?(t.placeholder||'Tell me in your own words…'):'Type your answer…';
   fit();get('.jrScroll').scrollTop=0;
-  if(!t.answer||document.activeElement!==input)get('h3').focus({preventScroll:true});
+  input.setAttribute('aria-describedby','jrQuestion');
+  // Saving temporarily makes the form inert. Restore desktop typing without
+  // opening a phone keyboard over the next prompt or its suggested answers.
+  if(t.key==='course-question'&&matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true});
+  else if(!t.answer||document.activeElement!==input)get('h3').focus({preventScroll:true});
   article.getAnimations().forEach(a=>a.cancel());
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)article.animate([{opacity:.1,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.18,.75,.25,1)'});
   state('I’m here');fig.speak(Math.min(2.4,t.prompt.length/32),t.prompt);

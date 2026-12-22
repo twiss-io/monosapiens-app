@@ -387,7 +387,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(approvalId){approvalId='';ui.approvalClosed?.()}
           const response=typeof event.timing?.response_text==='string'?event.timing.response_text:'';
           hasReply=!!response.trim()&&!event.timing?.interrupted;
-          if(typeof event.timing?.response_text==='string')ui.reply(response);
+          if(hasReply)ui.reply(response);
           ui.refresh();
           // done can arrive several seconds before the scheduled audio ends.
           if(!playing.size){

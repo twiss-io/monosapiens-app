@@ -56,7 +56,7 @@ export function createTimeline({api,show,btn,small,tone,escape:e,redraw}){
      (active?'':'<p class="tmQuiet">No entries to show for this date.</p>'))+
    (state||taskState?'<div class="tmStatus">'+e([state,taskState].filter(Boolean).join(' · '))+(state==='Calendar unavailable'?btn('timeline-retry','Retry','tmToday'):'')+'</div>':'')+
    '<p class="tmHint">Activity includes your latest 30 entries.</p>'+
-   '<div class="tmLinks">'+small('rec-day-'+day,'Open journal','pen')+small('calendar','Calendar','calendar')+'</div>'
+   '<div class="tmLinks">'+small('rec-day-'+day,'Open journal','pen')+small('calendar-'+day,'Calendar','calendar')+'</div>'
  }
  async function select(next:string,draw=true){
   const ticket=++request;day=next;
@@ -103,14 +103,25 @@ export function createTimeline({api,show,btn,small,tone,escape:e,redraw}){
  function action(k:string){
   if(!snapshot||!k.startsWith('timeline'))return false;
   if(k==='timeline')open();
-  else if(k==='timeline-retry')void select(day);
+  else if(k==='timeline-retry'){
+   if(day!==today)void select(day);
+   else{
+    // Today's rows are shared with Overview. A cache lookup here would just
+    // display the same error forever, so reload both from the same request.
+    const ticket=++request;
+    state='Loading calendar…';renderPanel();
+    void snapshot.refresh().finally(()=>{
+     if(ticket===request){state='Calendar unavailable';renderPanel()}
+    })
+   }
+  }
   else if(k==='timeline-today')void select(today);
   else if(k==='timeline-prev'||k==='timeline-next')void select(shiftDay(day,k==='timeline-prev'?-1:1));
   else if(/^timeline-event-\d+$/.test(k)){
    const ev=events[+k.slice(15)];
    if(ev)show(e(ev.title||ev.summary||'Event'),tone(e([dayText(day),stamp(ev)].join(' · ')))+
      (ev.location?tone(e(ev.location)):'')+(ev.description?tone(e(ev.description)):'')+
-     small('timeline','Back to timeline','left')+small('calendar','Calendar','calendar'),'Event')
+     small('timeline','Back to timeline','left')+small('calendar-'+day,'Calendar','calendar'),'Event')
   }else return false;
   return true
  }

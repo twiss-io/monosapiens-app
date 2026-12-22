@@ -13,6 +13,17 @@ const tools='tools-all';
 export function makeLifeStudio(ctx){
  const {api,life,show,btn,item,main,small,tone,escape:e,handle,compose,filed,refresh,isTrial,hud}=ctx;
  let keys=new Map<string,()=>void>(),seq=0;
+ // The browser owns the initial values, including time zone defaults and
+ // checked interests. Nothing from the form is persisted until Save.
+ const editor=()=>document.querySelector<HTMLElement>('#dialog .lifeStudio .lsView:has(.lsField):not([data-saved])');
+ const saving=()=>editor()?.getAttribute('aria-busy')==='true';
+ function dirty(){
+  const root=editor();
+  return !!root&&Array.from(root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea')).some(el=>
+   el instanceof HTMLInputElement&&el.type==='checkbox'?el.checked!==el.defaultChecked:el.value!==el.defaultValue)
+ }
+ const unsaved=()=>saving()||dirty();
+ const canLeave=()=>!saving()&&(!dirty()||window.confirm('Discard your unsaved changes? Choose Cancel to keep editing.'));
  function key(fn:()=>void){const k='ls-'+(++seq);keys.set(k,fn);return k}
  function open(name:string,caption:string,back:string,backLabel:string){
   keys.clear();
@@ -31,7 +42,7 @@ export function makeLifeStudio(ctx){
   try{
    const response=run();controls.forEach(c=>c.disabled=true);
    await response;
-   if(root.isConnected)success();else void refresh()
+   if(root.isConnected){root.dataset.saved="true";success()}else void refresh()
   }catch(err){
    error.textContent=err.message;controls.forEach(c=>c.disabled=false);root.removeAttribute('aria-busy')
   }
@@ -73,7 +84,8 @@ export function makeLifeStudio(ctx){
  }
  function doc(kind:string){
   const profile=kind==='profile',name=profile?'My profile':kind==='north-star'?'North Star':'This season';
-  const root=open(name,'Life OS',tools,'All tools'),endpoint='/api/vault/doc/'+kind;
+  const fromProfile=!!document.querySelector('#dialog .personalSpace');
+  const root=open(name,'Life OS',fromProfile?'personal':tools,fromProfile?'Profile':'All tools'),endpoint='/api/vault/doc/'+kind;
   void draw(root,()=>api(endpoint),d=>{
    const meta=d.meta||{},get=(k:string)=>root.querySelector<HTMLInputElement>('[name="'+k+'"]')!.value;
    const focus=String(meta.focus||'');
@@ -226,5 +238,5 @@ export function makeLifeStudio(ctx){
   else return false;
   return true
  }
- return {action,record}
+ return {action,record,canLeave,unsaved}
 }

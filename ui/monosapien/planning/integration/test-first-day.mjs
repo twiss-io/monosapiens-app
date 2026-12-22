@@ -14,7 +14,7 @@ const names=['Faith','Identity','Health','Time','People','Learning','Career','Br
 const client=await readFile(join(dir,'Monosapiens-Connected.html'));
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--enable-unsafe-swiftshader','--mute-audio']});
 try{
-for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,820]]){
+for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[false,1280,820],[true,1210,780,true]]){
  const page=await browser.newPage({viewport:{width,height},timezoneId:timezone,reducedMotion:'reduce',serviceWorkers:'block',isMobile:width<500,hasTouch:width<500});
  page.setDefaultTimeout(9000);
  await page.clock.setFixedTime(new Date(day+'T09:00:00+08:00'));
@@ -24,6 +24,7 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
  });
  const profile={version:'name-1',meta,body:''},tasks={version:'tasks-1',tasks:[]},doc={version:'goal-1',body:''};
  const cal={source:native?'windows-local':'none',events:[],connected:native,editable:native};
+ let rejectCalendarMove=false;
  const data={'/api/life':{today:day,person:meta,pillars,activity:[]},'/api/calendar':cal,'/api/vault/doc/profile':profile,
  '/api/chat/approvals':{approvals:[]},'/api/vault/people':{people:[]},'/api/vault/tasks':tasks,'/api/vault/doc/current-season':doc,
  '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/native/focus-activity':{enabled:false,records:[],active:false},
@@ -63,8 +64,13 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
      tasks.version='t-'+calls.length;return ok({version:tasks.version})
     }
     if(method==='POST'&&path==='/api/calendar'&&native){
-     cal.events.push({id:body.request_id,title:body.title,source:body.source,all_day:false,start:body.start+':00+08:00',end:body.end+':00+08:00'});
+     cal.events.push({id:body.request_id,title:body.title,tz:body.tz,version:'event-1',location:'',description:'',all_day:false,start:body.start+':00+08:00',end:body.end+':00+08:00'});
      return ok({id:body.request_id})
+    }
+    if(method==='PUT'&&native&&path==='/api/calendar/'+cal.events[0]?.id&&body.version===cal.events[0]?.version){
+     if(rejectCalendarMove)return r.fulfill({status:409,json:{ok:false}});
+     Object.assign(cal.events[0],{title:body.title,version:'event-3',start:body.start+':00+08:00',end:body.end+':00+08:00'});
+     return r.abort() // A successful write followed by a lost reply.
     }
     if(method==='POST'&&path==='/api/chat'){
      if(body.input.includes('Maya')){
@@ -106,19 +112,104 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
  await el('#arrivalSave').click();await el('#firstMeeting').waitFor({state:'detached'});assert.equal(await el('.jr').count(),0);
  assert.equal(meta.alias,'Sam');
  await shot('invite','[data-act=first-help]');
+ assert.match(await el('.dayAsk').innerText(),/set up your 12 pillars/);
+ await el('.dayAsk').click();await turn('course');
+ assert.equal(await page.locator('.jrChapter').count(),12);
+ await shot('chapters','[data-j=start-course]');
+ await el('.jr [data-act=close]').click();
+ await el('#dcInput').fill('Continue onboarding');
+ await el('#dcSend').click();
+ await turn('course-question');await el('.jr [data-act=close]').click();
+ assert.deepEqual(calls,['PUT /api/vault/doc/profile']);
+ if(width===1380||width===390){
+  const prompts=[];
+  const dismiss=async d=>{prompts.push(d.message());await d.dismiss()};
+  page.on('dialog',dismiss);
+  for(const [id,title] of [[2,'Take a walk'],[3,'Deep work'],[4,'Family time']]){
+   await el('[data-act=first-'+id+']').click();await turn('goal-review');
+   assert((await el('.jrSlot').innerText()).includes(title));
+   await el('.jr [data-act=close]').click();
+   assert.deepEqual(prompts,[],'Inspecting an unedited suggestion must not trigger a discard warning');
+  }
+  await el('[data-act=first-2]').click();await turn('goal-review');await action('edit-time');
+  await el('[name=planTitle]').fill('Walk with my neighbour');await el('.jr [data-act=close]').click();
+  assert.equal(prompts.length,1);assert.equal(await el('[name=planTitle]').inputValue(),'Walk with my neighbour');
+  page.off('dialog',dismiss);page.once('dialog',d=>d.accept());await el('.jr [data-act=close]').click();
+  assert.deepEqual(calls,['PUT /api/vault/doc/profile'],'Previewing the quick choices must be read-only');
+ }
  await el('[data-act=first-help]').click();await turn('help-choose');
  await shot('decide','[data-j=clear]');
  await action('clear');await turn('goal-review');
  assert.deepEqual(calls,['PUT /api/vault/doc/profile']);
  assert.match(await el('.jrTurn').innerText(),/10 min/i);
  await shot('review','[data-j=save-plan]');
+ assert.equal(await el('[data-j=save-book]').isVisible(),native);
+ if(combined){
+  await action('slot-0');assert(await el('[data-j=save-book]').isHidden());
+  await action('slot-0');assert(!cal.events.length);assert(!tasks.tasks.length);
+  await action('save-book');await turn('goal-done');
+  assert.equal(cal.events.length,1);assert.equal(tasks.tasks.length,1);
+  assert.match(await el('.jrTurn').innerText(),/Goal and 1 task saved/);
+  await action('finish');await el('[data-act=my-step]').click();
+  const original=structuredClone({tasks,cal});
+  cal.events.push({all_day:true,start:day,end:'2026-12-22',title:'Unavailable'});
+  await el('[data-check=move]').click();await el('[data-check=both]:enabled').waitFor();
+  assert.equal(await el('.nsMove [type=date]').inputValue(),'2026-12-22','A fully booked day should advance to the next opening');
+  await el('.nsMove [type=date]').fill(day);await el('[data-check=both]:enabled').waitFor();
+  assert.equal(await el('.nsMove [type=date]').inputValue(),day,'An explicitly picked date should stay put');
+  assert.equal(await el('.nsMove [type=time]').inputValue(),'');
+  await el('[data-check=cancel]').click();cal.events.pop();
+  const startMove=async()=>{
+   await el('[data-check=move]').click();
+   await el('[data-check=both]:enabled').waitFor();
+   assert.match(await el('.nsMove small').innerText(),/PC calendar/);
+   await el('.nsMove [type=time]').fill('11:30')
+  };
+  await startMove();await shot('linked','[data-check=both]');
+  assert.deepEqual({tasks,cal},original,'Preview does not change the task or calendar');
+  cal.events[0].version='event-2';
+  await el('[data-check=both]').click();
+  await el('.nextStep [role=status]').filter({hasText:'Nothing moved'}).waitFor();
+  assert.deepEqual(tasks,original.tasks);
+  assert(!calls.some(c=>c.startsWith('PUT /api/calendar/')));
+  await el('[data-check=cancel]').click();await startMove();
+  await el('[data-check=both]').click();
+  await el('.nextStep section').filter({hasText:'moved together'}).waitFor();
+  assert.equal(cal.events.length,1);assert.equal(cal.events[0].id,original.cal.events[0].id);
+  assert.equal(cal.events[0].start,day+'T11:30:00+08:00');
+  assert(tasks.tasks[0].text.startsWith('11:30'));
+  await el('[data-check=close]').click();await page.reload();await el('[data-act=my-step]').click();
+  await startMove();await el('.nsMove [type=date]').fill('2026-12-22');
+  await el('[data-check=both]:enabled').waitFor();
+  assert.equal(await el('.nsMove [type=time]').inputValue(),'11:30','Keep the preferred time if it fits the new date');
+  await el('.nsMove [type=time]').fill('12:15');
+  rejectCalendarMove=true;
+  await el('[data-check=both]').click();
+  await el('.nextStep section').filter({hasText:'I couldn’t confirm the calendar change'}).waitFor();
+  assert.equal(cal.events[0].start,day+'T11:30:00+08:00');
+  assert(tasks.tasks[0].text.startsWith('12:15'));assert(tasks.tasks[0].tags.includes('on-2026-12-22'));
+  assert.equal(calls.filter(c=>c.startsWith('PUT /api/calendar/')).length,2);
+  await el('[data-check=calendar]').click();
+  await el('.wfDates').waitFor();
+  assert.deepEqual(issues,[]);console.log('PASS one-click plan and calendar, stale event, move both, lost response and partial save recovery');continue
+ }
  await action('save-plan');await turn('goal-saved');
  assert(!cal.events.length);assert(doc.body.includes('Weeks: 1'));assert.equal(tasks.tasks.length,1);
  await shot('saved','[data-j=book]'+(native?'':', [data-j=finish]'));
  if(!native){
   assert(!await el('[data-j=mic]').isVisible());
-  await action('course');await turn('course');await action('chapter-5');await turn('course-question');
+  await action('finish');await el('[data-act=my-step]').click();await el('[data-check=move]').click();
+  await el('[data-check=apply]:enabled').waitFor();
+  assert.match(await el('.nsMove small').innerText(),/Tasks only/);
+  assert(await el('[data-check=both]').isHidden());
+  await el('.nsMove [type=time]').fill('11:30');await el('[data-check=apply]').click();
+  await el('.nextStep strong').filter({hasText:'Moved to'}).waitFor();
+  assert(tasks.tasks[0].text.startsWith('11:30'));assert(!cal.events.length);
+  await el('[data-check=close]').click();await el('#setupNudge [data-setup=continue]').click();
+  await turn('course-question');await action('chapters');
+  await turn('course');await action('chapter-5');await turn('course-question');
   await el('.jrComposer textarea').fill('Reading before breakfast');await action('send');
+  await turn('course-check-in');await action('continue');
   await el('.jrTurn h3').filter({hasText:'What gets in the way'}).waitFor();await el('.jr [data-act=close]').click();
   await el('#desktop:not([inert])').waitFor({state:'attached'});
   await el('#setupNudge [data-setup=continue]').waitFor();
@@ -163,6 +254,7 @@ for(const [native,width,height] of [[true,1380,888],[true,390,844],[false,1280,8
  await page.clock.setFixedTime(new Date('2026-12-22T09:00:00+08:00'));data['/api/life'].today='2026-12-22';
  await page.reload();await el('[data-act=my-step]').waitFor();await el('#setupNudge [data-setup=continue]').waitFor();
  assert.match(await el('#setupNudge').innerText(),/Learning/);
+ if(width<500)assert(await el('#cmPeek').isHidden(),'The same task should not also appear as overdue');
  await shot('return','.dayAsk');await el('.dayAsk').click();
  await shot('check','[data-check=move]');await el('[data-check=move]').click();
  await el('[data-check=apply]:enabled').waitFor();

@@ -77,7 +77,10 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   const stats=names.map((_,n)=>progress(n)),available=stats.filter(s=>s.total).length;
   const done=stats.filter(s=>s.complete).length,complete=done===names.length;
   const saved=stats.reduce((v,s)=>v+s.count,0),total=stats.reduce((v,s)=>v+s.total,0);
-  const percent=total?Math.round(100*saved/total*available/names.length):0;
+  // Each chapter has the same weight as its segment on the overview card,
+  // including older chapters that only have three questions.
+  const fraction=stats.reduce((v,s)=>v+(s.total?s.count/s.total:0),0)/names.length;
+  const percent=complete?100:Math.min(99,Math.round(100*fraction));
   const resume=nextChapter(stats);
   const actions:Actions={plan:()=>plan(),finish,'start-course':()=>chapter(resume),'retry-chapter':()=>void prepare()};
   if(invite){
@@ -90,7 +93,7 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
     prompt:'What would make today feel a little lighter?',
     content:secondary('clear','A quiet moment to myself')+secondary('finish-one','Getting one thing off my mind')+
      secondary('someone','Hearing a familiar voice')+caption('I’ll suggest one small step. You decide whether to keep it.'),
-    actions:{clear:()=>startNow('Take a quiet break for 10 minutes',10),'finish-one':()=>startNow('Spend 15 minutes on one unfinished task',3),
+    actions:{clear:()=>startNow('Take a quiet break for 10 minutes',10),'finish-one':()=>startNow('Work on one unfinished task for 15 minutes',3),
      someone:()=>startNow('Call someone I miss for 10 minutes',4)}});
    function secondary(id:string,s:string){return control(id,s,'jrSecondary','chev')}
    if(start==='unsure'){start=undefined;shortList();return}
@@ -120,7 +123,7 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   }).join('');
   const intro=complete?'You’ve shared a little of who you are in each chapter. Let’s put it to work today.':
    saved?'You can pick up where you left off, or choose any chapter below.':
-   'You can use Monosapiens right away. Each optional conversation helps me understand one part of your life. Skip any question or stop whenever you like.';
+   'Pick one part of your life to start. You can skip questions and come back anytime.';
   const cta=complete?control('finish','Go to my overview','jrPrimary','next'):
    resume>=0?control('start-course',(saved?'Resume with ':'Start with ')+names[resume],'jrPrimary','next'):
    control('retry-chapter','Try again','jrPrimary','reset');
@@ -161,8 +164,10 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
   const rows=questions(d);
   function item(q:Question){
    const id='edit-'+q.id;
-   actions[id]=()=>question(n,q.id,true);
-   return '<button class="jrAnswer" type="button" data-j="'+id+'"><small>'+e(q.q)+'</small><span>'+
+   // Fill skipped questions in one pass. Editing a saved answer or an
+   // optional direction field still returns directly to this review.
+   actions[id]=()=>question(n,q.id,answered(q)||!rows.includes(q));
+   return '<button class="jrAnswer" type="button" data-j="'+id+'"><small>'+e(conversational(q.q))+'</small><span>'+
     (answered(q)?e(q.a):'Add an answer')+'</span>'+icon('edit',16)+'</button>'
   }
   const cta=allDone?control('finish','Go to my overview','jrPrimary','next'):
@@ -173,13 +178,14 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
    content:caption(s.count+' of '+s.total+' answers saved in '+names[n]+'. '+(s.complete?lesson[n]:'You can return to the questions you skipped.'))+
     (draft?'<div class="jrPlan"><small>In your words</small><strong>'+e(draft)+'</strong></div>':'')+
     cta+control('plan',draft?'Plan my '+names[n]+' goal':'Set a goal for '+names[n],'jrSecondary','star')+
-    '<div class="jrAnswers">'+rows.map(item).join('')+
+    '<div class="jrAnswers">'+[...rows].sort((a,b)=>Number(answered(a))-Number(answered(b))).map(item).join('')+
     (d.onboarding.length?caption('Your direction · Optional')+direction(d).map(item).join(''):'')+'</div>',
    respond:(target>=0||allDone?chaptersLink():'')+detailsLink(),actions,back:welcome})
  }
- function prefill(value:string){
+ function prefill(value:string,focus=true){
   const field=room.get<HTMLTextAreaElement>('textarea');
-  field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()
+  field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));
+  if(focus)field.focus({preventScroll:true})
  }
  // The overview offers a single question. Give the person a natural stopping
  // point after the verified save, even in the middle of a long chapter.
@@ -216,10 +222,16 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
    !/[<>\p{Cc}\p{Cf}]|https?:|javascript:/iu.test(o)))).slice(0,12);
   // Explicitly choosing privacy is a valid answer. The chip only fills the
   // draft, so sending it (unlike skipping) is a deliberate, editable choice.
-  if(position>=0&&[0,2,9].includes(n)&&d.onboarding.length&&!options.includes('Prefer not to say'))options.push('Prefer not to say');
+  if(position>=0&&[0,2,9].includes(n)&&d.onboarding.length&&!options.includes('Prefer not to say'))options.unshift('Prefer not to say');
+  let lastChoice='';
   const chips=options.map((text,i)=>{
    const id='option-'+i;
-   actions[id]=()=>prefill(text);
+   actions[id]=()=>{
+    const draft=room.get<HTMLTextAreaElement>('textarea').value;
+    if(draft.trim()&&draft!==q.a&&draft!==text&&draft!==lastChoice&&
+       !window.confirm('Replace your unsent answer with “'+text+'”?'))return;
+    lastChoice=text;prefill(text,!matchMedia('(pointer:coarse)').matches)
+   };
    return control(id,e(text),'jrChip')
   }).join('');
   const hint=q.q.startsWith('Write who you will be')?'For example, “I am a father who’s present at dinner, even on busy days.”':
@@ -230,7 +242,7 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
    prompt:conversational(q.q),intro:position===0&&!editing?personal(opening[n]):'',
    content:note+caption(e(hint))+(chips?'<div class="jrChips">'+chips+'</div>':'')+
     (n===3&&position===0&&insights?control('insights','Learn from my focus sessions','jrSecondary','time'):'')+
-    caption('Send to save in '+label+'. Your AI may use saved answers for context. Skip anything private.')+detailsLink(),
+    caption('Send to save in '+label+'. Your AI may use saved answers for context.')+detailsLink(),
    prefill:q.a,limit:Math.max(1200,q.a.length),progress:s.count/s.total*100,actions,back,
    respond:control('discuss','Talk it through','jrLink','chat')+chaptersLink(),skip:()=>leave(editing?()=>recap(n):advance),
    answer:async value=>{
@@ -258,7 +270,14 @@ export function pillarCourse(room:ConversationRoom,{api,escape:e,name,refresh,pl
     room.remember(value);clear();
     if(shortVisit&&!editing)checkIn(n,advance);else advance();
     refresh()
-   }})
+   }});
+  if(chips){
+   const field=room.get<HTMLTextAreaElement>('textarea');
+   const choices=room.get('.jrChips').querySelectorAll('button');
+   const sync=()=>choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',String(options[i]===field.value.trim())));
+   sync();field.addEventListener('input',sync);
+   room.onExit(()=>field.removeEventListener('input',sync))
+  }
  }
  async function prepare(){
   room.ask({key:'course-loading',group:'',prompt:'Let’s begin.'});

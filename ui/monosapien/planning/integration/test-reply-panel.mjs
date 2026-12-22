@@ -128,14 +128,17 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await el('#dialog button[data-act="close"]').click();
  await el('.returnToday').click();
  assert(await el('.answerWrap').isHidden());
- // On phones the first-use choices take the place of the daily briefing.
- // They should return after a reply and yield to the briefing when deferred.
+ // On an empty phone dashboard the invitation returns after a reply.
+ // Deferring it leaves one prompt in the composer, with no duplicate button.
  if(phone){
   await el('#setupNudge.firstChoice [data-setup=later]').waitFor();
   assert(await el('.dcLine').isHidden());
   await el('#setupNudge [data-setup=later]').click();
- }
- await el('.dcLine').waitFor();
+  assert(await el('#setupNudge').isHidden());
+  assert(await el('.dcLine').isHidden());
+  assert(await el('#dcInput').isEditable());
+  assert(await el('#dcInput').getAttribute('placeholder'));
+ }else await el('.dcLine[data-act=goal]').waitFor();
  await el(phone?'#date .dateTimeline':'#dcActivity .tmOpen').click();
  await el('#timelinePanel').waitFor();
  await el('#dialog button[data-act="close"]').click();

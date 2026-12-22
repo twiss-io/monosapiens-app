@@ -11,12 +11,22 @@
 }
 #phone #dialog .jrWhen input:focus{outline:1px solid var(--accentJ);border-color:transparent}
 .jr[data-turn=goal-review] .jrSlots{margin-bottom:2px}
+.jr .jrLinks [data-j=review-tasks]{display:none}
+.jr .jrLinks:has([data-j=review-tasks]:only-child){margin-top:0}
+.jr[data-turn=goal-review] .jrSlots:focus-visible{outline:1px solid var(--accentJ);outline-offset:4px;border-radius:15px}
+@media(max-width:900px){
+ .jr .jrLinks [data-j=review-tasks]:not([hidden]){
+  display:inline-flex;flex:0 0 100%;margin:6px 0 0;min-height:44px;color:#f6d5ad;
+  border-color:#ecc69355;background:linear-gradient(105deg,#31281f,#1d1915);flex-direction:row-reverse
+ }
+}
 .jr[data-turn=goal-review] .jrLink[data-j=edit-time]{margin:0 0 4px;color:var(--accentJ)}
 .jr .jrOutcome{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;margin-top:9px}
 .jr .jrOutcome .jrPrimary{flex-basis:100%;margin:0 0 5px}
 .jr[data-turn=goal-saved] .jrSecondary{width:100%;margin:0}
 .jr:is([data-turn=goal-saved],[data-turn=goal-done],[data-turn=goal-time],[data-turn=goal-book]) .jrLast{display:none}
-.jr[data-turn=goal-review] [data-j=save-plan],.jr[data-turn=goal-time] [data-j=check-time]{width:100%;margin-inline:0}
+.jr[data-turn=goal-review] :is([data-j=save-plan],[data-j=save-book]),.jr[data-turn=goal-time] [data-j=check-time]{width:100%;margin-inline:0}
+.jr[data-turn=goal-review] [data-j=save-book][hidden]{display:none}
 @media(max-width:520px),(min-width:841px) and (max-width:1050px){
  .jr .jrWhen{grid-template-columns:1.3fr 1fr;gap:8px}
  .jrWhen label:nth-child(2){grid-column:1/-1}

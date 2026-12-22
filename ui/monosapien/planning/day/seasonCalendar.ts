@@ -2,7 +2,7 @@ import type {CoachApi,FocusTask} from './seasonPlan';
 import {calendarBounds} from './dayContext';
 import {planSlot} from './coachTime';
 import type {TimeChoice} from './coachTime';
-import {canReserve,reserveFocus} from './coachCalendar';
+import {canReserve,reserveFocus,focusInterval} from './coachCalendar';
 
 export type SlotChoice={day:string,time:string,minutes:number,title:string,writable:boolean,known:boolean};
 type Week={day:string,zone?:string,local:boolean,minutes:number,window:string,tasks:FocusTask[],titles:string[],now:Date,
@@ -30,6 +30,13 @@ function completeEvent(event:any){
  return Number.isFinite(from)&&(event.end?instant(event.end)>from:
   Number.isInteger(event.duration_minutes)&&event.duration_minutes>0&&event.duration_minutes<=1440)
 }
+export function usableCalendar(calendar:any):boolean{
+ if(!calendar||calendar.ok===false||!Array.isArray(calendar.events))return false;
+ const {google}=calendar;
+ if(google?.message==='Google Calendar could not refresh.'||
+    google?.connected&&google.message&&google.message!=='Google Calendar refreshed.')return false;
+ return calendar.events.every(completeEvent)
+}
 
 // A single read covers seven civil days, including a possible clock change.
 // Read-only Windows responses only include the PC calendar, not Google's.
@@ -44,13 +51,10 @@ export async function proposeWeek(api:CoachApi,{day,zone,local,minutes,window,ta
   const {start}=calendarBounds(now,zone,day),{end}=calendarBounds(now,zone,date(6));
   calendar=await api('/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}))
  }catch{return []}
- if(!calendar||calendar.ok===false||!Array.isArray(calendar.events))return [];
+ if(!usableCalendar(calendar))return [];
  const disconnected=calendar.source!=='windows-local'&&calendar.connected!==true;
  if(disconnected&&(!allowTaskOnly||calendar.connected!==false||calendar.events.length)){onStatus?.('disconnected');return []}
- const {events,google}=calendar;
- if(google?.message==='Google Calendar could not refresh.'||
-    google?.connected&&google.message&&google.message!=='Google Calendar refreshed.')return [];
- if(!events.every(completeEvent))return [];
+ const {events}=calendar;
  const writable=canReserve(calendar,local),choices:SlotChoice[]=[];
  onStatus?.('occupied',disconnected?'tasks-only':calendar.source==='windows-local'?'Monosapiens calendar':'connected calendar');
  for(let i=0;i<7&&choices.length<steps.length;i++){
@@ -96,23 +100,9 @@ export async function bookWeek(api:CoachApi,slots:SlotChoice[],{zone,local,activ
 
 const stamp=(ms:number)=>new Date(ms).toISOString().replace(/\.\d+Z/,'Z').replace(/[-:]/g,'');
 function interval(slot:SlotChoice,zone?:string){
- const {day,time,minutes}=slot;
- const from=Number(time.slice(0,2))*60+Number(time.slice(3)),to=from+minutes;
- if(!slot.known||!validDay(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||
-    !Number.isInteger(minutes)||minutes<1||to>=1440)throw Error('Check the date and time of each block.');
- const bounds=calendarBounds(new Date(),zone,day);
- const clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
- const clockChange='The clocks change at that time. Choose a different time.';
- function instant(n:number){
-  const label=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  const candidates=new Set([+bounds.start+n*60000,+bounds.end-(1440-n)*60000]);
-  const valid=[...candidates].filter(t=>t>=+bounds.start&&t<+bounds.end&&clock.format(t)===label);
-  if(valid.length!==1)throw Error(clockChange);
-  return valid[0]
- }
- const start=instant(from),end=instant(to);
- if(end-start!==minutes*60000)throw Error(clockChange);
- return [stamp(start),stamp(end)]
+ if(!slot.known)throw Error('Check the date and time of each block.');
+ const {first,last}=focusInterval({...slot,zone});
+ return [stamp(first),stamp(last)]
 }
 
 // iCalendar's 75-octet limit counts the leading space on continuation lines.

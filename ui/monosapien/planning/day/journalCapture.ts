@@ -9,15 +9,20 @@ const command=/(?:add|log|save|write|record|put|enter|note|capture)\s+(?:(?:this
 const start=new RegExp('^'+command.source,'i');
 const end=new RegExp('\\b(?:(?:can|could|would|will) you\\s+)?(?:please[,\\s]+)?(?:'+command.source+'|journal (?:this|that))(?: for me)?(?:,? please)?[.,!?\\s]*$','i');
 const label=/^(?:(?:journal|diary)(?: entry)?\s*[:–—-]|dear (?:journal|diary)\b|journal (?:this|that)\b)/i;
+// Keep conditional requests and references to missing content in conversation.
+// The journal writer can only save text supplied for the current day.
+const pendingConsent=/\b(?:wait (?:for my (?:approval|confirmation)|(?:for me to|until I) (?:confirm|approve|say yes))|ask me (?:first|before (?:saving|writing|adding))|only (?:once|if|after|when) I (?:confirm|approve))\b/i;
+const incomplete=/^(?:this|that|it|for me|please|(?:for )?(?:yesterday|today|tomorrow|later|now|next week)|(?:what|everything) I (?:just )?said(?: (?:before|earlier))?|my (?:last|previous) message)[.!?]*$/i;
 
 export function journalIntent(text:string):Intent|null{
  const raw=text.trim();
- if(!raw||privateRequest.test(raw)||/\b(?:scratch that|never mind|nevermind|cancel (?:that|this)|actually,? don['’]?t)\b/i.test(raw))return null;
+ if(!raw||privateRequest.test(raw)||pendingConsent.test(raw)||/\b(?:scratch that|never mind|nevermind|cancel (?:that|this)|actually,? don['’]?t)\b/i.test(raw))return null;
  const request=raw.replace(preamble,'');
  let body=raw,automatic=false;
  const prefix=request.match(start)||request.match(label);
  if(prefix){
   const rest=request.slice(prefix[0].length);
+  if(start.test(request)&&/^\s*,?\s*(?:(?:but|and)\s+)?(?:if|unless|before|after|until|instead of|without|on (?:my|the) (?:phone|computer))\b/i.test(rest))return null;
   // Drop a grammatical "that" only after a command, preserving the opening
   // words of entries such as "Dear journal, that was a wonderful day."
   const content=start.test(request)?rest.replace(/^(?:\s+for me)?(?:\s+that\b)?/i,''):rest;
@@ -34,7 +39,7 @@ export function journalIntent(text:string):Intent|null{
    automatic=true
   }else if(!progress.test(request)||raw.includes('?'))return null
  }
- if(!/[\p{L}\p{N}]/u.test(body)||/^(?:this|that|it|for me|please|today|now|what I (?:just )?said|my (?:last|previous) message)[.!?]*$/i.test(body))return null;
+ if(!/[\p{L}\p{N}]/u.test(body)||incomplete.test(body))return null;
  const caution=/\b(?:failed|fired|reject(?:ed|ion)|lost|laid off|let go|didn['’]?t|quit|unfortunately|bad news|not)\b/i.test(body);
  const focus=caution?'':learning.test(body)?'Learning':career.test(body)?'Career':'';
  return automatic||focus?{body,automatic,focus}:null

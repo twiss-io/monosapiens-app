@@ -210,7 +210,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   }
   if(!wrap.hidden)clear();
   if(shortcut.textContent!==message)shortcut.textContent=message;
-  line.dataset.act=key;line.title=message
+  line.hidden=!message;line.dataset.act=key;line.title=message
  }
  return {show,clear,status,begin,recent,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
   collapse(){if(expanded){expand(false);(more.hidden?close:more).focus({preventScroll:true})}}}

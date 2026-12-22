@@ -54,8 +54,8 @@ function vault(){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio','--enable-unsafe-swiftshader']});
 try{
- for(const [width,height] of [[1338,870],[390,844],[320,650]]){
-  const remote=width<500,entry=remote?'/':'/hud/cockpit/';
+ for(const [width,height] of [[1338,870],[390,844],[320,650],[844,390],[568,320]]){
+  const remote=width<500||height<500,entry=remote?'/':'/hud/cockpit/';
   const html=await readFile(join(dir,'Monosapiens-'+(remote?'Remote':'Connected')+'.html'));
   const page=await browser.newPage({viewport:{width,height},isMobile:remote,hasTouch:remote,
    reducedMotion:'reduce',timezoneId:timezone,serviceWorkers:'block'});
@@ -117,7 +117,9 @@ try{
   const question=async n=>{
    await turn('course-question');
    await room.locator('.jrTurn h3').filter({hasText:n===0?"Is there a faith or belief":original.onboarding[n].q}).waitFor();
-   await answer.waitFor()
+   await answer.waitFor();
+   if(!remote)assert(await answer.evaluate(node=>node===document.activeElement),'Keep desktop typing active after a save');
+   assert.equal(await answer.getAttribute('aria-describedby'),'jrQuestion')
   };
   const send=async value=>{
    await answer.fill(value);
@@ -162,17 +164,65 @@ try{
   assert.equal(writes.length,0);
   assert(!coaching[0].includes(original.goals));
   await snapshot('talk');
+  const followUp='I have one more thought.';
+  await answer.fill(followUp);
+  page.once('dialog',async d=>d.dismiss());
+  await action('use').click();
+  assert.equal(await answer.inputValue(),followUp,'Review cannot throw away a follow-up in progress');
+  await answer.fill('');
   await action('use').click();
   assert.equal(await answer.inputValue(),'I take a walk with my family.');
   await answer.fill('');
   await action('chapters').click();
   await action('chapter-0').click();
   await question(0);
+  assert.equal(await room.locator('.jrLast').count(),0,'Previous chapter answers must stay out of the new chapter');
+  await action('history').click();
+  assert((await room.locator('.jrHistory').innerText()).includes('family walk'),'History keeps earlier chapters available on request');
+  await action('resume').click();
   assert.equal(await answer.inputValue(),'');
   assert(await action('send').isDisabled());
   await snapshot('question');
+  if(remote){
+   // Mobile emulation alone does not open a software keyboard. Reproduce
+   // the visual viewport shrink while the layout viewport stays unchanged.
+   const visibleHeight=Math.round(height*(height<500?0.44:0.56));
+   await answer.fill('A few words about my week and how I spend each morning. '.repeat(5));
+   await page.evaluate(h=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,value:h});
+    visualViewport.dispatchEvent(new Event('resize'))
+   },visibleHeight);
+   const box=await action('send').boundingBox();
+   assert(box&&box.y>=0&&box.y+box.height<=visibleHeight,'Send must stay above the keyboard at '+width);
+   assert(await room.locator('.jrScroll').evaluate(n=>n.clientHeight>=40),'Question must remain readable');
+   await action('send').click({trial:true});
+   await page.evaluate(()=>{
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'))
+   });
+   assert.equal(await room.locator('.jrBottom .jrLinks [data-j=skip]').count(),1);
+   assert.equal(writes.length,0)
+  }
+  const draft='My own answer is still in progress.';
+  const privacy=room.locator('[data-j^=option-]').filter({hasText:/^Prefer not to say$/});
+  await answer.fill(draft);
+  const prompts=[];
+  page.once('dialog',async d=>{prompts.push(d.message());await d.dismiss()});
+  await privacy.click();
+  assert.equal(await answer.inputValue(),draft,'Cancel preserves my draft');
+  page.once('dialog',async d=>{prompts.push(d.message());await d.accept()});
+  await privacy.click();
+  assert.equal(await answer.inputValue(),'Prefer not to say');
+  assert.equal(await privacy.getAttribute('aria-pressed'),'true');
+  if(remote)assert(await answer.evaluate(node=>node!==document.activeElement),'Choosing an answer must not pop up the keyboard');
+  assert.equal(prompts.length,2);
+  assert.equal(writes.length,0);
   await room.locator('[data-j^=option-]').filter({hasText:/^None$/}).click();
   assert.equal(await answer.inputValue(),'None');
+  assert.equal(await privacy.getAttribute('aria-pressed'),'false');
+  await answer.fill('None for now.');
+  assert.equal(await room.locator('.jrChip[aria-pressed=true]').count(),0,'Editing a choice clears its highlight');
+  await answer.fill('None');
   assert.equal(writes.length,0,'A suggested answer should only fill the draft');
   await action('send').click();
   await question(1);
@@ -198,18 +248,27 @@ try{
   const support='A call with my brother on Sundays.';
   await send(practice);
   await question(3);
-  await send(value);
+  await action('skip').click();
   await question(4);
   await send(support);
   await turn('course-recap');
-  assert.equal(writes.length,4);
-  assert.deepEqual(answers(faith),['None','',practice,value,support]);
+  assert.equal(writes.length,3);
+  assert.deepEqual(answers(faith),['None','',practice,'',support]);
   assert(await room.locator('.jrAnswers [data-j^=edit-]').count()>=5);
+  assert.equal(await room.locator('.jrAnswer').first().getAttribute('data-j'),'edit-1');
   await action('edit-1').click();
   await question(1);
   assert.equal(await answer.inputValue(),'');
   const belief='I keep my promises.';
-  await send(belief);
+  await answer.fill(belief);
+  await answer.press('Enter');
+  await question(3);
+  assert.equal(await answer.inputValue(),'','Only the remaining skipped question needs an answer');
+  if(remote)await send(value);
+  else{
+   await page.keyboard.type(value);
+   await page.keyboard.press('Enter')
+  }
   await turn('course-recap');
   assert.deepEqual(answers(faith),['None',belief,practice,value,support]);
   assert((await action('edit-1').innerText()).includes(belief));

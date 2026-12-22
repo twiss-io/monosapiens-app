@@ -5,8 +5,10 @@ import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
 import {makeLiveVoice} from './liveVoice';
 import {directMic,pulse,spokenReplies} from './feedback';
 import type {mountFigure} from './originalSculpture';
+import type {appendJournal} from './journalCapture';
 
 export type Message={role:string,content:string,ts?:string|number,via?:string,filed?:string[]};
+type JournalEntry={day:string,automatic:boolean,save:()=>ReturnType<typeof appendJournal>};
 type Context={
  api:(path:string,method?:string,body?:object)=>Promise<any>
  field:HTMLTextAreaElement
@@ -28,6 +30,7 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<form class="mainComposer" aria-label="Reply to Main chat">'+
  '<button type="button" data-latest hidden>Latest '+icon('send',14)+'</button>'+
  '<div class="chatStatus" role="status" aria-live="polite"></div>'+
+ '<div class="chatJournal" role="status" hidden><button type="button"></button></div>'+
  '<button data-approval type="button" data-act="queue" hidden>Review request '+icon('chev',15)+'</button>'+
  '<div class="chatEntry">'+
  '<textarea aria-label="Message Monosapiens" placeholder="Message Monosapiens…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
@@ -36,12 +39,15 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<button type="submit" aria-label="Send message" title="Send message" hidden>'+icon('send',22)+'</button></div>'+
  '<div class="chatConsent" hidden><p></p><div><button type="button" data-back>Cancel</button>'+
  '<button type="button" data-start>'+icon('mic',18)+'Start listening</button></div></div>'+
+ '<div class="chatReview" data-voice-review role="group" aria-label="Review this voice request" hidden>'+
+ '<strong>Review this request</strong><p tabindex="0"></p>'+
+ '<div><button type="button" data-deny>Deny</button><button type="button" data-allow>Allow once</button></div></div>'+
  '<div class="chatRecording" hidden>'+control('cancel','Cancel recording',icon('close',20))+
  '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span></span></div>'+
  control('stop','Send voice message',icon('send',22))+'</div></form>';
 
 export function makeMainChat(ui:Context){
- let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void}|undefined;
+ let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void,journal:(entry?:JournalEntry)=>void}|undefined;
  // Reuse the overview draft so closing the drawer, switching input modes
  // and recovering after a local sign-in do not fork the shared conversation.
  function mount(root:HTMLElement,initial:Message[],render:(items:Message[])=>string){
@@ -50,7 +56,10 @@ export function makeMainChat(ui:Context){
   const form=get<HTMLFormElement>('.mainComposer'),input=get<HTMLTextAreaElement>('textarea');
   const entry=get('.chatEntry'),status=get('.chatStatus'),log=get('.wfLog'),latest=get('[data-latest]');
   const approval=get('[data-approval]'),consent=get('.chatConsent'),record=get('.chatRecording');
+  const review=get('[data-voice-review]'),deny=get<HTMLButtonElement>('[data-deny]'),allow=get<HTMLButtonElement>('[data-allow]');
+  const request=get('[data-voice-review] p');
   const mic=get<HTMLButtonElement>('[data-mic]'),voice=get<HTMLButtonElement>('[data-voice]');
+  const journalRow=get('.chatJournal'),journalLink=get<HTMLButtonElement>('.chatJournal button');
   const submit=get<HTMLButtonElement>('[type=submit]'),stop=get<HTMLButtonElement>('[data-stop]'),cancel=get('[data-cancel]');
   const meter=get('.chatRecording span'),bars=Array.from(get('.chatLevels').children) as HTMLElement[];
   const dialog=root.closest<HTMLElement>('#dialog')!,sheet=root.closest<HTMLElement>('.sheet')!;
@@ -103,6 +112,33 @@ export function makeMainChat(ui:Context){
   function notice(message='',busy=false){
    status.textContent=message;status.classList.toggle('pending',busy)
   }
+  // Keep a single, live receipt next to the reply. Never derive a write or
+  // a confirmation from rendered history, agent copy or partial dictation.
+  let currentEntry:JournalEntry|undefined;
+  function journal(item?:JournalEntry){
+   currentEntry=item;
+   journalLink.onclick=null;journalLink.removeAttribute('data-act');
+   journalLink.replaceChildren();journalRow.hidden=!item||mode!=='idle';
+   if(!item)return;
+   async function save(entry:JournalEntry){
+    if(!valid()||entry!==currentEntry)return;
+    journalLink.onclick=null;journalLink.disabled=true;
+    journalLink.textContent='Saving to your journal…';
+    const result=await entry.save().catch(()=>'unknown');
+    if(!valid()||entry!==currentEntry)return;
+    if(result==='cancelled'){journal();return}
+    const saved=result==='saved'||result==='exists';
+    const label=result==='saved'?'Saved to your journal':result==='exists'?'Already in your journal':
+     result==='conflict'?'Entry changed · Check journal':'Save unconfirmed · Check journal';
+    journalLink.innerHTML=icon(saved?'tick':'pen',16)+label+icon('chev',14);
+    journalLink.disabled=false;journalLink.dataset.act='rec-day-'+entry.day;
+    if(saved&&!entry.automatic)pulse('saved')
+   }
+   if(item.automatic){void save(item);return}
+   journalLink.innerHTML=icon('pen',16)+'Save to journal';
+   journalLink.disabled=false;
+   journalLink.onclick=()=>void save(item)
+  }
   function fit(){
    const h=window.visualViewport?.height||innerHeight;
    sheet.classList.toggle('chatShort',h<540);
@@ -127,7 +163,8 @@ export function makeMainChat(ui:Context){
    mic.hidden=!ui.native()||(!has&&document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
    voice.hidden=has||!mic.hidden;voice.disabled=busy;
    consent.hidden=mode!=='intro';entry.hidden=mode!=='idle';
-   record.hidden=mode!=='dictate'&&mode!=='voice';
+   journalRow.hidden=!currentEntry||mode!=='idle';
+   record.hidden=!review.hidden||(mode!=='dictate'&&mode!=='voice');
    form.toggleAttribute('data-speaking',mode==='voice'||mode==='intro');
    modelLabels();
    get<HTMLButtonElement>('.chatModel').disabled=busy||mode!=='idle';
@@ -207,7 +244,11 @@ export function makeMainChat(ui:Context){
    bars.forEach(b=>b.style.height='3px');
    controls();cancel.focus({preventScroll:true});pulse('ready')
   }
+  function closeReview(){
+   review.hidden=true;request.textContent='';allow.onclick=deny.onclick=null
+  }
   function idle(){
+   closeReview();
    mode='idle';commitVoice=undefined;fig.presence(0);fig.output(0);fig.react('idle');
    if(valid()&&answer&&!audible)fig.speak(1.15,answer);
    if(valid())controls()
@@ -237,6 +278,22 @@ export function makeMainChat(ui:Context){
   };
   let quiet=false,handsFree=false;
   const live=makeLiveVoice({
+   // Only a direct connection can return a decision to a live run.
+   // Keep the chat mounted while the user considers this request.
+   approval:ui.remote()?undefined:(description,decide)=>{
+    if(!valid())return;
+    request.textContent=description;review.hidden=false;record.hidden=true;
+    const choose=(ok:boolean)=>{
+     if(!valid()||review.hidden)return;
+     closeReview();controls();cancel.focus({preventScroll:true});
+     decide(ok)
+    };
+    deny.onclick=()=>choose(false);allow.onclick=()=>choose(true);
+    deny.focus({preventScroll:true})
+   },
+   approvalClosed(){
+    if(valid()){closeReview();controls();cancel.focus({preventScroll:true})}
+   },
    commit(){sent=true;commitVoice?.();commitVoice=undefined;pulse('sent')},
    resume(){
     if(!valid()||!handsFree||ui.busy()||input.value.trim()||document.hidden)return false;
@@ -264,6 +321,7 @@ export function makeMainChat(ui:Context){
    level,output:v=>{if(v>.01)audible=true;fig.output(v);trace(v)},
    transcript(text,final){
     if(!valid())return;
+    if(heard||!text.trim())return;
     if(!final){notice(text);return}
     heard=text;ui.heard(text);notice('');
     paint([...messages,{role:'user',via:'voice',content:text}])
@@ -314,7 +372,7 @@ export function makeMainChat(ui:Context){
   // ancestors. Either must release the microphone, even during permission UI.
   const watch=new MutationObserver(()=>{if(!root.isConnected)detach()});
   watch.observe(dialog,{childList:true,subtree:true});
-  view={detach,approval:visible=>{approval.hidden=!visible},
+  view={detach,journal,approval:visible=>{approval.hidden=!visible},
    settled(){
     if(waiting||!valid())return;
     notice('');controls();
@@ -326,5 +384,6 @@ export function makeMainChat(ui:Context){
   if(ui.busy())notice('Waiting for a reply…',true);
   controls();showAnswer()
  }
- return {mount,settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible)}
+ return {mount,settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible),
+  journal:(entry?:JournalEntry)=>view?.journal(entry)}
 }

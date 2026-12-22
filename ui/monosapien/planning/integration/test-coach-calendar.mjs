@@ -6,7 +6,7 @@ const hooks=registerHooks({resolve(name,context,next){
   return next('data:text/javascript,export const now=()=>new Date()',context);
  return next(name==='./dayContext'?'./dayContext.ts':name,context)
 }});
-const {canReserve,reserveFocus}=await import('../day/coachCalendar.ts');
+const {canReserve,reserveFocus,matchingFocus}=await import('../day/coachCalendar.ts');
 hooks.deregister();
 
 const input={day:'2099-06-01',time:'09:30',title:'Focus · Read chapter 1',minutes:25,zone:'Asia/Singapore',local:true};
@@ -61,11 +61,35 @@ for(const change of [
  {events:[{...event,source:'google',readonly:true}]},
  {events:[{all_day:true,start:'2099-05-31',end:'2099-06-02'}]},
  {events:[{...event,end:'invalid'}]}, {events:null},
+ {google:{connected:false,message:'Google Calendar could not refresh.'}},
  {google:{connected:true,message:'Google Calendar could not refresh.'}}
 ]){
  const f=fixture({...empty,...change});
  await assert.rejects(f.run());
  assert.deepEqual(f.calls.map(c=>c.method),['GET'])
+}
+{
+ const row={...event,id:'9318ab5a-a5bc-4c3b-9e3a-08e47e72ef29',version:'event-1',tz:input.zone,description:'',location:''};
+ const match=(patch={},events=[row],calendar={})=>matchingFocus({...empty,events,...calendar},{...input,...patch});
+ assert.equal(match().id,row.id);
+ assert.equal(match({title:'Read chapter 1'}).id,row.id);
+ for(const patch of [{local:false},{time:'09:31'},{day:'2099-06-02'},{title:'Other'}, {minutes:35}])assert.equal(match(patch),undefined);
+ for(const change of [{editable:false},{source:'google'},{ok:false}])assert.equal(match({},[row],change),undefined);
+ for(const change of [{source:'google'},{version:''},{id:'other'},{tz:'UTC'},{series:{}},{repeat:'daily'},{readonly:true},
+  {location:'Park'},{description:'Note'},{remind:0},{all_day:true},{cancelled:true}])assert.equal(match({},[{...row,...change}]),undefined);
+ assert.equal(match({},[row,{...row,id:'other'}]),undefined);
+ const move={...input,time:'09:35'},writes=[];
+ let stored={...row};
+ const api=async(path,method='GET',body)=>{
+  if(method==='GET')return {...empty,events:[stored]};
+  writes.push({method,path,body});stored={...stored,version:'event-2',start:body.start+':00+08:00',end:body.end+':00+08:00'};
+  throw Error('Lost response')
+ };
+ assert.equal(await reserveFocus(api,move,match()),'saved');
+ assert.equal(await reserveFocus(api,move,match()),'existing');
+ assert.deepEqual(writes,[{method:'PUT',path:'/api/calendar/'+row.id,body:{source:'windows-local',title:input.title,tz:input.zone,
+  all_day:false,start:input.day+'T09:35',end:input.day+'T10:00',version:row.version}}]);
+ assert.equal(match({day:'2000-01-01'},[{...row,start:'2000-01-01T01:30:00Z',end:'2000-01-01T01:55:00Z'}]),undefined);
 }
 {
  const f=fixture();

@@ -342,18 +342,21 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    const others=dailyTasks(book.tasks,today).filter(t=>!all.includes(t)&&(taskDay(t)?taskDay(t)<=today:t.star||t.tags?.includes('today'))).slice(0,2);
    const daysRow=Array.from({length:7},(_,i)=>{
     const d=shiftDay(start,i),items=week.filter(t=>taskDay(t)===d);
-    const state=items.some(t=>t.done)?'done':items.length?'planned':'';
-    return '<span class="'+state+'" '+(d===today?'aria-current="date"':'')+'>'+dayText(d,{weekday:'short'})+'<b aria-label="'+dateLabel(d)+' '+state+'">'+(state==='done'?icon('check',16):Number(d.slice(-2)))+'</b></span>'
+    const completed=items.filter(t=>t.done).length;
+    const state=!items.length?'':completed===items.length?'done':completed?'partial':'planned';
+    const detail=items.length?', '+completed+' of '+items.length+' completed':'';
+    return '<span class="'+state+'" '+(d===today?'aria-current="date"':'')+' title="'+dateLabel(d)+detail+'">'+dayText(d,{weekday:'short'})+'<b aria-label="'+dateLabel(d)+detail+'">'+(state==='done'?icon('check',16):Number(d.slice(-2)))+'</b></span>'
    }).join('');
    const row=(t:FocusTask)=>'<div class="scTask"><div><small>'+e(taskDay(t)===today?'Today':taskDay(t)?dayText(taskDay(t)):'Any day')+'</small><p>'+e(t.text)+'</p></div><button type="button" data-sc="finish" data-id="'+Number(t.id)+'" aria-label="Mark done, '+e(t.text)+'">'+icon('check',15)+'Mark done</button></div>';
    page('home',ended?'Season in review':open.length?'Your next step.':done?'A little progress.':'Your week ahead.',
     'Your season  /  Week '+(index+1)+' of '+draft.weeks,
     chooser()+crest()+'<h3>'+e(draft.goal)+'</h3>'+(draft.why?'<p class="scWhy">'+e(draft.why)+'</p>':'')+
-    '<div class="scReview"><small>'+((draft.weekOf||draft.start)===start?'This week':'Target for week of '+dateLabel(draft.weekOf||draft.start))+'</small><p>'+e(draft.week)+'</p><div class="scDays">'+daysRow+'</div>'+
+    '<div class="scReview"><small>'+((draft.weekOf||draft.start)===start?(ended?'Final week':start>today?'First week':'This week'):'Target for week of '+dateLabel(draft.weekOf||draft.start))+'</small>'+
+    (draft.week&&clean(draft.week)!==clean(draft.goal)?'<p>'+e(draft.week)+'</p>':'')+'<div class="scDays">'+daysRow+'</div>'+
     '<p class="scHint">'+(week.length?'Steps completed · '+done+' of '+week.length:ended?'Your season has ended.':'Plan a small step for this week.')+'</p></div>'+
     (done&&!open.length?'<p class="scLead">You followed through. What made it work?</p>':'')+
     open.slice(0,3).map(row).join('')+
-    (open.length>3?action('tasks','See all tasks'):'')+status+'<div class="scReserve"></div>'+
+    (open.length>3?'<details class="scMore"><summary>Show '+(open.length-3)+' more '+(open.length===4?'step':'steps')+'</summary>'+open.slice(3).map(row).join('')+'</details>':'')+status+'<div class="scReserve"></div>'+
     main(ended?'new':'next',ended?'Begin a new season':open.length?'Plan another step':'Plan my next step')+
     (draft.tag!==primary().tag&&!ended?action('promote','Make this my main focus','scQuiet','star'):'')+
     summary()+'<div class="scTimer"></div><div class="scFoot">'+(ended?'':action('edit','Edit season'))+action('reflect','Reflect in journal')+(ended?'':action('new','New season'))+'</div>'+
@@ -492,7 +495,6 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    if(k==='edit'){plannedGoal='';plannedPillar=draft.pillar;setup()}
    if(k==='reflect')handle('rec-journal');
    if(k==='task')handle('rec-task-'+Number(b.dataset.id));
-   if(k==='tasks')handle('rec-tasks');
    if(k==='retry')open(pillar,manual);
    if(k==='notes')handle('guide-current-season')
   };

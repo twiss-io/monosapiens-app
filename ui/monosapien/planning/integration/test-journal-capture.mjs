@@ -7,6 +7,7 @@ for(const [text,body,focus=''] of [
  ['Dear journal, the sun came out!','the sun came out!'],
  ['Dear journal, that was a wonderful day.','that was a wonderful day.'],
  ['Journal: That was unexpected.','That was unexpected.'],
+ ['Add to my journal: Tomorrow I start a new job.','Tomorrow I start a new job.','Career'],
  ['Hey Monosapien, add to my journal that I got promoted!','I got promoted!','Career'],
  ['Hey Monosapiens, add to my journal that I got promoted!','I got promoted!','Career'],
  ['Could you please log this in my journal: I passed the exam.', 'I passed the exam.','Learning'],
@@ -24,6 +25,10 @@ for(const [text,focus] of [
 for(const text of [
  'Open my journal','Journal:','Can you please journal this?', 'Please log this in my journal for me.',
  'Please add to my journal what I just said.',
+ 'Please add to my journal everything I said earlier.', 'Can you add this to my journal later?',
+ 'Can you add to my journal on the phone?', 'Can you put this in my journal for tomorrow?',
+ 'Save to my journal if I confirm.', 'Add this to my journal, but wait for me to confirm.',
+ 'Journal: I earned my degree. Ask me before saving.',
  'How do I add this to my journal?', 'Tell me what I wrote in my journal yesterday.',
  'I passed my exam. Do not add this to my journal.', 'Please don’t write this in my journal.',
  'Journal: I passed my exam, but please don’t save it.', 'This is private. Log this in my journal.',

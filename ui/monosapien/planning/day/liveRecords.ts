@@ -130,6 +130,14 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    group=i;tabs.forEach((t,j)=>t.setAttribute('aria-pressed',String(i===j)));refine()
   }))
  }
+ function registerDraft(view:HTMLElement,saving:()=>boolean){
+  // Check the actual values, including programmatic card scans, and ignore
+  // the journal date selector. Changing it is navigation, not an edit.
+  const fields=Array.from(view.querySelectorAll<Field>('input[name]:not([name=day]),textarea[name],select[name]'));
+  const read=(field:Field)=>field instanceof HTMLInputElement&&field.type==='checkbox'?field.checked:field.value;
+  const initial=fields.map(read);
+  forms.set(view,{changed:()=>fields.some((field,n)=>read(field)!==initial[n]),saving});
+ }
  function form(view:HTMLElement,action:string,contents:string,submit:string,back:string,build:(value:(key:string)=>string)=>Write,remove?:{request:Write,warning:string,after:string}){
   const danger=remove?'<details class="recDanger"><summary>'+remove.request.label+'</summary>'+help(remove.warning)+
    '<button class="recConfirm" type="button">Confirm · '+remove.request.label+'</button></details>':'';
@@ -137,12 +145,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const msg=view.querySelector<HTMLElement>('.recMsg')!;
   const value=(key:string)=>view.querySelector<Field>('[name="'+key+'"]')!.value;
   let busy=false;
-  // Check the actual values, including programmatic card scans, and ignore
-  // the journal date selector. Changing it is navigation, not an edit.
-  const fields=Array.from(view.querySelectorAll<Field>('input[name]:not([name=day]),textarea[name],select[name]'));
-  const read=(field:Field)=>field instanceof HTMLInputElement&&field.type==='checkbox'?field.checked:field.value;
-  const initial=fields.map(read);
-  forms.set(view,{changed:()=>fields.some((field,n)=>read(field)!==initial[n]),saving:()=>busy});
+  registerDraft(view,()=>busy);
   const send=async(deleting=false)=>{
    if(!active(view)||busy||view.hasAttribute('data-scanning'))return;
    let request:Write;
@@ -273,15 +276,18 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    '<details class="recDisclosure"><summary>Draft a message '+icon('mail',18)+'</summary>'+
    area('message','For '+e(p.name),'Hi '+first+', it was great catching up. When would be a good time to continue our conversation?',4)+
    (!release&&isTrial()?help('Copy the text to use it outside this trial.'):
-    field('mobile','WhatsApp · include country code',card.phone,'tel')+field('address','Email address',card.email,'email')+
+    field('mobile','WhatsApp · start with + and the country code',card.phone,'tel')+
+    '<div class="recPhoneHint recMsg" role="status"></div>'+field('address','Email address',card.email,'email')+
     help('Review the recipient and message. You choose when to send in WhatsApp or your email app.')+
     '<div class="recActions"><a class="recWA" target="_blank" rel="noopener noreferrer">WhatsApp '+icon('open',15)+'</a><a class="recMail">Email '+icon('open',15)+'</a></div>')+
    '<button class="link recCopy" type="button">Copy draft</button><div role="status" class="recMsg"></div></details>'+
    (notes?prose(notes):help('You can add meeting notes in Edit contact.'))+
    '<button type="button" class="link recAsk">Ask about this person '+icon('next',16)+'</button>'+small('rec-people','All contacts','back');
   const draft=view.querySelector<HTMLTextAreaElement>('[name=message]')!;
-  const status=view.querySelector<HTMLElement>('.recMsg')!;
-  view.querySelector('.recAsk')!.addEventListener('click',()=>compose('What do I know about '+p.name+'?'));
+  const status=view.querySelector<HTMLElement>('.recCopy + .recMsg')!;
+  // Only changed values count. The suggested text is safe to dismiss.
+  registerDraft(view,()=>false);
+  view.querySelector('.recAsk')!.addEventListener('click',()=>{if(canLeave())compose('What do I know about '+p.name+'?')});
   view.querySelector('.recCopy')!.addEventListener('click',async()=>{
    try{await navigator.clipboard.writeText(draft.value);status.textContent='Copied.'}
    catch{draft.select();status.textContent='Select Copy to keep this draft.'}
@@ -295,7 +301,11 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
     const a=view.querySelector<HTMLAnchorElement>(key)!;
     if(message&&url)a.href=url;else a.removeAttribute('href')
    };
-   link('.recWA',/^\+?[1-9]\d{7,14}$/.test(mobile)?'https://wa.me/'+mobile.replace(/^\+/,'')+'?text='+message:'');
+   // Never treat a local number from OCR as an international recipient.
+   const international=/^\+[1-9]\d{7,14}$/.test(mobile);
+   view.querySelector<HTMLElement>('.recPhoneHint')!.textContent=mobile&&!international
+    ?'Check the number and add the country code, for example +65 for Singapore.':'';
+   link('.recWA',international?'https://wa.me/'+mobile.slice(1)+'?text='+message:'');
    link('.recMail',/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(address)?'mailto:'+address+'?body='+message:'');
    status.textContent=''
   };
@@ -395,36 +405,48 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   },n?{request:{path:path+'?version='+encodeURIComponent(version(n)),method:'DELETE',label:'Delete note'},
    warning:'Move “'+n.title+'” to the trash?',after:allNotes}:undefined)
  }
- async function journal(view:HTMLElement,action:string,selected?:string){
+ async function journal(view:HTMLElement,action:string,selected?:string,fromChat=false){
   const [day,index]=await Promise.all([today(),get('journal').catch(()=>null)]);
   const date=selected||day,path='journal/'+date;
   const data=await get(path);
   if(!active(view))return;
   const days:string[]=index?.days?.filter((value:string)=>dayId.test(value))||[];
-  journalEditor(view,date,days,data,date===day)
+  journalEditor(view,date,days,data,date===day,undefined,fromChat)
  }
- function journalEditor(view:HTMLElement,date:string,days:string[],data:any,isToday:boolean,draft?:string){
+ function journalEditor(view:HTMLElement,date:string,days:string[],data:any,isToday:boolean,draft?:string,fromChat=false){
   const path='journal/'+date,action='rec-day-'+date;
   const archive=days.length?'<details class="recDisclosure"><summary>Saved entries · '+days.length+icon('down',16)+'</summary>'+
    '<div class="recArchive">'+days.map(d=>small('rec-day-'+d,e(dayLabel(d)))).join('')+'</div></details>':'';
   const dateTools='<div class="recCalendar">'+small('rec-day-'+shifted(date,-1),'Previous','left')+small('rec-journal','Today','calendar')+
    small('rec-day-'+shifted(date,1),'Next','chev')+'</div>'+field('day','Journal date',date,'date')+archive;
   form(view,action,dateTools+area('body',isToday?'What would you like to remember about today?':dayLabel(date),data.body,9),
-   'Save journal entry',allNotes,value=>{
+   'Save journal entry',fromChat?small('chat-main','Back to chat','left'):allNotes,value=>{
     const body=value('body');if(!body.trim())throw Error('Write a thought to keep.');
     return {path,method:'PUT',payload:{body,version:version(data)},label:'Journal entry · '+dayLabel(date)}
    });
   const text=view.querySelector<HTMLTextAreaElement>('textarea[name=body]')!;
+  const original=text.value;
   if(draft!==undefined){
    text.value=draft;
    view.querySelector<HTMLElement>('.recMsg')!.textContent='Your draft was recovered. Review it before saving.'
   }
+  const save=view.querySelector<HTMLButtonElement>('[data-act=rec-save]')!;
+  const updateSave=()=>{
+   // A version conflict permanently disables this copy of the form.
+   if(!active(view)||!commit||forms.get(view)?.saving())return;
+   const same=original===text.value;
+   const saved=same&&!!original.trim();
+   save.disabled=same||!text.value.trim();
+   save.classList.toggle('recSaved',saved);
+   save.querySelector('span')!.textContent=saved?'Saved':original.trim()?'Save changes':'Save journal entry'
+  };
+  text.addEventListener('input',updateSave);updateSave();
   // Retain the original version across timeout so a later edit is never
   // overwritten on reconnect. Resume is local only, with no automatic write.
   forms.get(view)!.holdJournal=()=>{
    const copy=text.value;
    return ()=>load(action,'Journal','Daily reflection',async target=>{
-    journalEditor(target,date,days,data,false,copy)
+    journalEditor(target,date,days,data,false,copy,fromChat)
    })
   };
   const picker=view.querySelector<HTMLInputElement>('[name=day]')!;
@@ -488,9 +510,16 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const folder='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h7l2 3h9v11H3zM3 10h18" stroke-linejoin="round"/></svg>';
   list(view,upload+'<nav class="recCrumbs" aria-label="Folders">'+crumbs+'</nav>',
    rows.map((f,i)=>f.dir?item('rec-folder-'+i,e(f.name),'Folder','chev',folder):
-    '<div class="item recFile">'+icon('note',20)+'<span><b>'+e(f.name)+'</b><small>'+size(f.size)+'</small></span></div>'),
+    '<details class="item recFile"><summary>'+icon('note',20)+'<span><b>'+e(f.name)+'</b><small>'+size(f.size)+' · Show location</small></span>'+icon('down',15)+'</summary>'+
+    '<div>Open this location in the vault on your computer.<code>'+e(f.path)+'</code>'+
+    '<button type="button" class="link recCopyLocation">Copy file path</button><span class="recMsg" role="status"></span></div></details>'),
    'This folder is empty.','this folder');
   view.insertAdjacentHTML('beforeend',library);
+  view.querySelectorAll<HTMLButtonElement>('.recCopyLocation').forEach(button=>button.onclick=async()=>{
+   const parent=button.parentElement!,status=parent.querySelector<HTMLElement>('.recMsg')!;
+   try{await navigator.clipboard.writeText(parent.querySelector('code')!.textContent!);status.textContent='Copied.'}
+   catch{status.textContent='Select the path above to copy it.'}
+  });
   view.querySelectorAll<HTMLButtonElement>('.recCrumb').forEach(b=>b.addEventListener('click',()=>openDir(parts.slice(0,Number(b.dataset.depth)).join('/'))));
   view.querySelectorAll<HTMLButtonElement>('[data-act^="rec-folder-"]').forEach(b=>b.addEventListener('click',event=>{
    event.preventDefault();
@@ -594,7 +623,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   else if(action==='rec-notes'||action==='rec-inbox')open(action==='rec-notes'?'Notes':'Inbox','Your library',view=>notes(view,action==='rec-inbox'));
   else if(action==='rec-addNote')open('New note','Your library',view=>note(view,action));
   else if(/^rec-(note|editNote|moveNote)-/.test(action)&&noteId.test(id))open(action.startsWith('rec-note-')?'Note':action.startsWith('rec-edit')?'Edit note':'Move note','Your library',view=>note(view,action,id));
-  else if(action==='rec-journal'||action.startsWith('rec-day-')&&dayId.test(id))open('Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id));
+  else if(action==='rec-journal'||action.startsWith('rec-day-')&&dayId.test(id)){
+   const fromChat=!!document.querySelector('#dialog .mainComposer,#dialog .recHost [data-act=chat-main]');
+   open('Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id,fromChat))
+  }
   else if(action==='rec-memory')open('Memory','Knowledge',memory);
   else if(action==='rec-about'||action==='rec-instruction')open('New memory','Memory',view=>memoryForm(view,action==='rec-about'?'user':'memory'));
   else if(action==='rec-files'||action==='rec-uploads')openDir(action==='rec-files'?'':'inbox/files');

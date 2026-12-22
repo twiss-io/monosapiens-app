@@ -6,7 +6,12 @@ const pageHTML=await readFile(new URL('../release-review/Monosapiens-Connected.h
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 try{
  const page=await browser.newPage({viewport:{width:1350,height:840}});
- await page.addInitScript(()=>localStorage.setItem('monosapiens.arrival.v1','seen'));
+ // This suite exercises manual send and explicit approvals. Hands-free
+ // conversation has separate coverage in test-handsfree.
+ await page.addInitScript(()=>{
+  localStorage.setItem('monosapiens.arrival.v1','seen');
+  localStorage.setItem('ms.interaction.quick','off');
+ });
  page.setDefaultTimeout(6000);
  let pending=false,accepted=false,denied=false,bytes=0,login=false;
  let health=false;

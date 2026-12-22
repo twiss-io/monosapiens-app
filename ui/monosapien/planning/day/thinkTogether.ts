@@ -10,6 +10,11 @@ export function thinkTogether(room:ConversationRoom,api:CoachApi,e:(s:string)=>s
  const initial=draft();
  let topic='',messages=0;
  function ask(reply='',answer=''){
+  const review=()=>{
+   const followUp=draft();
+   if(followUp&&followUp!==answer&&!window.confirm('Replace your unsent message with the suggested answer?'))return;
+   back(answer)
+  };
   room.ask({key:'conversation',group:pillar,kicker:'Monosapiens',pillar,
    prompt:reply||'Let’s think this through together.',
    intro:reply?'':question,
@@ -42,7 +47,7 @@ export function thinkTogether(room:ConversationRoom,api:CoachApi,e:(s:string)=>s
    },
    prefill:messages?'':initial,limit:1200,placeholder:messages?'Tell me more…':'I’m not quite sure yet…',
    respond:control('return','Back to my answer','jrLink','left'),back:()=>back(draft()||initial),
-   actions:{return:()=>back(draft()||initial),use:()=>back(answer)}
+   actions:{return:()=>back(draft()||initial),use:review}
   })
  }
  ask()

@@ -16,6 +16,9 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  const page=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,reducedMotion:'reduce',timezoneId:'Asia/Singapore',serviceWorkers:'block'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
  const api={'/api/life':{person:{alias:'Jeremy',timezone:'Asia/Singapore'},chatModels:{typing:'gpt-6.3-astra',voice:'gpt-6.3-astra'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar',pct:0})),activity:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},'/api/calendar':{connected:false,events:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}};
+ // The app uses the profile clock even if the server reports a different
+ // day. Keep this synthetic journal on its assigned date across midnight.
+ await page.clock.setFixedTime(new Date('2026-12-21T09:00:00+08:00'));
  api['/api/life'].today='2026-12-21';
  api['/api/settings/app']={settings:[]};
  await page.addInitScript(isLocal=>{

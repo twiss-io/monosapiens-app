@@ -31,12 +31,14 @@ function statsFor(pillars:Summary[]){
  })
 }
 
-export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|undefined,resume:()=>void){
+export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|undefined,resume:()=>void,onLater:()=>void){
  const css=document.createElement('style');css.textContent=styles;document.head.append(css);
  const card=document.createElement('section');
  card.id='setupNudge';card.hidden=true;
+ // The artwork is decorative. Keep actions above it and out of its hit area.
  const horizon=(window as any).pictures?.horizon;
  if(horizon)card.style.setProperty('--snLandscape','url("'+horizon+'")');
+ const laterButton='<button type="button" data-setup="later" aria-label="Remind me tomorrow" title="Remind me tomorrow">'+icon('moon',13)+'<span>Ask tomorrow</span></button>';
  card.setAttribute('aria-label','Getting to know you');
  const mount=()=>{
   if(wide.matches)host.querySelector('.dcLeft')!.append(card);
@@ -52,9 +54,11 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
   last='';card.hidden=true;card.replaceChildren()
  }
  function later(){
+  const moveFocus=card.contains(document.activeElement);
   deferred=today();
   try{localStorage.setItem(snoozeKey,deferred)}catch{}
-  clear();pulse('step')
+  clear();pulse('step');onLater();
+  if(moveFocus)host.querySelector<HTMLButtonElement>('.dayAsk')?.focus({preventScroll:true})
  }
  function paint(pillars:Summary[],first:string,hasPlan=false){
   if(!setupReminders()||deferred===today())return clear();
@@ -70,12 +74,13 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
   last=key;
   card.classList.toggle('firstChoice',firstChoice);
   if(firstChoice){
-   card.innerHTML='<div class="snFirst"><span class="snMeta">Start here</span>'+
+   card.innerHTML='<div class="snFirst"><span class="snMeta">One small step</span>'+
     '<strong>What would you make time for?</strong>'+
+    '<span class="snHint">Pick one. I’ll find a time for you to review.</span>'+
     '<div class="snChoices">'+[[2,'Walk'],[3,'Focus'],[4,'Family']].map(([n,label])=>
      '<button type="button" data-act="first-'+n+'">'+engraving(Number(n))+'<span>'+label+'</span></button>').join('')+'</div>'+
     '<button type="button" data-act="first-help">Help me choose '+icon('next',15)+'</button>'+
-    '<button type="button" data-setup="later" aria-label="Remind me tomorrow">Tomorrow</button></div>';
+    laterButton+'</div>';
    card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
    card.hidden=false;return
   }
@@ -84,7 +89,7 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
     '<span class="snMeta">Getting to know you</span><strong>One question together?</strong>'+
     '<span class="snWhy">Tell me what matters to you so I can plan around it.</span>'+
     '<span class="snStart">'+(started?'Continue setup':'Set up my pillars')+icon('next',16)+'</span></button>'+
-    '<button type="button" data-setup="later" aria-label="Remind me tomorrow">Tomorrow</button>';
+    laterButton;
    card.querySelector<HTMLButtonElement>('[data-setup=continue]')!.onclick=resume;
    card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
    card.hidden=false;return
@@ -96,26 +101,26 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
    done===11?'One pillar left'+who+'.':remaining===1?'One more for '+label+'?':
     current.count?'Shall we pick up here?':done?'Ready for '+label+'?':'A moment'+who+'?';
   const hint=remaining===1?'One answer to finish '+label:'Getting to know you';
-  const segments=chapterOrder.map(i=>{
+  // Match the scale of the graphic to its label. Before a first chapter
+  // is complete, show answered questions within the chapter being resumed.
+  const segments=done?chapterOrder.map(i=>{
    const s=stats[i],progress=s?Math.round(100*s.count/s.total):0;
    return '<i style="--share:'+progress+'%"'+(i===n?' class="here"':'')+'></i>'
-  }).join('');
+  }).join(''):'<i style="--share:'+Math.round(100*current.count/current.total)+'%"></i>';
   const count=done?done+' of 12 pillars':current.count+' of '+current.total+' saved';
   card.innerHTML='<button type="button" data-setup="continue">'+
     '<span class="snArt" aria-hidden="true">'+engraving(n)+'</span>'+
     '<span class="snMeta">'+count+'</span><strong></strong>'+
     '<span class="snWhy">'+invitation[n]+'</span>'+
     '<span class="snProgress" aria-hidden="true">'+segments+'</span>'+
-    '<span class="snStart">Continue · '+label+icon('next',16)+'</span></button>'+
-    '<button type="button" data-setup="later" aria-label="Remind me tomorrow">Tomorrow</button>';
+    '<span class="snStart"><span>Continue · </span>'+label+icon('next',16)+'</span></button>'+
+    laterButton;
   card.querySelector('strong')!.textContent=line;
   const start=card.querySelector<HTMLButtonElement>('[data-setup=continue]')!;
   start.setAttribute('aria-label',hint+'. '+count+(done?' complete':'')+'. Continue with '+label+'. '+invitation[n]);
   start.onclick=resume;
-  card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=()=>{
-   later();host.querySelector<HTMLButtonElement>('.cmSwitch')?.focus({preventScroll:true})
-  };
+  card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
   card.hidden=false
  }
- return {paint,clear,later,readDay}
+ return {paint,clear,later,readDay,firstChoice:()=>!card.hidden&&card.classList.contains('firstChoice')}
 }

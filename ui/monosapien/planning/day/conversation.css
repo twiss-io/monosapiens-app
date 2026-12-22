@@ -61,7 +61,9 @@
 .jrTrack,.jrCourseBar{height:4px;overflow:hidden;border-radius:10px;background:#ffffff18;flex:1}
 .jrTrack i,.jrCourseBar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--accentJ),#fff 20%),var(--accentJ));transition:width .45s}
 .jrScroll,.jrHistory{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff29 transparent}
-.jrScroll{min-height:0;padding:0 var(--padJ)}
+/* Keep the answer bar in the final row when the keyboard hides .jrTop.
+   Otherwise auto-placement gives the scroll area the composer's space. */
+.jrScroll{grid-row:2;min-height:0;padding:0 var(--padJ)}
 .jrTurn{overflow-wrap:anywhere;padding:2px 0 4px}
 .jrTurn h3,.jrHistory h3{
  margin:9px 0 18px;color:#fbf6ef;font:300 clamp(29px,2.45vw,40px)/1.14 var(--display);letter-spacing:-.046em;
@@ -74,7 +76,7 @@
 .jrLast span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .jrNote,.jrCaption,.jrHistory p,.jrHistory small{font:400 15px/1.55 Manrope,sans-serif;margin:8px 0 14px;color:var(--mutedJ)}
 .jrHistory small,.jr small.jrCaption{font-size:13px}
-.jrBottom{padding:0 var(--padJ)}
+.jrBottom{grid-row:3;padding:0 var(--padJ)}
 .jrAlert{font-size:13px;color:var(--accentJ);line-height:1.5}
 .jrAlert:not(:empty){margin-top:9px}
 .jrComposer{margin-top:16px;border-radius:28px;background:linear-gradient(115deg,#2a2a2b,#1d1d1e);border:1px solid #ffffff38;box-shadow:inset 0 1px #ffffff0b,0 6px 25px #0002;padding:6px 7px 6px 19px;gap:4px;align-items:flex-end}
@@ -199,10 +201,12 @@
  .jrSlot span{padding-left:11px}
  .jrComposer{margin-top:10px;padding:5px 6px 5px 15px;gap:0}
  .jrLinks:not(:empty){margin-top:3px;gap:2px 10px}
- .jr.jrTyping .jrBody{grid-template-rows:56px minmax(0,1fr)}
- .jrTyping .jrWave,.jrTyping .jrTop{display:none}
+ .jr.jrTyping .jrBody{grid-template-rows:clamp(0px,calc(var(--roomH) - 290px),56px) minmax(0,1fr)}
+ .jrTyping .jrWave,.jrTyping .jrTop,.jrTyping .jrLast,.jrTyping[data-turn=course-question] .jrNote{display:none}
+ .jr.jrTyping[data-turn=course-question] .jrTurn h3{font-size:clamp(20px,6vw,26px);margin-top:3px}
  .jrTyping .jrBust{inset:-7% 0 -6%}
  .jrTyping .jrConversation{padding-bottom:3px}
+ #phone #dialog .jrTyping .jrComposer textarea{max-height:clamp(42px,calc(var(--roomH) - 295px),112px)}
  .jrTyping .jrLinks:not(:empty){margin-top:0}
 }
 @media(max-width:374px){
@@ -223,10 +227,11 @@
 }
 @media(max-height:480px) and (max-width:900px){
  .jrNav{padding-block:4px}
+ .jrTyping .jrNav{padding-block:1px}
  .jrBody{grid-template-columns:30fr 70fr;grid-template-rows:100%}
  .jr.jrTyping .jrBody{grid-template-columns:100%;grid-template-rows:0 minmax(0,1fr)}
  .jr .jrConversation{padding-top:0}
- .jr .jrTop{display:none}
+ .jrTyping .jrComposer{margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce){
  #phone #dialog .journeySheet,#phone #dialog .jr *,#phone #dialog .jrPresence:before{animation:none;transition:none}

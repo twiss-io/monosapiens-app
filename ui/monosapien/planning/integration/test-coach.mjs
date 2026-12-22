@@ -191,6 +191,15 @@ try{
   assert.equal(book.tasks[1].done,true);
   assert.deepEqual(book.tasks[0],unrelated);
   await snapshot('done');
+  // One finished task is not a completed day. Extra steps stay within
+  // their season so the user needn't search the global task list.
+  for(let id=3;id<=6;id++)book.tasks.push({...book.tasks[1],id,text:'Practice '+id,done:false});
+  await page.reload();await sheet.locator('.scDays .partial').waitFor();
+  assert.match(await sheet.locator('.scDays .partial b').getAttribute('aria-label'),/1 of 5 completed/);
+  await sheet.locator('.scMore summary').click();
+  assert.equal(await sheet.locator('.scMore .scTask').count(),1);
+  assert(!(await sheet.locator('.scMore').innerText()).includes(unrelated.text));
+  book.tasks.splice(2);await page.reload();await sheet.locator('.scDays .done').waitFor();
   const first=[createChat,askCoach,saveDoc,addTask,complete];
   await action('checkin').click();
   await field('reading').fill('2');

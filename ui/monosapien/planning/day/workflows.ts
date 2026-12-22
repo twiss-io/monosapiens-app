@@ -549,6 +549,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
 
   function action(k:string){
     if(k==='calendar')calendar();
+    else if(/^calendar-\d{4}-\d\d-\d\d$/.test(k))calendar(new Date(k.slice(9)+'T12:00:00'));
     else if(k==='tools-projects')projects();
     else if(k==='tools-business')business();
     else if(k==='tools-automations')automations();

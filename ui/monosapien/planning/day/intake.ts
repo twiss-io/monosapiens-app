@@ -50,6 +50,10 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
  let lifecycle:AbortController|undefined;
  let pending=false;
  const limit=()=>isRemote()?2:25;
+ // The original file can be selected again. The optional note lives only
+ // in this editor until saved or deliberately transferred to chat.
+ const unsaved=()=>pending||!!document.querySelector<HTMLTextAreaElement>('#dialog .iaReview textarea[name=thought]')?.value.trim();
+ const canLeave=()=>!pending&&(!unsaved()||window.confirm('Discard your unsaved attachment note? Choose Cancel to keep editing.'));
  function close(){
   lifecycle?.abort();lifecycle=undefined;
  }
@@ -308,9 +312,9 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
   if(text)void process('read')
  }
  function action(k:string){
-  if(k==='capture'){open();return true}
+  if(k==='capture'){if(canLeave())open();return true}
   if(['intake-camera','intake-photo','intake-file'].includes(k)){pick(k.slice(7));return true}
   return false
  }
- return {open,action,select,close,busy:()=>pending}
+ return {open,action,select,close,unsaved,canLeave,busy:()=>pending}
 }

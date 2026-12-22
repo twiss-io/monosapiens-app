@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 
-const release=process.argv.includes('--release');
+const review=process.argv.includes('--release');
 const local = String.raw`
 import base64, json, secrets, sys
 from pathlib import Path
@@ -46,12 +46,16 @@ with ThreadPoolExecutor(max_workers=1) as c.turn_pool:
         c.job(secrets.token_hex(16))
 `;
 const py=join(process.env.LOCALAPPDATA,'Monosapiens-Cockpit-Trial','venv','Scripts','python.exe');
-const relay=spawn(py,['-I','-B','-X','utf8','-c',local,...(release?['--release']:[])],{cwd:fileURLToPath(new URL('.',import.meta.url)),stdio:['pipe','pipe','inherit']});
+const relay=spawn(py,['-I','-B','-X','utf8','-c',local,...(review?['--release']:[])],{cwd:fileURLToPath(new URL('.',import.meta.url)),stdio:['pipe','pipe','inherit']});
 const lines=createInterface({input:relay.stdout})[Symbol.asyncIterator]();
 const next=async()=>{const {done,value}=await lines.next();assert(!done,'Loopback probe ended early');return value};
 let browser;
 try{
  const info=await next(),client=Buffer.from(await next(),'base64');
+ // The installed preview can itself be a release. Match the release-only
+ // showcase guard from day/build.mjs independently of the directory we read.
+ const release=client.includes("new URLSearchParams(location.search).get('view')==='showcase'");
+ if(review)assert.ok(release,'The staged client is missing the release guard');
  const origin='https://private.invalid';
  browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']});
  for(const [width,height] of [[1440,900],[390,844]]){

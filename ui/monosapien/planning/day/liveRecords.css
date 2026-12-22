@@ -56,6 +56,14 @@
 .liveRecords summary{cursor:pointer;min-height:44px;padding:11px 0;text-align:left;color:var(--accent);font-size:14px}
 .liveRecords .recDisclosure{border-block:1px solid var(--line);margin-block:6px}
 .liveRecords .recDisclosure summary svg{float:right;margin-top:2px}
+.liveRecords .recDisclosure>summary{list-style:none}
+.liveRecords .recDisclosure>summary::-webkit-details-marker{display:none}
+.liveRecords .recDisclosure[open]>summary svg{transform:rotate(180deg)}
+#dialog .liveRecords .recHost .metal.recSaved:disabled{
+ background:transparent;box-shadow:none;color:#ffe7a4;border:0;opacity:1;cursor:default;
+ gap:7px;padding:0;min-height:34px;justify-content:center;flex-direction:row-reverse
+}
+#dialog .liveRecords .recSaved:before,#dialog .liveRecords .recSaved:after{content:none}
 .liveRecords .recDisclosure[open]{padding-bottom:12px}
 .liveRecords .recDisclosure .recHelp{margin:10px 0 15px}
 .liveRecords .recDisclosure .recCopy{display:flex;width:100%}
@@ -69,6 +77,14 @@
 .liveRecords .recArchive{max-height:180px;overflow:auto;justify-content:space-between;padding:0 10px}
 .liveRecords .recCrumbs{color:var(--rec-sub);gap:0 4px}
 .liveRecords .recCrumbs button:last-child{color:var(--accent)}
+.liveRecords details.item.recFile:not([hidden]){display:block;padding:0;text-align:left;cursor:auto}
+.liveRecords .recFile summary{display:flex;align-items:center;gap:12px;padding:14px 10px;cursor:pointer;list-style:none}
+.liveRecords .recFile summary::-webkit-details-marker{display:none}
+.liveRecords .recFile summary span{flex:1;min-width:0;overflow-wrap:anywhere}
+.liveRecords .recFile[open] summary svg:last-child{transform:rotate(180deg)}
+.liveRecords .recFile>div{padding:0 12px 6px;color:var(--rec-sub);font:400 14px/1.6 Manrope,sans-serif}
+.liveRecords .recFile code{display:block;color:var(--accent);overflow-wrap:anywhere;user-select:all;margin-top:5px}
+.liveRecords .recFile .recCopyLocation{min-height:44px;margin-right:10px}
 .liveRecords .recFile:hover{background:transparent}
 .liveRecords .recFile:active{transform:none}
 .liveRecords .recState{font:500 13px Manrope,sans-serif;color:#b7b6b3}

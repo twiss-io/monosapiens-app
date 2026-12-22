@@ -121,6 +121,13 @@ try{
   assert((await room.innerText()).includes('25 min'));
   await snapshot('first-win');
   assert.equal(writes.length,0);
+  await action('slot-0').click();
+  await action('edit-time').click();
+  await turn('goal-time');
+  await action('back').click();
+  await turn('goal-review');
+  assert.equal(await action('slot-0').getAttribute('aria-pressed'),'false');
+  assert.equal(await action('save-plan').innerText(),'Save goal only');
   await action('edit-time').click();
   await turn('goal-time');
   await snapshot('edit');
@@ -134,6 +141,9 @@ try{
   await action('check-time').click();
   await turn('goal-review');
   assert.match(await room.locator('.jrSlot').innerText(),/10:00[\s\S]*30 min/);
+  assert.equal(await action('slot-0').getAttribute('aria-pressed'),'false','Keep the choice after a failed and successful time check');
+  assert.equal(await action('save-plan').innerText(),'Save goal only');
+  assert.equal(writes.length,0);
   await page.goto(host+entry+'?open=meet');
   await turn('invitation');
   await send('Walk for 30 minutes every Tuesday at 7 am');
@@ -178,7 +188,28 @@ try{
   assert.equal(await action('slot-0').getAttribute('aria-pressed'),'true');
   assert.equal(await action('slot-1').getAttribute('aria-pressed'),'true');
   await snapshot('review');
+  if(remote){
+   const cue=room.getByRole('button',{name:'Review tasks',exact:true});
+   const visible=locator=>locator.evaluate(el=>{
+    const r=el.getBoundingClientRect(),view=el.closest('.jrScroll')?.getBoundingClientRect();
+    return r.height>0&&r.top>=(view?.top??0)-1&&r.bottom<=(view?.bottom??innerHeight)+1
+   });
+   await cue.waitFor();
+   assert(await visible(cue),'Task review must be reachable without scrolling');
+   assert(!await visible(action('save-plan')),'Test phone needs a scroll to reach Save');
+   await cue.click();
+   assert.equal(writes.length,0,'Reviewing must not save the plan or add a task');
+   assert(await room.locator('.jrSlots').evaluate(n=>document.activeElement===n));
+   assert(await visible(action('slot-0'))&&await visible(action('slot-1')));
+   assert(await visible(action('save-plan')));
+   assert.equal(await action('slot-1').getAttribute('aria-pressed'),'true');
+   await snapshot('tasks')
+  }else assert(await action('review-tasks').isHidden());
   await action('slot-1').click();
+  await action('edit-time').click();
+  await turn('goal-time');
+  await action('back').click();
+  await turn('goal-review');
   assert.equal(await action('slot-1').getAttribute('aria-pressed'),'false');
   assert.equal(await action('slot-0').getAttribute('aria-pressed'),'true');
   assert.equal(writes.length,0,'Adjusting the proposal only changes the draft');

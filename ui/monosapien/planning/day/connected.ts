@@ -279,7 +279,7 @@ const chat=makeMainChat({
   }
  },
  interrupted(){if(!locked){reply='Check the conversation before sending again.';say(reply);watchVault()}},
- heard(text){lastQuestion=text;say('Thinking…')},
+ heard(text){lastQuestion=text;say('Thinking…');beginReply(text,true)},
  answered(text){reply=text;say(text);watchVault()}
 });
 const workflows=makeWorkflows({...components,chat}),controls=makeControlCenter(components);
@@ -294,8 +294,8 @@ function unsavedMeeting(){
 }
 function canLeave(){
  if(dialog.querySelector('.healthPanel [data-health-stage][aria-busy="true"]'))return false;
- if(dialog.querySelector('.nextStep[aria-busy=true]')||!workflows.canLeave())return false;
- if(meeting?.busy||intake.busy()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
+ if(dialog.querySelector('.nextStep[aria-busy=true]')||!workflows.canLeave()||!studio.canLeave())return false;
+ if(meeting?.busy||!intake.canLeave()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
  if(!unsavedMeeting())return true;
  return window.confirm(meeting?.path
   ?'Discard the unsaved meeting note? The recording has already been uploaded.'
@@ -304,7 +304,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||dialog.querySelector('.nextStep[aria-busy=true]'))))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||intake.unsaved()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||studio.unsaved()||dialog.querySelector('.nextStep[aria-busy=true]'))))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
@@ -380,14 +380,14 @@ const guidedSetup=()=>release&&!fixture&&!localTrial&&!preview;
 let currentPlans:Season[]=[],stepPause='',planChanged=false;
 const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
 const activeStep=()=>guidedSetup()&&life&&life.today!==stepPause?nextStep(currentPlans,tasks,life.today,clock(sceneTime())):undefined;
-const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue')):null;
+const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue'),paint):null;
 const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
 const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
 function updateSetup(){
  if(life&&guidedSetup())setup?.paint(life.pillars,firstName(),hasPlan()||!!tasks.length);
  else setup?.clear()
 }
-function reminderChanged(){setup?.readDay();updateSetup()}
+function reminderChanged(){setup?.readDay();paint()}
 window.addEventListener('storage',ev=>{
  if(ev.key==='ms.interaction.setupDay'||ev.key==='ms.interaction.setup')reminderChanged()
 });
@@ -420,13 +420,16 @@ function paint(){
  updateSetup();
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
- const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone});
+ const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone,refresh});
  const step=pending?undefined:activeStep();
  const labelled=open.map(task=>{
   const plan=currentPlans.find(p=>task.tags?.includes(p.tag));
   return plan?{...task,n:names.indexOf(plan.pillar)}:task
  });
- const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(starting()?'What would make today a little better?':undefined));
+ const introduce=starting()&&setup?.firstChoice()&&!pending;
+ const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Shall we set up your 12 pillars?':undefined));
+ // A single check-in is enough. Keep the preview for unrelated tasks and events.
+ $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
  if(!typed&&!voiceActive){
   if(savedAction&&savedUntil>Date.now())return;
   if(savedAction){savedAction='';if(reply)say(reply)}
@@ -435,14 +438,15 @@ function paint(){
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
-  else if(starting())say('Try “Show me my day”','brief-today');
+  else if(introduce)say('Plan a different goal','goal');
+  else if(starting())say('','compose');
   else if(native){
    if(release&&!fixture&&!localTrial)say(tasks.some(t=>!t.done&&t.tags?.includes('focus')&&t.tags.includes('on-'+life.today))?'Review today’s focus':'Plan my day','coach');
    else if(viewport.matches||innerHeight<=725)say(daily.detail,daily.action);
    else say(daily.period==='evening'||daily.period==='night'?'Look back on today':'Show my day','brief-today')
   }
   else if(next>=0||activity.length||tasks.some(t=>!t.done&&t.star))say('Show me today’s highlights','brief-today');
-  else say(localTrial?'Tell me who you met today.':'What’s on your mind?','compose')
+  else say(localTrial?'Tell me who you met today.':'','compose')
  }
 }
 async function refresh(){
@@ -689,21 +693,27 @@ async function submit(){
 }
 // Only newly submitted words can start a write. Never replay this from
 // history, partial speech, a cancelled recording or an assistant's response.
-function beginReply(text:string){
+function beginReply(text:string,inline=false){
  const token=sessionEpoch,day=localDates(zone)(new Date());
  const intent=!preview&&!fixture&&!localTrial?journalIntent(text):null;
- answer.begin(text,intent?{...intent,day,
-  save:()=>appendJournal(api,day,intent.body,()=>token===sessionEpoch&&!locked)
- }:undefined)
+ // Chat and Overview may display the same receipt, even if the user closes
+ // Chat during a save. Both must observe one version-checked write.
+ let pending:ReturnType<typeof appendJournal>|undefined;
+ const entry=intent?{...intent,day,
+  save:()=>pending??=appendJournal(api,day,intent.body,()=>token===sessionEpoch&&!locked)
+ }:undefined;
+ if(!inline||entry?.automatic)answer.begin(text,entry);
+ if(inline)chat.journal(entry)
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
 async function sendText(text:string,inline:boolean){
  const sessionAtStart=sessionEpoch;
+ const submittedFrom=inline?dialog.querySelector('.mainComposer'):null;
  stopChecking();savedAction='';pulse('sent');
  via='hud';lastQuestion=text;reply='';field.value='';typed=true;field.disabled=true;inputState();
  $('checkChanges').hidden=true;fig.react('think');
- if(!inline)beginReply(text);
+ beginReply(text,inline);
  say('Thinking…');
  const patient=window.setTimeout(()=>{
   if(typed&&!locked&&nativeRemote())say('Still waiting. You can check our conversation here.')
@@ -719,7 +729,13 @@ async function sendText(text:string,inline:boolean){
  }catch{
   if(!locked&&sessionAtStart===sessionEpoch){
    fig.react('idle');reply='No reply received. Check the conversation before resending.';
-   if(!inline&&!field.value)field.value=text;
+   // An open chat checks saved history before offering a retry. If that
+   // sheet closed, preserve its draft on Overview or in a reopened chat.
+   if(!field.value&&(!inline||!submittedFrom?.isConnected)){
+    field.value=text;
+    const reopened=dialog.querySelector<HTMLTextAreaElement>('.mainComposer textarea');
+    if(reopened&&!reopened.value){reopened.value=text;reopened.dispatchEvent(new Event('input'))}
+   }
    say(reply)
   }
  }finally{
@@ -774,6 +790,12 @@ function microphone(state:string){
   fig.react('idle');
   if(voiceReady&&reply&&!voiceAudible&&!locked)fig.speak(1.15,reply);
   voiceAudible=false;
+  // A backgrounded tab or a stopped server run can end a sent turn
+  // without a reply or an error. Resolve the pending panel either way.
+  if(!preview&&!voicePrior&&!voiceReady&&!locked&&!reply){
+   reply='Voice chat ended. Check the conversation before sending again.';
+   say(reply)
+  }
   if(voicePrior&&!locked){
    lastQuestion=voicePrior.question;reply=voicePrior.reply;changes.reset();changes=voicePrior.baseline;checkButton.hidden=voicePrior.hidden;
    if(reply)say(reply);
@@ -847,6 +869,10 @@ function showRequest(text:string,voice:boolean){
  if(healthIntent(text)){
   take();healthConversation(text,{api,show,escape,handle,compose,refresh,voice,canDictate:native});return true
  }
+ if(guidedSetup()&&/^(?:please )?(?:help me )?(?:(?:start|resume|continue|open|show me|finish) (?:my |the )?(?:guided setup|onboarding|setup|pillar setup)|set up (?:my |the )?(?:12 |twelve )?pillars)(?: please)?$/i.test(clean)){
+  // An explicit request to resume should take the same route as the card.
+  take();handle(/\b(?:resume|continue|finish)\b/i.test(clean)?'setup-continue':'guide-resume');return true
+ }
  const open=clean.match(/^(?:please )?(?:open|show|show me|pull up|go to|bring up|take me to|let me see) (?:my |the )?(calendar|tasks|to-do list|journal|notes|contacts|people|files|messages|chat|settings|tools|timeline|goals|plan|business card scanner)(?: please)?$/i);
  if(open){
   const routes={calendar:'calendar',tasks:'rec-tasks','to-do list':'rec-tasks',journal:'rec-journal',notes:'rec-notes',contacts:'rec-people',people:'rec-people',files:'rec-files',messages:'chat-main',chat:'chat-main',settings:'tools-settings',tools:'tools-all',timeline:'timeline',goals:'coach',plan:'coach','business card scanner':'rec-scan'};
@@ -866,7 +892,8 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
- if(guidedSetup()&&(/^first-(?:2|3|4|help)$/.test(k)||k==='day-ask'&&starting())){
+ if(k==='day-ask'&&starting()&&setup?.firstChoice()&&!approvals.length)k='guide-resume';
+ if(guidedSetup()&&/^first-(?:2|3|4|help)$/.test(k)){
   if(!typed&&!voiceActive&&canLeave()){
    const n=Number(k.slice(6)),word={2:'Take a walk',3:'Deep work',4:'Family time'}[n];
    if(word)journey.open('quick',n,word);else journey.open('unsure')
@@ -889,7 +916,7 @@ function handle(k:string){
  if(!voiceActive&&!typed&&(k==='my-step'||k==='day-ask'&&!approvals.length&&activeStep())){
   const step=activeStep();
   if(step&&canLeave()){
-   day.silence();reviewStep(step,{api,show,escape,handle,refresh,zone:()=>zone,paused:()=>{stepPause=life.today;paint()}})
+   day.silence();reviewStep(step,{api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,paused:()=>{stepPause=life.today;paint()}})
   }else if(!step)paint();
   return
  }
@@ -898,6 +925,9 @@ function handle(k:string){
   guide.end();composer.release();if(k==='talk'&&!directMic())k='voice-offer'
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
+ // Life Studio's own save and multiple-choice buttons keep their draft.
+ // Back links and linked notes replace the drawer without calling close().
+ if((k==='tools-all'||k==='personal'||k.startsWith('pillar-')||k.startsWith('rec-note-'))&&!studio.canLeave())return;
  if(guidedSetup()&&(k==='meet'||k==='guide-resume'||k==='setup-continue'||k==='goal'||/^guide-(0[1-9]|1[0-2])$/.test(k))){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
    if(brief.inPanel())brief.end();
@@ -963,6 +993,7 @@ function handle(k:string){
  if(!life){void refresh();return}
  if(session?.action(k,String(life.person?.alias||'')))return;
  if(deck.action(k))return;
+ if(k==='chat-main'&&!records.canLeave())return;
  if(localTrial&&k==='try-example'){compose(field.value||localExample);return}
  if(fixture&&k.startsWith('tools-')&&!['tools-all','tools-chronicle','tools-projects','tools-business'].includes(k)){
   show('Available with your agent',tone('This test vault is isolated. Open the cockpit on your Monosapiens server to use this tool.')+small('tools-all','All tools','left'),'Test vault');return

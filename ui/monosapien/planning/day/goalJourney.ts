@@ -12,7 +12,7 @@ import {saveGoal} from './pillarGoal';
 import {proposeWeek,bookWeek,calendarFile} from './seasonCalendar';
 import type {SlotChoice} from './seasonCalendar';
 import {recommendedFocus} from './focusActivity';
-import {dayText,shiftDay} from './dayPicker';
+import {dayText,shiftDay,timeZoneLabel} from './dayPicker';
 import {localDates} from './dailyInsight';
 
 type Options={
@@ -40,11 +40,15 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  let input=initialGoal,choices:Goal[]=[],chosen=-1,n=pillar,step='',count=2;
  let adjusted='',attemptedTiming=false;
  let preference:Preference={},availability='',previewDay='',calendarName='';
- const zoneName=zone||Intl.DateTimeFormat().resolvedOptions().timeZone||'Local time';
+ const zoneName=timeZoneLabel(zone);
  let draft:Season,slots:SlotChoice[]=[],selected:SlotChoice[]=[],pending:SlotChoice[]=[];
- let attempted=false,seasonSaved=false,pillarSaved=false,added=0,booked=0;
+ // Suggestions stay in step order even when the calendar shifts their dates.
+ // A rejected step must stay out through Back, retries and time checks.
+ const excluded=new Set<number>();
+ let attempted=false,seasonSaved=false,pillarSaved=false,added=0,booked=0,triedCalendar=false;
  function resetReceipts(){
-  attempted=seasonSaved=pillarSaved=false;added=booked=0;pending=[]
+  excluded.clear();
+  attempted=seasonSaved=pillarSaved=triedCalendar=false;added=booked=0;pending=[]
  }
  const manual=()=>opts.manual(n);
  const form=control('manual','Open the detailed planner');
@@ -111,10 +115,16 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    }else{
     const core=goal.split(/\s+(?=(?:at|after|before|for)\s+\d|(?:on\s+|every\s+|next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|today\b|tomorrow\b|\d{4}-\d\d-\d\d)/i)[0];
     const action=core.trim()||goal;
-    step=pillar!==undefined?goal.slice(0,160):(action[0].toUpperCase()+action.slice(1)).slice(0,160)
+    // These shortcuts already show the duration in the time slot and the
+    // task. Keep the original goal, including its duration, in the pillar.
+    const moment=goal.replace(new RegExp(' for '+draft.minutes+' minutes?$','i'),'').trim()||goal;
+    step=pillar!==undefined?moment.slice(0,160):(action[0].toUpperCase()+action.slice(1)).slice(0,160)
    }
    draft.week=step;
-   edit(true);void preview();return
+   // A one-tap starter has no personal edits yet. Opening a suggestion
+   // should be as easy to undo as it was to open.
+   if(pillar===undefined)edit(true);
+   void preview();return
   }
   confirmPillar()
  }
@@ -287,6 +297,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    '<i aria-hidden="true">'+(select&&selected.includes(s)?'✓':'')+'</i></button>').join('')+'</div>'
  }
  const saveLabel=()=>selected.length?'Save goal and '+tasks(selected.length):'Save goal only';
+ const calendarLabel='Save and add to calendar';
  function editTime(changed=false){
   const prior=slots[0],fallback=preference.day&&preference.day>=today()?preference.day:today();
   const time=prior?.time||preference.at||'';
@@ -316,44 +327,69 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     primary('check-time','Check this time')+(!prior?secondary('goal-only','Save goal only')+
      caption('“'+e(draft.goal)+'” will go in '+draft.pillar+'. No task or calendar event.'):''),actions:{
      'check-time':submit,'goal-only':()=>{selected=[];void save()}
-    }})
+    }});
+  room.get('.jrWhen').addEventListener('input',()=>edit(true),{once:true})
  }
  function review(options:SlotChoice[],changed=false){
   slots=options;
-  selected=slots.slice();
+  selected=slots.filter((_,i)=>!excluded.has(i));
   if(!slots.length)return editTime(changed);
   const actions:Actions={'save-plan':()=>void save(),manual,customise:()=>{
    quick=false;previous.push(confirmPillar);first()
   },'edit-time':()=>editTime(),rethink:()=>{quick=false;confirmPillar()},course:()=>continueSetup(true)};
+  const canBook=local()&&slots.every(s=>s.known&&s.time&&s.writable);
+  if(canBook)actions['save-book']=()=>{if(selected.length)void save(true)};
   slots.forEach((slot,i)=>{
    const id='slot-'+i;
    actions[id]=()=>{
-    selected=slots.filter(s=>s===slot?!selected.includes(s):selected.includes(s));
+    if(excluded.has(i))excluded.delete(i);else excluded.add(i);
+    selected=slots.filter((_,index)=>!excluded.has(index));
     const b=room.get('[data-j="'+id+'"]');
     b.setAttribute('aria-pressed',String(selected.includes(slot)));
     b.querySelector('i')!.textContent=selected.includes(slot)?'✓':'';
-    room.get('[data-j="save-plan"] span').textContent=saveLabel()
+    room.get('[data-j="save-plan"] span').textContent=saveLabel();
+    if(canBook)room.get('[data-j="save-book"]').hidden=!selected.length
    }
   });
   const scope=calendarName==='tasks-only'?'I checked Tasks only. Your calendar isn’t connected.':
    'I checked your '+calendarName+' and Tasks.';
-  const note=(options.length<count?'I found room for '+blocks(options.length)+'. ':'')+scope+' '+zoneName+' · Tap to include or remove a task.';
-  const quickPrompt='How about '+options[0].time+' on '+dayText(options[0].day,{weekday:'long'})+'?';
+  const note=(options.length<count?'I found room for '+blocks(options.length)+'. ':'')+scope+' '+zoneName+' · '+(options.length===1?'Tap to include or skip this task.':'Choose the tasks to keep.');
+  const firstDay=options[0].day;
+  const when=firstDay===previewDay?'today':firstDay===shiftDay(previewDay,1)?'tomorrow':'on '+dayText(firstDay);
+  const quickPrompt='How about '+options[0].time+' '+when+'?';
   const schedule=rows(slots,true)+control('edit-time','Change day, time or length','jrLink','edit');
+  const approval=caption((quick?'I’ll save your goal in '+draft.pillar+'. '+(draft.weeks>1?'Your plan spans '+draft.weeks+' weeks. ':''):'')+
+   (canBook?'Calendar events stay on this PC. No invitations or repeats.':'Your calendar stays unchanged.'))+
+   '<div class="jrApproval">'+primary('save-plan',saveLabel())+(canBook?secondary('save-book',calendarLabel):'')+'</div>';
+  // Keep Save after the details. The mobile footer can take you to the
+  // proposal but must never change a selection or approve it for you.
+  actions['review-tasks']=()=>{
+   observer.disconnect();cue.hidden=true;
+   const list=room.get('.jrSlots');
+   list.tabIndex=-1;list.setAttribute('role','group');list.setAttribute('aria-label','Proposed tasks');
+   list.focus({preventScroll:true});
+   list.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+  };
   turn({key:'goal-review',group:quick?'':'Your plan',kicker:quick?draft.pillar+' · Your first step':undefined,
    progress:quick?undefined:84,prompt:quick?quickPrompt:'How does this first week look?',back,
-   respond:quick?control('customise','More options')+control('rethink','Change pillar')+control('course','Start over'):'',
+   respond:control('review-tasks','Review tasks','jrSecondary','down')+
+    (quick?control('customise','More options')+control('rethink','Change pillar')+control('course','Start over'):''),
    intro:changed?'Your availability changed. Please review the updated plan.':undefined,
    content:quick?
-    (adjusted?caption(e(adjusted)):'')+caption(e(note))+schedule+
-    caption('I’ll save this goal in '+draft.pillar+'. '+(draft.weeks>1?'Your plan spans '+draft.weeks+' weeks. ':'')+
-     'Nothing repeats or goes on your calendar automatically.')+
-    primary('save-plan',saveLabel()):
+    (adjusted?caption(e(adjusted)):'')+caption(e(note))+schedule+approval:
     detail(draft.pillar+' · '+span()+' · by '+dateLabel(shiftDay(draft.start,draft.weeks*7-1)),draft.goal,'This week · '+draft.week)+
-    caption(e(note))+schedule+caption('Only selected steps go into Tasks. Your calendar stays unchanged.')+
-    primary('save-plan',saveLabel())+form,actions})
+    caption(e(note))+schedule+approval+form,actions});
+  if(canBook)room.get('[data-j="save-book"]').hidden=!selected.length;
+  const cue=room.get('[data-j="review-tasks"]'),scroll=room.get('.jrScroll');
+  cue.hidden=true;
+  const observer=new IntersectionObserver(entries=>{
+   const last=entries.at(-1);
+   if(last&&cue.isConnected)cue.hidden=last.boundingClientRect.bottom<=scroll.getBoundingClientRect().bottom+1
+  },{root:scroll,threshold:[0,.99,1]});
+  observer.observe(room.get('.jrApproval'));
+  room.onExit(()=>observer.disconnect())
  }
- async function save(){
+ async function save(withCalendar=false){
   lock(true,'Checking your plan…');
   try{
    const fresh=await store.read();
@@ -367,7 +403,8 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     if(selected.length){
      const latest=await propose(fresh.book);
      if(!active())return;
-     if(selected.some(s=>!latest.some(t=>s.day===t.day&&s.time===t.time&&s.title===t.title&&s.known===t.known)))return review(latest,true)
+     if(selected.some(s=>!latest.some(t=>s.day===t.day&&s.time===t.time&&s.title===t.title&&s.known===t.known&&
+       s.minutes===t.minutes&&(!withCalendar||t.writable))))return review(latest,true)
     }
     lock(true,'Saving your goal…');attempted=true;
     await store.save(fresh.doc,draft,false,'+');seasonSaved=true
@@ -388,20 +425,21 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     added+' of '+tasks(selected.length)+' confirmed.':'I couldn’t verify the goal. No tasks were submitted.';
    turn({key:'goal-error',prompt:'Let’s check what went through.',intro:progress,
     content:caption('Your calendar hasn’t changed. I’ll check saved entries before retrying.')+
-     primary('retry','Check and retry')+form+control('finish','Leave for now'),
-    actions:{retry:save,manual,finish:opts.finish}});
+     primary('retry',withCalendar?'Retry plan and calendar':'Check and retry')+form+control('finish','Leave for now'),
+    actions:{retry:()=>void save(withCalendar),manual,finish:opts.finish}});
    return
   }
-  remember(saveLabel());edit(false);previous.length=0;
+  remember(withCalendar?calendarLabel:saveLabel());edit(false);previous.length=0;
   pending=selected.filter(s=>s.known&&s.time);
+  if(withCalendar&&pending.length&&local())return reserve();
   saved()
  }
  function saved(){
   const timed=!!pending.length,desktop=local()&&pending.every(s=>s.writable);
-  const status=booked?blocks(booked)+' confirmed. The remaining blocks are shown below.':
+  const status=triedCalendar?blocks(booked)+' confirmed. Check your calendar for the times below.':
    added?tasks(added)+' saved. Your calendar hasn’t changed.':'No tasks or events added.';
   turn({key:'goal-saved',group:'You’re all set',progress:100,prompt:'Your '+draft.pillar.toLowerCase()+' goal is saved.',
-   content:caption(status)+(selected.length?rows(selected):detail(draft.pillar,draft.goal))+
+   content:caption(status)+(selected.length?rows(triedCalendar?pending:selected):detail(draft.pillar,draft.goal))+
     (timed?(desktop?secondary('book','Review calendar time'):secondary('export','Download calendar file')+
      caption('Open the file in your calendar for a one-time import. Changes won’t sync.')):'')+links(),
    actions:{...exitActions(),book:confirmBooking,export:download}})
@@ -410,17 +448,18 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   turn({key:'goal-book',progress:100,prompt:'Add '+blocks(pending.length)+' to your Monosapiens calendar?',back:saved,
    content:caption(e(zoneName)+' · Saved inside Monosapiens on your PC. Outlook and Google Calendar stay unchanged. No invitations will be sent.')+
     rows(pending)+primary('confirm-book','Add to Monosapiens')+control('no-book','Not now'),
-   actions:{'confirm-book':()=>void reserve(),'no-book':()=>done(booked?blocks(booked)+' confirmed. Check your calendar for any remaining changes.':'No further calendar changes requested.')}})
+   actions:{'confirm-book':()=>void reserve(),'no-book':()=>done(triedCalendar?blocks(booked)+' confirmed. Check your calendar for any remaining changes.':'No further calendar changes requested.')}})
  }
  async function reserve(){
+  triedCalendar=true;
   lock(true,'Checking each calendar block…');
   const result=await bookWeek(api,pending,{zone,local:local(),active});
   if(!active())return;
   booked+=result.saved.length;pending=result.remaining;
   if(booked)refresh();
-  if(!pending.length)return done(blocks(booked)+' confirmed on your Monosapiens calendar.');
-  turn({key:'goal-error',progress:100,prompt:'I couldn’t confirm every calendar block.',
-   content:caption(blocks(booked)+' confirmed. Check your calendar for the remaining steps below. Your goal and tasks are saved.')+
+  if(!pending.length)return done('Goal and '+tasks(added)+' saved. '+blocks(booked)+' confirmed on your Monosapiens calendar.');
+  turn({key:'goal-error',progress:100,prompt:added===1?'I couldn’t confirm the calendar event.':'I couldn’t confirm every calendar block.',
+   content:caption('Your goal and '+tasks(added)+' are saved. '+blocks(booked)+' confirmed. Check your calendar for the remaining steps below.')+
     rows(pending)+primary('retry','Review remaining blocks')+links(),
    actions:{...exitActions(),retry:confirmBooking}})
  }

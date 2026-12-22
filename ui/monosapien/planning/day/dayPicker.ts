@@ -9,6 +9,13 @@ export const shiftDay=(day:string,amount:number)=>{
 };
 export const dayText=(day:string,opts:Intl.DateTimeFormatOptions={weekday:'short',day:'numeric',month:'short'})=>
  midnight(day).toLocaleDateString('en-GB',{timeZone:'UTC',...opts});
+// Keep the profile zone for scheduling, but read its name like a person would.
+export function timeZoneLabel(zone?:string){
+ try{
+  const format=new Intl.DateTimeFormat('en-GB',{timeZone:zone,timeZoneName:'longGeneric'});
+  return format.formatToParts().find(p=>p.type==='timeZoneName')?.value||zone||'Local time'
+ }catch{return zone||'Local time'}
+}
 type Options={today:string;selected:string;markers?:string[];onSelect:(day:string)=>void};
 export function bindDayPicker(root:HTMLElement,{today,selected,onSelect,markers=[]}:Options){
  if(!valid(today))throw Error('No calendar day available');

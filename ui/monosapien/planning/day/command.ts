@@ -150,7 +150,7 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
    const n=j+first;
    const sub=ev.location||(ev.all_day?'All day':ev.done?'Completed':ev.end?'Until '+timeFor({start:ev.end}):'Calendar');
    return btn('event-'+n,'<time>'+e(timeFor(ev))+'</time><span class="dcPin"></span><div><b>'+e(ev.title||ev.summary||'Event')+'</b><small>'+e(sub)+'</small></div>'+icon('chev',14),'dcEvent '+(n===next?'next':ev.done?'past':''))
-  }).join(''):btn('calendar','<span>'+(calendarState==='No events today'?'The day is yours.':e(calendarState))+'</span><small>Open calendar '+icon('next',14)+'</small>','cmEmpty');
+  }).join(''):btn('calendar','<span>'+(['No events today','Monosapiens calendar'].includes(calendarState)?'Nothing scheduled yet.':e(calendarState))+'</span><small>Open calendar '+icon('next',14)+'</small>','cmEmpty');
   const count=approvals.length;
   $('dcActions').innerHTML=header(count?'Approvals':'Priorities',count?'queue':'rec-tasks',count||open.length?String(count||open.length).padStart(2,'0'):'')+
    (count?btn('queue',icon('shield',20)+e(approvals[0].text||'Review an action')+icon('chev',15),'cmTask'):
