@@ -88,6 +88,8 @@ def companion_route(method, path):
     if method == "GET" and path in ("/api/life", "/api/sources", "/api/thread", "/api/usage",
                                      "/api/onboarding/questions", "/api/chat/approvals", "/api/voice/options"):
         return True
+    if method == "PUT" and path == "/api/assistant-name":
+        return True
     if method == "POST" and path in ("/api/chat", "/api/voice/sample"):
         return True
     return bool(re.fullmatch(

@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {icon} from './craft';
 import {replyText} from './replyText';
 import {historyText} from './historyText';
@@ -517,13 +518,13 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
               const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
-                e([m.role==='user'?'You':'Monosapiens',chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
+                e([m.role==='user'?'You':assistant(),chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
                 (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(text)+'</div>':'<p class="wfText">'+e(text)+'</p>')+original+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
           const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats('',index),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
             '<div class="wfLog" role="log" aria-label="Messages" tabindex="0">'+render(messages)+'</div>'+
             (shared?mainComposer():
-              '<form class="wfInline"><textarea aria-label="Message" rows="2" name="input" placeholder="Message Monosapiens…" maxlength="6000" required></textarea>'+
+              '<form class="wfInline"><textarea aria-label="Message" rows="2" name="input" placeholder="Message '+e(assistant())+'…" maxlength="6000" required></textarea>'+
               '<button type="submit" aria-label="Send message">'+icon('send',20)+'</button></form>'),shared?'Shared conversation':'Topic chat','All chats');
           const log=root.querySelector('.wfLog')!;
           log.scrollTop=log.scrollHeight;

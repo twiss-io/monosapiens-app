@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {icon} from './craft';
 import {localDates} from './dailyInsight';
 import type {Message} from './mainChat';
@@ -98,7 +99,7 @@ export function chatDirectory(root:HTMLElement,{main,topics,index,zone,messages,
     const row:Row={
      topic:main,stamp:time,target:{message:m,position},
      title:(start?'…':'')+text.slice(start,start+150),
-     detail:m.role==='assistant'?'Monosapiens':m.via==='voice'?'Voice':'You'
+     detail:m.role==='assistant'?assistant():m.via==='voice'?'Voice':'You'
     };
     rows.push(row);if(!query)days.set(day,{row,count:1})
    });

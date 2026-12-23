@@ -159,6 +159,26 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         await self.action("cancel")
         self.assertEqual((await self.request(secret)).status_code, 400)
 
+    async def test_paired_assistant_name_is_shared_with_desktop(self):
+        url = "/api/assistant-name"
+        name = "Alfred Pennyworth"
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as vault, patch.object(self.app, "_vault", return_value=vault):
+            folder = Path(vault) / self.app.life.SYSTEM
+            folder.mkdir()
+            (folder / "vault.yaml").write_text("{}", encoding="utf-8")
+            saved = folder / "assistant-name.json"
+            self.assertEqual((await self.phone.put(url, json={"name": name})).status_code, 401)
+            self.assertFalse(saved.exists())
+            key = await self.paired()
+            response = await self.phone.put(url, json={"name": name})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {"ok": True, "assistantName": name})
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["name"], name)
+            self.assertEqual((await self.desktop.get("/api/life")).json()["assistantName"], name)
+            await self.action("revoke", id=key)
+            self.assertEqual((await self.phone.put(url, json={"name": ""})).status_code, 401)
+            self.assertEqual((await self.desktop.get("/api/life")).json()["assistantName"], name)
+
     async def test_grant_scope_restart_revoke(self):
         key = await self.paired()
         r = await self.phone.get("/api/life")

@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {release} from './release';
 import {$,icon,names} from './craft';
 import {requestFor} from './briefing';
@@ -139,7 +140,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   status.textContent=listen?'Listening':wait?'Transcribing':speak?'Speaking':'Opening microphone…';
   const name=first();
   const req=speak&&transcript?requestFor(transcript,{people:[]}):null;
-  const headline=req?.overview?'Your day.':req?.gallery?'Twelve pillars.':req?.ids.length===1?'Your '+names[req.ids[0]].toLowerCase()+'.':'Monosapiens';
+  const headline=req?.overview?'Your day.':req?.gallery?'Twelve pillars.':req?.ids.length===1?'Your '+names[req.ids[0]].toLowerCase()+'.':assistant();
   title.textContent=listen?('I’m listening'+(name&&name.length<=14?', '+name:'')+'.'):wait?(preview?'One moment.':transcript?'I heard you.':'I’m listening back.'):speak?headline:'One moment.';
   detail.textContent=wait?'Microphone off':speak?'Speaking  ·  Mic off':'Voice';
   if(listen){
@@ -162,12 +163,12 @@ export function presence({host,phone,fig,btn,preview,first}){
    const label=message.split(' · ')[0];
    if(status.textContent!==label)status.textContent=label;
    if(!silentMode)detail.textContent=message.includes(' · ')?'Mic off  ·  '+message.split(' · ')[1]:'Microphone off';
-   title.textContent=label==='Checking details'?'Checking details.':response?'Monosapiens':transcript?'I heard you.':'Transcribing…'
+   title.textContent=label==='Checking details'?'Checking details.':response?assistant():transcript?'I heard you.':'Transcribing…'
   },
   preview(text:string){
    response=text.trim();
    if(current==='speak'||current==='think'){
-    split();show(caption.at(-1)||response);title.textContent='Monosapiens';
+    split();show(caption.at(-1)||response);title.textContent=assistant();
     if(current==='think')status.textContent='Writing'
    }
   },

@@ -2,6 +2,7 @@ import {icon} from './craft';
 import {waves} from './composer';
 import {caption,modelLabels} from './modelPicker';
 import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
+import {assistant} from './assistantIdentity';
 import {makeLiveVoice} from './liveVoice';
 import {directMic,pulse,spokenReplies} from './feedback';
 import type {mountFigure} from './originalSculpture';
@@ -22,6 +23,8 @@ type Context={
  beforeVoice:()=>()=>void
  interrupted:()=>void
  heard:(text:string)=>void
+ assistantName:(name:string)=>void
+ guideRequest:(text:string)=>boolean
  answered:(text:string)=>void
 };
 export type MainChat=ReturnType<typeof makeMainChat>;
@@ -142,7 +145,8 @@ export function makeMainChat(ui:Context){
    sheet.classList.toggle('chatShort',h<540);
    sheet.classList.toggle('chatTiny',h<330);
    if(input.hidden||!input.offsetWidth)return;
-   input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message Monosapiens…';
+   input.setAttribute('aria-label','Message '+assistant());
+   input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message '+assistant()+'…';
    input.style.height='0px';
    input.style.height=input.value?Math.min(Math.max(44,h*.19),Math.min(input.scrollHeight,152))+'px':'44px';
    if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
@@ -213,9 +217,12 @@ export function makeMainChat(ui:Context){
    e.preventDefault();
    const text=input.value.trim();
    if(!valid()||mode!=='idle'||!text||waiting||ui.busy())return;
-   waiting=true;draft('');notice('Thinking…',true);
+   if(ui.guideRequest(text))return;
+   waiting=true;draft('');notice('',true);
+   const pending=window.setTimeout(()=>{if(valid()&&waiting)notice('Thinking…',true)},400);
    paint([...messages,{role:'user',content:text,via:'hud'}]);
    const response=await ui.send(text);
+   clearTimeout(pending);
    if(!valid())return;
    if(response){notice('');paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:response,via:'hud'}])}
    await reconcile(text,response,'hud');
@@ -279,6 +286,7 @@ export function makeMainChat(ui:Context){
   };
   let quiet=false,handsFree=false,inText=false;
   const live=makeLiveVoice({
+   assistantName:name=>{if(valid())ui.assistantName(name)},
    // Only a direct connection can return a decision to a live run.
    // Keep the chat mounted while the user considers this request.
    approval:ui.remote()?undefined:(description,decide)=>{
@@ -304,7 +312,9 @@ export function makeMainChat(ui:Context){
    phase(state){
     if(state==='idle'){
      if(inText&&!answered)waiting=false;
+     const navigate=answered&&!inText&&valid()&&!input.value.trim()&&heard;
      inText=false;idle();
+     if(navigate&&ui.guideRequest(navigate))return;
      if(sent&&!answered){ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
      return
     }
@@ -331,11 +341,12 @@ export function makeMainChat(ui:Context){
    status(text){if(valid()&&!inText)meter.textContent=text},
    preview(text){
     if(!valid())return;
+    fig.cue(text);
     paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',via:'voice',content:text}])
    },
    reply(text){
     if(!valid())return;
-    answered=true;waiting=true;answer=text;ui.answered(text);
+    answered=true;waiting=true;answer=text;fig.cue(text);ui.answered(text);
     if(text)paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',content:text,via:'voice'}]);
     void reconcile(heard,text,'voice').finally(()=>{if(valid()){waiting=false;controls()}})
    },

@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {icon} from './craft';
 import {replyText} from './replyText';
 import {motionAllowed,onVisualMotion} from './visualMotion';
@@ -149,7 +150,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   function journal(){
    wrap.classList.add('withJournal');
    at('h2').textContent='Journal';
-   wrap.setAttribute('aria-label','Journal and reply from Monosapiens')
+   wrap.setAttribute('aria-label','Journal and reply from '+assistant())
   }
   async function save(){
    if(id!==generation||link.disabled)return;
@@ -176,10 +177,11 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   }
  }
  function open(prompt:string,entry?:Entry){
+  wrap.querySelector('.answerBy>span')!.textContent=assistant();
   clear();
   line.hidden=true;shortcut.removeAttribute('id');shortcut.textContent='';
   body.id='sentence';wrap.className='answerWrap';wrap.hidden=false;
-  wrap.setAttribute('aria-label','Reply from Monosapiens');
+  wrap.setAttribute('aria-label','Reply from '+assistant());
   at('h2').textContent='Reply';
   head.append(changes,copy,close);
   origin.hidden=!prompt;question.textContent=prompt;tag.textContent='You';

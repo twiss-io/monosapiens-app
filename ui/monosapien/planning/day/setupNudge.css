@@ -145,3 +145,87 @@
 @media(prefers-reduced-motion:reduce){
  #setupNudge .snStart svg,#setupNudge [data-act=first-help] svg{transition:none;transform:none!important}
 }
+
+
+/* The first conversation belongs with the sculpture and the live composer.
+   Continuing the pillar course later uses the ordinary reminder in the rail. */
+#desktop[data-tour-step] #setupNudge.takingTour{
+ position:relative;align-self:center;width:min(100%,570px);max-width:none;
+ text-align:center;overflow:visible;isolation:auto;container-type:normal;
+ border-radius:0;margin:0 auto;background:none;box-shadow:none;animation:none;
+ color:#f6f3ec;text-shadow:0 2px 14px #0009
+}
+#setupNudge.takingTour:before,#setupNudge.takingTour:after{display:none}
+#setupNudge.takingTour .snMeta{display:none}
+#setupNudge.takingTour .snFirst{position:relative;padding:0}
+#setupNudge.takingTour .snFirst strong{
+ display:block;max-width:96%;font:300 clamp(24px,2.05vw,34px)/1.16 var(--display);
+ letter-spacing:-.035em;margin:4px auto 5px;padding:0;overflow-wrap:anywhere;text-wrap:balance
+}
+#setupNudge.takingTour .snFirst strong.firstDayCaption{display:grid;padding:0}
+#setupNudge.takingTour .snFirst .snHint{margin:0 0 10px;font:400 14px/1.45 Manrope;color:#ded9d0;text-wrap:balance}
+#setupNudge.takingTour .tourMeta{
+ display:flex;justify-content:center;align-items:center;gap:10px;margin:0 44px;min-height:27px;
+ color:#e8c690;font:600 10px/1.4 Manrope,sans-serif;text-transform:uppercase;letter-spacing:1.6px
+}
+.tourSteps,.tourSignal{display:flex;gap:3px;align-items:center}
+.tourSteps i{width:11px;height:2px;background:#fff2dc40;border-radius:2px}
+.tourSteps .lit{background:#ffd29f}
+.tourSignal i{width:1.5px;height:5px;border-radius:2px;background:#efcf9f}
+.tourSignal i:nth-child(2n){height:10px}
+.tourSignal i:nth-child(4){height:15px}
+#setupNudge.takingTour button{display:inline-flex;align-items:center;justify-content:center;gap:6px;float:none;min-height:40px;border-radius:32px;font:500 13px/1.4 Manrope;color:#f1dec2}
+#setupNudge.takingTour :is([data-tour],[data-act=first-help],[data-setup=later]){position:static;padding:0 13px;min-width:0}
+#setupNudge.takingTour :is([data-tour=pass],[data-tour=stop],[data-setup=later]){color:#cbc5bd;font-size:12px}
+#setupNudge.takingTour :is([data-tour-audio],#firstDayVoice){position:absolute;top:-7px;right:3px;width:42px;min-height:42px;border-radius:50%}
+#setupNudge.takingTour :is(.snChoices,.tourDestinations){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 auto;max-width:415px}
+#setupNudge.takingTour :is(.snChoices,.tourDestinations,.tourConfirm) button{
+ flex-direction:row;background:linear-gradient(160deg,#393632aa,#181818ad);border:1px solid #f7e9d431;
+ padding:0 6px;min-height:44px;min-width:0;color:#f8f4ec;box-shadow:inset 0 1px 0 #fff1
+}
+#setupNudge.takingTour :is(.snChoices,.tourDestinations,.tourConfirm) button:hover{border-color:#e9c89590;background:#bFA07830}
+#setupNudge.takingTour .snChoices ms-art{width:30px;height:23px}
+#setupNudge.takingTour .tourConfirm button{padding-inline:15px;margin:0 5px}
+#setupNudge.takingTour [role=status]:not(:empty){display:block;font:500 13px/1.4 Manrope;color:#ffd3a8}
+#setupNudge.takingTour button:hover{background-color:#fff1d210}
+#setupNudge.takingTour button:focus-visible{outline:2px solid #ffddae}
+#setupNudge.takingTour:focus{outline:none}
+#phone:is(.withCue,.dcRecording,.dcFull) #desktop[data-tour-step] #setupNudge,
+#desktop[data-tour-step].hasReply #setupNudge,
+#desktop[data-tour-step] #cmPeek{display:none}
+#phone:not(.withCue,.inArrival,.inBrief) #desktop[data-tour-step]:not(.hasReply,[inert]) .dcTalk .dcReply:not(:has(.dcLine[data-act=queue])){display:none}
+#phone:not(.withCue,.inArrival,.inBrief) #desktop[data-tour-step]:not(.hasReply,[inert]) .dcTalk{min-height:0}
+#phone:not(.withCue,.inArrival,.inBrief) #desktop[data-tour-step]:not(.hasReply,[inert]) #dcStage{margin-block:.5cqh}
+#desktop[data-tour-step]:not(.hasReply,[inert]) :is(.dcLeft,.dcRight,#dcActivity):not(:hover,:focus-within){opacity:.56}
+#phone:not(.withCue,.inArrival) #desktop[data-tour-step] #orbit:not(:hover,:focus-within){opacity:.64}
+@media(max-width:980px),(max-height:755px){
+ #setupNudge.takingTour .snFirst strong{font-size:clamp(21px,5.65vw,25px)}
+ #setupNudge.takingTour .snFirst .snHint{font-size:12px;margin-bottom:7px}
+ #setupNudge.takingTour :is([data-tour],[data-act=first-help],[data-setup=later]){font-size:12px;padding-inline:7px}
+ #setupNudge.takingTour :is(.snChoices,.tourDestinations){gap:5px}
+ #setupNudge.takingTour :is(.snChoices,.tourDestinations) button{font-size:12px;gap:3px;padding:0 3px}
+ #setupNudge.takingTour .snChoices ms-art{width:25px}
+ #setupNudge.takingTour .tourMeta{font-size:9px;letter-spacing:1.25px}
+}
+@media(max-width:360px),(max-height:690px){
+ #setupNudge.takingTour .snFirst .snHint{display:none}
+ #desktop[data-tour-step="2"] #setupNudge .snFirst .snHint:not([hidden]){display:block}
+ #setupNudge.takingTour [data-setup=later] svg{display:none}
+ #setupNudge.takingTour .snFirst strong{font-size:20px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #setupNudge.takingTour .snFirst{animation:tourEnter .52s cubic-bezier(.2,.82,.18,1) both}
+ #desktop[data-tour-step]:not(.hasReply) #dcSpeak{animation:inviteBriefing 2.7s ease-in-out 2}
+ #setupNudge:has(.playing) .tourSignal i{animation:tourSpeaking .74s ease-in-out alternate infinite}
+ #setupNudge:has(.playing) .tourSignal i:nth-child(even){animation-delay:-.41s}
+ #setupNudge:has(.playing) .tourSignal i:nth-child(3n){animation-delay:-.28s}
+ body[data-sculpture-light] #silk{transition:filter .85s ease}
+}
+@keyframes tourSpeaking{from{transform:scaleY(.41)}to{transform:scaleY(1.35)}}
+@keyframes tourEnter{from{opacity:.2;transform:translateY(6px)}}
+@keyframes inviteBriefing{45%{box-shadow:0 0 0 5px #eec78a22,0 0 25px #ffe2b54a}}
+body[data-sculpture-light=gold] #silk{filter:sepia(.75) saturate(1.8) brightness(.96)}
+body[data-sculpture-light=platinum] #silk{filter:grayscale(1) contrast(1.09) brightness(1.08)}
+#dialog .nameEditor input{display:block;width:100%;box-sizing:border-box;background:#161617;color:#fff;border:1px solid #efc99370;border-radius:16px;font-size:17px;padding:16px;margin:12px 0}
+#dialog .nameEditor label{font-size:14px;color:#f6d5a7}
+#dialog .nameEditor [role=status]{font:500 13px/1.6 Manrope;color:#f9cd99}

@@ -8,7 +8,7 @@ import {goalJourney} from './goalJourney';
 
 type Options=RoomOptions & {
  local:()=>boolean,zone:()=>string|undefined,name:()=>string,refresh:()=>void,
- manual:(n?:number)=>void,details:(n:number)=>void,finish:()=>void,later:()=>void,link:(k:string)=>void
+ planned?:()=>void,manual:(n?:number)=>void,details:(n:number)=>void,finish:()=>void,later:()=>void,link:(k:string)=>void
 };
 
 // One conversation retains the actual WebGL portrait, voice preference and

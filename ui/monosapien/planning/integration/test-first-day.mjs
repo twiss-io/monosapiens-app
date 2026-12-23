@@ -25,7 +25,7 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  const profile={version:'name-1',meta,body:''},tasks={version:'tasks-1',tasks:[]},doc={version:'goal-1',body:''};
  const cal={source:native?'windows-local':'none',events:[],connected:native,editable:native};
  let rejectCalendarMove=false;
- const data={'/api/life':{today:day,person:meta,pillars,activity:[]},'/api/calendar':cal,'/api/vault/doc/profile':profile,
+ const data={'/api/life':{today:day,person:meta,pillars,activity:[],assistantName:''},'/api/calendar':cal,'/api/vault/doc/profile':profile,
  '/api/chat/approvals':{approvals:[]},'/api/vault/people':{people:[]},'/api/vault/tasks':tasks,'/api/vault/doc/current-season':doc,
  '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/native/focus-activity':{enabled:false,records:[],active:false},
  '/api/vault/pillars':{pillars:pillars.map(p=>({...p,id:p.folder}))},'/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages:[]},
@@ -112,7 +112,7 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  await el('#arrivalSave').click();await el('#firstMeeting').waitFor({state:'detached'});assert.equal(await el('.jr').count(),0);
  assert.equal(meta.alias,'Sam');
  await shot('invite','[data-act=first-help]');
- assert.match(await el('.dayAsk').innerText(),/set up your 12 pillars/);
+ assert.match(await el('.dayAsk').innerText(),/Explore your 12 pillars/);
  await el('.dayAsk').click();await turn('course');
  assert.equal(await page.locator('.jrChapter').count(),12);
  await shot('chapters','[data-j=start-course]');
@@ -131,6 +131,10 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
    await el('.jr [data-act=close]').click();
    assert.deepEqual(prompts,[],'Inspecting an unedited suggestion must not trigger a discard warning');
   }
+  await el('#dcInput').fill('I’d like to spend more time with my kids');await el('#dcSend').click();
+  await turn('goal-review');assert.match(await el('.jrSlot').innerText(),/Family time/);
+  await el('.jr [data-act=close]').click();
+  assert.deepEqual(calls,['PUT /api/vault/doc/profile'],'A spoken or typed intention never approves a write');
   await el('[data-act=first-2]').click();await turn('goal-review');await action('edit-time');
   await el('[name=planTitle]').fill('Walk with my neighbour');await el('.jr [data-act=close]').click();
   assert.equal(prompts.length,1);assert.equal(await el('[name=planTitle]').inputValue(),'Walk with my neighbour');
@@ -150,7 +154,7 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
   await action('save-book');await turn('goal-done');
   assert.equal(cal.events.length,1);assert.equal(tasks.tasks.length,1);
   assert.match(await el('.jrTurn').innerText(),/Goal and 1 task saved/);
-  await action('finish');await el('[data-act=my-step]').click();
+  await action('finish');await el('#setupNudge.takingTour [data-tour=keep]').click();await el('#setupNudge [data-tour=stop]').click();await el('[data-act=my-step]').click();
   const original=structuredClone({tasks,cal});
   cal.events.push({all_day:true,start:day,end:'2026-12-22',title:'Unavailable'});
   await el('[data-check=move]').click();await el('[data-check=both]:enabled').waitFor();
@@ -198,7 +202,7 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  await shot('saved','[data-j=book]'+(native?'':', [data-j=finish]'));
  if(!native){
   assert(!await el('[data-j=mic]').isVisible());
-  await action('finish');await el('[data-act=my-step]').click();await el('[data-check=move]').click();
+  await action('finish');await el('#setupNudge.takingTour [data-tour=keep]').click();await el('#setupNudge [data-tour=stop]').click();await el('[data-act=my-step]').click();await el('[data-check=move]').click();
   await el('[data-check=apply]:enabled').waitFor();
   assert.match(await el('.nsMove small').innerText(),/Tasks only/);
   assert(await el('[data-check=both]').isHidden());
@@ -220,7 +224,7 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  await shot('book','[data-j=confirm-book]');
  await action('confirm-book');await turn('goal-done');assert.equal(cal.events.length,1);
  const originalCal=JSON.stringify(cal);
- await action('finish');await el('[data-act=my-step]').waitFor();
+ await action('finish');await el('#setupNudge.takingTour [data-tour=keep]').click();await el('#setupNudge [data-tour=stop]').click();await el('[data-act=my-step]').waitFor();
  await el('#setupNudge [data-setup=continue]').waitFor();
  assert(!await el('#setupNudge [data-act=first-help]').isVisible());
  await shot('home','[data-act=chat-main]:visible');

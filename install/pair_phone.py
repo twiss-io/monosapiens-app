@@ -21,6 +21,7 @@ SUPPORTED = {
     "mac_pairing.py": {
         None,
         "81a826250d713475d7f74b9d78aa0985fdaf2dacd38797e2109df70badb9615d",  # 58296d6
+        "dd3bbd7ae90cef87d7bc73f580d6249441291031330662f22f4cc29b293f06b4",  # 551351b
     },
     "requirements.txt": {
         "e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15",
@@ -29,6 +30,7 @@ SUPPORTED = {
     "server.py": {
         "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5",
         "0dfe41adf67a41b437a915140e26077399a5f8f3aebc7d04feb4a409f816266a",  # 58296d6
+        "249f65d3caedd25b5f757725f6edd15d2d644a9d4620c9df6c6981f0c9215be4",  # 551351b
     },
     PAGE: {
         None,
@@ -36,6 +38,7 @@ SUPPORTED = {
         "7c51ade9ea4e79f5a5c14e5044a502060ed57704126e668a8b162850575dcb03",  # 6adccb5
         "3bb1d0a812085591b96a2bce43ee62046697a7f2992c48241a145d30da4ecb8f",  # c5a29ca
         "575d92b6ec24edb96c6273682ccc873a401cf6e48b760fb687b048f5c5458338",  # 58296d6
+        "b32a0b73d3e8d9907e19853057ffb4ef8680674a628020be9d187741c2056a36",  # 551351b
     },
 }
 

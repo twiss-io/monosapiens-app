@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {savedNoteAction} from './liveRecords';
 import {uploadPath} from './attachmentPath';
 import {pulse} from './feedback';
@@ -263,7 +264,7 @@ export function makeRecall({api,show,btn,escape:e,icon,mark,current,compose,getD
    const hint=row.transient?'<p class="rrHint">'+(row.pending?'A reply is still pending.':'This exchange hasn’t been confirmed in history.')+'</p>':'';
    return '<article class="dcSpeech rrTurn">'+hint+
     (row.user?section({label:rawn(row),text:row.user}):'')+
-    (row.reply?section({label:row.transient?'On this device':'Monosapiens reply',text:row.reply,response:!row.transient}):row.pending?'':'<p class="rrHint">No reply recorded.</p>')+
+    (row.reply?section({label:row.transient?'On this device':assistant()+' reply',text:row.reply,response:!row.transient}):row.pending?'':'<p class="rrHint">No reply recorded.</p>')+
     (row.receipts.length?section({label:'Filing receipts',text:row.receipts.join('\n')}):'')+
     '</article>'
   }

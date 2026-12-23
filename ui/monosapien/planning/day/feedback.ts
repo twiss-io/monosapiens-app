@@ -24,7 +24,7 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
 
 // Retain only the originating control, never form values or account data.
 let profileReturn='',fromTools=false;
-export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,macAudio=false,macOwner=false,voiceApi=undefined,setupChanged=undefined}){
+export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,macAudio=false,macOwner=false,voiceApi=undefined,assistantLabel='',setupChanged=undefined}){
  const returning=!!document.querySelector('#dialog .ccBar [data-act="personal"]')&&
   !document.activeElement?.matches('.ccBody [data-act="personal"]');
  const voiceSettings=!returning&&!!document.querySelector('#dialog .ccBody [data-act="personal"]');
@@ -38,6 +38,9 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (release?item('tools-settings','Settings',remote?'Access, connections and privacy':'Accounts, preferences and privacy','chev',icon('shield',18)):'')+
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
  '</div>'+
+ (release?'<div class="personalList">'+
+ item('tour-start','Show me around','Make a plan, personalise your assistant and try a briefing','chev',icon('play',17))+
+ (assistantLabel?item('assistant-name','Assistant name',escape(assistantLabel),'chev',icon('pen',17)):'')+'</div>':'')+
  (release?'<div class="personalActions">'+btn('refresh',icon('reset',16)+'Refresh overview','profileAction')+btn('guide',icon('play',14)+'Replay welcome','profileAction')+'</div>':'')+
  '<h3>On this device</h3><div class="personalList">'+
  (release?'<button hidden type="button" role="switch" aria-checked="false" data-motion class="personalSwitch"><span><b>Animate the sculpture and pillars</b><small>Reduced motion is on. Allow movement in this tab until you reload.</small></span><i></i></button>':'')+

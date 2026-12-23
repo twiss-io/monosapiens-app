@@ -17,7 +17,7 @@ import {localDates} from './dailyInsight';
 
 type Options={
  api:CoachApi,escape:(s:string)=>string,local:()=>boolean,zone:()=>string|undefined,name:()=>string,
- refresh:()=>void,manual:(n?:number)=>void,course:(n?:number)=>void,finish:()=>void,restart?:()=>void
+ refresh:()=>void,planned?:()=>void,manual:(n?:number)=>void,course:(n?:number)=>void,finish:()=>void,restart?:()=>void
 };
 type Goal=ReturnType<typeof splitGoals>[number];
 type Actions=Record<string,()=>void>;
@@ -435,6 +435,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   saved()
  }
  function saved(){
+  opts.planned?.();
   const timed=!!pending.length,desktop=local()&&pending.every(s=>s.writable);
   const status=triedCalendar?blocks(booked)+' confirmed. Check your calendar for the times below.':
    added?tasks(added)+' saved. Your calendar hasn’t changed.':'No tasks or events added.';
@@ -475,7 +476,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  }
  const others=()=>choices.filter((_,i)=>i!==chosen);
  function links(){
-  return '<div class="jrOutcome">'+primary('finish','Go to my overview')+
+  return '<div class="jrOutcome">'+primary('finish',document.getElementById('desktop')?.dataset.tourStep?'Continue the tour':'Go to my overview')+
    control('course','Explore another pillar')+control('manual','See my plan')+
    (others().length?control('another','Plan another of my goals'):'')+'</div>'
  }
@@ -486,6 +487,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   }}
  }
  function done(message:string,file=false){
+  opts.planned?.();
   turn({key:'goal-done',group:'You’re all set',progress:100,prompt:'You’ve made a start.',intro:message,
    content:(file?control('export','Download again'):'')+links(),actions:{...exitActions(),export:download}})
  }

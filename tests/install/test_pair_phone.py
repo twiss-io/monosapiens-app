@@ -64,15 +64,21 @@ class PhoneUpdate(unittest.TestCase):
         self.restart.assert_called_once_with(True)
 
     def test_voice_upgrade_from_58296d6_and_repeat(self):
+        self.check_voice_upgrade("58296d6", {"server.py", phone.PAGE})
+
+    def test_voice_upgrade_from_551351b_and_repeat(self):
+        self.check_voice_upgrade("551351b", {"server.py", "mac_pairing.py", phone.PAGE})
+
+    def check_voice_upgrade(self, revision, changed):
         self.status.return_value = True
         released = {}
         for name in phone.SUPPORTED:
-            result = subprocess.run(["git", "show", f"58296d6:server/{name}"], cwd=ROOT, capture_output=True)
+            result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
             released[name] = result.stdout
             (self.server / name).write_bytes(result.stdout)
-            if name not in {"server.py", phone.PAGE}:
+            if name not in changed:
                 (self.source / name).write_bytes(result.stdout)
 
         self.assertEqual(phone.main("--check"), 3)
@@ -89,10 +95,10 @@ class PhoneUpdate(unittest.TestCase):
         self.assertEqual(phone.main("--check"), 0)
 
         backup, = (self.base / "cockpit-versions").glob("before-phone-*")
-        for name in ("server.py", phone.PAGE):
+        for name in changed:
             self.assertEqual((backup / name).read_bytes(), released[name])
             self.assertEqual((self.server / name).read_bytes(), self.new[name])
-        for name in ("mac_pairing.py", "requirements.txt"):
+        for name in phone.SUPPORTED.keys() - changed:
             self.assertFalse((backup / name).exists())
             self.assertEqual((self.server / name).read_bytes(), released[name])
         self.assertEqual((self.server / ".env").read_bytes(), self.old[".env"])
@@ -192,7 +198,7 @@ class MacEntry(unittest.TestCase):
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
                                *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
-                               *((name, "58296d6") for name in phone.SUPPORTED)]:
+                               *((name, ref) for ref in ["58296d6", "551351b"] for name in phone.SUPPORTED)]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")

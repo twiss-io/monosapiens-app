@@ -8,16 +8,26 @@ Your Mac runs Monosapiens and holds your records. Each phone connects to the sam
 - **Installing for the first time** — Use Monosapiens Setup built from this branch. Finish the desktop setup and select **Pair a phone**. A previously downloaded Setup app does not include this change.
 - **Already updated** — Open [Paired devices on this Mac](http://localhost:8765/hud/cockpit/?open=devices) or select your initials → **Paired devices** in the local cockpit. Sign in on your Mac if prompted.
 
-The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
+The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6`, `551351b` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
 
 ## Voice on an existing Mac
 
 Finish any conversation first. In a separate Git checkout of the updated feature branch, double-click **app → Update Voice.command**. Keep Monosapiens running, confirm the update with **y**, then wait for the dashboard to open. Reload the page on paired phones. This updates the server and dashboard together without changing your profile or pairing the phone again.
 
+### Meet your assistant
+
+After saving your profile, the sculpture asks one question at a time on Overview. Say “More time with my kids”, type “Deep work” or tap a suggestion. Review the proposed time before saving. Choose **Skip** to go straight to naming. Then ask to see your day or your pillars. You can come back through your initials → **Show me around**, or say “Show me around” in Overview or Chat.
+
+Try saying “I’ll call you Alfred Pennyworth” and then “Alfred, show my day.” This changes the assistant’s name throughout the conversation. Your own profile and the Monosapiens logo stay the same. The Mac saves the name in your vault’s `.system/assistant-name.json`. Paired devices share it. Use **Assistant name** in your profile to change it or restore Monosapiens.
+
+When you say just a name during the tour, check the spelling and confirm before saving. You can also say “Change your appearance to gold”, “Change your lighting to platinum” or “Reset your appearance”. Lighting applies to the current browser. Your original sculpture stays intact.
+
+Once the Mac has the transcript, it can handle common greetings, names, time and date questions locally. These still appear in Chat. Transcribing, speaking and more involved requests can take longer depending on your device and providers.
+
 ### Start a conversation
 
 1. In **Overview** or **Chat**, tap the waveform beside an empty message or press **⌘ Shift Space** with the page active. You can also use **Ctrl Shift Space**. Allow microphone access if the browser asks.
-2. Speak naturally. With **Hands-free voice chat** on, a pause of about a second sends the turn. The microphone pauses during the reply. It listens again after successful playback while the page stays in front. For long pauses, turn hands-free off and use the send arrow.
+2. Speak naturally. With **Hands-free voice chat** on, a short, clear question can send after half a second of silence. Other turns wait about a second. The microphone pauses during the reply. It listens again after successful playback while the page stays in front. For long pauses, turn hands-free off and use the send arrow.
 3. Tap **Back to chat** or repeat the shortcut. A recording you haven’t sent is discarded. If you already sent it, the reply can finish as text while you draft a follow-up.
 
 On the first visit, **Voice & text** lets the sculpture introduce the first step after you save your profile. If your browser blocks the recording, use the speaker on the first-day card. **Text only** keeps it quiet. The introduction never starts the microphone.

@@ -1,3 +1,4 @@
+import {nickname} from './assistantIdentity';
 import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
 import {icon as i} from './craft';
 import {pulse} from './feedback';
@@ -32,7 +33,8 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
  function size(){
   if(!input.isConnected||!input.offsetWidth)return;
   const width=input.clientWidth;
-  input.placeholder=width<76?'Ask…':width<183?'Ask me…':'What’s on your mind?';
+  const step=el('desktop').dataset.tourStep;
+  input.placeholder=step==='2'?'A name for me…':step==='1'?'I’d like time for…':width<76?'Ask…':width<155?'Ask me…':nickname()?'Ask '+nickname().split(' ')[0]+'…':'What’s on your mind?';
   const mobile=innerWidth<=980,h=vv?.height||innerHeight;
   const maximum=wide?Math.min(620,Math.max(66,h-(mobile?174:260))):Math.max(48,Math.min(158,h*.32));
   const y=input.scrollTop;

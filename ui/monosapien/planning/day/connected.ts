@@ -28,6 +28,8 @@ import {acknowledgement} from './respond';
 import {makeRecords,savedNoteAction} from './liveRecords';
 import {makeIntake} from './intake';
 import {directMic,spokenReplies,pulse,personalSpace,rememberQuick} from './feedback';
+import {assistant,applyName,applyLight,restoreLight,addressed,nickname,simpleTurn} from './assistantIdentity';
+import {firstSteps} from './firstSteps';
 import {setupNudge} from './setupNudge';
 import {nextStep,reviewStep} from './nextStep';
 import {healthIntent,healthConversation} from './healthConversation';
@@ -112,6 +114,7 @@ const guide=arrival({fig,api,canDictate:()=>!preview&&!fixture&&(native||localTr
 });
 const receipt=acknowledgement(fig,()=>{visual.hidden=false;fig.pause(false)});
 const field=$('dcInput') as HTMLTextAreaElement;
+restoreLight();
 let native=!preview&&(window as any).monosapiensNative===true;
 // Only the authenticated Windows app advertises settings. A private link or
 // an older PC installation may use the same cockpit without those routes.
@@ -160,7 +163,8 @@ function close(){
  if(approveSpeech){const deny=approveSpeech;approveSpeech=null;deny(false)}
  clearSettingKeys();
  dialog.hidden=true;dialog.innerHTML='';host.inert=false;
- if(focus?.isConnected)focus.focus({preventScroll:true});focus=null
+ if(focus?.isConnected)focus.focus({preventScroll:true});focus=null;
+ if(!locked&&life)trail.speak()
 }
 function clearSettingKeys(){
  // Drop unsaved credentials before replacing the sheet, even if a pending
@@ -182,12 +186,12 @@ function login(signingOut=false){
  plan.close();modelLabels({});
  localSettings=false;
  session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
- sessionEpoch++;
+ sessionEpoch++;identityVersion++;applyName('');
  if(locked&&session){session.gate();return}
  ready();guide.end();composer.stop();speech.clear();
  intake.close();
  brief.reset();voiceViews=[];voiceReady=false;
- stopChecking();savedAction='';savedUntil=0;voicePrior=null;
+ stopChecking();savedAction='';savedUntil=0;voicePrior=null;tourAcknowledgement=false;
  recorder.stop();meeting=null;epoch++;
  changes.reset();$('checkChanges').hidden=true;entities=[];displayed=[];zone=undefined;loadedDay='';
  launched=false;
@@ -271,7 +275,7 @@ const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,
 const intake=makeIntake({...components,icon:i,field});
 const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
  begin:(n?:number)=>journey.open('goal',n),voiceAvailable:()=>native});
-const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,
+const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,planned:()=>trail.planReady(),
  later:()=>setup?.later(),voiceAvailable:()=>native,link:k=>{close();handle(k)},
  manual:n=>coach.open(n,true),details:n=>studio.action('guide-'+String(n+1).padStart(2,'0')),finish:()=>{close();void refresh()}});
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
@@ -284,7 +288,12 @@ const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief});
 const chat=makeMainChat({
  api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
  busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
- send:(text:string)=>sendText(text,true),
+ send:(text:string)=>sendText(text,true),assistantName:receivedName,
+ guideRequest(text){
+  const target=guidedSetup()&&tourRoute(text);
+  if(!target||locked||typed||voiceActive||document.hidden||dialog.hidden||!canLeave())return false;
+  field.value='';inputState();clearForGuide();close();handle(target);return true
+ },
  beforeVoice(){
   speech.stop();guide.quiet();
   const baseline=vaultChanges(api);void baseline.begin();
@@ -308,6 +317,7 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
+ if(dialog.querySelector('.nameEditor[aria-busy=true]'))return false;
  if(dialog.querySelector('.healthPanel [data-health-stage][aria-busy="true"]'))return false;
  if(dialog.querySelector('.nextStep[aria-busy=true]')||!workflows.canLeave()||!studio.canLeave())return false;
  if(meeting?.busy||!intake.canLeave()||!records.canLeave()||!coach.canLeave()||!journey.canLeave())return false;
@@ -395,12 +405,55 @@ const guidedSetup=()=>release&&!fixture&&!localTrial&&!preview;
 let currentPlans:Season[]=[],stepPause='',planChanged=false;
 const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
 const activeStep=()=>guidedSetup()&&life&&life.today!==stepPause?nextStep(currentPlans,tasks,life.today,clock(sceneTime())):undefined;
-const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue'),paint):null;
+let identityVersion=0,tourAcknowledgement=false;
+const canName=()=>typeof life?.assistantName==='string';
+function receivedName(name:string){
+ if(locked||!life||typeof name!=='string')return;
+ tourAcknowledgement=trail.step()===2&&dialog.hidden&&(voiceActive||typed);
+ identityVersion++;life.assistantName=name;applyName(name);inputState();trail.named()
+}
+async function persist(name:string){
+ if(!canName()||locked)throw Error('Update the Mac first.');
+ const data=await api('/api/assistant-name','PUT',{name},AbortSignal.timeout(10000));
+ if(typeof data.assistantName!=='string')throw Error('Could not confirm name');
+ receivedName(data.assistantName);fig.react('confirm')
+}
+function renameAssistant(){
+ show('What would you like to call me?',
+  '<form class="nameEditor"><label>Assistant name<input name="nickname" autocomplete="off" maxlength="40" value="'+escape(nickname())+'" placeholder="Monosapiens" required></label>'+
+  tone('You can also say “I’ll call you…” in voice chat. Your name and the Monosapiens logo stay the same.')+
+  '<div role="status"></div><button type="submit" class="metal">Save name '+i('next',17)+'</button>'+
+  (nickname()?'<button type="button" class="link" data-default>Use Monosapiens again</button>':'')+'</form>','Your assistant');
+ const form=dialog.querySelector<HTMLFormElement>('.nameEditor')!;
+ const input=form.querySelector('input')!;
+ async function save(value:string){
+  const note=form.querySelector('[role=status]')!;
+  note.textContent='Saving…';form.setAttribute('aria-busy','true');
+  form.querySelectorAll('button,input').forEach((v:HTMLButtonElement)=>v.disabled=true);
+  try{
+   await persist(value);
+   if(form.isConnected){close();paint()}
+  }catch{
+   note.textContent='I couldn’t confirm the change. Check your connection and try a short name without numbers.';
+   form.querySelectorAll('button,input').forEach((v:HTMLButtonElement)=>v.disabled=false)
+  }finally{form.removeAttribute('aria-busy')}
+ }
+ form.onsubmit=e=>{e.preventDefault();if(input.value.trim())void save(input.value.trim())};
+ form.querySelector('[data-default]')?.addEventListener('click',()=>void save(''));
+ input.focus();input.select()
+}
+function clearForGuide(){
+ stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';answer.clear()
+}
+const trail=firstSteps({host,phone,fig,paint,persist,canName,handle,resetReply:clearForGuide});
+const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue'),paint,trail):null;
 const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
 const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
 function updateSetup(){
+ const prior=host.dataset.tourStep;
  if(life&&guidedSetup())setup?.paint(life.pillars,firstName(),hasPlan()||!!tasks.length);
- else setup?.clear()
+ else setup?.clear();
+ if(prior!==host.dataset.tourStep)inputState()
 }
 function reminderChanged(){setup?.readDay();paint()}
 window.addEventListener('storage',ev=>{
@@ -442,7 +495,7 @@ function paint(){
   return plan?{...task,n:names.indexOf(plan.pillar)}:task
  });
  const introduce=starting()&&setup?.firstChoice()&&!pending;
- const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Shall we set up your 12 pillars?':undefined));
+ const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Explore your 12 pillars':undefined));
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
  $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
  if(!typed&&!voiceActive){
@@ -453,7 +506,7 @@ function paint(){
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
-  else if(introduce)say('Plan a different goal','goal');
+  else if(introduce&&!trail.step())say('Plan a different goal','goal');
   else if(starting())say('','compose');
   else if(native){
    if(release&&!fixture&&!localTrial)say(tasks.some(t=>!t.done&&t.tags?.includes('focus')&&t.tags.includes('on-'+life.today))?'Review today’s focus':'Plan my day','coach');
@@ -481,8 +534,10 @@ async function refresh(){
   return
  }
  try{
-  const snap=await api('/api/life');
+  const version=identityVersion,snap=await api('/api/life');
   if(n!==epoch)return;
+  if(version!==identityVersion&&life)snap.assistantName=life.assistantName;
+  applyName(snap.assistantName||'');
   locked=false;
   if(!Array.isArray(snap.pillars))throw Error('Waiting for your vault.');
   modelLabels(snap.chatModels||{});
@@ -509,6 +564,7 @@ async function refresh(){
   const saved=season||(!loadPlans&&guidedSetup()&&t?.tasks?.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)))?await api(seasonPath).catch(()=>null):null);
   if(n!==epoch||locked)return;
   try{currentPlans=saved?readSeasons(saved):[]}catch{currentPlans=[]}
+  if(version!==identityVersion&&life)snap.assistantName=life.assistantName;
   life=snap;activity=snap.activity||[];tasks=t?.tasks||[];people=p?.people||[];approvals=q?.approvals||[];
   people.sort((a,b)=>String(b.last_met||b.updated||'').localeCompare(String(a.last_met||a.updated||'')));
   taskState=t?'':'Tasks unavailable';peopleState=p?'':'People unavailable';
@@ -701,7 +757,7 @@ async function submit(){
  if(guidedSetup()&&/^(?:help me )?plan my (?:day|season)[.!?]?$/i.test(text.trim())){
   field.value='';inputState();handle('coach');return
  }
- if(!journalIntent(text)&&brief.present(text)){field.value='';inputState();return}
+ if(!journalIntent(text)&&brief.present(addressed(text))){field.value='';inputState();return}
  if(preview){tour.ask();return}
  if(fixture){show('Test vault',tone('The agent is offline in this test. You can file a real record in the temporary vault.')+main('rec-addNote','Create note'),'Conversation');return}
  await sendText(text,false)
@@ -724,6 +780,7 @@ function beginReply(text:string,inline=false){
 // open even when the text would normally launch a gallery on the overview.
 async function sendText(text:string,inline:boolean){
  const sessionAtStart=sessionEpoch;
+ const quick=canName()&&simpleTurn(text);
  const submittedFrom=inline?dialog.querySelector('.mainComposer'):null;
  stopChecking();savedAction='';pulse('sent');
  via='hud';lastQuestion=text;reply='';field.value='';typed=true;field.disabled=true;inputState();
@@ -734,11 +791,13 @@ async function sendText(text:string,inline:boolean){
   if(typed&&!locked&&nativeRemote())say('Still waiting. You can check our conversation here.')
  },13000);
  try{
-  await changes.begin();
+  if(quick)changes.reset();else await changes.begin();
   if(locked||sessionAtStart!==sessionEpoch)return;
   if(!nativeRemote())poll=window.setTimeout(pollQueue,650);
   const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'});
   if(locked||sessionAtStart!==sessionEpoch)return;
+  if(typeof d.assistantName==='string')receivedName(d.assistantName);
+  if(d.sculptureLight)applyLight(d.sculptureLight);
   reply=String(d.text||'No text came back.');say(reply);fig.react('idle');fig.speak(1.15,reply);
   return String(d.text||'')
  }catch{
@@ -757,7 +816,10 @@ async function sendText(text:string,inline:boolean){
   typed=false;field.disabled=false;inputState();clearTimeout(poll);clearTimeout(patient);
   if(!locked&&sessionAtStart===sessionEpoch){
    chat.approval(false);chat.settled();
-   if(!reply||(!inline&&field.value)){fig.react('idle');showCount();checkButton.hidden=false}else watchVault();void refresh()
+   if(tourAcknowledgement&&!inline){tourAcknowledgement=false;clearForGuide();paint()}
+   else if(!reply||(!inline&&field.value)){fig.react('idle');showCount();checkButton.hidden=false}
+   else if(!quick)watchVault();
+   if(!quick)void refresh()
   }
  }
 }
@@ -819,10 +881,11 @@ function microphone(state:string){
   if(!voiceInText&&!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'){
    // Only the gallery owns voiceReveal and removes it on exit. A sheet
    // opened from speech must leave the composer available when it closes.
-   const handled=guidedSetup()&&showRequest(lastQuestion,true);
-   if(!handled&&brief.present(lastQuestion,voiceViews))phone.classList.add('voiceReveal')
+   const handled=tourAcknowledgement||guidedSetup()&&showRequest(lastQuestion,true);
+   if(!handled&&brief.present(addressed(lastQuestion),voiceViews))phone.classList.add('voiceReveal')
   }
   if(voiceInText){voiceInText=false;$('dcNotice').hidden=true;$('dcComposer').removeAttribute('aria-busy');inputState()}
+  if(tourAcknowledgement){tourAcknowledgement=false;clearForGuide();paint()}
   voiceReady=false;voiceViews=[];return
  }
  fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
@@ -845,6 +908,12 @@ function prepareVoice(){
  void changes.begin()
 }
 const voice=makeLiveVoice({
+ assistantName:receivedName,
+ tourStep:()=>Number(host.dataset.tourStep||0),
+ proposedName(name){
+  if(locked||trail.step()!==2||!dialog.hidden||voiceInText||document.hidden)return;
+  handsFree=false;tourAcknowledgement=true;trail.propose(name)
+ },
  commit(){voicePrior=null;changes.freeze();pulse('sent')},
  resume(){
   if(!handsFree||!life||locked||typed||document.hidden||!dialog.hidden||field.value.trim()||
@@ -867,8 +936,8 @@ const voice=makeLiveVoice({
  },
  recording:stage.recording,progress:stage.progress,
  status:message=>{stage.status(message);if(lastQuestion&&!reply&&!voicePrior)answer.progress(message)},
- preview:text=>{stage.preview(text);if(lastQuestion&&!reply&&!voicePrior)answer.progress(text,true)},
- reply:text=>{voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
+ preview:text=>{fig.cue(text);stage.preview(text);if(lastQuestion&&!reply&&!voicePrior)answer.progress(text,true)},
+ reply:text=>{fig.cue(text);voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
  error:message=>{
   if(locked)return;
   if(lastQuestion&&!reply){reply='No reply received. Check our conversation before resending.';say(reply)}
@@ -880,12 +949,27 @@ const voice=makeLiveVoice({
   show('Review this request','<pre class="liveDetail">'+escape(description)+'</pre>'+main('permit','Allow once')+small('refuse','Deny','close'),'Voice request')
  }
 });
+function tourRoute(text:string){
+ const clean=addressed(text).replace(/[.!?,]+$/,'').replace(/^(?:can you|please) /i,'').replace(/,? (?:please|ah|lah|leh|lor)$/i,'');
+ if(/^(?:show me around|(?:start|replay) (?:a |the )?(?:guided )?tour|give me a tour|walk me through (?:this|the app))$/i.test(clean))return 'tour-start';
+ if(/^(?:show|open)(?: me)? (?:my |the )?day$/i.test(clean))return 'brief-today';
+ if(/^(?:show|open)(?: me)? (?:my |the )?(?:twelve |12 )?pillars$/i.test(clean))return 'brief-gallery';
+ return ''
+}
 function showRequest(text:string,voice:boolean){
  if(!dialog.hidden||brief.active()||!life||locked)return false;
- const clean=text.trim().replace(/^(?:hey |hi )?monosapiens?[,! ]+/i,'').replace(/[.!?]+$/,'');
+ const clean=addressed(text).replace(/[.!?]+$/,'');
  const take=()=>{if(!voice){field.value='';inputState()}};
- if(healthIntent(text)){
-  take();healthConversation(text,{api,show,escape,handle,compose,refresh,voice,canDictate:native});return true
+ const target=tourRoute(text);
+ if(target){
+  if(voice)handsFree=false;
+  take();handle(target);return true
+ }
+ if(trail.respond(addressed(text),voice)){
+  if(voice){handsFree=false;clearForGuide();paint()}else take();return true
+ }
+ if(healthIntent(addressed(text))){
+  take();healthConversation(addressed(text),{api,show,escape,handle,compose,refresh,voice,canDictate:native});return true
  }
  if(guidedSetup()&&/^(?:please )?(?:help me )?(?:(?:start|resume|continue|open|show me|finish) (?:my |the )?(?:guided setup|onboarding|setup|pillar setup)|set up (?:my |the )?(?:12 |twelve )?pillars)(?: please)?$/i.test(clean)){
   // An explicit request to resume should take the same route as the card.
@@ -897,12 +981,12 @@ function showRequest(text:string,voice:boolean){
   take();handle(routes[open[1].toLowerCase()]);return true
  }
  if(/^(?:help me (?:get started|choose)|how do i (?:begin|get started)|i (?:don.t|dont) know (?:where|how) to start|i.m not sure(?: where to start)?|not sure|no idea)$/i.test(clean)||
-    starting()&&/^(?:hi|hey|hello|where (?:do|should) i start)$/i.test(clean)){
+    starting()&&/^where (?:do|should) i start$/i.test(clean)){
   take();handle('first-help');return true
  }
- if(!voice&&clean.length<=360&&!text.includes('?')&&/^(?:i (?:want|would like) to |help me |can you help me |make time (?:to |for )?|please )?(?:learn|practise|practice|study|walk|go for a walk|make time for family|do deep work)\b/i.test(clean)&&
+ if(clean.length<=360&&!text.includes('?')&&/^(?:i (?:want|would like) to |help me |can you help me |make time (?:to |for )?|please )?(?:learn|practise|practice|study|walk|go for a walk|make time for family|do deep work)\b/i.test(clean)&&
    /\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|minutes?|mins?|hours?|am|pm)\b/i.test(clean)){
-  take();journey.open('quick',undefined,text);return true
+  take();journey.open('quick',undefined,addressed(text));return true
  }
  return false
 }
@@ -910,6 +994,10 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
+ if(k==='tour-arrive'&&guidedSetup()){trail.start(true);return}
+ if(k==='tour-start'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){close();trail.start();return}
+ if(k==='assistant-name'&&canName()&&!voiceActive&&!typed&&canLeave()){renameAssistant();return}
+ if(!typed&&!voiceActive&&!locked&&guidedSetup())trail.action(k);
  if(k==='day-ask'&&starting()&&setup?.firstChoice()&&!approvals.length)k='guide-resume';
  if(guidedSetup()&&/^first-(?:2|3|4|help)$/.test(k)){
   if(!typed&&!voiceActive&&canLeave()){
@@ -1043,7 +1131,7 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,macOwner:macDesktop,voiceApi:api,
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,macOwner:macDesktop,voiceApi:api,assistantLabel:canName()?assistant():'',
    setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;

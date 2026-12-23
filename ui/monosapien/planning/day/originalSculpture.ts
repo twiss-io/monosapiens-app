@@ -1,4 +1,5 @@
 import {weave,W,H} from './silkMotion';
+import {expressions} from './expressions';
 import {motionAllowed,motionControl,onVisualMotion} from './visualMotion';
 type State='idle'|'rest'|'listen'|'think'|'confirm';
 const vertex=`#version 300 es
@@ -71,6 +72,7 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
  let state:State='idle',clock=0,opening=0,since=0,frame=0,last=0,paused=false;
  let input=0,output=0,atIn=-1,atOut=-1,voiceEnd=0;
  let lean=0,heard=0,speech=0,think=0;
+ const gesture=expressions();
  // Treat a run of keys or syllables as one gesture. Only timings and
  // levels drive the pose. No text, samples or key identities are retained.
  let keyAt=-10,keyStart=-10,phraseAt=-10,phraseStart=-10,syllableAt=-10;
@@ -81,13 +83,14 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   nextDip=dipAt+2.65
  }
  let render:(()=>void)|undefined;
+ let elapsedFrame=0;
  const schedule=()=>{if(!frame&&render&&!paused&&!document.hidden)frame=requestAnimationFrame(tick)};
  function tick(now:number){
   frame=0;
   if(document.hidden||paused||!render)return;
   if(last&&now-last<(backend==='software'?46:29)){schedule();return}
   const dt=last?Math.min(.12,Math.max(0,(now-last)/1000)):0;
-  last=now;clock+=dt;
+  last=now;clock+=dt;elapsedFrame=dt;
   function follow(value:number,goal:number,speed:number){
    return value+(goal-value)*(1-Math.exp(-dt/speed))
   }
@@ -118,13 +121,20 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    if(clock-keyAt>.65)keyStart=clock;
    keyAt=clock;schedule()
   },
+  cue(text:string){gesture.cue(clock,text)},
   react(next:State){
+   if(next==='listen'&&state!=='listen')gesture.listen(clock);
+   if(next==='think'&&state!=='think'){
+    gesture.consider(clock);
+    if(state==='listen'&&phraseAt-phraseStart>.38)acknowledge(.73)
+   }
    state=next;since=clock;voiceEnd=0;output=0;keyAt=syllableAt=-10;
    if(next!=='listen'){input=0;phraseAt=phraseStart=-10}
    schedule()
   },
   speak(sec:number,text=''){
    state='idle';keyAt=-10;voiceEnd=clock+sec;
+   gesture.cue(clock,text);gesture.speak(clock);
    // A silent reply lifts the head, then settles after its opening clause.
    const clause=text.slice(0,60).search(/[,!?.…]/);
    acknowledge(.76,Math.min(sec*.45,clause<0?.34:.19+clause*.012));
@@ -132,8 +142,8 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   },
   presence(level:number){
    input=clamp(level);atIn=clock;
-   if(state==='listen'&&input>.055){
-    if(clock-phraseAt>.36)phraseStart=clock;
+   if(state==='listen'&&input>.04){
+    if(clock-phraseAt>.36){phraseStart=clock;gesture.hear(clock)}
     phraseAt=clock
    }
   },
@@ -141,14 +151,14 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    output=clamp(level);atOut=clock;
    if(output>.01){
     voiceEnd=0;state='idle';
-    if(clock-syllableAt>.34)acknowledge(.66,.24);
+    if(clock-syllableAt>.34){gesture.speak(clock);acknowledge(.4,.31)}
     syllableAt=clock
    }
   },
   pause(next:boolean){paused=next;last=0;if(next){cancelAnimationFrame(frame);frame=0}else schedule()},
   replay(){opening=clock;last=0;schedule()},
   stop(){
-   state='idle';input=output=voiceEnd=nextDip=0;
+   state='idle';input=output=voiceEnd=nextDip=0;gesture.reset();
    keyAt=phraseAt=phraseStart=syllableAt=dipAt=-10;schedule()
   }
  };
@@ -193,7 +203,9 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    // Faster downstroke and a softer, longer return to the resting angle.
    const phase=clamp(elapsed<.32?elapsed/.32:1-(elapsed-.32)/.56);
    const nod=dipSize*phase*phase*(3-2*phase);
-   submit(compute!(clock,lean,heard,speech,think,action,opener,nod,delivery),framing,opener);
+   const pose=gesture.step(clock,elapsedFrame,state==='listen'?lean:0,heard,think,speech,delivery,action);
+   elapsedFrame=0; // Resizing may redraw the same frame.
+   submit(compute!(clock,lean,heard,speech,think,action,opener,nod,delivery,pose),framing,opener);
    if(backend!==kind)show(kind);
    if(!canvas.dataset.ready)canvas.dataset.ready='true'
   };

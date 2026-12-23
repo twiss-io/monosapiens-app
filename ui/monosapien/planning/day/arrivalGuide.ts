@@ -1,19 +1,20 @@
 // One short, local introduction when a new profile lands on Overview.
 // Reuse the existing choice card. Never cover the composer or open a mic.
-export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string,w:number)=>string,output:(level:number)=>void){
+export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string,w:number)=>string,output:(level:number)=>void,asset='firstDay'){
  let stopAudio:(()=>void)|undefined;
  let button:HTMLButtonElement|undefined;
+ let offset=0;
  let words:HTMLSpanElement|undefined;
  let prepared:Promise<AudioBuffer|null>|undefined;
  let start:((clip:AudioBuffer)=>void)|undefined;
  const stop=()=>stopAudio?.();
- const source=()=>(window as any).pictures?.firstDay;
+ const source=()=>(window as any).pictures?.[asset];
  function caption(line=''){
   if(words&&words.textContent!==line)words.textContent=line
  }
  function label(active:boolean,retry=false){
   if(!button)return;
-  button.title=active?'Stop welcome':retry?'Tap to hear the welcome':'Replay welcome';
+  button.title=asset==='firstDay'?(active?'Stop welcome':retry?'Tap to hear the welcome':'Replay welcome'):(active?'Stop guidance':'Hear this question');
   button.setAttribute('aria-label',button.title);
   button.innerHTML=icon(active?'stop':'sound',17);
   button.classList.toggle('playing',active)
@@ -58,7 +59,7 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
    timeout=window.setTimeout(()=>close(),(clip.duration+1)*1000);
    const meter=ctx.createAnalyser();meter.fftSize=256;
    node=ctx.createBufferSource();node.buffer=clip;node.connect(meter);meter.connect(ctx.destination);
-   node.onended=()=>close();node.start();label(true);
+   node.onended=()=>close();node.start(0,offset);label(true);
    const began=ctx.currentTime,samples=new Float32Array(256);
    function follow(){
     if(signal.aborted)return;
@@ -91,7 +92,7 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
   if(!title||!meta||!hint){stop();return}
   meta.textContent='Your first day';
   title.textContent='What would you like to make room for this week?';
-  hint.textContent='Choose one. I’ll find a time for you to review.';
+  hint.textContent='Say it, type it or choose below. I’ll suggest a time.';
   if(!voice||!source()||!window.AudioContext){stop();return}
   const question=document.createElement('span');question.textContent=title.textContent;
   words=document.createElement('span');words.setAttribute('aria-hidden','true');
@@ -104,5 +105,10 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
   };
   label(false,true);void play()
  }
- return {prepare,show,stop}
+ function handoff(target:HTMLButtonElement,startAt=0){
+  offset=startAt;
+  button=target;label(false);button.onclick=()=>{if(stopAudio)stop();else{prepare();void play()}};
+  prepare();void play()
+ }
+ return {prepare,show,stop,handoff}
 }

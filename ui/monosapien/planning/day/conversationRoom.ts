@@ -1,3 +1,4 @@
+import {assistant} from './assistantIdentity';
 import {icon,mark,names} from './craft';
 import {engraving} from './pillarMotion';
 import {makeDictation,dictationStatus} from './dictate';
@@ -166,7 +167,7 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
   const last=log.at(-1),post=last?.pillar===t.pillar?last:undefined;
   const article=get('.jrTurn');
   article.innerHTML=(post?'<button class="jrLast" type="button" data-j="history"><span>'+e(post.a)+'</span></button>':'')+
-   '<div class="jrSpeaker"><div class="jrMiniWave">'+Array.from({length:7},(_,i)=>'<i style="height:'+([4,9,16,11,18,9,4][i])+'px"></i>').join('')+'</div><span>'+e(t.kicker||'Monosapiens')+'</span>'+
+   '<div class="jrSpeaker"><div class="jrMiniWave">'+Array.from({length:7},(_,i)=>'<i style="height:'+([4,9,16,11,18,9,4][i])+'px"></i>').join('')+'</div><span>'+e(t.kicker||assistant())+'</span>'+
    '<button data-j="play" aria-label="Listen to this question">'+icon('sound',16)+'</button></div>'+
    (t.intro?'<p class="jrNote">'+e(t.intro)+'</p>':'')+
    '<h3 id="jrQuestion" tabindex="-1" aria-live="polite">'+(t.emphasis&&t.prompt.endsWith(t.emphasis)?

@@ -87,6 +87,8 @@ def install(server, base):
         # The private client already receives this authenticated snapshot.
         # Keep provider lists and account management on the local PC.
         snapshot = await asyncio.to_thread(server.life.snapshot, server._vault())
+        if hasattr(server, '_assistant_name'):
+            snapshot['assistantName'] = await asyncio.to_thread(server._assistant_name)
         return {**snapshot, "chatModels": await asyncio.to_thread(prefs.chat_models)}
 
     @router.get("/api/chat/models")

@@ -42,7 +42,7 @@ try{
    };
    advance(21);
    if(mode==='reduce'){
-    active.typing();active.react('listen');active.presence(.75);active.speak(1.15,'Hi');
+    active.typing();active.react('listen');active.presence(.75);active.cue('Welcome!');active.speak(1.15,'Hi');
     advance(4);
     return [canvas[1].dataset.renderer,frames.size]
    }
@@ -84,6 +84,17 @@ try{
    for(let i=0;i<9;i++){active.output(.75);advance(1)}
    checks.audio=difference();
    active.output(0);advance(72);checks.settled=difference();
+   // Same clock, same incoming levels and same preferred side. A greeting
+   // should read differently from a question even on a small portrait.
+   idle.cue('Welcome!');active.cue('Shall we start?');
+   for(let i=0;i<12;i++){idle.output(.64);active.output(.64);advance(1)}
+   checks.intonation=difference();
+   idle.stop();active.stop();advance(64);
+   // One figure is starting a new conversation, the other is one turn in.
+   idle.react('listen');active.react('listen');
+   for(let i=0;i<15;i++){idle.presence(.22);active.presence(.22);advance(1)}
+   checks.turns=difference();
+   idle.stop();active.stop();advance(64);checks.restored=difference();
    return checks
   },{mode,art});
   assert.deepEqual(errors,[]);
@@ -91,7 +102,7 @@ try{
   else{
    console.log(mode,Object.fromEntries(Object.entries(result).map(([k,v])=>[k,[+v.face.toFixed(2),+v.base.toFixed(2)]])));
    for(const [key,{face,base}] of Object.entries(result)){
-    if(['idle','returned','settled'].includes(key))assert(face<.35,key+' did not settle');
+    if(['idle','returned','settled','restored'].includes(key))assert(face<.35,key+' did not settle');
     else assert(face>1.5,key+' lacks a distinct reaction');
     assert(base<.8,key+' moved the base')
    }

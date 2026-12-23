@@ -12,7 +12,7 @@ export function firstVisit(){
  try{return localStorage.getItem(seenKey)!=='seen'}catch{return true}
 }
 type ArrivalOptions={
- fig:{react:(v:'idle'|'listen'|'confirm')=>void;replay:()=>void;output:(n:number)=>void};
+ fig:{cue:(text:string)=>void;react:(v:'idle'|'listen'|'confirm')=>void;replay:()=>void;output:(n:number)=>void};
  handle:(action:string)=>void;escape:(s:string)=>string;icon:(id:string,w?:number)=>string;
  host:HTMLElement;phone:HTMLElement;mark:string;sample:boolean;
  canDictate:()=>boolean;api:(path:string,method:string,body:Blob)=>Promise<any>;
@@ -143,7 +143,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
      if(guided?.()){
       busy=false;finish(true);
       document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true});
-      if(introduce)firstDay.show(voice)
+      if(introduce){
+       handle('tour-arrive');if(voice)fig.cue('Welcome!');firstDay.show(voice)
+      }
      }else page(3)
     }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}

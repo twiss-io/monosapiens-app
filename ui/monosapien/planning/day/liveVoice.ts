@@ -1,3 +1,4 @@
+import {applyLight} from './assistantIdentity';
 import {preferences,stopOptions,streamListening} from './voiceOptions';
 // A voice session has one microphone and a separate authenticated socket for each turn.
 // The server authenticates the browser cookie at the WebSocket handshake.
@@ -9,6 +10,9 @@ type VoiceHooks = {
   progress?:(ratio:number)=>void
   recording?:(elapsedSeconds:number,limitSeconds:number,full:boolean)=>void
   transcript:(text:string,final:boolean)=>void
+  assistantName?:(name:string)=>void
+  proposedName?:(name:string)=>void
+  tourStep?:()=>number
   reply:(text:string)=>void
   preview?:(text:string)=>void
   status?:(message:string)=>void
@@ -73,6 +77,18 @@ export async function loadRecorder(ctx:AudioContext){
   finally {URL.revokeObjectURL(src)}
 }
 
+// Captions can only shorten an existing quiet interval. They never submit a
+// turn on their own. Keep the full pause for dictation, actions and name edits.
+function quickQuestion(text:string){
+  if(text.length>100)return false;
+  const line=text.toLowerCase().trim().replace(/’/g,"'").replace(/\s+/g,' ');
+  if(!line||line.includes('...')||line.includes('…'))return false;
+  const words=line.replace(/[,.?!。？]+$/u,'').replace(/,? (?:please|ah|lah|leh|lor)$/,'');
+  return /^(?:can (?:you |u )?hear me(?: or not)?|are you there|who are you|how are you(?: today)?|what(?:'s| is) (?:your|my) name)$/.test(words)
+    || /^(?:what time (?:is it(?: now)?|is it in singapore|now)|what(?:'s| is) the time(?: now)?|what day is (?:it|today)|today what day|what(?:'s| is) (?:today's|the) date)$/.test(words)
+    || /^(?:what(?:'s| is) (?:on my (?:calendar|schedule)|next)|how(?:'s| is) my day|what do i have) (?:today|tomorrow|this (?:morning|afternoon|evening))$/.test(words);
+}
+
 export function makeLiveVoice(ui:VoiceHooks){
   let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void,back:()=>boolean}|undefined;
 
@@ -95,6 +111,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     const {signal}=lifetime;
     let socket:WebSocket|undefined, stream:MediaStream|undefined=device?.mic;
     let speechMs=0, pauseMs=0, floor=.014, resumeTimer=0, connectTimer=0;
+    let questionAt=-Infinity;
     let playbackFailed=false,hasReply=false, fallback:SpeechSynthesisUtterance|undefined;
     let pending:(ArrayBuffer|object)[]=[],pendingBytes=0;
     let input:MediaStreamAudioSourceNode|undefined, capture:AudioWorkletNode|undefined;
@@ -356,7 +373,29 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(sent&&['transcript','run_started','approval_request','approval_resolved'].includes(event.type))timeout(replyWait,timedOut);
       const text=typeof event.text==='string'?event.text:'';
       switch(event.type){
-        case 'partial_transcript': if(recording)ui.transcript(text,false);break;
+        case 'partial_transcript':
+          if(recording){
+            if(continuous){
+              // Local decoding can finish well after the words it described.
+              // Measure freshness on the PCM clock, including network lag.
+              const now=bytes*1000/bytesPerSecond;
+              const at=Number.isFinite(event.audio_ms)?Math.min(now,event.audio_ms):now;
+              questionAt=speechMs>=220&&quickQuestion(text)?at:-Infinity
+            }
+            ui.transcript(text,false)
+          }
+          break;
+        case 'sculpture_light':case 'proposed_name':
+          if(sent&&(!event.run_id||!run||run===event.run_id)&&
+             (!event.conversation||event.conversation===(ui.conversation||'monosapiens-main'))){
+            if(event.type==='sculpture_light')applyLight(event.value);
+            else if(typeof event.name==='string')ui.proposedName?.(event.name)
+          }
+          break;
+        case 'assistant_name':
+          if(sent&&typeof event.name==='string'&&(!event.run_id||!run||run===event.run_id)&&
+             (!event.conversation||event.conversation===(ui.conversation||'monosapiens-main')))ui.assistantName?.(event.name);
+          break;
         case 'transcript': if(sent){personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
         case 'reply_delta':
           if(sent&&text&&!approvalId&&(!event.run_id||!run||run===event.run_id)){
@@ -500,13 +539,20 @@ export function makeLiveVoice(ui:VoiceHooks){
           const ms=slice.byteLength*1000/bytesPerSecond;
           const level=Number(data.level)||0;
           const loud=level>Math.max(.038,Math.min(.23,2.8*floor));
-          if(loud){speechMs+=ms;pauseMs=0}
+          if(loud){
+            // More speech than a word tail or a resumed phrase invalidates
+            // the early endpoint until another complete caption arrives.
+            if(pauseMs>=160||bytes*1000/bytesPerSecond-questionAt>200)questionAt=-Infinity;
+            speechMs+=ms;pauseMs=0
+          }
           else{
             floor=.97*floor+.03*level;
             pauseMs+=ms;
             if(pauseMs>260&&speechMs<220)speechMs=0
           }
-          if(speechMs>=220&&(pauseMs>=1050||bytes>=limit*bytesPerSecond)){finish();return}
+          const lastWordMs=bytes*1000/bytesPerSecond-pauseMs;
+          const waitMs=lastWordMs-questionAt<=200&&speechMs<=4200?520:1050;
+          if(speechMs>=220&&(pauseMs>=waitMs||bytes>=limit*bytesPerSecond)){finish();return}
           if(!speechMs&&bytes>=30*bytesPerSecond){end();return}
         }
         if(bytes>=limit*bytesPerSecond){hold();return}
@@ -514,7 +560,8 @@ export function makeLiveVoice(ui:VoiceHooks){
         const elapsed=Math.floor(bytes/bytesPerSecond);
         if(elapsed!==seconds){seconds=elapsed;ui.recording?.(seconds,limit,false)}
       };
-      if(!send({type:'start',...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
+      const tour=ui.tourStep?.();
+      if(!send({type:'start',...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
       recording=true;
       input.connect(capture);
       lastPacket=performance.now();

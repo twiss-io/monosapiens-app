@@ -1,3 +1,4 @@
+import type {firstSteps} from './firstSteps';
 import {chapterOrder,invitation,nextChapter} from './chapterGuide';
 import {names,icon} from './craft';
 import {engraving} from './pillarMotion';
@@ -31,7 +32,7 @@ function statsFor(pillars:Summary[]){
  })
 }
 
-export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|undefined,resume:()=>void,onLater:()=>void){
+export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|undefined,resume:()=>void,onLater:()=>void,trail:ReturnType<typeof firstSteps>){
  const css=document.createElement('style');css.textContent=styles;document.head.append(css);
  const card=document.createElement('section');
  card.id='setupNudge';card.hidden=true;
@@ -41,8 +42,9 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
  const laterButton='<button type="button" data-setup="later" aria-label="Remind me tomorrow" title="Remind me tomorrow">'+icon('moon',13)+'<span>Ask tomorrow</span></button>';
  card.setAttribute('aria-label','Getting to know you');
  const mount=()=>{
-  if(wide.matches)host.querySelector('.dcLeft')!.append(card);
-  else host.querySelector('#cmPeek')!.before(card)
+  const centre=!!trail.step()||!wide.matches;
+  if(centre&&card.nextElementSibling!==host.querySelector('#cmPeek'))host.querySelector('#cmPeek')!.before(card);
+  else if(!centre&&!card.closest('.dcLeft'))host.querySelector('.dcLeft')!.append(card)
  };
  mount();wide.addEventListener('change',mount);
  const today=()=>localDates(zone())(new Date());
@@ -51,25 +53,29 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
  readDay();
  function clear(){
   if(!last)return;
-  last='';card.hidden=true;card.replaceChildren()
+  last='';card.hidden=true;card.classList.remove('takingTour');card.replaceChildren();delete host.dataset.tourStep
  }
  function later(){
   const moveFocus=card.contains(document.activeElement);
   deferred=today();
   try{localStorage.setItem(snoozeKey,deferred)}catch{}
-  clear();pulse('step');onLater();
+  clear();if(trail.step())trail.finish();pulse('step');onLater();
   if(moveFocus)host.querySelector<HTMLButtonElement>('.dayAsk')?.focus({preventScroll:true})
  }
  function paint(pillars:Summary[],first:string,hasPlan=false){
-  if(!setupReminders()||deferred===today())return clear();
+  const step=trail.step();
+  if(!trail.manual()&&(!setupReminders()||deferred===today()))return clear();
+  mount();
+  if(step)host.dataset.tourStep=String(step);
+  else {delete host.dataset.tourStep;card.classList.remove('takingTour')}
   const stats=statsFor(pillars),n=nextChapter(stats);
   // Unreported answers cannot establish completion. Open the course
   // without guessing a progress count or the next question in this case.
-  if(n<0&&stats.every((s,i)=>s?.complete||pillars.some(p=>p?.id===String(i+1).padStart(2,'0')&&p.onboarded===true)))return clear();
+  if(!step&&n<0&&stats.every((s,i)=>s?.complete||pillars.some(p=>p?.id===String(i+1).padStart(2,'0')&&p.onboarded===true)))return clear();
   const done=stats.filter(s=>s?.complete).length;
   const started=stats.some(s=>s?.count);
-  const firstChoice=!started&&!hasPlan&&!pillars.some(p=>p?.parts?.card||p?.onboarded);
-  const key=JSON.stringify([stats,first,firstChoice]);
+  const firstChoice=!!step||!started&&!hasPlan&&!pillars.some(p=>p?.parts?.card||p?.onboarded);
+  const key=JSON.stringify(step?['tour',step]:[stats,first,firstChoice]);
   if(last===key)return;
   last=key;
   card.classList.toggle('firstChoice',firstChoice);
@@ -82,7 +88,7 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
     '<button type="button" data-act="first-help">Help me choose '+icon('next',15)+'</button>'+
     laterButton+'</div>';
    card.querySelector<HTMLButtonElement>('[data-setup=later]')!.onclick=later;
-   card.hidden=false;return
+   card.hidden=false;trail.render(card);return
   }
   if(!started||stats.some(s=>!s)){
    card.innerHTML='<button type="button" data-setup="continue">'+
