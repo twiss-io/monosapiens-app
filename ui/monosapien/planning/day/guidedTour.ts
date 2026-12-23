@@ -27,7 +27,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    preflight=window.setTimeout(release,16000)
   }catch{release()}
  }
- function start(automatic:boolean,aloud:boolean){
+ function start(automatic:boolean,aloud:boolean,replay=false){
   if(active)return;
   if(!valid()||document.hidden){release();return}
   if(aloud)prepare();else release();
@@ -71,7 +71,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
   }
   function controls(){
    pause.innerHTML=icon(paused?'play':'pause',17);pause.setAttribute('aria-label',paused?'Resume tour':'Pause tour');
-   sound.innerHTML=icon('sound',17);sound.classList.toggle('isQuiet',muted);sound.setAttribute('aria-label',muted?'Hear tour':'Mute tour');
+   sound.innerHTML=icon('sound',17)+(muted&&replay?'<span>Hear tour</span>':'');sound.classList.toggle('isQuiet',muted);sound.setAttribute('aria-label',muted?'Hear tour':'Mute tour');
    voice.setAttribute('aria-pressed',String(listen));
    voice.querySelector('span')!.textContent=listen?'Mic starts after the question':'Answer by voice after tour';
    screen.classList.toggle('glPaused',paused)
@@ -112,7 +112,10 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    silence();release();leaveGallery();
    quietPortrait(false);fig.pause(false);world?.dispose();screen.remove();delete phone.dataset.glide;
    fig.react('idle');
-   if(continueTour&&valid()&&!document.hidden)land(automatic,!skip&&!muted,!skip&&listen)
+   if(continueTour&&valid()&&!document.hidden){
+    if(!replay||(!skip&&listen))land(automatic,!skip&&!muted,!skip&&listen);
+    else document.getElementById('dcSpeak')?.focus({preventScroll:true})
+   }
   }
   dispose=()=>finish(false);
   let intro=false;

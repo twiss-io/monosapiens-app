@@ -1,0 +1,104 @@
+// Return through ?tour=all with an existing profile and device preferences.
+// Intercept every request, including the already-paired phone's status poll.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
+
+const dir=process.argv[2]||fileURLToPath(new URL('../release-review/',import.meta.url));
+const html=await readFile(join(dir,'Monosapiens-Connected.html'));
+const origin='https://tour.invalid',entry='/hud/cockpit/';
+const names=['Faith','Identity','Health','Time','People','Learning','Career','Brand','Work','Finance','Lifestyle','Legacy'];
+const pillars=names.map((title,n)=>({title,id:String(n+1).padStart(2,'0'),answered:5,total:5,pct:100,parts:{card:100}}));
+const api={
+ '/api/life':{person:{alias:'Sam',timezone:'Asia/Singapore'},assistantName:'Mira',today:'2026-12-21',pillars,activity:[]},
+ '/api/calendar':{events:[],connected:false},'/api/vault/people':{people:[]},
+ '/api/vault/tasks':{tasks:[{id:42,text:'Review the garden plan',done:false,tags:['today']}],version:'t1'},
+ '/api/vault/doc/current-season':{body:'Keep evenings free.',version:'s3'},
+ '/api/chat/approvals':{approvals:[]},'/api/chats':{chats:[],main:{id:'main',title:'Main'}},
+ '/api/chats/main/messages':{messages:[]},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}
+};
+const prefs={'monosapiens.arrival.v1':'seen','ms.interaction.speak':'off','ms.interaction.quick':'off'};
+const cookie={name:'__Host-ms-phone',value:'C'.repeat(43),domain:'tour.invalid',path:'/',secure:true,httpOnly:true,sameSite:'Strict',expires:-1};
+
+async function exercise(browser,phone){
+ const mode=phone?'paired phone':'desktop',issues=[];
+ const page=await browser.newPage({
+  viewport:phone?{width:390,height:844}:{width:1200,height:780},isMobile:phone,hasTouch:phone,
+  reducedMotion:phone?'reduce':'no-preference',serviceWorkers:'block',timezoneId:'Asia/Singapore',
+  storageState:{cookies:phone?[cookie]:[],origins:[{origin,localStorage:Object.entries(prefs).map(([name,value])=>({name,value}))}]}
+ });
+ page.setDefaultTimeout(15000);
+ page.on('pageerror',error=>issues.push(error.message));
+ await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected socket');return ws.close()});
+ await page.addInitScript(()=>{
+  window.micRequests=0;
+  navigator.mediaDevices.getUserMedia=async()=>{window.micRequests++;throw Error('Unexpected microphone request')}
+ });
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url()),path=url.pathname;
+  if(url.origin===origin){
+   if(req.method()==='GET'&&path===entry)return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(req.method()==='GET'&&path==='/favicon.ico')return route.fulfill({status:204});
+   if(phone&&!(await req.headerValue('cookie'))?.includes(cookie.name+'='+cookie.value)){
+    issues.push('Phone lost its paired session');return route.abort()
+   }
+   if(phone&&req.method()==='POST'&&path==='/api/pairing/status'&&req.postData()==='{}'){
+    return route.fulfill({json:{ok:true,required:true,status:'paired'}})
+   }
+   if(req.method()==='GET'&&Object.hasOwn(api,path)){
+    const headers=path==='/api/life'?{'X-Monosapiens-Pairing':phone?'phone':'desktop'}:{};
+    return route.fulfill({headers,json:{ok:true,...api[path]}})
+   }
+  }
+  // No personal pillar details, profile changes, task creation or new pairing.
+  issues.push(req.method()+' '+path);return route.abort()
+ });
+ const tap=el=>phone?el.tap():el.click();
+ const tour=page.locator('#glide');
+ try{
+  await page.goto(origin+entry+'?tour=all');
+  const start=page.getByRole('button',{name:/^(?:start|play) (?:the )?(?:guided )?tour\b/i});
+  await tour.or(start).first().waitFor();
+  if(!await tour.isVisible())await tap(start);
+  await page.locator('#phone[data-glide=hello] #glide').waitFor();
+  assert.equal(await page.locator('#firstMeeting,#arrivalProfile').count(),0,'Existing user sent to onboarding');
+  if(phone){
+   // Advance with the public controls. Wait for each matching gallery card
+   // and dashboard example, rather than relying on a particular frame rate.
+   const next=page.locator('#glideNext');
+   for(const scene of ['memory','day']){
+    await tap(next);await page.locator('#phone[data-glide="'+scene+'"]').waitFor()
+   }
+   for(const [n,name] of names.entries()){
+    await tap(next);
+    const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
+    await page.locator(stop+' #briefRow.brCeremony .brNow[data-card="'+n+'"]').waitFor({state:'attached'});
+    await page.locator(stop+' #glide .glVisit[data-pillar="'+n+'"][data-phase="show"] .glTarget').waitFor();
+    assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard')
+   }
+   await tap(next);await page.locator('#phone[data-glide=return]').waitFor();
+   await tap(next)
+  }else{
+   // Desktop can finish early without touching a profile or restarting setup.
+   await tap(page.locator('#glideSkip'))
+  }
+  await tour.waitFor({state:'detached'});
+  await page.locator('#hello').filter({hasText:'Sam'}).waitFor();
+  assert.equal(await page.locator('#dcSpeak').getAttribute('aria-label'),'Talk to Mira');
+  assert.equal(await page.locator('#firstMeeting,#arrivalProfile,#briefRow:visible,.psSheet').count(),0);
+  assert.equal(await page.evaluate(()=>window.micRequests),0);
+  assert.deepEqual(await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(prefs)),prefs);
+  if(phone)assert((await page.context().cookies(origin)).some(c=>c.name===cookie.name&&c.value===cookie.value));
+  assert.deepEqual(issues,[]);
+  console.log('PASS ?tour=all',mode,phone?'12 visits':'early exit','existing identity and settings preserved, no writes')
+ }catch(error){
+  console.error(mode,issues,(await page.locator('body').innerText()).slice(-350));throw error
+ }finally{await page.close()}
+}
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ await exercise(browser,false);
+ await exercise(browser,true)
+}finally{await browser.close()}

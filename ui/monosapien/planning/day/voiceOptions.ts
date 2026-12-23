@@ -68,7 +68,10 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
     'Uses ElevenLabs for reply text, with Mac speech as a fallback. Provider charges may apply.':
     pref.output.startsWith('device:')?'This device reads the completed reply. If the voice is missing, another local voice may be used.':
     'Your Mac reads replies aloud as sentences arrive.';
-   content.querySelector('[data-brain]')!.textContent='Replies with '+(pref.follow&&settings.chatModel||settings.voiceModel);
+   const voiceModel=pref.follow&&settings.chatModel||settings.voiceModel;
+   content.querySelector('[data-brain]')!.textContent=settings.chatModel&&voiceModel!==settings.chatModel?
+    'Voice uses '+voiceModel+'. Typed chat uses '+settings.chatModel+'.':
+    'Replies with '+voiceModel;
   }
   function populate(){
    output.replaceChildren(new Option('Automatic · '+(settings.eleven?'ElevenLabs first':'Mac voice'),'auto'),new Option('Mac system voice','mac'));

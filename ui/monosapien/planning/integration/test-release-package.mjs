@@ -163,7 +163,7 @@ try{
  const launcher=[p('planning/installer-review',wrapper),p('../..',wrapper)].find(existsSync);
  assert(launcher,'Missing checkout dashboard launcher');
  const entry=readFileSync(launcher,'utf8').replaceAll('\r\n','\n')
-  .replace(/^  open '(http:\/\/localhost:8765\/hud\/cockpit\/)'$/m,"  printf 'TEST-OPEN %s\\n' '$1'");
+  .replace(/^  open '(http:\/\/localhost:8765\/hud\/cockpit\/\?tour=all)'$/m,"  printf 'TEST-OPEN %s\\n' '$1'");
  assert(entry.includes('TEST-OPEN')&&!/\bopen\s+['"]/.test(entry),'Browser launch must be simulated');
  const checkoutInstaller=simulateMac(source).replace(sha38,hash(previous))
   // Git for Windows has its Git executable outside the Mac system PATH.
@@ -183,17 +183,20 @@ try{
  git('init','-q','--template=');
  git('add','--',app,wrapper,'ui/monosapien/planning/integration/'+installer);
  git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Offline dashboard fixture');
- const launch=(args,ok,match,status='401')=>{
-  const result=spawnSync(bash,['--noprofile','--norc',path.relative(sandbox,fixture(wrapper)).replaceAll('\\','/'),...args],{
+ const launch=(args,ok,match,status='401',folder=repo)=>{
+  const result=spawnSync(bash,['--noprofile','--norc',path.relative(sandbox,path.join(folder,wrapper)).replaceAll('\\','/'),...args],{
    cwd:sandbox,env:{...gitEnv,BASH_ENV:'',ENV:'',TEST_HTTP_STATUS:status},windowsHide:true,encoding:'utf8',timeout:40000});
   if(result.error)throw result.error;
   const log=result.stdout+result.stderr;
   assert.equal(result.status===0,ok,log);assert.match(log,match);
-  assert.equal(log.includes('TEST-OPEN http://localhost:8765/hud/cockpit/'),ok&&!args.length,log)
+  assert.equal(log.includes('TEST-OPEN '),ok&&!args.length,log);
+  if(ok&&!args.length)assert(log.includes('TEST-OPEN http://localhost:8765/hud/cockpit/?tour=all'),log)
  };
  launch(['--unknown'],false,/Use --restore/);
  launch([],false,/accepted a request/,'200');same(installed,previous);
  save(fixture(app),'uncommitted dashboard');
+ // Even an edited matching pin cannot replace the Git HEAD check.
+ save(fixture('app/dashboard.sha256'),hash('uncommitted dashboard')+'\n');
  launch([],false,/differs from the checked-in build/);same(installed,previous);
  assert(!existsSync(historyDir));
  save(fixture(app),current);
@@ -208,6 +211,84 @@ try{
  launch(['--restore'],true,/Restored the previous/,'000');same(installed,previous);
  same(fixture('test home/.monosapiens/app/server/hud/index.html'),'original UI');
  console.log('PASS real Git checkout launcher, receipt-free setup upgrade, edit guards, repeated update and offline restore');
+
+ // Simulate an extracted source ZIP with the actual, checked-in client.
+ // No Git metadata or developer tools are available to the installer.
+ const unpacked=file('GitHub ZIP with spaces'),inZip=(...parts)=>path.join(unpacked,...parts);
+ const pin='app/dashboard.sha256',checkedIn=readFileSync(p('../..',app));
+ const digest=readFileSync(p('../..',pin),'utf8').trim();
+ assert.equal(hash(checkedIn),digest,'Refresh app/dashboard.sha256 after rebuilding the checked-in client');
+ const shaFe='1596e43e846a71457e5349232c70375681be88a620e44c33e5f35b56f353d974';
+ assert(source.includes(shaFe),'Missing fe11a2c recognition');
+ let priorSetup=Buffer.from('<html>prior Setup installation</html>');
+ if(process.argv[2]||existsSync(path.join(history,'.git'))){
+  const old=spawnSync('git',['-C',history,'cat-file','blob','fe11a2c:'+app],
+   {cwd:sandbox,env:gitEnv,windowsHide:true,maxBuffer:24*1024*1024,timeout:20000});
+  if(old.status===0){priorSetup=old.stdout;assert.equal(hash(priorSetup),shaFe)}
+ }
+ const zipPage=inZip('test home/.monosapiens/app',app);
+ const runZip=(args,ok,match,status)=>launch(args,ok,match,status,unpacked);
+ save(inZip('.test-sandbox'),'temporary');save(inZip(wrapper),entry);
+ save(inZip('ui/monosapien/planning/integration',installer),checkoutInstaller
+  .replace(shaFe,hash(priorSetup)).replace('umask 077','umask 077\ngit() { exit 75; }'));
+ save(inZip('test home/.monosapiens/app/server/server.py'),'fake server');
+ save(inZip('test home/.monosapiens/app/server/hud/index.html'),'original UI');
+ save(inZip(app),checkedIn);save(zipPage,priorSetup);
+ runZip([],false,/Extract the complete source ZIP/);
+ save(inZip(pin),'bad pin');runZip([],false,/does not match this source ZIP/);
+ save(inZip(pin),digest+'\n');save(inZip(app),'edited package');
+ runZip([],false,/does not match this source ZIP/);same(zipPage,priorSetup);
+ save(inZip(app),checkedIn);runZip([],false,/local API is offline/,'000');
+ save(zipPage,'custom dashboard');runZip([],false,/unrecognized or edited/);same(zipPage,'custom dashboard');
+ save(zipPage,priorSetup);runZip([],true,/Installed the cockpit/);same(zipPage,checkedIn);
+ runZip([],true,/already installed/);
+ runZip(['--restore'],true,/Restored the previous/,'000');same(zipPage,priorSetup);
+ console.log('PASS source ZIP launcher without Git, pinned bytes, setup upgrade, custom edits, tour URL and offline restore');
+
+ // Exercise the root updater with a simulated installed Python and browser.
+ // The worker's consent, backup and recovery are covered by test_pair_phone.py.
+ const full='Update Monosapiens.command';
+ const combined=readFileSync(p('../..',full),'utf8').replaceAll('\r\n','\n')
+  .replace(/^\[\[ "\$\(uname -s\)".*$/m,'[[ -f .test-sandbox ]] || exit 72')
+  .replace(/^python=.*$/m,'python=/bin/bash')
+  .replace(/^"\$python" -I -B -X utf8 install\/pair_phone.py --voice$/m,
+    'printf "TEST-WORKER\\n"\n(exit "$TEST_RESULT")')
+  .replace(/^open '(http:\/\/localhost:8765\/hud\/cockpit\/\?tour=all)'$/m,"printf 'TEST-OPEN %s\\n' '$1'");
+ assert(combined.includes('TEST-WORKER')&&combined.includes('TEST-OPEN')&&!combined.includes('$HOME')&&!/^open /m.test(combined));
+ const inputs=combined.split('files=(')[1].split(')')[0].split(/\s+/);
+ const fullManifest=folder=>save(path.join(folder,'app/update.sha256'),inputs.map(input=>
+  hash(readFileSync(path.join(folder,input)))+'  '+input+'\n').join(''));
+ const rootLaunch=(folder,status,run,opens)=>{
+  const result=spawnSync(bash,['--noprofile','--norc',path.relative(sandbox,path.join(folder,full)).replaceAll('\\','/')],{
+   cwd:sandbox,env:{...gitEnv,BASH_ENV:'',ENV:'',TEST_RESULT:String(status)},windowsHide:true,encoding:'utf8',timeout:40000});
+  if(result.error)throw result.error;
+  const log=result.stdout+result.stderr;
+  assert.equal(result.status===0,opens,log);
+  assert.equal(log.includes('TEST-WORKER'),run,log);
+  assert.equal(log.split('TEST-OPEN http://localhost:8765/hud/cockpit/?tour=all').length,opens?2:1,log)
+ };
+ for(const folder of [unpacked,repo]){
+  let shell=combined;
+  if(process.platform==='win32')shell=shell.replace('set -eu','set -eu\nshasum() { shift 2; sha256sum "$@" | sed "s/ [*]/  /"; }')
+   .replace('PATH=/usr/bin','PATH=/ucrt64/bin:/mingw64/bin:/cmd:/usr/bin');
+  if(folder===unpacked)shell=shell.replace('set -eu','set -eu\ngit() { exit 74; }');
+  save(path.join(folder,full),shell);
+  for(const input of inputs)save(path.join(folder,input),readFileSync(p('../..',input)));
+  if(folder===repo){
+   git('add','--',...inputs,full);
+   git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Isolated combined installer fixture')
+  }else{
+   rootLaunch(folder,0,false,false);
+   save(inZip('app/update.sha256'),readFileSync(p('../../app/update.sha256')))
+  }
+  rootLaunch(folder,0,true,true);
+  rootLaunch(folder,2,true,false);
+  save(path.join(folder,'server/server.py'),'local edits');
+  if(folder===repo)fullManifest(folder); // A matching manifest cannot mask an edited checkout.
+  rootLaunch(folder,0,false,false)
+ }
+ console.log('PASS combined Git and ZIP launcher, service verification, cancelled update and one tour launch');
+
 }finally{
  const checked=realpathSync(sandbox);
  if(path.dirname(checked)===temp&&path.basename(checked).startsWith('monosapien installer '))

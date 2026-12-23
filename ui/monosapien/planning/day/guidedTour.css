@@ -1,3 +1,8 @@
+@media(min-width:440px){
+ #glide #glideSound:has(span){position:relative;padding:0 14px;color:#ecd2ab}
+ #glide #glideSound.isQuiet:has(span):before{left:12px}
+}
+@media(max-width:439px){#glide #glideSound span{display:none}}
 /* One guided pass through the dashboard and all twelve cards. */
 #glide{position:absolute;inset:0;z-index:1001;isolation:isolate;color:#f5f1ea;outline:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(12px,3.3svh,38px);padding:0 22px max(4.2svh,env(safe-area-inset-bottom));background:linear-gradient(transparent 54%,#060607b5 78%,#060607ed);touch-action:manipulation}
 #glide button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:500 13px/1.2 Manrope,sans-serif;min-height:44px;min-width:44px;color:#ddd8cf;background:#16161680;border:1px solid #f7f1e523;border-radius:30px;padding:0}

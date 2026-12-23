@@ -142,7 +142,7 @@ async function exercise(browser,mobile,chat){
  function commit(t,question,answer){
   const meta={via:'voice',ts:'2026-12-21T07:4'+turns.length+':00+08:00'};
   messages.push({...meta,role:'user',content:question},{...meta,role:'assistant',content:answer});
-  t.send({type:'done',timing:{response_text:answer},spoken_text:answer})
+  t.send({type:'done',timing:{response_text:answer,stt_finalize_seconds:0.25,llm_time_to_first_token_seconds:0.52,time_to_first_tts_audio_byte_seconds:0.15,end_of_speech_to_first_audio_seconds:1.25},spoken_text:answer})
  }
  try{
   await page.goto(origin+entry+(chat?'?open=chat':''));
@@ -228,6 +228,14 @@ async function exercise(browser,mobile,chat){
   commit(fourth,'Any other time?','Before lunch. I can do noon too.');
   await reply.filter({hasText:'I can do noon too.'}).waitFor();
   await wave.waitFor();
+  if(!chat){
+   await tap(page.locator('.dcProfile'));
+   await tap(page.locator('.replySpeed summary'));
+   const speed=await page.locator('.replySpeed').innerText();
+   for(const time of ['0.25 s','0.52 s','0.15 s','1.25 s'])assert(speed.includes(time));
+   assert(!speed.includes('Before lunch.'));
+   await tap(page.locator('#dialog .sheetTop [data-act=close]'));
+  }
   const last=await begin(5);await send(last);
   last.send({type:'transcript',text:'What about Sunday?'});
   await cue.filter({hasText:'Getting your reply'}).waitFor();

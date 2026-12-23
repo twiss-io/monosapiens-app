@@ -54,9 +54,9 @@ export function vaultChanges(api:(path:string)=>Promise<any>){
   else await all;
   return results.slice()
  }
- async function begin(){
+ async function begin(budget=(window as any).trialFetch?7000:1500){
   reset();
-  const id=generation,baseline=await snapshot((window as any).trialFetch?7000:1500);
+  const id=generation,baseline=await snapshot(budget);
   if(id===generation)before=baseline
  }
  function freeze(){

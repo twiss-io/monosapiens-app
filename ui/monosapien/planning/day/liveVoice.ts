@@ -1,4 +1,5 @@
 import {applyLight} from './assistantIdentity';
+import {voiceSpeed} from './replySpeed';
 import {preferences,stopOptions,streamListening} from './voiceOptions';
 // A voice session has one microphone and a separate authenticated socket for each turn.
 // The server authenticates the browser cookie at the WebSocket handshake.
@@ -471,7 +472,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(approvalId){approvalId='';ui.approvalClosed?.()}
           const response=typeof event.timing?.response_text==='string'?event.timing.response_text:'';
           hasReply=!!response.trim()&&!event.timing?.interrupted;
-          if(hasReply)ui.reply(response);
+          if(hasReply){voiceSpeed(event.timing);ui.reply(response)}
           ui.refresh();
           // done can arrive several seconds before the scheduled audio ends.
           if(!playing.size){

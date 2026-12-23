@@ -117,6 +117,13 @@
 .voiceWelcome .answerMode label:focus-within{outline:1px solid #ffebce;outline-offset:2px}
 @media(max-width:360px){.voiceWelcome .answerMode label{font-size:12px}}
 
+#dialog .replySpeed{padding:0 4px;text-align:left;font:500 15px/1.4 Hanken,Manrope,sans-serif;color:#f2ede5}
+#dialog .replySpeed summary{cursor:pointer;padding:15px 0;color:#edce9f}
+#dialog .replySpeed h4{margin:6px 0 8px;font-size:14px;font-weight:500}
+#dialog .replySpeed dl{margin:0 0 16px}
+#dialog .replySpeed dl>div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-top:1px solid #ffffff14;font-size:13px;color:#d1ccc5}
+#dialog .replySpeed dd{margin:0;white-space:nowrap;color:#ffe2b9;font-variant-numeric:tabular-nums}
+#dialog .replySpeed p{font-size:13px;line-height:1.5;color:#bcb6ae;margin:0 0 12px}
 #dialog .voiceOptions{display:block;width:100%;padding:0 4px;text-align:left;color:#f2ede5;font:500 15px/1.4 Hanken,Manrope,sans-serif}
 #dialog .voiceOptions summary{padding:16px 0;cursor:pointer;color:#edce9f}
 #dialog .voiceOptions>div{padding:0 0 14px}

@@ -12,5 +12,5 @@ case "${1:-}" in
 esac
 /bin/bash ui/monosapien/planning/integration/Open-Cockpit.command --from-checkout "$operation"
 if [[ "$operation" == install ]]; then
-  open 'http://localhost:8765/hud/cockpit/'
+  open 'http://localhost:8765/hud/cockpit/?tour=all'
 fi

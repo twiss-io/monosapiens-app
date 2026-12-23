@@ -72,11 +72,18 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_2777b40_and_repeat(self):
         self.check_voice_upgrade("2777b40", {"server.py", "mac_pairing.py", phone.PAGE})
 
-    def check_voice_upgrade(self, revision, changed):
+    def test_voice_upgrade_from_fe11a2c_and_repeat(self):
+        self.check_voice_upgrade("fe11a2c", {"server.py", phone.PAGE}, has_actions=True)
+
+    def test_voice_upgrade_from_fcf1179_and_repeat(self):
+        self.check_voice_upgrade("fcf1179", {"server.py", phone.PAGE}, has_actions=True)
+
+    def check_voice_upgrade(self, revision, changed, has_actions=False):
         self.status.return_value = True
         released = {}
-        # None of these releases included the Mac actions module.
-        for name in phone.SUPPORTED.keys() - {"mac_actions.py"}:
+        for name in phone.SUPPORTED:
+            if name == "mac_actions.py" and not has_actions:
+                continue
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
@@ -103,7 +110,8 @@ class PhoneUpdate(unittest.TestCase):
             self.assertEqual((backup / name).read_bytes(), released[name])
             self.assertEqual((self.server / name).read_bytes(), self.new[name])
         self.assertFalse((backup / "mac_actions.py").exists())
-        self.assertEqual((self.server / "mac_actions.py").read_bytes(), self.new["mac_actions.py"])
+        if not has_actions:
+            self.assertEqual((self.server / "mac_actions.py").read_bytes(), self.new["mac_actions.py"])
         for name in released.keys() - changed:
             self.assertFalse((backup / name).exists())
             self.assertEqual((self.server / name).read_bytes(), released[name])
@@ -224,12 +232,23 @@ class MacEntry(unittest.TestCase):
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
                                *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
+                               *((name, ref) for ref in ["fe11a2c", "fcf1179"] for name in ["server.py", phone.PAGE]),
                                *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
                                  for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
             self.assertIn(hashlib.sha256(result.stdout).hexdigest(), phone.SUPPORTED[name])
+
+    def test_archive_installer_covers_exact_update_inputs(self):
+        script = (ROOT / "Update Monosapiens.command").read_text(encoding="utf8")
+        files = script.split("files=(", 1)[1].split(")", 1)[0].split()
+        self.assertCountEqual(files, ["install/pair_phone.py"] + ["server/" + key for key in phone.SUPPORTED])
+        pin = (ROOT / "app/update.sha256").read_text(encoding="utf8")
+        expected = "".join(f"{hashlib.sha256((ROOT / file).read_bytes()).hexdigest()}  {file}\n" for file in files)
+        self.assertEqual(pin, expected, "Refresh app/update.sha256 after changing any update input")
+        self.assertEqual((ROOT / "app/dashboard.sha256").read_text().strip(),
+                         hashlib.sha256((ROOT / "server" / phone.PAGE).read_bytes()).hexdigest())
 
     def test_voice_launcher_shares_checks_and_skips_pairing(self):
         voice = (ROOT / "app/Update Voice.command").read_text(encoding="utf8")

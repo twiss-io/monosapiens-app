@@ -35,6 +35,7 @@ SUPPORTED = {
         "0dfe41adf67a41b437a915140e26077399a5f8f3aebc7d04feb4a409f816266a",  # 58296d6
         "249f65d3caedd25b5f757725f6edd15d2d644a9d4620c9df6c6981f0c9215be4",  # 551351b
         "b2b0013840e123e2450a983a5fd337ca9a5ee16197e1df93b65145d2b828fd15",  # 2777b40
+        "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     PAGE: {
         None,
@@ -44,6 +45,8 @@ SUPPORTED = {
         "575d92b6ec24edb96c6273682ccc873a401cf6e48b760fb687b048f5c5458338",  # 58296d6
         "b32a0b73d3e8d9907e19853057ffb4ef8680674a628020be9d187741c2056a36",  # 551351b
         "242d1a1bd5865264a2b9b86c697e9b60dfc6372907defe98091d09d5bef5266a",  # 2777b40
+        "1596e43e846a71457e5349232c70375681be88a620e44c33e5f35b56f353d974",  # fe11a2c
+        "9f6463df8e2fc69601553d270ac2f8ffd1bd7d443e99807d3a240fb365920e80",  # fcf1179
     },
 }
 
@@ -136,7 +139,7 @@ def changes(base, source):
         if folder.is_symlink() or (not folder.is_dir() and folder != server / "hud/cockpit"):
             raise UpdateError("Use a regular Monosapiens installation and an intact update.")
     if server.resolve() == source.resolve() or not read_file(server / "server.py"):
-        raise UpdateError("Open the new Setup app or run the update from a separate Git checkout.")
+        raise UpdateError("Open the new Setup app or run the update from a separate download or Git checkout.")
     result = {}
     for name, known in SUPPORTED.items():
         new = read_file(source / name)
@@ -234,13 +237,13 @@ def main(action):
     if action == "--check":
         return 3
     if action in {"--interactive", "--voice"}:
-        print("This updates voice and the dashboard" + (" and adds phone pairing" if not ready else "") + ".")
-        print("Finish any conversation first. Monosapiens may restart briefly.")
+        print("This updates the local service, voice and dashboard" + (" and adds phone pairing" if not ready else "") + ".")
+        print("Monosapiens may restart briefly. Your vault and sign-in settings stay in place.")
         if input("Continue? [y/N] ").strip().lower() not in {"y", "yes"}:
             print("Nothing changed.")
             return 2
     elif action != "--install":
-        raise UpdateError("Run Update Voice.command, Pair a Phone.command or Monosapiens Setup.")
+        raise UpdateError("Run Update Monosapiens.command or open Monosapiens Setup.")
     install(base, files, ready)
     return 0
 

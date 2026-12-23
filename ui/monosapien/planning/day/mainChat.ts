@@ -19,7 +19,7 @@ type Context={
  native:()=>boolean
  remote:()=>boolean
  busy:()=>boolean
- send:(text:string)=>Promise<string|undefined>
+ send:(text:string,preview:(draft:string)=>void)=>Promise<string|undefined>
  beforeVoice:()=>()=>void
  interrupted:()=>void
  heard:(text:string)=>void
@@ -221,10 +221,15 @@ export function makeMainChat(ui:Context){
    waiting=true;draft('');notice('',true);
    const pending=window.setTimeout(()=>{if(valid()&&waiting)notice('Thinking…',true)},400);
    paint([...messages,{role:'user',content:text,via:'hud'}]);
-   const response=await ui.send(text);
+   const response=await ui.send(text,draft=>{
+    if(!valid()||!waiting)return;
+    clearTimeout(pending);notice('');
+    paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:draft,via:'hud'}])
+   });
    clearTimeout(pending);
    if(!valid())return;
    if(response){notice('');paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:response,via:'hud'}])}
+   else {paint([...messages,{role:'user',content:text,via:'hud'}]);notice('Checking this conversation…',true)}
    await reconcile(text,response,'hud');
    if(!valid())return;
    waiting=false;controls()

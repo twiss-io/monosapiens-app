@@ -1,5 +1,6 @@
 import {release} from './release';
 import {soundCheck} from './macPhone';
+import {speedPanel} from './replySpeed';
 import {mountVoiceOptions,voiceOptionsHTML} from './voiceOptions';
 import {syncMotionOption} from './visualMotion';
 
@@ -40,7 +41,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
  '</div>'+
  (release?'<div class="personalList">'+
- item('tour-start','Show me around','Make a plan, personalise your assistant and try a briefing','chev',icon('play',17))+
+ item('tour-start','Show me around','Take the 12-pillar tour and set up your assistant','chev',icon('play',17))+
  (assistantLabel?item('assistant-name','Assistant name',escape(assistantLabel),'chev',icon('pen',17)):'')+'</div>':'')+
  (release?'<div class="personalActions">'+btn('refresh',icon('reset',16)+'Refresh overview','profileAction')+btn('guide',icon('play',14)+'Replay welcome','profileAction')+'</div>':'')+
  '<h3>On this device</h3><div class="personalList">'+
@@ -49,6 +50,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (native?item('voice-personal','Voice & rhythm','Hear the voice and choose how it adapts','chev',icon('sound',18)):'')+
  switcher('speak','Spoken replies',spokenReplies(),'Tap the waveform or press Ctrl / ⌘ + Shift + Space to talk. Tap Back to chat to stop listening.')+
  (macAudio?voiceOptionsHTML:'')+
+ (release&&!native?speedPanel():'')+
  (macAudio?'<button type="button" class="personalSwitch" data-sound-test aria-pressed="false"><span><b>Test speaker</b><small aria-live="polite">Play a sample from your Mac on this device.</small></span>'+icon('sound',18)+'</button>':'')+
  switcher('quick','Hands-free voice chat',directMic(),'Pause to send and listen again after spoken replies. Turn off to send manually. The waveform starts the mic in either mode.')+
  (canVibrate?switcher('haptics','Gentle vibrations',tactile(),'For voice, gallery steps and confirmed saves.'):'')+

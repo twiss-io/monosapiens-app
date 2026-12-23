@@ -10,8 +10,8 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 home=$(cd -P "$HOME" && pwd -P) || fail 'Cannot locate your home directory.'
 [[ $home != / ]] || fail 'Cannot install in the root directory.'
 package=$(cd -P "$(dirname "$0")" && pwd -P) || fail 'Unzip the entire package before running this file.'
-# The repo launcher uses the tracked, prebuilt HTML. The standalone ZIP
-# continues to check the digest embedded at packaging time.
+# Repo checkouts and source archives share the prebuilt client. The
+# standalone cockpit ZIP has its own digest embedded by the packager.
 checkout=0
 if [[ ${1:-} == --from-checkout ]]; then
   checkout=1
@@ -29,6 +29,28 @@ expected='@COCKPIT_SHA256@'
 legacy='955f45ee8828b83444b40ff48d166b550d57f951a238e181734f320d87019382'
 # 38a0490 shipped this page inside Setup.app before standalone receipts.
 previous_setup='33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a'
+# Setup can install a dashboard without an updater receipt. Only accept
+# exact copies of the previously shipped server/hud/cockpit/index.html.
+shipped_page() {
+  case "$1" in
+    "$legacy"|"$previous_setup") return 0 ;;
+    9f6463df8e2fc69601553d270ac2f8ffd1bd7d443e99807d3a240fb365920e80) return 0 ;; # fcf1179
+    1596e43e846a71457e5349232c70375681be88a620e44c33e5f35b56f353d974) return 0 ;; # fe11a2c
+    242d1a1bd5865264a2b9b86c697e9b60dfc6372907defe98091d09d5bef5266a) return 0 ;; # 2777b40
+    b32a0b73d3e8d9907e19853057ffb4ef8680674a628020be9d187741c2056a36) return 0 ;; # 551351b
+    575d92b6ec24edb96c6273682ccc873a401cf6e48b760fb687b048f5c5458338) return 0 ;; # 58296d6
+    3bb1d0a812085591b96a2bce43ee62046697a7f2992c48241a145d30da4ecb8f) return 0 ;; # c5a29ca
+    7c51ade9ea4e79f5a5c14e5044a502060ed57704126e668a8b162850575dcb03) return 0 ;; # 6adccb5
+    232b103def502a46acded9c0657c5beca03049c07c717b9d4532ab1008be1e68) return 0 ;; # 8c50fd4
+    732908ce2fad305d5c37424aa6ebe24e996c03905b9c8c869271063c6ec6f2e0) return 0 ;; # f22cd1c
+    1bee7333170bc12f24480e51c61fa7e2558052302c6027e6ce7612a1b28b1b89) return 0 ;; # 4faafc7
+    8269d381f890f74859b9f680a5c2c143a54e8f96241aac92ec545f0ef9878076) return 0 ;; # 83e1aeb
+    0582e4618f24103e434870c4aafb826600612bfd25d571a0bde5d2f55f763d5c) return 0 ;; # 9a4cd5b
+    eb65139c1683fa15563c4192c10e22a987c73a07c36613149656e72551821b06) return 0 ;; # fa2c904
+    51e58c1ea44cca4794bf5ea7655f84b2f6b8ad8e8bbe46f64bde3b8c08ccfd5a) return 0 ;; # 8fa2546
+    *) return 1 ;;
+  esac
+}
 state="$base/cockpit-versions"
 regular() { [[ -f "$1" && ! -L "$1" && -s "$1" ]]; }
 plain_dir() { [[ -d "$1" && ! -L "$1" ]]; }
@@ -45,11 +67,22 @@ if [[ "$checkout" == 1 ]]; then
   # Only the checked-in source template supports this mode.
   [[ "$operation" == @* && "$expected" == @* ]] || fail 'Use the dashboard updater in the repository.'
   operation=${2:-install}
-  relative=server/hud/cockpit/index.html
-  ref=$(git -C "$package" rev-parse --verify "HEAD:$relative") || fail 'Open the updater from the Git checkout.'
-  [[ "$(git -C "$package" hash-object --no-filters -- "$source_page")" == "$ref" ]] ||
-    fail 'The dashboard differs from the checked-in build. Your installed files are unchanged.'
-  expected=$(digest "$source_page") || fail 'The dashboard package could not be read.'
+  if [[ -e "$package/.git" || -L "$package/.git" ]]; then
+    # Never fall back to an archive pin for an edited or broken checkout.
+    relative=server/hud/cockpit/index.html
+    ref=$(git -C "$package" rev-parse --verify "HEAD:$relative") || fail 'Open the updater from the Git checkout.'
+    [[ "$(git -C "$package" hash-object --no-filters -- "$source_page")" == "$ref" ]] ||
+      fail 'The dashboard differs from the checked-in build. Your installed files are unchanged.'
+    expected=$(digest "$source_page") || fail 'The dashboard package could not be read.'
+  else
+    # GitHub source ZIPs have no Git metadata. Check the pinned client
+    # bytes without invoking the macOS developer tools or installing Git.
+    pin="$package/app/dashboard.sha256"
+    regular "$pin" || fail 'Extract the complete source ZIP before opening Update Dashboard.command.'
+    expected=$(cat "$pin")
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]] && verify "$source_page" "$expected" ||
+      fail 'The dashboard does not match this source ZIP. Extract a fresh copy and try again.'
+  fi
 fi
 [[ "$operation" == install || "$operation" == restore ]] || fail 'Run the extracted package, not the source template.'
 for d in "$base" "$base/app" "$server" "$hud"; do
@@ -144,7 +177,7 @@ if [[ "$current" == "$expected" ]]; then
   printf '%s\n' 'This cockpit is already installed.'
 else
   if [[ "$current" != absent ]]; then
-    if [[ "$current" != "$legacy" && "$current" != "$previous_setup" ]]; then
+    if ! shipped_page "$current"; then
       regular "$state/$current.previous" && verify "$state/$current.html" "$current" ||
         fail 'An unrecognized or edited cockpit exists. It was left untouched.'
     fi
@@ -162,7 +195,12 @@ else
     temp=''
   fi
   publish "$source_page" "$expected"
-  printf '%s\n' 'Installed the cockpit alongside your original dashboard. Keep Restore-Cockpit.command to undo this change.'
+  printf '%s\n' 'Installed the cockpit alongside your original dashboard.'
+  if [[ "$checkout" == 1 ]]; then
+    printf '%s\n' 'To restore your previous dashboard, keep this folder and run bash "app/Update Dashboard.command" --restore from it.'
+  else
+    printf '%s\n' 'Keep Restore-Cockpit.command to undo this change.'
+  fi
 fi
 
 if [[ $(local_status --head "$origin/hud/cockpit/" || true) != 200 ]]; then

@@ -47,7 +47,7 @@ import yaml
 import numpy as np
 from anthropic import Anthropic
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 if sys.platform != "darwin":
     from RealtimeSTT import AudioToTextRecorder
@@ -317,7 +317,7 @@ class HermesAPI:
         )
         if resp.status_code >= 400:
             resp.close()
-            raise RuntimeError(f"Hermes session chat HTTP {resp.status_code}: {resp.text[:300]}")
+            raise RuntimeError(f"Hermes session chat HTTP {resp.status_code}")
         resp.encoding = "utf-8"  # SSE has no charset header; requests would assume latin-1 (mojibake)
         try:
             yield from self._parse_sse(resp)
@@ -1688,8 +1688,45 @@ async def keys_set(request: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "restart": "hermes", "message": "Saved. Restart Hermes for Monosapiens to use it."})
 
 
+# A preview can only append, never retract. Hold an unfinished word or tag
+# across SSE chunks. Rich/structured responses wait for the normal final
+# response rather than displaying credentials or hidden tool payloads.
+_PRIVATE_PREVIEW = re.compile(
+    r"[<>{}\[\]\x00-\x08\x0b-\x1f=|@\x60]|-----BEGIN"
+    r"|\b(?:api[_ -]?key|secret|password|passwd|token|bearer|authorization|"
+    r"tool_calls?|tool_results?|function_call|reasoning|analysis|thought|observation)\b"
+    r"|\b(?:sk|pk|key|tok|ghp|xox[abp])[-_]|https?://|\S{32,}", re.IGNORECASE,
+)
+
+
+class _ChatPreview:
+    """Bound both preview memory and outstanding UI events on long answers."""
+
+    def __init__(self) -> None:
+        self.raw = ""
+        self.sent = ""
+
+    def append(self, delta: str) -> str:
+        remaining = 4096 - len(self.raw)
+        if remaining <= 0:
+            return ""
+        self.raw += delta[:remaining]
+        visible = THINK_RE.sub("", self.raw).lstrip()
+        boundary = _PRIVATE_PREVIEW.search(visible)
+        if boundary:
+            visible = visible[:boundary.start()]
+        # A secret may be split mid-token. Never release its prefix.
+        if not visible.endswith((".", "!", "?")):
+            visible = re.sub(r"\S+\Z", "", visible)
+        if not visible.startswith(self.sent):
+            return ""
+        addition = visible[len(self.sent):]
+        self.sent = visible
+        return addition
+
+
 @app.post("/api/chat")
-async def hud_chat(request: Request) -> JSONResponse:
+async def hud_chat(request: Request) -> Response:
     """Typed chat from the HUD — same Hermes session as voice."""
     body = await request.json()
     text = body.get("input") if isinstance(body, dict) else None
@@ -1721,9 +1758,22 @@ async def hud_chat(request: Request) -> JSONResponse:
     runs: set = set()   # every run an approval was raised on, so the leftovers are cleared when the turn ends
     done = threading.Event()
 
+    # Paired clients rely on MacPairing's post-turn revocation check. Keep
+    # their response buffered so it cannot outlive that check.
+    accept = getattr(request, "headers", {}).get("accept", "").strip().lower()
+    streaming = accept == "application/x-ndjson" and _request_authed(request)
+    updates: asyncio.Queue[str | None] | None = asyncio.Queue() if streaming else None
+    preview = _ChatPreview() if streaming else None
+    approval_lock = threading.Lock()
+
     def raise_approval(value: str, run_id: str | None = None) -> None:
-        # Typed chat is one blocking HTTP request, so the approval can't ride back on it: keep it where the
-        # HUDs can see and answer it, and push it to every open HUD (the same event voice approvals use).
+        # The status poller and Hermes stream can see the same approval.
+        with approval_lock:
+            if done.is_set():
+                return
+            publish_approval(value, run_id)
+
+    def publish_approval(value: str, run_id: str | None) -> None:
         data = json.loads(value)
         rid = data.get("request_id") or data.get("approval_id") or data.get("id")
         if rid and rid in seen:
@@ -1754,11 +1804,21 @@ async def hud_chat(request: Request) -> JSONResponse:
         timeout = float((CFG.get("hermes") or {}).get("timeout", 240))
         threading.Thread(target=watch_status, daemon=True).start()
 
+        admitted = False
+
         def consume(sid: str) -> list[str]:
+            nonlocal admitted
             parts: list[str] = []
+            if done.is_set():
+                return parts
             for kind, value in HERMES.chat_stream_events(sid, _assistant_input(text), timeout):
+                admitted = True
+                if done.is_set():
+                    break
                 if kind == "text":
                     parts.append(value)
+                    if preview is not None and (addition := preview.append(value)):
+                        loop.call_soon_threadsafe(updates.put_nowait, addition)
                 elif kind == "tool":
                     out["tools"].append(json.loads(value))
                 elif kind == "run":
@@ -1776,7 +1836,7 @@ async def hud_chat(request: Request) -> JSONResponse:
             used["sid"] = HERMES.get_session_id(conversation, pin=pin)
             parts = consume(used["sid"])
         except RuntimeError as exc:
-            if "404" not in str(exc):
+            if admitted or done.is_set() or "404" not in str(exc):
                 raise
             # stale session id (e.g. profile switch / DB reset) -> recreate once
             out["tools"].clear()
@@ -1784,21 +1844,53 @@ async def hud_chat(request: Request) -> JSONResponse:
             parts = consume(used["sid"])
         out["text"] = "".join(parts).strip()
 
-    try:
+    async def complete() -> dict:
         try:
             await asyncio.to_thread(run_sync)
+            if out["text"] and not text.startswith("/"):
+                share_exchange("hud", used["sid"], text, out["text"])
+            return out
         finally:
-            done.set()
-        if out["text"] and not text.startswith("/"):
-            share_exchange("hud", used["sid"], text, out["text"])
-        return JSONResponse(out)
-    except Exception as exc:
-        return JSONResponse({"error": str(exc)}, status_code=502)
-    finally:
-        for rid in runs | {out["run_id"]}:
-            if rid and any(a["run_id"] == rid for a in CHAT_APPROVALS.pending()):
-                CHAT_APPROVALS.clear_run(rid)   # the turn ended: an unanswered card would answer nothing
-                await _broadcast({"type": "approval_closed", "run_id": rid})
+            with approval_lock:
+                done.set()
+                cleanup = runs | {out["run_id"]}
+            for rid in cleanup:
+                if rid and any(a["run_id"] == rid for a in CHAT_APPROVALS.pending()):
+                    CHAT_APPROVALS.clear_run(rid)
+                    await _broadcast({"type": "approval_closed", "run_id": rid})
+
+    if updates is None:
+        try:
+            return JSONResponse(await complete())
+        except Exception as exc:
+            return JSONResponse({"error": str(exc)}, status_code=502)
+
+    async def events() -> AsyncIterator[str]:
+        # The same worker owns the turn, history and approval cleanup for both
+        # transports. EOF follows all previously enqueued text on this loop.
+        task = asyncio.create_task(complete())
+        task.add_done_callback(lambda _: updates.put_nowait(None))
+        try:
+            while (chunk := await updates.get()) is not None:
+                yield json.dumps({"type": "delta", "text": chunk}) + "\n"
+            result = await task
+            yield json.dumps({"type": "done", "result": result}) + "\n"
+        except Exception:
+            # HTTP headers are committed. Don't send upstream error details or
+            # encourage replay of an action that may already have executed.
+            yield '{"type":"error"}\n'
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                if out["run_id"] and task.cancelled():
+                    try:
+                        await asyncio.to_thread(HERMES.stop_run, out["run_id"])
+                    except Exception:
+                        pass  # Some session runs do not have a stoppable handle.
+
+    return StreamingResponse(events(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "private, no-store", "X-Accel-Buffering": "no"})
 
 
 async def _broadcast(payload: dict) -> int:
@@ -1947,19 +2039,33 @@ def _voice_pin(h: dict) -> dict:
     return {k: h[f"voice_{k}"] for k in ("provider", "model") if h.get(f"voice_{k}")}
 
 
+# The cockpit already loads /api/life on arrival and after a turn. Reuse
+# just its aggregate counts for an immediate follow-up, never the records.
+# A single immutable entry can be read safely by the Hermes worker thread.
+_VOICE_STATE: tuple[str, str, float, str] | None = None
+
+
+def _voice_state(s: dict) -> str:
+    ov, st = s["overall"], s["streak"]
+    pillars = "; ".join(f'{p["id"]} {p["title"]} {p["pct"]}% known' for p in s["pillars"])
+    calendar = s.get("calendar") or []
+    events = (calendar.get("events") or []) if isinstance(calendar, dict) else calendar
+    tasks = sum(not t.get("done") for t in s["tasks"])
+    return (f"Level {ov['level']}, {ov['xp']} XP. Streak {st['days']} days, "
+            f"checked in today: {'yes' if st['checked_in_today'] else 'no'}. "
+            f"Open tasks: {tasks}. Calendar events today: {len(events)}. "
+            f"Pillars: {pillars}.")
+
+
 def _voice_brief(instructions: Optional[str] = None) -> str:
-    """One compact line of the user's current state, prepended to each voice turn.
-    With the facts already in the prompt the agent answers straight away instead of
-    spending several tool calls reading the vault (measured: ~15 s down to ~2 s)."""
+    """Prepend a short state summary so the agent can skip redundant tool calls."""
     rules = " ".join((instructions or "Speak in one to three short plain sentences.").split())
     try:
-        s = life.snapshot(_vault())
-        ov, st = s["overall"], s["streak"]
-        pillars = "; ".join(f'{p["id"]} {p["title"]} {p["pct"]}% known' for p in s["pillars"])
-        state = (f"Level {ov['level']}, {ov['xp']} XP. Streak {st['days']} days, "
-                 f"checked in today: {'yes' if st['checked_in_today'] else 'no'}. "
-                 f"Open tasks: {len(s['tasks'])}. Calendar events today: {len(s['calendar'] or [])}. "
-                 f"Pillars: {pillars}.")
+        vault, cached = _vault(), _VOICE_STATE
+        if cached and cached[:2] == (vault, _today()) and time.monotonic() - cached[2] < 8:
+            state = cached[3]
+        else:
+            state = _voice_state(life.snapshot(vault))
     except Exception as exc:  # never block a voice turn on the vault
         state = f"(state unavailable: {type(exc).__name__})"
     return (f"[Voice turn. {rules} Current state, already loaded so you need no tool to read it: "
@@ -2515,7 +2621,13 @@ async def assistant_name_put(request: Request) -> JSONResponse:
 @app.get("/api/life")
 async def life_snapshot() -> JSONResponse:
     """Everything the HUD draws: pillars (% known + level/XP), streak, calendar cache, tasks."""
-    snapshot = await asyncio.to_thread(life.snapshot, _vault())
+    global _VOICE_STATE
+    vault = _vault()
+    snapshot = await asyncio.to_thread(life.snapshot, vault)
+    try:
+        _VOICE_STATE = (vault, snapshot["today"], time.monotonic(), _voice_state(snapshot))
+    except (KeyError, TypeError, AttributeError):
+        _VOICE_STATE = None  # An incomplete summary must not break the dashboard.
     return JSONResponse({**snapshot, "assistantName": _assistant_name(), "macControl": _MAC_HOST})
 
 

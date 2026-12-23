@@ -46,6 +46,8 @@ import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
 import {makeWorkflows} from './workflows';
 import {makeMainChat} from './mainChat';
+import {typedSpeed,clearSpeed} from './replySpeed';
+import {streamType,typedReply} from './typedReply';
 import {modelLabels,planPicker} from './modelPicker';
 import {makeControlCenter} from './controlCenter';
 import {makeTools} from './liveTools';
@@ -134,6 +136,12 @@ let macDesktop=false,macPhone=false,pairAvailable=false;
 const canPair=()=>windowsSettings()||macDesktop&&!locked&&!preview&&!fixture&&!localTrial;
 let authorized=!companion;
 const wanted=destination();
+const tourKey='ms.pillarTour.v1';
+function tourSeen(){try{return localStorage.getItem(tourKey)==='seen'}catch{return false}}
+function rememberTour(){
+ try{localStorage.setItem(tourKey,'seen')}catch{}
+ document.getElementById('tourInvite')?.remove()
+}
 if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
  host.dataset.opening='';host.setAttribute('aria-busy','true');
  host.insertAdjacentHTML('beforeend','<div class="arrWait" role="status" aria-label="Connecting to Monosapiens">'+mark+'Monosapiens</div>');
@@ -181,7 +189,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
- glide.stop();
+ clearSpeed();glide.stop();
  if(macPhone){leaveMacPhone();return}
  macDesktop=false;
  document.querySelector<HTMLDialogElement>('dialog.macConfirm')?.close();
@@ -214,14 +222,15 @@ function login(signingOut=false){
  say('Open the dashboard to sign in.','refresh');
  show('Sign in first',tone('Use your existing Monosapiens sign-in in the dashboard, then return here.')+hud('','Sign in to Monosapiens')+main('refresh','Reconnect'),'Private workspace')
 }
-async function api(path:string,method='GET',payload?:object,signal?:AbortSignal){
+async function api(path:string,method='GET',payload?:object,signal?:AbortSignal,previewText?:(draft:string)=>void){
+ const stream=!!previewText&&path==='/api/chat'&&!native&&!isRemote()&&!macPhone&&typeof ReadableStream!=='undefined';
  const started=sessionEpoch;
  if(preview)throw Error('This is a read-only sample day.');
  if(!path.startsWith('/api/'))throw Error('Unavailable endpoint.');
  const r=await fetch(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
   ...(path==='/api/native/focus-activity'&&method==='POST'&&(payload as any)?.action==='stop'?{keepalive:true}:{}),
   ...(signal?{signal}:method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
-  ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}).catch(err=>{
+  ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json',...(stream?{Accept:streamType}:{})},body:JSON.stringify(payload)})}).catch(err=>{
    if(session&&started===sessionEpoch&&isRemote()&&err?.name==='SessionExpired'&&!locked)login();
    throw err
   });
@@ -241,7 +250,9 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal)
   if(r.headers.get('X-Monosapiens-Fixture'))fixture=true;
   if(r.headers.get('X-Monosapiens-Windows'))localTrial=true;
  }
- const body=await r.json().catch(()=>null);
+ const body=stream&&r.ok&&r.headers.get('Content-Type')?.split(';')[0].trim()===streamType
+  ?await typedReply(r,draft=>{if(sessionEpoch===started&&!locked)previewText!(draft)})
+  :await r.json().catch(()=>null);
  if(session&&started!==sessionEpoch)throw Error('This session has ended.');
  if(r.status===409&&!(windowsSettings()&&/^\/api\/(connections|providers|settings)\//.test(path)))
   throw Error('This changed elsewhere. Copy any edits before reopening the record.');
@@ -292,7 +303,7 @@ const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief});
 const chat=makeMainChat({
  api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
  busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
- send:(text:string)=>sendText(text,true),assistantName:receivedName,
+ send:(text:string,preview:(draft:string)=>void)=>sendText(text,true,preview),assistantName:receivedName,
  guideRequest(text){
   const target=guidedSetup()&&tourRoute(text);
   if(!target||locked||typed||voiceActive||document.hidden||dialog.hidden||!canLeave())return false;
@@ -519,6 +530,9 @@ function paint(){
  updateSetup();
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
+ if(guidedSetup()&&!firstVisit()&&!tourSeen()&&!document.getElementById('tourInvite')&&!glide.active()){
+  $('date').insertAdjacentHTML('beforeend',btn('tour-replay',i('play',12)+'Take the tour','tourInvite','Take the 12-pillar tour','id="tourInvite"'))
+ }
  const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone,refresh});
  const step=pending?undefined:activeStep();
  const labelled=open.map(task=>{
@@ -578,11 +592,28 @@ async function refresh(){
   // calendar or the task and contact indexes to arrive.
   const today=new Date(),dateInProfile=localDates(zone);
   const recovering=session?.hasDraft();
-  const galleryRequested=!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
+  const tourRequested=!recovering&&!life&&!wanted&&guidedSetup()&&new URLSearchParams(location.search).get('tour')==='all';
+  const galleryRequested=!tourRequested&&!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
   if(!life){
    life=snap;activity=snap.activity||[];updateClock();ready();
-   if(!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
-   if(recovering)launched=true;
+   if(!tourRequested&&!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
+   if(tourRequested){
+    // The updater may open a background tab. Wait for the user to see it,
+    // and never displace a draft, a sign-in prompt or another activity.
+    launched=true;
+    const enter=()=>{
+     if(locked||!life||typed||voiceActive||!dialog.hidden||field.value.trim()||brief.active()||glide.active())return;
+     guide.quiet();glide.start(false,false,true);
+     if(glide.active()){
+      rememberTour();
+      const url=new URL(location.href);url.searchParams.delete('tour');
+      try{history.replaceState(history.state,'',url)}catch{}
+     }
+    };
+    if(!document.hidden)enter();
+    else document.addEventListener('visibilitychange',()=>{if(!document.hidden&&version===identityVersion)enter()},{once:true})
+   }
+   else if(recovering)launched=true;
    else if(!companion&&!macPhone&&!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
    else if(wanted==='welcome'){launched=true;guide.start(firstName(),true)}
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
@@ -768,16 +799,18 @@ async function decide(k:string){
  }catch(e){if(node.isConnected)show('Request unavailable',tone(escape(e.message)),'Agent request')}
  finally{busyDecision=false}
 }
-async function pollQueue(){
+let turnNumber=0;
+async function pollQueue(turn:number,partial:()=>string){
  try{
   const d=await api('/api/chat/approvals');
-  if(!typed||locked)return;
+  if(!typed||locked||turn!==turnNumber)return;
   approvals=d.approvals||[];queueState='';paint();
   chat.approval(approvals.length>0);
   if(approvals.length)say('An action needs your approval.','queue')
+  else if(partial())answer.progress(partial(),true)
   else say('Thinking…')
- }catch{if(typed&&!locked)say('Waiting for a reply. Approval checks unavailable.')}
- finally{if(typed&&!locked)poll=window.setTimeout(pollQueue,1500)}
+ }catch{if(typed&&!locked&&turn===turnNumber&&!partial())say('Waiting for a reply. Approval checks unavailable.')}
+ finally{if(typed&&!locked&&turn===turnNumber)poll=window.setTimeout(()=>pollQueue(turn,partial),1500)}
 }
 async function submit(){
  const text=field.value.trim();
@@ -809,8 +842,16 @@ function beginReply(text:string,inline=false){
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
-async function sendText(text:string,inline:boolean){
- const sessionAtStart=sessionEpoch;
+async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void){
+ const sessionAtStart=sessionEpoch,turn=++turnNumber,sentAt=performance.now();
+ let partial='',firstWords:number|undefined;
+ const showPartial=(draft:string)=>{
+  if(!typed||locked||sessionAtStart!==sessionEpoch||turn!==turnNumber)return;
+  partial=draft;
+  if(!approvals.length||previewChat)firstWords??=performance.now();
+  if(!approvals.length)answer.progress(draft,true);
+  previewChat?.(draft)
+ };
  const quick=canName()&&simpleTurn(text);
  const submittedFrom=inline?dialog.querySelector('.mainComposer'):null;
  stopChecking();savedAction='';pulse('sent');
@@ -822,11 +863,14 @@ async function sendText(text:string,inline:boolean){
   if(typed&&!locked&&nativeRemote())say('Still waiting. You can check our conversation here.')
  },13000);
  try{
-  if(quick)changes.reset();else await changes.begin();
+  // Limit the time spent collecting pre-send evidence. A late source is
+  // unavailable for this comparison, never treated as an empty index.
+  if(quick)changes.reset();else await changes.begin(native||isRemote()?undefined:100);
   if(locked||sessionAtStart!==sessionEpoch)return;
-  if(!nativeRemote())poll=window.setTimeout(pollQueue,650);
-  const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'});
+  if(!nativeRemote())poll=window.setTimeout(()=>pollQueue(turn,()=>partial),650);
+  const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'},undefined,showPartial);
   if(locked||sessionAtStart!==sessionEpoch)return;
+  if(d.text&&!d.macAction)typedSpeed(sentAt,firstWords);
   if(d.macAction&&canMac()){
    clearTimeout(poll);clearTimeout(patient);
    d.text=await reviewMac(api,d.macAction);
@@ -990,7 +1034,7 @@ const voice=makeLiveVoice({
 });
 function tourRoute(text:string){
  const clean=addressed(text).replace(/[.!?,]+$/,'').replace(/^(?:can you|please) /i,'').replace(/,? (?:please|ah|lah|leh|lor)$/i,'');
- if(/^(?:show me around|(?:start|replay) (?:a |the )?(?:guided )?tour|give me a tour|walk me through (?:this|the app))$/i.test(clean))return 'tour-start';
+ if(/^(?:show me around|(?:start|open|show|play|take|replay) (?:me )?(?:a |the |my )?(?:(?:onboarding|guided|(?:12|twelve)[ -]pillars?) )?tour|give me a tour|walk me through (?:this|the app))$/i.test(clean))return 'tour-start';
  if(/^(?:show|open)(?: me)? (?:my |the )?day$/i.test(clean))return 'brief-today';
  if(/^(?:show|open)(?: me)? (?:my |the )?(?:twelve |12 )?pillars$/i.test(clean))return 'brief-gallery';
  return ''
@@ -1038,9 +1082,13 @@ function handle(k:string){
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
  if(k==='tour-prepare'){glide.prepare();return}
- if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){glide.start(true,k==='tour-arrive');return}
+ if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){glide.start(true,k==='tour-arrive');if(glide.active())rememberTour();return}
+ if(k==='tour-replay'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&dialog.hidden&&!brief.active()){
+  if(field.value.trim()){field.focus();return}
+  guide.quiet();glide.start(false,spokenReplies(),true);if(glide.active())rememberTour();return
+ }
  if(k==='tour-start'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){
-  close();guide.quiet();if(trail.step())trail.finish();clearForGuide();glide.start(false,spokenReplies());return
+  close();guide.quiet();if(trail.step())trail.finish();clearForGuide();glide.start(false,spokenReplies());if(glide.active())rememberTour();return
  }
  if(k==='mac-calculator'){tryMac();return}
  if(k==='mac-access'&&canMac()&&!typed&&!voiceActive&&canLeave()){
