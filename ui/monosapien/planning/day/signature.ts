@@ -228,6 +228,10 @@ export function signatureStudio(ctx){
    }
   }
  }
+ function actions(n:number,note:string){
+  return '<div class="psActions">'+btn(note,icon('pen',16)+'<span>'+e(noteLabels[n])+'</span>','psPrimary')+
+      btn('guide-'+id(n),icon('edit',16)+'<span>Goals & answers</span>','psSecondary')+'</div>'
+ }
  function pillar(n:number){
   const entered=beforePillar(n);
   const nav=ctx.brief?.nav(n),next=nav?.next??(n+1)%12;
@@ -241,9 +245,7 @@ export function signatureStudio(ctx){
   };
   artwork(root,n);
   entered(root.closest('.psSheet') as HTMLElement);
-  // The guided visit opens the real pillar and its artwork without
-  // requesting any personal health records for a passing introduction.
-  if(n===2&&document.getElementById('glide'))return;
+  if(document.getElementById('glide'))return;
   const topic=n===1?'/api/vault/doc/north-star':n===8?'/api/vault/projects':'';
   root.classList.add('psView');
   const panel=(data,detail,extra)=>panelFor(n)(n,{...ctx,data,detail,extra,preview,icon});
@@ -257,7 +259,6 @@ export function signatureStudio(ctx){
    // Some vault summaries omit empty collections. Give every dashboard
    // the same shape, including Lifestyle and Legacy on an empty account.
    const entries=Array.isArray(data.entities)?data.entities:[],notes=detail?.notes||[],links=data.links||[];
-   const label=noteLabels[n];
    const instrument=panel({...data,entities:entries},detail,extra);
    if(!preview&&n<8&&n!==3){
     // Brief index entries do not include measurement fields. Load a bounded set only while this view is active.
@@ -283,8 +284,7 @@ export function signatureStudio(ctx){
    const explore=preview?'<div class="psActions psBrowse">'+btn('guide-'+number,icon('star',16)+'<span>View goal</span>','psSecondary')+(nav&&!nav.many?btn('brief-all','All pillars','psPrimary'):btn('pillar-'+next,'<span>Next · '+names[next]+'</span>'+icon('next',16),'psPrimary'))+'</div>':'';
    const records=preview?entries.map(v=>item(key(()=>ctx.tour.detail(n,v)),e(v.name),e(String(v.type).replaceAll('_',' ')))).join(''):entries.map(v=>recLink(v)).join('');
    return '<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+(instrument||focus(n,data,detail,extra))+'</div>'+
-    (preview?explore:'<div class="psActions">'+btn(key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),icon('pen',16)+'<span>'+e(label)+'</span>','psPrimary')+
-      btn('guide-'+number,icon('edit',16)+'<span>Goals & answers</span>','psSecondary')+'</div>')+
+    (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)})))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
     (!preview&&detail?.goals&&![0,1,6,10].includes(n)?'<div class="psGoal">'+caption('My goal')+line(detail.goals)+'</div>':'')+
@@ -298,5 +298,17 @@ export function signatureStudio(ctx){
     small('guide-measures','See all measures','time')+hud('lifeos/'+number,'Original dashboard')
   })
  }
- return {directory,pillar,artwork}
+ return {directory,pillar,artwork,focus,actions}
+}
+
+// Autoplay uses the live dashboard renderer without access to the signed-in
+// user's services. The tour's pointer can only point at inert elements.
+export function guidedDashboard(n:number){
+ const escape=(text:unknown)=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const btn=(action:string,html:string,cls:string)=>'<span class="glControl '+cls+'" data-point="'+action+'">'+html+'</span>';
+ const studio=signatureStudio({escape,btn,life:()=>({today:new Date().toISOString().slice(0,10),person:{}})});
+ const numbers=n===9?{money_per_month:{income:4500,living:3050}}:{};
+ return '<div class="glHead"><div><span class="psCaption">'+captions[n]+'</span><h2>'+names[n]+'</h2></div>'+
+  scene(n)+'</div><div class="glLive"><div class="psFocus psFocus'+n+'">'+
+  studio.focus(n,{numbers,entities:[]},{notes:[]},n===8?{projects:[]}:null)+'</div>'+studio.actions(n,'note')+'</div>'
 }

@@ -1104,7 +1104,7 @@ function handle(k:string){
  if(walkthrough?.action(k))return;
  if(preview&&k==='brief-record'&&!standalone&&(window as any).trialFetch&&!voiceActive){close();lastQuestion='';void dictation.start();return}
  if(preview&&voiceActive){if(k==='finish')dictation.finish();else if(k==='cancel')dictation.cancel();return}
- if(native&&k==='pillars'&&!brief.active()&&life&&!locked&&!voiceActive&&!typed&&!field.value.trim())k='brief-gallery';
+ if(k==='pillars'&&!brief.active()&&life&&!locked&&!voiceActive&&!typed&&!field.value.trim())k='brief-gallery';
  if(!voiceActive&&brief.action(k))return;
  if(k==='pillar-directory')k='pillars';
  if(!release&&k==='tour-open'&&!standalone){

@@ -1,0 +1,39 @@
+/* Keep the original glass collection in front of the shared chamber.
+   Only its architecture travels. Live text and controls stay in the DOM. */
+#briefRow.brWorld{position:fixed;overflow:clip;isolation:isolate;background:transparent;animation:roomArrive .45s ease-out both}
+@keyframes roomArrive{from{opacity:0}to{opacity:1}}
+.brWorld .lifeWorld,.brWorld .lifeWorld>canvas,.brWorld .lifeWorld:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.brWorld .lifeWorld{overflow:hidden;z-index:-2}
+.brWorld .lifeWorld:after{content:"";background:linear-gradient(#070709db,transparent 36%,transparent 67%,#060608bd 93%),radial-gradient(ellipse at 50% 49%,#08080a12 15%,#06060966 71%,#050509ab);transition:opacity .56s}
+.brWorld .brSky{opacity:1}
+.brWorld .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#362f27b0,#09090bf5 67%)}
+.brWorld .lifeWorld:after{opacity:.24}
+.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#423b2f94,#0a0a0cef 67%)}
+@media(max-width:980px){.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 50% 18%,#4a403290,#0a0a0cef 51%)}}
+#briefRow.brWorld .brText{text-shadow:0 2px 8px #050506,0 0 35px #080807}
+#briefRow.brWorld .brText p{color:#e1d9cf}
+#briefRow.brWorld #brTrack{transition:opacity .34s ease,transform .63s ease}
+#briefRow.brWorld :is(.brText,.brBelow,header){animation:none;transition:opacity .25s ease}
+#briefRow.brWorld .brPlate:focus-visible{outline-offset:3px}
+#briefRow.brWorldEntering{pointer-events:none;z-index:5}
+#briefRow.brWorldEntering :is(.brText,.brBelow,header,.brSky){opacity:0}
+#briefRow.brWorldEntering #brTrack{opacity:0;transform:scale(1.33)}
+#briefRow.brWorldInside #brTrack{visibility:hidden}
+#briefRow.brWorldInside ms-art{display:none}
+#briefRow.brWorldEntering .lifeWorld:after{opacity:.49}
+#briefRow.brWorldReturning #brTrack{transition:opacity .44s .29s,transform .75s cubic-bezier(.16,.6,.18,1)}
+#briefRow.brWorldReturning :is(.brText,.brBelow){transition-delay:.27s}
+#briefRow.brWorld.brLeaving{animation:roomArrive .29s reverse both}
+.linked #dialog:has(.roomSheet){position:fixed;inset:0;z-index:8}
+.linked #dialog:has(.roomSheet)>.scrim{background:none;backdrop-filter:none;animation:none}
+.linked #dialog .sheet.roomSheet{--artIn:0;--roomIn:0;animation:none;box-shadow:-15px 0 90px #0006;opacity:var(--roomIn);background:linear-gradient(133deg,#1d1c1dfb,#0c0c0efc 46%,#131214fc) padding-box,var(--edge) border-box}
+.linked #dialog .roomSheet .sheetTop,.linked #dialog .roomSheet .sheetTop:before{background:#171719}
+.linked #dialog .roomSheet .psScene{position:fixed;pointer-events:auto;top:var(--artY,45vh);left:var(--artX,30vw);width:var(--artW,38vw);height:auto;max-height:none;margin:0;transform:translate(-50%,-50%);aspect-ratio:15/7;background:transparent;mask-image:radial-gradient(ellipse 54% 61%,#000 48%,transparent 97%);opacity:var(--artIn);border:0;touch-action:pan-y}
+.linked #dialog .roomSheet .psScene:after{content:none}
+.linked #dialog .roomSheet .psScene :is(ms-art,svg){width:100%;height:100%}
+.linked #dialog .roomSheet .psAnswer{font-size:14px}
+@media(max-width:980px){
+ .linked #dialog .sheet.roomSheet:not(.psEdit){height:71dvh;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:26px 26px 0 0;box-shadow:0 -20px 70px #0606089a;--gutter:20px}
+ .linked #dialog .roomSheet .psHeading{margin:16px 0}
+}
+@media(max-height:525px){.linked #dialog .sheet.roomSheet:not(.psEdit){height:79dvh}}

@@ -3,6 +3,8 @@ import {$,icon,names} from './craft';
 import {preview,sample} from './showcase';
 import {composeBrief,requestFor,Brief,Point} from './briefing';
 import {pulse} from './feedback';
+import {liveGallery} from './liveGallery';
+import {motionAllowed,onVisualMotion} from './visualMotion';
 
 const glide='cubic-bezier(.22,.72,.17,1)';
 const settle='cubic-bezier(.54,.03,.22,1)';
@@ -40,6 +42,17 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
  let times:number[]=[],current:'none'|'loading'|'row'|'panel'|'leaving'='none';
  let entryFrame=0;
  let quiet=false,lastPillar:number|null=null;
+ let room:ReturnType<typeof liveGallery>;
+ function releaseRoom(){
+  room?.dispose();room=undefined;
+  dialog.querySelector('.roomSheet')?.classList.remove('roomSheet')
+ }
+ function fallback(){
+  releaseRoom();
+  if(current==='row')browse(true);
+  else if(current==='panel'){root.hidden=true;dim(false)}
+ }
+ onVisualMotion(()=>{if(room&&!motionAllowed())fallback()});
  const sleep=(fn:()=>void,ms:number)=>times.push(window.setTimeout(fn,ms));
  const stop=()=>{
   cancelAnimationFrame(entryFrame);
@@ -57,8 +70,8 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   for(const el of zones)el.inert=on;
  }
  function hide(){
-  stop();dim(false);
-  root.hidden=true;root.replaceChildren();root.className='';
+  stop();releaseRoom();dim(false);
+  root.hidden=true;root.replaceChildren();root.className='';root.style.removeProperty('opacity');
   plates=[];brief=null;pressed=false;current='none';
  }
  function end(restore=true){
@@ -78,8 +91,9 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
  function done(){
   if(!interactive())return;
   index=shown;lastPillar=id(shown);
-  if(!motion()){end();return}
+  if(!motion()&&!room){end();return}
   stop();current='leaving';root.classList.add('brLeaving');root.inert=true;dim(false);
+  if(room){sleep(()=>end(),320);return}
   emblem(shown,true);
   for(const [i,p] of plates.entries()){
    if(!Number(p.style.opacity))continue;
@@ -165,6 +179,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
  // Project each panel independently along the arc. The wrap seam stays in darkness.
  function project(pos:number,w:number){
   camera=pos;
+  room?.aim(pos);
   const n=plates.length,limit=n>=3?Math.min(4.6,n/2):3;
   const pitch=innerWidth<700?.96:1.057;
   for(const [i,p] of plates.entries()){
@@ -190,7 +205,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
  function place(centre:number,instant=false){
   cancelAnimationFrame(frame);
   const w=plates[0].offsetWidth,from=camera,by=distance(centre,from);
-  if(instant||!motion()||Math.abs(by)<.002){project(centre,w);return}
+  if(instant||(!motion()&&!room)||Math.abs(by)<.002){project(centre,w);return}
   const start=performance.now(),duration=320+Math.min(330,Math.abs(by)*125);
   const step=(now:number)=>{
    const t=Math.min(1,Math.max(0,(now-start)/duration));
@@ -237,6 +252,14 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
  function expand(){
   if(!interactive()||!brief||!dialog.hidden||document.hidden)return;
   stop();index=selected;lastPillar=id(selected);current='panel';
+  if(room){
+   // Fetch through the normal dashboard immediately. A slow read never
+   // delays the camera and switching/closing still invalidates old replies.
+   root.inert=true;place(selected);
+   handle('pillar-'+id(selected));
+   if(!dialog.querySelector('.psSheet'))end();
+   return
+  }
   const card=plates[selected],from=motion()?geometry(card,true):null;
   const extras=plates.filter(p=>p!==card);
   const stage=$('dcStage'),old=stage.getBoundingClientRect();
@@ -263,13 +286,17 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   // can lift straight from an angled card without making the user wait.
   freeze();selected=mod(n);pulse('open');expand()
  }
- function browse(reverse=false,returnFrom?:Bounds){
+ function browse(reverse=false,returnFrom?:Bounds,direct=false){
   if(!brief)return;
-  stop();current='row';dim(true);root.inert=false;root.hidden=false;root.className='';
+  stop();current='row';dim(true);root.inert=false;root.hidden=false;pressed=false;
+  if(reverse&&room){
+   room.back();place(selected,true);root.focus({preventScroll:true});return
+  }
+  root.className='';
   const {title,lead,cards,auto,overview}=brief;
   const play=auto&&!reverse;
   const date=snapshot().life.today;
-  const stamp=date?new Date(date+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'Today';
+  const stamp=date?new Date(date+'T12:00:00').toLocaleDateString('en-GB',innerWidth<570?{day:'numeric',month:'short'}:{weekday:'long',day:'numeric',month:'long'}):'Today';
   const hour=Number(snapshot().clock(new Date()).slice(0,2));
   root.innerHTML='<div class="brSky"></div><header><span>'+icon(preview||hour>=5&&hour<10?'rise':hour>=20||hour<5?'moon':'sun',17)+e(stamp)+(preview?' · Sample':'')+'</span>'+
    '<button type="button" id="brDone">Done '+icon('close',17)+'</button></header>'+
@@ -290,8 +317,21 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   if(reverse&&overview)root.querySelector('.brText p')!.textContent='Choose a card to take a closer look.'
   root.classList.toggle('brGallery',!!brief.gallery);shown=-1;
   const first=selected;
+  // During onboarding the ceremony owns its own camera and never fetches
+  // a private record. Daily highlights can still be a short list of cards.
+  if(brief.gallery&&!beforeTour){
+   if(motionAllowed())try{room=liveGallery(root,plates,first,fallback)}catch{room=undefined}
+   if(!preview&&!snapshot().fixture){
+    const play=document.createElement('button');play.type='button';play.className='galleryTour';
+    play.innerHTML=icon('play',13)+'Take the tour';
+    play.onclick=()=>{if(interactive()){end(false);handle('tour-start')}};
+    $('brDone').before(play)
+   }
+  }
+  const ceremony=!!beforeTour;
+  if(ceremony){root.classList.add('brCeremony');root.inert=true;root.style.opacity='0'}
   place(first,true);
-  if(motion()){
+  if(motion()&&!ceremony&&!direct){
    const opening:Animation[]=[];
    if(!reverse){
     root.classList.add('brArriving');
@@ -332,7 +372,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
    if(ev.button!==0||!ev.isPrimary||!interactive())return;
    freeze();pressed=true;swiped=false;start=ev.clientX;delta=velocity=0;at=performance.now();
    root.classList.add('brDragging');
-   origin=camera;selected=shown;width=plates[0].offsetWidth;
+   origin=camera;selected=shown;width=room?Math.min(innerWidth*.62,innerHeight*.41):plates[0].offsetWidth;
    const hit=(ev.target as HTMLElement).closest('.brPlate')||track;
    hit.setPointerCapture(ev.pointerId);
   };
@@ -341,7 +381,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
    const now=performance.now(),dx=ev.clientX-start;
    velocity=.62*velocity+.38*(dx-delta)/Math.max(9,now-at);at=now;delta=dx;
    if(Math.abs(delta)>7)swiped=true;
-   if(swiped&&motion()){
+   if(swiped&&(motion()||room)){
     const pos=origin-delta/width;
     project(plates.length<3?Math.min(plates.length-1,Math.max(0,pos)):pos,width)
    }
@@ -372,7 +412,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
     change(selected+sign);turned=sign*now;wheel=0
    }
   };
-  root.tabIndex=-1;root.focus({preventScroll:true});
+  root.tabIndex=-1;if(!ceremony)root.focus({preventScroll:true});
  }
  root.onkeydown=ev=>{
   if(!interactive())return;
@@ -397,7 +437,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   place(selected,true)
  }});
  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&current==='loading')end()});
- function present(raw:string,forced:number[]=[],tour=false){
+ function present(raw:string,forced:number[]=[],tour=false,direct?:number){
   if(!available()||current!=='none')return false;
   const s=snapshot(),req=requestFor(raw,s,history,index,forced);
   if(!req)return false;
@@ -411,7 +451,15 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   const arrive=(measures)=>{
    if(ticket!==generation)return;
    if(!available()||document.hidden||!dialog.hidden||field.value.trim()){fig.react('idle');end();return}
-   const plan=composeBrief(req,s,measures);
+   // A direct spoken or typed pillar has the same neighbours as the
+   // corresponding door. Retain any requested detail, e.g. "my sleep".
+   const asked=!tour&&!preview&&req.auto&&!req.overview&&!req.prior&&req.ids.length===1&&motionAllowed();
+   const target=direct??(asked?req.ids[0]:undefined);
+   const plan=composeBrief(asked?{...req,gallery:true}:req,s,measures);
+   if(asked){
+    const point=composeBrief(req,s,measures).cards.find(p=>p.n===target);
+    if(point)plan.cards[target!]=point
+   }
    if(!plan.cards.length){
     end();fig.react('idle');
     show('A quiet day',tone('I don’t see a dated priority or a recent update to bring forward yet. Ask for a specific pillar, or explore all twelve.')+main('pillars','All twelve pillars','next'),'Today');return
@@ -430,12 +478,18 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
      point.tag=pillar?.answered?pillar.answered+' answer'+(Number(pillar.answered)===1?'':'s')+' saved':'For reflection'
     }
    }
-   if(tour)plan.target=0;
+   if(tour){
+    plan.target=0;
+    // Tour cards are invitations, never details from the user's day.
+    for(const point of plan.cards){point.line=prompts[point.n];point.tag='For reflection'}
+   }
+   else if(target!==undefined&&plan.gallery)plan.target=target;
    brief=plan;history=plan.cards;selected=index=plan.target;
-   fig.react('idle');if(motion())fig.speak(1.2,plan.lead);
-   browse()
+   fig.react('idle');if(motion()&&target===undefined&&!tour)fig.speak(1.2,plan.lead);
+   browse(false,undefined,target!==undefined);
+   if(target!==undefined)expand()
   };
-  const delay=motion()?200:0;
+  const delay=motion()&&!req.gallery?200:0;
   if(req.overview&&!preview&&!s.fixture){
    const extra=api('/api/pillars/measures').catch(()=>null);
    void Promise.all([new Promise(resolve=>setTimeout(resolve,delay)),Promise.race([extra,new Promise(resolve=>setTimeout(()=>resolve(null),1250))])]).then(([,data])=>arrive(data||{}))
@@ -455,7 +509,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   const finish=()=>{
    if(!sheet.isConnected||current!=='panel')return;
    const stage=$('dcStage');
-   const from=back&&motion()&&sheet.scrollTop<4?geometry(sheet,false):undefined;
+   const from=back&&!room&&motion()&&sheet.scrollTop<4?geometry(sheet,false):undefined;
    const oldX=stage.getBoundingClientRect().left+stage.clientWidth/2;
    quiet=back;try{close()}finally{quiet=false}
    if(back){browse(true,from);return}
@@ -467,6 +521,12 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
     el.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:450,delay:desktop?115:0,easing:glide,fill:'backwards'})
    }
   };
+  if(room&&!back){
+   sheet.setAttribute('data-leaving','');
+   const exit=sheet.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
+   root.classList.add('brLeaving');
+   exit.onfinish=finish;return true
+  }
   if(back||!motion()||!root.hidden){finish();return true}
   sheet.setAttribute('data-leaving','');
   const exit=sheet.animate([{opacity:1,transform:'none'},{opacity:0,transform:desktop?'translateX(38px)':'translateY(40px)'}],{duration:255,easing:'cubic-bezier(.4,0,.7,.4)',fill:'forwards'});
@@ -482,9 +542,18 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   }
   if(k==='brief-ask'){close();field.focus();return true}
   if(k==='brief-all'){end(false);handle('pillars');return true}
+  if(current==='none'&&!preview&&dialog.hidden&&!field.value.trim()&&motionAllowed()&&/^pillar-(?:[0-9]|1[01])$/.test(k)){
+   return present('Open gallery',[],false,Number(k.slice(7)))
+  }
   if(current==='panel'&&brief&&/^pillar-\d+$/.test(k)){
    const next=brief.cards.findIndex(p=>p.n===Number(k.slice(7)));
-   if(next>=0){index=selected=next;lastPillar=id(next)}else end(false)
+   if(next>=0){
+    index=selected=next;lastPillar=id(next);
+    if(room)queueMicrotask(()=>{
+     const panel=dialog.querySelector<HTMLElement>('.brDetailSheet[data-pillar="'+next+'"]');
+     if(panel&&current==='panel'&&selected===next)room?.enter(next,panel)
+    })
+   }else end(false)
   }
   return false
  }
@@ -496,19 +565,32 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   if(!present('Open gallery',[],true))return false;
   beforeTour=previous;return true
  }
- function tourFocus(){
-  if(!beforeTour||!interactive()||!brief?.gallery)return false;
-  selected=brief.cards.findIndex(p=>p.n===2);
-  if(selected<0)return false;
-  place(selected,!!document.querySelector("#glide[data-space]"));return true
- }
- function tourHealth(){
-  if(!tourFocus())return false;
-  expand();return current==='panel'
+ // Progress follows the actual narration clock, including pause/resume.
+ let tourFrom=0,tourAt=-1,tourWidth=0,tourViewport='';
+ function tourFrame(n:number,t:number){
+  if(!beforeTour||!interactive()||!root.classList.contains('brCeremony'))return;
+  if(tourAt!==n){
+   tourFrom=tourAt<0?n-.75:camera;
+   tourAt=selected=n
+  }
+  const viewport=innerWidth+':'+innerHeight;
+  if(tourViewport!==viewport){tourWidth=plates[0].offsetWidth;tourViewport=viewport}
+  const ease=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  const motion=motionAllowed(),first=n===0&&tourFrom<0;
+  const arrive=motion?ease(t/(first?.122:.087)):1;
+  const pos=tourFrom+(n-tourFrom)*arrive;
+  if(camera!==pos)project(pos,tourWidth);
+  // Move through the chosen card. Return through it before advancing.
+  const inside=motion?ease((t-.126)/.117)*(1-ease((t-.89)/.11)):Number(t>=.185&&t<.98);
+  const opacity=(1-inside)*(first&&motion?ease(t/.078):1)*(n===11?1-ease((t-.85)/.05):1);
+  root.style.opacity=String(opacity);
+  const zoom=1+(first?-.4:.07)*(1-arrive)+(motion?.82*inside:0);
+  $('brTrack').style.transform=zoom===1?'none':'scale('+zoom+')'
  }
  function restoreTour(){
   if(!beforeTour)return;
+  tourAt=-1;tourViewport='';
   history=beforeTour.history;index=beforeTour.index;lastPillar=beforeTour.lastPillar;beforeTour=undefined
  }
- return {tourGallery,tourFocus,tourHealth,restoreTour,present,action,nav,end,reset,leavePanel,active:()=>current!=='none',inPanel:()=>current==='panel'}
+ return {tourGallery,tourFrame,restoreTour,present,action,nav,end,reset,leavePanel,active:()=>current!=='none',inPanel:()=>current==='panel'}
 }

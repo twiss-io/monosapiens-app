@@ -47,7 +47,7 @@ if(connected){
  pictures.wire=asset('figure/F-wire.png','image/png');
  pictures.encounter=read('encounter-warm.mp3').toString('base64');
  pictures.firstDay=read('firstDay.mp3').toString('base64');
- for(const cue of ['glideHello','glideMemory','glideDay','glidePillars','glideWalk','glideHealth'])pictures[cue]=read(cue+'.mp3').toString('base64');
+ for(const cue of ['glideHello','glideMemory','glideDay','glideVisits','glideHealth'])pictures[cue]=read(cue+'.mp3').toString('base64');
  pictures.tourName=read('tourName.mp3').toString('base64');
  pictures.tourMac=read('tourMac.mp3').toString('base64');
  pictures.tourAsk=read('tourAsk.mp3').toString('base64');

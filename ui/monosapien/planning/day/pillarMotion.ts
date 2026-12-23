@@ -15,7 +15,16 @@ function paint(ms:number){
  if(document.hidden||!motionAllowed())return;
  if(last)epoch+=Math.min(100,ms-last)/1000;
  last=ms;
- for(const art of visible)art.paint(ms,epoch);
+ // A tour keeps the carousel mounted while the guide is inside a pillar.
+ // Spend those frames on the portrait and the visible dashboard only.
+ const tour=document.getElementById('glide');
+ const covered=tour&&document.getElementById('briefRow')?.style.opacity==='0';
+ if(!tour?.classList.contains('glPaused')){
+  for(const art of visible){
+   if(covered&&art.closest('.brPlate'))continue;
+   art.paint(ms,epoch)
+  }
+ }
  if(!visible.size)last=0;
  wake()
 }
@@ -70,7 +79,7 @@ class Artwork extends HTMLElement{
   if(!this.ctx){
    const canvas=document.createElement('canvas');
    canvas.setAttribute('aria-hidden','true');
-   canvas.width=this.pin?240:this.hero?1080:this.card?600:420;canvas.height=canvas.width*7/15;
+   canvas.width=this.pin?240:this.hero?(this.closest('.glVisit')?480:1080):this.card?600:420;canvas.height=canvas.width*7/15;
    this.ctx=canvas.getContext('2d',{alpha:false});
    if(!this.ctx){this.failed=true;return}
    this.append(canvas);

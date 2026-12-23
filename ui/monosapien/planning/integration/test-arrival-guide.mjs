@@ -14,8 +14,9 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mut
 try{
  for(const [width,height,mode] of [[1360,860,'spoken'],[390,844,'spoken'],[320,640,'text'],[1024,700,'muted'],[390,844,'blocked'],[1280,800,'interrupted']]){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce',serviceWorkers:'block'});
-  const issues=[];
+  const issues=[],reads=[];
   page.setDefaultTimeout(11000);
+  page.setDefaultNavigationTimeout(40000);
   page.on('pageerror',err=>issues.push(err.message));
   await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected voice connection');return ws.close()});
   await page.addInitScript((mode)=>{
@@ -46,7 +47,7 @@ try{
     if(path===entry)return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
     if(path==='/favicon.ico')return r.fulfill({status:204});
     if(path==='/api/vault/doc/profile'&&req.method()==='PUT'){Object.assign(person,req.postDataJSON().meta);return ok({version:'p2'})}
-    if(api[path]&&req.method()==='GET')return ok(api[path])
+    if(api[path]&&req.method()==='GET'){reads.push(path);return ok(api[path])}
    }
    issues.push(req.method()+' '+path);return r.abort()
   });
@@ -69,7 +70,7 @@ try{
   const scene=async name=>{
    try{
     await page.locator('#phone[data-glide='+name+']').waitFor({timeout:14800});
-    await page.waitForTimeout(name==='pillars'?2950:1760);await capture(name);
+    await page.waitForTimeout(1760);await capture(name);
     assert.equal((await stats()).mic,0)
    }catch(e){
     console.log('Tour failed',name,issues,await stats(),(await page.locator('body').innerText()).slice(-350));throw e
@@ -84,11 +85,24 @@ try{
     assert(spatial,'The full-motion introduction must stay in its 3D space');
     await scene('memory')
    }
-   await scene('day');await scene('pillars');
-   await page.locator('.brNow').filter({hasText:'Health'}).waitFor({state:'attached',timeout:11000});
-   assert.match(await page.locator('.brNow').innerText(),/Health/);
-   if(spatial)await scene('walk');
-   await scene('health');assert.equal(await page.locator('.psSheet[data-pillar="2"]').count(),1)
+   await scene('day');
+   const before=reads.length;
+   for(const [index,name] of names.entries()){
+    const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
+    const visit=stop+' #glide .glVisit[data-pillar="'+index+'"]';
+    await page.locator(stop+' #briefRow.brCeremony .brNow[data-card="'+index+'"]').waitFor({state:'attached',timeout:20000});
+    await page.locator(visit+'[data-phase="show"] .glTarget').waitFor({state:'visible',timeout:12000});
+    assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard');
+    await page.locator(visit+'[data-phase="example"] .glExample').waitFor({state:'visible',timeout:12000});
+    if(process.env.MS_MAC_SHOTS){
+     await page.waitForTimeout(600);
+     await capture(name.toLowerCase())
+    }
+    assert.equal((await stats()).mic,0);
+    assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard')
+   }
+   assert.deepEqual(reads.slice(before).filter(p=>/^\/api\/(pillars\/|entities\/|vault\/)/.test(p)),[],'Guided interiors fetched private records');
+   await scene('return');
   }else if(mode==='interrupted'){
    await page.waitForFunction(()=>window.welcomeTest.started===1);
    await page.keyboard.press('Escape');
@@ -105,9 +119,9 @@ try{
   assert.equal(await page.locator('.jr').count(),0,'No forced setup form');
   assert.equal(await page.locator('#briefRow:visible,.psSheet:visible').count(),0);
   if(mode==='spoken'){
-   await page.waitForFunction(()=>window.welcomeTest.started>=5);
+   await page.waitForFunction(()=>window.welcomeTest.started>=17);
    const count=(await stats()).started;
-   assert.equal(count,width===1360&&await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))?7:5);
+   assert.equal(count,17);
    assert.equal(await welcome.getAttribute('aria-label'),'Stop welcome');
    await welcome.click();
    const stopped=(await stats()).stopped;

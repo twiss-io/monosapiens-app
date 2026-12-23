@@ -1,0 +1,114 @@
+/* A private, read-only pass through the same glass and dashboard controls. */
+#glide .glVisit{position:absolute;inset:max(76px,9svh) 0 max(176px,21svh);display:grid;grid-template-columns:46% 54%;align-items:center;justify-items:start;opacity:0;pointer-events:none;z-index:1;--pearl:#efd7b5;--thin:#ffffff1f;--smoke:#b6b5b7;--base:1;--highlight:0;--ink:100%;--gutter:0px;--iris:linear-gradient(112deg,#c1bfbe,#fffcf7 38%,#d9d4cb 94%);font:500 14px/1.45 Manrope,sans-serif}
+#glide .glVisit[hidden]{display:none}
+.glPanel{position:relative;grid-column:2;width:min(46vw,548px);padding:clamp(22px,2.1vw,34px);border:1px solid transparent;border-radius:30px;background:linear-gradient(143deg,#201f20fa,#111114fb 51%,#1c1917f7) padding-box,linear-gradient(136deg,#edd8b797,#e3d8c321 29%,#e4dcd529 74%,#ebd2b562) border-box;box-shadow:0 30px 80px #0007,inset 0 0 24px #fecea306;color:#f6f2ec;text-align:left;cursor:pointer;will-change:transform}
+.glPanel .glHead{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:clamp(10px,2.4svh,24px);position:relative}
+.glPanel .glHead h2{font:400 clamp(32px,3.35vw,51px)/1.1 Manrope,sans-serif;letter-spacing:-.06em;text-align:left;margin:4px 0 0;color:#f9f7f3}
+.glPanel .psScene{width:38%;max-width:180px;margin:0;flex:none;border:0;aspect-ratio:15/7;background:none;mask-image:radial-gradient(ellipse 53% 67%,#000 53%,transparent);mix-blend-mode:screen}
+.glPanel .psScene:after{content:none}
+.glPanel .psScene ms-art{width:100%;height:100%}
+.glDemo{position:absolute;left:50%;bottom:-32px;transform:translateX(-50%);font-size:11px;letter-spacing:.06em;color:#c0b6a9;white-space:nowrap}
+.glLive{display:grid;grid-template-columns:minmax(0,1fr)}
+.glLive :is(.psFocus,.glExample){grid-area:1/1;display:flex;flex-direction:column;justify-content:center;min-height:153px}
+.glLive .psFocus{opacity:var(--base);overflow:visible}
+.glLive .psActions{margin:13px 0 0}
+.glControl{display:inline-flex;gap:6px;align-items:center;justify-content:center}
+.glLive .psLink{align-self:flex-start}
+.glLive .psActions .glControl{min-height:47px;line-height:1.23;padding:10px 8px;border-radius:14px;text-align:center;font-size:14px}
+.glLive .glTarget{position:relative;z-index:1;isolation:isolate}
+.glLive .glTarget:after{content:"";position:absolute;inset:-4px -7px;border:1px solid #f2d09a;box-shadow:0 0 24px #f3c99033,inset 0 0 12px #ffd08c26;border-radius:12px;opacity:var(--highlight)}
+.glLive .psActions .glTarget:after{inset:-4px;border-radius:17px}
+.glHand{position:absolute;z-index:4;left:75%;top:70%;filter:drop-shadow(1px 3px 5px #0009);pointer-events:none;transform-origin:10% 5%}
+.glHand svg{display:block}
+.glLive .glExample{opacity:0;position:relative;overflow:hidden;background:linear-gradient(120deg,#302a2361,#181717ba);border:1px solid #e4c09252;padding:21px;border-radius:18px}
+.glExample .psCaption{font-size:10.5px;margin-bottom:9px}
+.glInk{font:400 clamp(19px,1.5vw,23px)/1.4 Manrope,sans-serif;letter-spacing:-.035em;color:#f0ede8}
+.glLive .glMoney{clip-path:inset(0 var(--ink) 0 0)}
+.glVisit:is([data-pillar="11"],[data-pillar="0"]) .glInk{font:italic 400 clamp(24px,2vw,31px)/1.16 Script,Georgia,serif;letter-spacing:0}
+.glSlot,.glCard,.glTasks span{display:flex;align-items:center;gap:14px}
+.glSlot{background:#e8c18f10;border-left:2px solid var(--pearl);padding:12px 15px;color:var(--pearl)}
+.glCard{padding:15px;border:1px solid #ffe6bd35;border-radius:12px;background:linear-gradient(112deg,#e2c79f15,transparent);position:relative}
+.glCard:after{content:'';position:absolute;top:var(--ink);opacity:var(--scan,1);inset-inline:2%;height:1px;background:#f8d297bb;box-shadow:0 0 12px #fec774}
+.glCard i{display:grid;place-items:center;border-radius:50%;width:52px;aspect-ratio:1;border:1px solid #efd7b566;color:var(--pearl);font:italic 24px Georgia}
+.glCard b,.glCard small{display:block;font-weight:500}
+.glCard .psCaption{margin-bottom:2px}
+.glCard b{font-size:21px;letter-spacing:-.04em}
+.glCard small{font-size:13px;color:var(--smoke)}
+.glTasks span{padding:5px 0;font-size:16px}
+.glTasks span:first-child{color:var(--pearl)}
+.glTasks i{width:15px;height:15px;border:1px solid var(--smoke);border-radius:5px}
+.glMoney{display:flex;align-items:center;justify-content:space-between;letter-spacing:-.04em;font-size:clamp(22px,2.1vw,32px)}
+.glMoney em{font-style:normal;opacity:.6}.glMoney b{color:var(--pearl)}
+#glide.visiting .glNarration{max-width:min(90vw,810px);gap:12px}
+#glide.visiting .glNarration p{font:400 clamp(17px,1.55vw,23px)/1.32 Manrope,sans-serif;min-height:2.64em;display:flex;align-items:center;letter-spacing:-.03em}
+#glide .glStill{mix-blend-mode:screen;mask-image:radial-gradient(ellipse 57% 66% at 50% 50%,black 63%,transparent 99%);position:absolute;width:min(49vw,65svh);aspect-ratio:1;left:23%;top:42%;transform:translate(-50%,-50%);pointer-events:none}
+#glide .glStill #silk{width:100%;height:100%;top:0;left:0;transform:none}
+#glide .glStill[hidden]{display:none}
+#glide:has(.glStill:not([hidden])){background:radial-gradient(ellipse at 26% 44%,#221e1a,#09090b 69%)}
+@media(max-width:900px){
+ #glide .glVisit{grid-template-columns:41% 59%}.glPanel{width:55vw;padding:20px}.glPanel .psActions .glControl{font-size:12.5px}
+}
+@media(max-width:680px) and (orientation:portrait){
+ #glide .glVisit{display:flex;align-items:center;justify-content:center;top:26svh;bottom:max(167px,21svh)}
+ #glide .glStill{width:var(--guide-size,25svh);left:50%;top:var(--guide-y,19%)}
+ .glPanel{width:min(91vw,454px);padding:17px;border-radius:23px}
+ .glPanel .glHead{margin-bottom:12px}
+ .glPanel .glHead h2{font-size:31px}
+ .glPanel .psCaption{font-size:9px;letter-spacing:1.3px}
+ .glPanel .psScene{width:36%;max-width:133px}
+ .glLive :is(.psFocus,.glExample){min-height:128px;padding:13px}
+ .glLive .psHeadline{font-size:18px}
+ .glLive .psActions{gap:8px;margin-top:10px}
+ .glLive .psActions .glControl{padding:8px 5px;min-height:43px}
+ .glDemo{bottom:-24px;font-size:10px}
+ .glInk{font-size:17px}
+ .glPanel .psReflection .psHeadline{font-size:23px}
+ .glPanel .psLine{font-size:12px;line-height:1.4}
+ .glPanel .psLink{min-height:32px;font-size:12px}
+ .glPanel .psScale{margin:6px 0;height:24px}
+ .glPanel .psValue{font-size:19px}
+ .glPanel .psValue small{font-size:10px}
+ .glPanel .psVitals,.glPanel .psCash{margin:8px 0}
+ .glPanel .psWave{margin:6px 0}
+ #glide.visiting .glNarration{width:96vw;gap:10px}
+ #glide.visiting .glNarration p{font-size:16px;max-width:94vw}
+}
+@media(max-width:680px) and (orientation:portrait) and (max-height:730px){
+ #glide .glVisit{top:24svh;bottom:147px}
+ .glPanel{padding:13px}
+ .glPanel .psScene{max-width:95px}
+ .glPanel .glHead h2{font-size:25px}
+ .glPanel .glHead{margin-bottom:8px}
+ .glLive :is(.psFocus,.glExample){min-height:107px;padding:9px 12px}
+ .glLive .psActions .glControl{min-height:38px;font-size:12px}
+ .glLive .psValue{font-size:16px}
+ .glLive .psLink{min-height:28px}
+ .glLive .psMonogram{height:72px}
+ .glLive .psQuote{display:none}
+ .glLive .psLine{margin:3px 0}
+ .glPanel .psReflection .psHeadline{max-width:100%;font-size:19px}
+ #glide.visiting .glNarration p{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:650px){
+ #glide .glVisit{top:48px;bottom:112px;grid-template-columns:44% 56%}
+ .glPanel{padding:14px;width:51vw}
+ .glPanel .psScene{max-width:94px}
+ .glPanel .glHead h2{font-size:25px}
+ .glPanel .glHead{margin-bottom:8px}
+ .glLive :is(.psFocus,.glExample){min-height:95px;padding:9px 13px}
+ .glLive .psActions .glControl{min-height:34px;font-size:12px}
+ .glLive .psLink{min-height:28px}
+ #glide.visiting .glNarration{gap:4px}
+ #glide.visiting .glNarration p{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ #glide .glVisit{top:48px;bottom:75px}
+ .glPanel{zoom:.79;width:min(65vw,520px)}
+ .glPanel .psLine,.glPanel .psScale,.glPanel .psQuote,.glPanel .psStory .psWave{display:none}
+ .glPanel .psHeadline{font-size:17px}
+ .glPanel .psValue{font-size:20px}
+ .glPanel .psCaption{font-size:10px}
+ .glLive .psMonogram{height:65px}
+ .glDemo{bottom:-22px}
+ #glide.visiting .glNarration p{font-size:13px;min-height:auto}
+}
