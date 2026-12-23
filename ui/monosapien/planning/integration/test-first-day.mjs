@@ -109,11 +109,13 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  await shot('welcome','#arrivalNext');
  await el('#arrivalNext').click();await el('#arrivalName').fill('Sam');
  await shot('name','#arrivalSave');
- await el('#arrivalSave').click();await el('#firstMeeting').waitFor({state:'detached'});assert.equal(await el('.jr').count(),0);
+ await el('#arrivalSave').click();await page.locator('#glideSkip').click();
+ await el('#firstMeeting').waitFor({state:'detached'});assert.equal(await el('.jr').count(),0);
  assert.equal(meta.alias,'Sam');
- await shot('invite','[data-act=first-help]');
- assert.match(await el('.dayAsk').innerText(),/Explore your 12 pillars/);
- await el('.dayAsk').click();await turn('course');
+ await shot('invite','[data-ideas]');
+ await el('#setupNudge [data-ideas]').click();
+ assert.equal(await el('.dayAsk').isVisible(),false,'Keep the competing shortcut out of the guided question');
+ await el('#dcInput').fill('Start onboarding');await el('#dcSend').click();await turn('course');
  assert.equal(await page.locator('.jrChapter').count(),12);
  await shot('chapters','[data-j=start-course]');
  await el('.jr [data-act=close]').click();

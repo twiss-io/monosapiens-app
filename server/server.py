@@ -53,7 +53,9 @@ if sys.platform != "darwin":
     from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
-from mac_pairing import MacPairing
+from mac_pairing import MacPairing, on_mac
+import mac_actions
+import secrets
 import connections  # the HUD's Connections page (server/connections.py)
 import app_settings  # Monosapiens's own settings in server.yaml (server/app_settings.py)
 from chat_approvals import ChatApprovals, active_run_ids, approvals_from_status
@@ -897,6 +899,115 @@ def _request_authed(request: Request) -> bool:
 PHONE = MacPairing(Path.home() / ".monosapiens", int(CFG["server"].get("port", 8765)), hud_token)
 
 
+# Only a signed-in browser on the Mac may approve actions or open privacy
+# panes. Never trust an origin, command, or executable supplied by the model.
+_MAC_HOST = sys.platform == "darwin"
+_MAC_PENDING: dict[str, tuple] = {}
+
+
+def _local_mac(request) -> bool:
+    return bool(_MAC_HOST and hud_token() and on_mac(request, PHONE.port)
+                and _request_authed(request))
+
+
+def _local_mac_voice(ws) -> bool:
+    if not _MAC_HOST or not hud_token() or not getattr(ws, "scope", None):
+        return False
+    # Reuse the same host, port, origin and proxy checks as desktop pairing.
+    if ws.scope.get("scheme") != "ws" or ws.cookies.get("jarvis_token") != hud_token():
+        return False
+    return on_mac(Request({**ws.scope, "type": "http", "scheme": "http", "method": "POST"}), PHONE.port)
+
+
+def _mac_plan(text: str):
+    if not _MAC_HOST or len(text) > 350 or not text.isprintable():
+        return None
+    name = _assistant_name()
+    names = ["Monosapiens", "Monosapien"] + ([name, name.split()[0]] if name else [])
+    prefix = "|".join(map(re.escape, names))
+    return mac_actions.plan(re.sub(r"^(?:(?:hey|hi|hello)[, ]+)?(?:" + prefix + r")[,:! ]+", "", text.strip(), flags=re.I))
+
+
+def _desktop_only():
+    return JSONResponse({"ok": False, "message": "Use the signed-in dashboard on your Mac."}, status_code=403)
+
+
+@app.get("/api/mac/permissions")
+async def mac_permissions(request: Request) -> JSONResponse:
+    if not _local_mac(request):
+        return _desktop_only()
+    # Refresh without the 60s stale settings cache. This check never installs
+    # the helper, starts screen capture or opens a macOS permission pane.
+    data = await asyncio.to_thread(connections.run_json,
+                                   ["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "status"], 10)
+    flags = ("installed", "accessibility", "screen_recording")
+    if not isinstance(data, dict) or not all(type(data.get(k)) is bool for k in flags):
+        return JSONResponse({"ok": False, "message": "I couldn’t check the Mac helper. Try again."}, status_code=503)
+    return JSONResponse({k: data[k] for k in flags}, headers={"Cache-Control": "no-store"})
+
+
+def _mac_preview(text, action):
+    now = time.monotonic()
+    for old, entry in list(_MAC_PENDING.items()):
+        if entry[0] <= now:
+            _MAC_PENDING.pop(old, None)
+    if len(_MAC_PENDING) >= 16:
+        _MAC_PENDING.pop(next(iter(_MAC_PENDING)))
+    key = secrets.token_urlsafe(24)
+    _MAC_PENDING[key] = (now + 90, hud_token(), text, action)
+    asyncio.get_running_loop().call_later(90, _MAC_PENDING.pop, key, None)
+    return JSONResponse({"macAction": {"id": key, "title": action["title"], "detail": action["detail"]},
+                         "text": "Review this request on your Mac."}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/mac/decision")
+async def mac_decision(request: Request) -> JSONResponse:
+    if not _local_mac(request):
+        return _desktop_only()
+    body = await request.json()
+    entry = _MAC_PENDING.pop(body["id"], None) if isinstance(body, dict) and isinstance(body.get("id"), str) else None
+    if not entry or entry[0] <= time.monotonic() or entry[1] != hud_token():
+        return JSONResponse({"ok": False, "message": "That request expired. Ask again."}, status_code=410)
+    _, _, text, action = entry
+    message = "I left your Mac as it was."
+    if body.get("allow") is True:
+        result = await asyncio.to_thread(mac_actions.execute, action)
+        message = result["message"]
+    share_exchange("hud", "", text, message)
+    return JSONResponse({"text": message})
+
+
+async def _voice_mac_action(ws, conn, action):
+    if not _local_mac_voice(ws):
+        return "Please ask from the signed-in dashboard on your Mac."
+    key = "mac-" + secrets.token_urlsafe(24)
+    answer = asyncio.get_running_loop().create_future()
+    conn.mac_review = (key, answer)
+    try:
+        await ws.send_json({"type": "approval_request", "run_id": key, "approval_id": key,
+                            "data": {"description": action["title"] + "\n" + action["detail"], "mac": True}})
+        try:
+            allowed = await asyncio.wait_for(answer, 50)
+        except asyncio.TimeoutError:
+            allowed = False
+        await ws.send_json({"type": "approval_closed", "run_id": key, "approval_id": key})
+        if not allowed or not _local_mac_voice(ws):
+            return "I left your Mac as it was."
+        await ws.send_json({"type": "agent_status", "state": "mac_opening"})
+        result = await asyncio.to_thread(mac_actions.execute, action)
+        return result["message"]
+    finally:
+        conn.mac_review = None
+
+
+def _answer_mac_review(ws, conn, event):
+    # A response is valid for only the outstanding request on this socket.
+    key, answer = conn.mac_review
+    if (event.get("approval_id") == key and event.get("run_id") == key and
+            not answer.done() and _local_mac_voice(ws)):
+        answer.set_result(event.get("decision") == "allow")
+
+
 async def _phone_network():
     # The installer can start Tailscale while this panel is open.
     return (await _PAIR_NETWORK.get()) or {}
@@ -1589,6 +1700,11 @@ async def hud_chat(request: Request) -> JSONResponse:
     if not text:
         return JSONResponse({"error": "empty input"}, status_code=400)
     out: dict = {"text": "", "tools": [], "run_id": None}
+    action = await asyncio.to_thread(_mac_plan, text) if _MAC_HOST else None
+    if action:
+        if _local_mac(request):
+            return _mac_preview(text, action)
+        return JSONResponse({"text": "Please ask from the signed-in dashboard on your Mac."})
     quick = await asyncio.to_thread(_quick_reply, text, voice=False)
     if quick:
         out["text"], changed = quick
@@ -1880,13 +1996,18 @@ _APPS = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "comp
 @app.post("/api/connections/apps")
 async def connections_apps(request: Request) -> JSONResponse:
     """Open one of the two macOS permission screens for CuaDriver ({which: accessibility|screen-recording})."""
-    which = str((await request.json()).get("which") or "accessibility")
+    if not _local_mac(request):
+        return _desktop_only()
+    body = await request.json()
+    which = body.get("which") if isinstance(body, dict) else None
     if which not in ("accessibility", "screen-recording"):
         return JSONResponse({"ok": False, "message": "Choose accessibility or screen-recording."}, status_code=400)
     r = await asyncio.to_thread(connections.run_json, ["/bin/bash", str(INSTALL_DIR / "computer-use.sh"), "open", which], 300)
     _APPS.invalidate()
     _APPS.warm()
-    return JSONResponse({"ok": True, **(r or {"message": "Couldn't run the helper."})})
+    if not r or r.get("installed") is not True:
+        return JSONResponse({"ok": False, "message": "I couldn’t start the Mac helper. Try Setup again."}, status_code=503)
+    return JSONResponse({"ok": True, **r})
 
 
 _CLOUDFLARE = Stale(lambda: connections.run_json(["/bin/bash", str(INSTALL_DIR / "cloudflare.sh"), "status"], timeout=30),
@@ -2261,6 +2382,8 @@ def _tour_reply(step: int, ask: str, utterance: str, question: bool) -> tuple[st
             if candidate and all(not word[0].islower() and word.casefold().replace("’", "'") not in _TOUR_NOT_NAMES
                                  for word in candidate.split()):
                 return f"Would you like me to go by {candidate}?", _ProposedName(candidate)
+    if step == 4 and ask in {"skip", "next", "continue"}:
+        return "Let’s look at your day.", None
     if step == 3:
         if ask == "my day":
             return "Let’s look at your day together.", None
@@ -2270,7 +2393,7 @@ def _tour_reply(step: int, ask: str, utterance: str, question: bool) -> tuple[st
 
 
 def _quick_reply(
-    text: str, *, voice: bool, tour_step: int = 0,
+    text: str, *, voice: bool, tour_step: int = 0, mac_lesson: bool = False,
 ) -> tuple[str, str | _SculptureLight | _ProposedName | None] | None:
     """A narrow set of complete, deterministic turns. None delegates to the normal agent.
     The second value is a confirmed name change (including "" for reset), a
@@ -2323,6 +2446,8 @@ def _quick_reply(
         except OSError:
             return "I couldn’t save my name. Check that your workspace is available.", None
         if voice and selected:
+            if tour_step == 2 and mac_lesson:
+                return f"I’m {selected}. Let’s try your Mac. Say “Open Calculator” and I’ll check with you first.", selected
             return f"I’m {selected}. Try asking me to show your day.", selected
         return (f"You can call me {selected} from now on." if selected else
                 "I’m Monosapiens again."), selected
@@ -2363,7 +2488,12 @@ def _quick_reply(
                "today what day", "what day is today"}:
         now = _profile_now()
         return f"Today is {now:%A}, {now.day} {now:%B %Y}.", None
-    if voice and type(tour_step) is int and tour_step in (1, 2, 3):
+    if _MAC_HOST and voice and ask in {"set up mac control", "set up app control", "open mac permissions",
+                                        "open app permissions", "show my mac permissions", "show mac permissions"}:
+        return "I’ll show you which settings let me use your apps.", None
+    if voice and type(tour_step) is int and tour_step in (1, 2, 3, 4):
+        if tour_step == 2 and mac_lesson and ask in {"skip", "keep monosapien", "keep monosapiens"}:
+            return "We’ll keep my name. Try saying “Open Calculator”. I’ll check with you first.", None
         return _tour_reply(tour_step, ask, utterance, text.rstrip().endswith(("?", "？")))
     return None
 
@@ -2386,7 +2516,7 @@ async def assistant_name_put(request: Request) -> JSONResponse:
 async def life_snapshot() -> JSONResponse:
     """Everything the HUD draws: pillars (% known + level/XP), streak, calendar cache, tasks."""
     snapshot = await asyncio.to_thread(life.snapshot, _vault())
-    return JSONResponse({**snapshot, "assistantName": _assistant_name()})
+    return JSONResponse({**snapshot, "assistantName": _assistant_name(), "macControl": _MAC_HOST})
 
 
 @app.get("/api/sources")
@@ -2619,6 +2749,7 @@ async def dash_http_proxy(path: str, request: Request) -> Response:
 
 @dataclass
 class ConnState:
+    mac_review: tuple | None = None
     audio_chunks: list = field(default_factory=list)
     recording: bool = False
     timing: TurnTiming | None = None
@@ -2699,7 +2830,13 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
                 transcript_sent = transcript
             conn.spoken_sentences = []
             context = {"tour_step": timing.tour_step} if timing.tour_step else {}
-            quick = await asyncio.to_thread(_quick_reply, transcript, voice=True, **context)
+            if timing.tour_step == 2 and _local_mac_voice(ws):
+                context["mac_lesson"] = True
+            action = await asyncio.to_thread(_mac_plan, transcript) if _MAC_HOST else None
+            if action:
+                quick = (await _voice_mac_action(ws, conn, action), None)
+            else:
+                quick = await asyncio.to_thread(_quick_reply, transcript, voice=True, **context)
             if quick:
                 timing.response_text, changed = quick
                 timing.llm_provider, timing.llm_model = "local", "quick-reply"
@@ -2836,7 +2973,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.recording = True
                     conn.timing = TurnTiming(turn_id=pipeline.next_turn_id())
                     step = event.get("tour_step")
-                    if type(step) is int and step in (1, 2, 3):
+                    if type(step) is int and step in (1, 2, 3, 4):
                         conn.timing.tour_step = step
                     conn.timing.audio_start_monotonic = time.perf_counter()
                     conn.timing.stt_model = CFG["stt"]["model"]
@@ -2865,6 +3002,11 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 elif etype == "approval_decision":
                     if companion:
                         await ws.send_json({"type": "error", "message": "Review this request on your Mac."})
+                        continue
+                    if conn.mac_review:
+                        _answer_mac_review(ws, conn, event)
+                        continue
+                    if str(event.get("approval_id", "")).startswith("mac-"):
                         continue
                     chat = await _answer_chat_approval(str(event.get("approval_id") or ""), event.get("decision", "deny"))
                     if chat is not None:   # a typed-chat approval, answered from this HUD

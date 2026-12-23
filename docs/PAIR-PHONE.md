@@ -8,7 +8,7 @@ Your Mac runs Monosapiens and holds your records. Each phone connects to the sam
 - **Installing for the first time** — Use Monosapiens Setup built from this branch. Finish the desktop setup and select **Pair a phone**. A previously downloaded Setup app does not include this change.
 - **Already updated** — Open [Paired devices on this Mac](http://localhost:8765/hud/cockpit/?open=devices) or select your initials → **Paired devices** in the local cockpit. Sign in on your Mac if prompted.
 
-The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6`, `551351b` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
+The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6`, `551351b`, `2777b40` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
 
 ## Voice on an existing Mac
 
@@ -16,13 +16,30 @@ Finish any conversation first. In a separate Git checkout of the updated feature
 
 ### Meet your assistant
 
-After saving your profile, the sculpture asks one question at a time on Overview. Say “More time with my kids”, type “Deep work” or tap a suggestion. Review the proposed time before saving. Choose **Skip** to go straight to naming. Then ask to see your day or your pillars. You can come back through your initials → **Show me around**, or say “Show me around” in Overview or Chat.
+After saving your profile, watch the sculpture lead you through your day and the twelve pillars. A thread of light carries a suggested walk into Health. This example leaves your records unchanged. Devices with reduced motion or without WebGL use a shorter tour. You can pause or skip. If you choose **Answer by voice after tour**, the microphone starts after the first question. Otherwise it stays off until you tap the waveform. Say “More time with my kids”, type “Deep work” or tap a suggestion. Review the proposed time before saving. Choose **Name your assistant** to go straight to naming. You can also choose **Ideas** or **Later**. On the Mac, the third step offers a practice request and optional app permissions. The fourth opens your day, pillars or chat. A paired phone skips the Mac lesson and goes directly to that last choice. You can come back through your initials → **Show me around**, or say “Show me around” in Overview or Chat.
 
-Try saying “I’ll call you Alfred Pennyworth” and then “Alfred, show my day.” This changes the assistant’s name throughout the conversation. Your own profile and the Monosapiens logo stay the same. The Mac saves the name in your vault’s `.system/assistant-name.json`. Paired devices share it. Use **Assistant name** in your profile to change it or restore Monosapiens.
+The assistant starts as Monosapiens. At “What would you like to call me?” type a name of your choice, say “I’ll call you” followed by the name, or choose **Keep Monosapiens**. The choice follows you into chat. Your own profile and the Monosapiens logo stay the same. The Mac saves the name in your vault’s `.system/assistant-name.json`. Paired devices share it. Use **Assistant name** in your profile to change it or restore Monosapiens.
 
 When you say just a name during the tour, check the spelling and confirm before saving. You can also say “Change your appearance to gold”, “Change your lighting to platinum” or “Reset your appearance”. Lighting applies to the current browser. Your original sculpture stays intact.
 
 Once the Mac has the transcript, it can handle common greetings, names, time and date questions locally. These still appear in Chat. Transcribing, speaking and more involved requests can take longer depending on your device and providers.
+
+### Try a request on your Mac
+
+1. Open [the local dashboard](http://localhost:8765/hud/cockpit/) on the Mac running Monosapiens. Sign in and choose **Voice & text** for spoken replies. Say “Show me around” or choose your initials → **Show me around**. You can also go directly to **Mac control** from your initials.
+2. Try **Open Calculator**. Review the app and choose **Allow once**. It comes to the front. Switch back to Monosapiens to continue. Choose **Deny** or let the request expire to leave things as they were.
+3. Try “Open a new Safari tab and search for coffee in Singapore.” Check the words that will go to Google before approving. macOS may ask for [Automation permission](https://support.apple.com/en-hk/guide/mac-help/mchl108e1718/mac) the first time you ask for a new tab. You can review this under **System Settings → Privacy & Security → Automation**.
+4. Other requests include “Open YouTube in Chrome” and “Open Notes on my Mac”. Use “my notes” to stay inside Monosapiens. Tap the waveform again to start another conversation when you return.
+
+These shortcuts work for supported apps, selected websites, new tabs and Google searches in Safari or Chrome. Each request needs a fresh approval on the local Mac dashboard. Success means your Mac accepted the request. Check the browser to see the results. These shortcuts cannot close a tab, send messages or submit forms. They are unavailable on paired phones.
+
+#### Optional help inside apps
+
+Opening Calculator and searching the web work without screen access. For tasks that need clicks or typing, select **Set up app control** in the tour. This uses the existing Hermes computer-use tool when available.
+
+- **Accessibility** lets the CuaDriver helper click and type. Turn it on yourself if you want this, then return to the dashboard.
+- **Screen Recording** allows the helper to see what’s on screen, including private content. Close sensitive windows first. Review the setting in **Screen & System Audio Recording**. Return here and choose **Check again** if needed.
+- To skip, choose **Continue without access**. To revoke either permission, open **System Settings → Privacy & Security** and switch off CuaDriver under the relevant permission.
 
 ### Start a conversation
 

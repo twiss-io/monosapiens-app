@@ -96,6 +96,7 @@ try{
  await pcPage.locator('#arrivalNext').click();
  await pcPage.locator('#arrivalPlan').waitFor();
  await pcPage.locator('#arrivalSave').click();
+ await pcPage.locator('#glideSkip').click();
  await pcPage.locator('.dcProfile.cmSwitch').click();
  await pcPage.locator('.personalSpace [data-act=devices]').click();
  await click('start');

@@ -172,7 +172,7 @@ async function exercise(browser,width,height,remote){
   await fits(profile);await snapshot('profile-plan');
   // Restore the original name to verify the rest of onboarding without a vault write.
   await name.fill('Jeremy');await press(profile.locator('#arrivalSave'));
-  await el('#firstMeeting').waitFor({state:'detached'});
+  await page.locator('#glideSkip').click();await el('#firstMeeting').waitFor({state:'detached'});
   assert.equal(await el('.jr').count(),0);
   assert.match(await el('#hello').textContent(),/Jeremy/i);
   await draftCheck('.dcTalk',el('#dcInput'),false);

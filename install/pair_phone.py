@@ -18,10 +18,13 @@ PAGE = "hud/cockpit/index.html"
 # Known, unmodified Mac releases. The server stayed at 9e441d8 through c5a29ca.
 # A cockpit is optional on an original installation.
 SUPPORTED = {
+    # New helper. Never replace a different, locally supplied module.
+    "mac_actions.py": {None},
     "mac_pairing.py": {
         None,
         "81a826250d713475d7f74b9d78aa0985fdaf2dacd38797e2109df70badb9615d",  # 58296d6
         "dd3bbd7ae90cef87d7bc73f580d6249441291031330662f22f4cc29b293f06b4",  # 551351b
+        "fb31953c1ac8fbade407b66e3288c1ee040490f794d1f2e90505b899cfb43284",  # 2777b40
     },
     "requirements.txt": {
         "e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15",
@@ -31,6 +34,7 @@ SUPPORTED = {
         "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5",
         "0dfe41adf67a41b437a915140e26077399a5f8f3aebc7d04feb4a409f816266a",  # 58296d6
         "249f65d3caedd25b5f757725f6edd15d2d644a9d4620c9df6c6981f0c9215be4",  # 551351b
+        "b2b0013840e123e2450a983a5fd337ca9a5ee16197e1df93b65145d2b828fd15",  # 2777b40
     },
     PAGE: {
         None,
@@ -39,6 +43,7 @@ SUPPORTED = {
         "3bb1d0a812085591b96a2bce43ee62046697a7f2992c48241a145d30da4ecb8f",  # c5a29ca
         "575d92b6ec24edb96c6273682ccc873a401cf6e48b760fb687b048f5c5458338",  # 58296d6
         "b32a0b73d3e8d9907e19853057ffb4ef8680674a628020be9d187741c2056a36",  # 551351b
+        "242d1a1bd5865264a2b9b86c697e9b60dfc6372907defe98091d09d5bef5266a",  # 2777b40
     },
 }
 
@@ -194,7 +199,7 @@ def install(base, files, was_ready):
             for name, (old, new) in files.items():
                 replace(server / name, old, new)
                 applied.append(name)
-            if not was_ready or "server.py" in files or "mac_pairing.py" in files:
+            if not was_ready or any(name.endswith(".py") for name in files):
                 restarted = True
                 restart(True)
         except (Exception, KeyboardInterrupt) as exc:

@@ -119,6 +119,7 @@ async function exercise(browser,mobile){
  const el=s=>page.locator(s);
  const tap=s=>mobile?el(s).tap():el(s).click();
  const step=n=>el('#setupNudge.takingTour .tourMeta').filter({hasText:n+' of 3'}).waitFor();
+ const skipFilm=async()=>{await page.locator('#glideSkip').click();await step(1)};
  const tour=k=>tap('[data-tour='+k+']');
  const closed=()=>el('#setupNudge.takingTour').waitFor({state:'hidden'});
  const ask=async text=>{await el('#dcInput').fill(text);await tap('#dcSend')};
@@ -134,7 +135,7 @@ async function exercise(browser,mobile){
  }
  async function replay(action,viaProfile=false){
   if(viaProfile)await profile('tour-start');else await ask('Show me around');
-  await step(1);await tour('pass');await step(3);
+  await skipFilm();await tour('pass');await step(3);
   await tour(action);await closed()
  }
  try{
@@ -142,7 +143,7 @@ async function exercise(browser,mobile){
   await tap('#arrivalNext');await el('#arrivalName').fill('Sam');
   await tap('label:has(input[value=text])');await tap('#arrivalSave');
   await el('#firstMeeting').waitFor({state:'detached'});
-  await step(1);await identity(product);await capture('plan');
+  await skipFilm();await identity(product);await capture('plan');
   await tour('pass');await step(2);await capture('name');
   assert.equal(await page.evaluate(()=>window.tracks.length),0);
   await ask(chosen);
@@ -161,7 +162,7 @@ async function exercise(browser,mobile){
   assert.deepEqual(scans,[],'Short conversational turn read the vault indexes');
   await capture('chat');
   await main.fill('Alfred, show me around');await tap('.mainComposer button[type=submit]');
-  await step(1);await tour('pass');await step(3);await tour('stop');await closed();
+  await skipFilm();await tour('pass');await step(3);await tour('stop');await closed();
   await replay('show',true);
   await el('#dialog').filter({hasText:'A quiet day'}).waitFor();
   await tap('#dialog .sheetTop [data-act=close]');
@@ -175,7 +176,7 @@ async function exercise(browser,mobile){
   await page.reload();await el('#phone[data-source=Vault]').waitFor({state:'attached'});
   await identity(product);await closed();
   assert.deepEqual(writes,[{name:chosen},{name:''}]);
-  await profile('tour-start');await step(1);await tour('pass');await step(2);
+  await profile('tour-start');await skipFilm();await tour('pass');await step(2);
   recording=true;await sendVoice();
   await identity('Ada');
   await el('#micCue').waitFor({state:'hidden'});
@@ -187,7 +188,7 @@ async function exercise(browser,mobile){
 
   // A bare name is a suggestion. Leave the tour on step 2 until the user confirms.
   await profile('assistant-name');await tap('.nameEditor [data-default]');await identity(product);
-  await profile('tour-start');await step(1);await tour('pass');await step(2);
+  await profile('tour-start');await skipFilm();await tour('pass');await step(2);
   await sendVoice();
   await el('#micCue').waitFor({state:'hidden'});
   await el('#setupNudge [data-tour=accept]').waitFor();

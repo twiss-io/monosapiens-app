@@ -34,7 +34,7 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   if(!input.isConnected||!input.offsetWidth)return;
   const width=input.clientWidth;
   const step=el('desktop').dataset.tourStep;
-  input.placeholder=step==='2'?'A name for me…':step==='1'?'I’d like time for…':width<76?'Ask…':width<155?'Ask me…':nickname()?'Ask '+nickname().split(' ')[0]+'…':'What’s on your mind?';
+  input.placeholder=step==='4'?'Ask me to open…':step==='2'?'A name for me…':step==='1'?'I’d like time for…':width<76?'Ask…':width<155?'Ask me…':nickname()?'Ask '+nickname().split(' ')[0]+'…':'What’s on your mind?';
   const mobile=innerWidth<=980,h=vv?.height||innerHeight;
   const maximum=wide?Math.min(620,Math.max(66,h-(mobile?174:260))):Math.max(48,Math.min(158,h*.32));
   const y=input.scrollTop;

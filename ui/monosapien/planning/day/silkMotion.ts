@@ -10,7 +10,7 @@ const smooth=(lo:number,hi:number,v:number)=>{const u=unit((v-lo)/(hi-lo));retur
 export function weave(art:HTMLImageElement){
  const {map,dir,lut}=buildFigMaps(art);
  const material=map.image.data as Uint8Array, axes=dir.image.data as Uint8Array;
- const field=new Uint8ClampedArray(W*H*4),stride=27;
+ const field=new Float32Array(W*H*4),stride=27;
  const v=new Float32Array(W*H*stride),used:number[]=[];
  for(let k=0;k<W*H;k++){
   const x=((k%W)+.5)/W,y=(Math.floor(k/W)+.5)/H,p=k*stride;
@@ -25,16 +25,16 @@ export function weave(art:HTMLImageElement){
   const len=Math.max(.42,Math.hypot(a,b));
   const tx=(1+a/len)*.5,ty=b/len*.5;
   const sx=tx*.80-ty*.60,sy=ty*.80-(1-tx)*.60;
-  field.set([128,128,128,255],k*4);
   const speck=(1-smooth(.04,.37,m))*smooth(.56,.74,x)*(1-smooth(.59,.83,y));
   // A shallow, rounded skull turns around the upper neck, with a soft
   // transition into the clavicles. Carry the silhouette and its outer
   // contour together, including enough black margin for inverse sampling.
   const rx=(x-.465)*1086,ry=(y-.37)*1448;
-  const skull=(1-smooth(.445,.606,y))*(1-smooth(302,408,Math.abs(rx)));
-  const front=Math.max(0,1-(rx/254)**2-((ry+96)/332)**2);
-  const relief=109+101*front;
-  const shoulder=smooth(.44,.565,y)*(1-smooth(.565,.788,y))*(1-smooth(180,492,Math.abs(rx)));
+  const neck=smooth(.49,.671,y);
+  const skull=(1-neck)*(1-smooth(379,510,Math.abs(rx)));
+  const front=Math.max(0,1-(rx/276)**2-((ry+96)/356)**2);
+  const relief=162+42*front*front;
+  const shoulder=neck*(1-smooth(.66,.812,y))*(1-smooth(228,492,Math.abs(rx)));
   if(!inside&&!speck&&!m&&!skull&&!shoulder)continue;
   used.push(k);
   // Precompute the stationary parts of the moving silk. This keeps the
@@ -61,13 +61,16 @@ export function weave(art:HTMLImageElement){
   const breath=inhale*.93+attention*.52+speak*.23+pose.breath;
   // Rotate around the upper neck in the artist's shallow 3D relief. The
   // skull turns first and the clavicles follow. Keep the base planted.
-  const pitch=.056*attention+.028*think+.098*dip-.055*reply+pose.pitch;
-  const roll=-.022*attention+.023*think+.012*reply-.009*dip+pose.tilt;
+  const pitch=.078*attention+.035*think+.232*dip-.078*reply+pose.pitch;
+  const roll=-.015*attention+.023*think+.014*reply-.006*dip+pose.tilt;
   const sinY=Math.sin(pose.turn),cosY=Math.cos(pose.turn);
   const sinP=Math.sin(pitch),cosP=Math.cos(pitch),sinR=Math.sin(roll),cosR=Math.cos(roll);
-  const reach=.017*attention;
-  const offsetX=-7*attention+4*think+4*reply;
-  const offsetY=8*attention+2*think-4*reply;
+  const reach=.023*attention+.085*pose.reach+.014*dip;
+  const zoom=1/(1+reach);
+  const offsetX=28*pose.weight+4*think+4*reply;
+  const offsetY=21*attention+4*think-7*reply+21*dip;
+  const shoulderX=offsetX*.6+pose.turn*48;
+  const shoulderY=offsetY*.44-6*pose.reach;
   const s1=Math.sin(.8*t),c1=Math.cos(.8*t),s2=Math.sin(.525*t),c2=Math.cos(.525*t);
   const s3=Math.sin(1.14*t),c3=Math.cos(1.14*t),s4=Math.sin(.52*t),c4=Math.cos(.52*t);
   const s5=Math.sin(.86*t),c5=Math.cos(.86*t),s6=Math.sin(1.44*t),c6=Math.cos(1.44*t);
@@ -84,14 +87,16 @@ export function weave(art:HTMLImageElement){
    const drift=17*(s4*v[p+22]+c4*v[p+9])+6*lift;
    const grain=v[p+11]*(s5*v[p+20]-c5*v[p+7]);
    const skull=v[p+14],rx=v[p+15],ry=v[p+16],shoulder=v[p+18];
-   const projectedX=rx*cosY+v[p+17]*sinY;
-   const projectedY=ry*cosP+(v[p+17]*cosY-rx*sinY)*sinP;
-   const headX=projectedX*cosR-projectedY*sinR+rx*(reach-1)+offsetX;
-   const headY=projectedX*sinR+projectedY*cosR+ry*(reach-1)+offsetY;
+   // Inverse-project the neck rotation. Positive pitch lowers the chin.
+   // Sampling through the inverse keeps the folds coherent at full lean.
+   const u=(rx-offsetX)*zoom,w=(ry-offsetY)*zoom;
+   const sourceX=(u*cosR+w*sinR-v[p+17]*sinY)/cosY;
+   const sourceY=(w*cosR-u*sinR-(v[p+17]*cosY-sourceX*sinY)*sinP)/cosP;
+   const headX=rx-sourceX,headY=ry-sourceY;
    const dx=flow*(sx*drift-sy*ripple)+v[p+3]*breath+depth*yaw+grain*5+
-     skull*headX+shoulder*(offsetX*.52+pose.turn*58);
+     skull*headX+shoulder*(shoulderX+rx*reach*.44);
    const dy=flow*(sy*drift+sx*ripple)+v[p+4]*breath+depth*nod-grain*3+
-     skull*headY+shoulder*(offsetY*.53+rx*roll*.3);
+     skull*headY+shoulder*(shoulderY+rx*roll*.27);
    const h=.5+.5*(c6*v[p+22]-s6*v[p+9]);
    const sheen=(h*h*h-.29)*.28+.058*lift-.05*wake;
    const bright=.5+.5*(s7*v[p+22]+c7*v[p+9]);
@@ -105,8 +110,8 @@ export function weave(art:HTMLImageElement){
    const turnLight=pose.turn*rx*.005*skull;
    const light=v[p+10]*(sheen+emphasis+glint)+grain*.34+v[p+26]*(pass+turnLight);
    // Subpixel precision at presentation size. Only the pose moves the contour.
-   field[i]=128+dx*2.2*opening;field[i+1]=128+dy*2.2*opening;
-   field[i+2]=128+light*200*opening;
+   field[i]=dx*opening;field[i+1]=dy*opening;
+   field[i+2]=Math.max(-.64,Math.min(.635,light*opening));
   }
   return field
  }

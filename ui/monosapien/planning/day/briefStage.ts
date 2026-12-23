@@ -397,7 +397,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   place(selected,true)
  }});
  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&current==='loading')end()});
- function present(raw:string,forced:number[]=[]){
+ function present(raw:string,forced:number[]=[],tour=false){
   if(!available()||current!=='none')return false;
   const s=snapshot(),req=requestFor(raw,s,history,index,forced);
   if(!req)return false;
@@ -430,6 +430,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
      point.tag=pillar?.answered?pillar.answered+' answer'+(Number(pillar.answered)===1?'':'s')+' saved':'For reflection'
     }
    }
+   if(tour)plan.target=0;
    brief=plan;history=plan.cards;selected=index=plan.target;
    fig.react('idle');if(motion())fig.speak(1.2,plan.lead);
    browse()
@@ -487,5 +488,27 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
   }
   return false
  }
- return {present,action,nav,end,reset,leavePanel,active:()=>current!=='none',inPanel:()=>current==='panel'}
+ // Run the same orbit-to-gallery and card-to-pillar transitions as a tap.
+ // Restore the user's place in their own gallery when the tour releases it.
+ let beforeTour:{history:Point[],index:number,lastPillar:number|null}|undefined;
+ function tourGallery(){
+  const previous={history,index,lastPillar};
+  if(!present('Open gallery',[],true))return false;
+  beforeTour=previous;return true
+ }
+ function tourFocus(){
+  if(!beforeTour||!interactive()||!brief?.gallery)return false;
+  selected=brief.cards.findIndex(p=>p.n===2);
+  if(selected<0)return false;
+  place(selected,!!document.querySelector("#glide[data-space]"));return true
+ }
+ function tourHealth(){
+  if(!tourFocus())return false;
+  expand();return current==='panel'
+ }
+ function restoreTour(){
+  if(!beforeTour)return;
+  history=beforeTour.history;index=beforeTour.index;lastPillar=beforeTour.lastPillar;beforeTour=undefined
+ }
+ return {tourGallery,tourFocus,tourHealth,restoreTour,present,action,nav,end,reset,leavePanel,active:()=>current!=='none',inPanel:()=>current==='panel'}
 }

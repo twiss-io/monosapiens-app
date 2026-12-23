@@ -19,13 +19,13 @@ uniform sampler2D original;
 uniform sampler2D field;
 uniform float opening;
 void main(){
- vec3 values=texture(field,uv).rgb*255.-128.;
- vec2 pull=values.xy/(2.2*vec2(1086.,1448.));
+ vec3 values=texture(field,uv).rgb;
+ vec2 pull=values.xy/vec2(1086.,1448.);
  vec3 ink=texture(original,uv-pull).rgb;
  float lum=dot(ink,vec3(.299,.587,.114));
  float seam=(1.-uv.y-.17*(uv.x-.46))-opening*1.55+.26;
  float reveal=.47+.53*opening+.16*exp(-seam*seam*31.)*(1.-opening);
- float light=values.z/200.;
+ float light=values.z;
  light*=light>0.?1.-smoothstep(.68,1.,lum):1.;
  pixel=vec4(ink*reveal*(1.+light),1.);
 }`;
@@ -39,24 +39,24 @@ function software(art:HTMLImageElement,parent:HTMLElement){
  if(!ctx)throw Error('Missing 2D canvas');
  parent.append(surface);
  let frame:ImageData,src:Uint8ClampedArray;
- return (field:Uint8ClampedArray,f:number[],opener:number)=>{
+ return (field:Float32Array,f:number[],opener:number)=>{
   const w=Math.round(Math.min(560,Math.max(180,parent.clientWidth*f[2]*1.4))),h=Math.round(w*4/3);
   if(!frame||surface.width!==w){
    surface.width=w;surface.height=h;
    ctx.drawImage(art,0,0,w,h);src=ctx.getImageData(0,0,w,h).data;frame=ctx.createImageData(w,h);
   }
   surface.style.cssText='position:absolute;left:'+f[0]*100+'%;top:'+f[1]*100+'%;width:'+f[2]*100+'%;height:'+f[3]*100+'%;pointer-events:none';
-  const dst=frame.data,s=w/(1086*2.2),rise=.47+.53*opener;
+  const dst=frame.data,s=w/1086,rise=.47+.53*opener;
   for(let y=0;y<h;y++){
    const gy=Math.max(0,Math.min(H-1.001,(y+.5)*H/h-.5)),iy=gy|0,q=gy-iy;
    for(let x=0;x<w;x++){
     const gx=Math.max(0,Math.min(W-1.001,(x+.5)*W/w-.5)),ix=gx|0,r=gx-ix;
     const a=(iy*W+ix)*4,b=a+4,c=a+4*W,d=c+4;
     const k0=(1-r)*(1-q),k1=r*(1-q),k2=(1-r)*q,k3=r*q;
-    const xx=Math.min(w-1.001,Math.max(0,x-s*(field[a]*k0+field[b]*k1+field[c]*k2+field[d]*k3-128)));
-    const yy=Math.min(h-1.001,Math.max(0,y-s*(field[a+1]*k0+field[b+1]*k1+field[c+1]*k2+field[d+1]*k3-128)));
+    const xx=Math.min(w-1.001,Math.max(0,x-s*(field[a]*k0+field[b]*k1+field[c]*k2+field[d]*k3)));
+    const yy=Math.min(h-1.001,Math.max(0,y-s*(field[a+1]*k0+field[b+1]*k1+field[c+1]*k2+field[d+1]*k3)));
     const e=4*((yy|0)*w+(xx|0)),u=xx-(xx|0),v=yy-(yy|0);
-    let light=(field[a+2]*k0+field[b+2]*k1+field[c+2]*k2+field[d+2]*k3-128)/200;
+    let light=field[a+2]*k0+field[b+2]*k1+field[c+2]*k2+field[d+2]*k3;
     if(light>0)light*=Math.min(1,(255-src[e+1])/76);
     const gain=rise*(1+light),j=(y*w+x)*4,low=e+w*4;
     for(let ch=0;ch<3;ch++)dst[j+ch]=gain*((src[e+ch]*(1-u)+src[e+4+ch]*u)*(1-v)+(src[low+ch]*(1-u)+src[low+4+ch]*u)*v);
@@ -106,7 +106,7 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   if(writing&&keyAt-keyStart>.32&&clock-keyAt>.37){
    acknowledge(.72);keyStart=keyAt
   }
-  if(listening&&phraseAt-phraseStart>.43&&clock-phraseAt>.29){
+  if(listening&&phraseAt-phraseStart>.29&&clock-phraseAt>.245){
    acknowledge(1);phraseStart=phraseAt
   }
   const speaking=voiceEnd>clock||clock-syllableAt<.35;
@@ -123,10 +123,14 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   },
   cue(text:string){gesture.cue(clock,text)},
   react(next:State){
-   if(next==='listen'&&state!=='listen')gesture.listen(clock);
+   if(next==='listen'&&state!=='listen'){
+    gesture.listen(clock);
+    // A reply nod from the previous turn mustn't suppress the next acknowledgement.
+    nextDip=Math.min(nextDip,Math.max(clock+.45,dipAt+.98))
+   }
    if(next==='think'&&state!=='think'){
     gesture.consider(clock);
-    if(state==='listen'&&phraseAt-phraseStart>.38)acknowledge(.73)
+    if(state==='listen'&&phraseAt-phraseStart>.2)acknowledge(.84)
    }
    state=next;since=clock;voiceEnd=0;output=0;keyAt=syllableAt=-10;
    if(next!=='listen'){input=0;phraseAt=phraseStart=-10}
@@ -142,7 +146,7 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   },
   presence(level:number){
    input=clamp(level);atIn=clock;
-   if(state==='listen'&&input>.04){
+   if(state==='listen'&&input>.035){
     if(clock-phraseAt>.36){phraseStart=clock;gesture.hear(clock)}
     phraseAt=clock
    }
@@ -195,13 +199,13 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   canvas.parentElement!.classList.toggle('noSurface',next!=='gpu');
   if(fallback.firstElementChild)(fallback.firstElementChild as HTMLElement).hidden=next!=='software';
  };
- function draw(submit:(field:Uint8ClampedArray,f:number[],opener:number)=>void,kind:'gpu'|'software'){
+ function draw(submit:(field:Float32Array,f:number[],opener:number)=>void,kind:'gpu'|'software'){
   render=()=>{
    const opener=clamp(.32+(clock-opening)/1.24);
    const action=state==='confirm'?Math.sin(Math.PI*clamp((clock-since)/1.22)):0;
    const elapsed=clock-dipAt;
-   // Faster downstroke and a softer, longer return to the resting angle.
-   const phase=clamp(elapsed<.32?elapsed/.32:1-(elapsed-.32)/.56);
+   // Let the chin settle briefly at the bottom, then lift more slowly.
+   const phase=clamp(elapsed<.34?elapsed/.34:1-(elapsed-.455)/.55);
    const nod=dipSize*phase*phase*(3-2*phase);
    const pose=gesture.step(clock,elapsedFrame,state==='listen'?lean:0,heard,think,speech,delivery,action);
    elapsedFrame=0; // Resizing may redraw the same frame.
@@ -241,14 +245,16 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   if(unit)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+   // Half-float displacement allows a full bow without clipping the
+   // silhouette at the old ±58-pixel limit. The original art stays RGBA8.
+   if(unit)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,W,H,0,gl.RGBA,gl.FLOAT,null);
    else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);gl.generateMipmap(gl.TEXTURE_2D)}
   }
   const rect=gl.getUniformLocation(program,'framing'),progress=gl.getUniformLocation(program,'opening');
   gpu=(field,f,opener)=>{
    gl.viewport(0,0,canvas.width,canvas.height);
    gl.uniform4fv(rect,f);gl.uniform1f(progress,opener);
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,field);
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.FLOAT,field);
    gl.drawArrays(gl.TRIANGLES,0,3)
   };
   draw(gpu,'gpu')

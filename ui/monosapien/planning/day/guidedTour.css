@@ -1,0 +1,110 @@
+/* A single camera pass over the signed-in dashboard, gallery and pillar. */
+#glide{position:absolute;inset:0;z-index:1001;isolation:isolate;color:#f5f1ea;outline:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(12px,3.3svh,38px);padding:0 22px max(4.2svh,env(safe-area-inset-bottom));background:linear-gradient(transparent 54%,#060607b5 78%,#060607ed);touch-action:manipulation}
+#glide button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:500 13px/1.2 Manrope,sans-serif;min-height:44px;min-width:44px;color:#ddd8cf;background:#16161680;border:1px solid #f7f1e523;border-radius:30px;padding:0}
+#glide button[hidden]{display:none}
+#glide button:hover,#glide button:focus-visible{color:white;border-color:#e1c698b5;background:#33302d}
+#glide button:focus-visible{outline:2px solid #edcc99;outline-offset:3px}
+#glide .glTools{position:absolute;top:max(3.6svh,env(safe-area-inset-top),14px);right:4vw;display:flex;align-items:center;gap:7px}
+#glide #glideSkip,#glide #glideVoice{padding:0 17px}
+#glide #glideVoice{font-size:12.5px;letter-spacing:.1px;color:#d5d0c9;backdrop-filter:blur(15px)}
+#glide #glideVoice[aria-pressed=true]{color:#191816;background:#f2dfc2}
+#glide #glideSound.isQuiet:before{content:"";position:absolute;width:22px;height:1px;background:#f8f5ef;transform:rotate(-48deg);box-shadow:0 2px 0 #101010}
+#glide .glNarration{text-align:center;filter:drop-shadow(0 3px 10px #000)}
+#glide p,#glide .glDay strong{font:300 clamp(26px,min(3.1vw,4.9svh),50px)/1.09 var(--display);letter-spacing:-.04em;margin:0;text-wrap:balance}
+#glide p{font-size:clamp(23px,min(2.45vw,4.1svh),38px);font-weight:300;letter-spacing:-.035em}
+#glide .glProgress{display:flex;justify-content:center;gap:6px;margin-top:clamp(14px,2.7svh,29px)}
+#glide .glProgress i{display:block;width:26px;height:2px;border-radius:4px;background:#ffffff30;transition:background .6s}
+#glide .glProgress .glSeen{background:#e5c697;box-shadow:0 0 11px #d6bc8880}
+#glide .glDay{position:absolute;left:54%;top:42%;width:min(38vw,515px);opacity:0;transform:translate(9%,-44%);transition:transform 1.6s cubic-bezier(.16,.65,.15,1),opacity .7s}
+#phone[data-glide=day] .glDay{opacity:1;transform:translate(0,-50%)}
+#glide .glDay span{display:block;text-transform:uppercase;font:600 12px/1.5 Manrope,sans-serif;letter-spacing:2.2px;color:#e5c393;margin:22px auto 12px}
+#glide .glDay strong{display:block;overflow-wrap:anywhere}
+#glide .glDay div{width:85%;height:25px;position:relative;background:repeating-linear-gradient(90deg,#ddd5c264 0 1px,transparent 1px 15px) center/100% 9px no-repeat;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 65%,transparent)}
+#glide .glDay div:after{content:'';position:absolute;inset:0 auto 0 34%;width:2px;background:#ffe3ab;box-shadow:0 0 10px 2px #cfa26d90}
+#phone[data-glide] #desktop :is(.dcHeader,.dcLeft,.dcRight,.dcIntro,.dcTalk,.liveDock,#cmPeek,#dcActivity,#setupNudge,#orbit,#cmLabel){opacity:0!important;pointer-events:none}
+#phone[data-glide] #dcStage{transition:transform 1.6s cubic-bezier(.25,.74,.15,1)}
+#phone[data-glide=hello] #dcStage{transform:translateY(-7svh) scale(1.25);animation:glideIn 4.5s cubic-bezier(.18,.72,.25,1) both}
+#phone[data-glide=day] #dcStage{transform:translate(-20vw,-6svh) scale(1.05)}
+#phone[data-glide] #briefRow :is(header,.brText,.brBelow,.brDetail,.brTag){visibility:hidden}
+#phone[data-glide] #briefRow .brFace ms-art{height:54%}
+#phone[data-glide] #briefRow .brFace>i{opacity:0}
+#phone[data-glide] #briefRow{grid-template-rows:0 0 minmax(0,1fr) 14%;--plate:min(34svh,25vw,380px)}
+#phone[data-glide] #dialog .psSheet>:not(.psScene,.psHeading),#phone[data-glide] #dialog .psSheet :is(.psRing,.psHeading small){visibility:hidden}
+#phone[data-glide] #dialog .psSheet{overflow:hidden;padding-top:12svh}
+#phone[data-glide] #dialog .psSheet .psHeading{justify-content:center;text-align:center}
+#phone[data-glide=health] #dcStage{transform:translateY(-4svh)}
+#phone[data-glide=health] #dialog .psScene{animation:glideDetail 5s ease-out both}
+@keyframes glideIn{from{transform:translateY(-4svh) scale(.91);opacity:.3}to{transform:translateY(-7svh) scale(1.25);opacity:1}}
+@keyframes glideDetail{from{scale:1}to{scale:1.14}}
+#phone:has(.glPaused) :is(#dcStage,.psScene){animation-play-state:paused!important}
+/* One question at a time after the camera lands. Keep the composer live. */
+#phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply,[inert]) :is(.dcLeft,.dcRight,#dcActivity,#orbit,.dcIntro){visibility:hidden;pointer-events:none}
+#phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply) :is(.dcHeader nav,.liveDock,.dcTools button:not(.dcProfile)){visibility:hidden}
+#phone #desktop #setupNudge.takingTour .snFirst [data-ideas]{color:#eed4ac;font-size:13px;min-height:44px}
+#phone #desktop #setupNudge.takingTour .snFirst [data-tour=pass]{color:#eed4ac}
+#phone #desktop #setupNudge.takingTour .snFirst [data-setup=later]{font-size:12px}
+#phone #desktop #setupNudge.takingTour .snFirst [data-setup=later] span{display:inline}
+#phone #desktop #setupNudge.takingTour .snFirst :is(.snChoices,[data-act=first-help])[hidden]{display:none!important}
+#phone #desktop #setupNudge.takingTour .snFirst :is([data-act=first-help],[data-setup=later],[data-tour=pass],[data-ideas]){padding-inline:clamp(6px,1.7vw,15px)}
+#phone #desktop #setupNudge.takingTour .snFirst [data-act=first-help]{display:block;margin:auto}
+#phone[data-glide=health] #dialog .psSheet .psHeading{padding:0;text-align:center;margin:2svh auto}
+#phone[data-glide=health] #dialog .psSheet .psHeading>div{flex:0 0 100%}
+#phone[data-glide=health] #dialog .psSheet .psHeading>div:after{display:block;content:'“Make time for a walk.”';font:400 16px/1.4 Manrope,sans-serif;margin:18px auto;color:#edcca1}
+#phone[data-glide=health] #dialog .psSheet .psHeading>div .eyebrow{display:none}
+@media(max-height:650px){#phone[data-glide=health] #dialog .psSheet .psHeading>div:after{margin:6px auto;font-size:13px}}
+@media(max-height:500px){#phone[data-glide=health] #dialog .psSheet .psHeading>div:after{display:none}}
+#phone #desktop[data-tour-step] #setupNudge .snHint:not([hidden]){font-size:13px}
+#phone #desktop[data-tour-step="1"] #setupNudge .snHint{display:none}
+#phone #desktop[data-tour-step] #setupNudge .tourMeta{letter-spacing:1.35px;font-size:10px}
+#phone #desktop[data-tour-step] #setupNudge .tourSignal{display:none}
+#phone #desktop[data-tour-step] #setupNudge .snFirst strong{max-width:min(89%,480px);text-wrap:balance}
+#phone #desktop[data-tour-step] #setupNudge .snChoices ms-art{display:none}
+#phone #desktop[data-tour-step="1"] #setupNudge .snChoices{max-width:360px;margin:10px auto 2px}
+#phone #desktop[data-tour-step="1"] #setupNudge :is([data-act=first-help],[data-tour=pass],[data-setup=later]){font-size:12px}
+@media(max-width:980px){
+ #glide .glDay{left:7%;width:86%;text-align:center;top:57%}
+ #glide .glDay div{margin:auto;width:55%;height:14px}
+ #glide .glDay span{margin:8px 0 6px;font-size:10px}
+ #glide .glDay strong{font-size:clamp(22px,6vw,36px)}
+ #phone[data-glide=day] #dcStage{transform:translateY(-16svh) scale(.79)}
+ #phone[data-glide] #briefRow{--plate:min(34svh,56vw,320px)}
+ #phone[data-glide] #dialog .psSheet{height:100%;max-height:100%;padding-top:18svh}
+ #phone[data-glide] #dialog .psSheet .psScene{height:32svh}
+ #glide{gap:2.5svh;padding-bottom:max(3svh,env(safe-area-inset-bottom))}
+ #glide .glTools{top:max(12px,env(safe-area-inset-top))}
+}
+@media(max-height:530px){
+ #glide p{font-size:22px}#glide .glProgress{display:none}#glide{gap:8px;padding-bottom:8px}
+ #phone[data-glide] #briefRow{--plate:30svh}
+ #glide .glDay{top:38%;left:51%;width:47%}#glide .glDay div{display:none}
+ #phone[data-glide=day] #dcStage{transform:translate(-21vw,-5svh) scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){
+ #phone[data-glide] :is(#glide *,#dcStage,.psScene){transition:none!important;animation:none!important}
+}/* The gallery and pillar keep their real navigation state beneath this
+   perspective pass. The portrait uses the very same live fabric canvas. */
+#glide[data-space]{background:transparent;isolation:isolate;overflow:hidden}
+#glide .lifeWorld,#glide .lifeWorld>canvas,#glide .lifeWorld:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#glide .lifeWorld{z-index:-1;background:#080709;overflow:hidden;animation:enterHall .65s ease-out both}
+#glide .lifeWorld:after{content:"";background:radial-gradient(ellipse at 50% 46%,transparent 43%,#02020658 83%,#020205c9),linear-gradient(transparent 58%,#050507bd 87%,#060607)}
+#glide .lifePortrait{position:absolute;top:0;left:0;width:0;height:0;will-change:transform;mix-blend-mode:screen}
+#glide .lifePortrait #silk{left:-325px;top:-325px;width:650px;height:650px;transform:none;transition:none;pointer-events:none}
+#glide .lifePortrait.lifeShade{mix-blend-mode:normal}
+#glide .lifeShade:before{content:"";position:absolute;inset:-350px;background:radial-gradient(ellipse 29% 41% at 50% 36%,#050507f2 18%,#06060700 95%),radial-gradient(ellipse 53% 35% at 50% 64%,#060607e8 25%,#06060700 99%)}
+#glide .lifePortrait #silk{mask-image:radial-gradient(ellipse 59% 65% at 50% 51%,black 64%,transparent 99%)}
+#glide .memoryWords{position:absolute;top:28%;left:10%;display:none;flex-direction:column;font:italic 400 clamp(33px,5.6vw,92px)/1.02 Script,Georgia,serif;color:#ebd4af;letter-spacing:-.02em;text-shadow:0 2px 15px #000}
+#phone[data-glide=memory] #glide .memoryWords{display:flex}
+#glide .memoryWords span{opacity:0}
+#glide .memoryWords span:nth-child(2){margin-left:8vw;color:#fff9ed}
+#glide .memoryWords span:last-child{margin-left:15vw}
+#glide[data-space] .glNarration p{font:300 clamp(24px,2.9vw,46px)/1.1 Georgia,serif;letter-spacing:-.04em}
+#glide[data-space] .glNarration{max-width:min(92vw,800px)}
+#glide[data-space] .glDay{left:50%;top:37%;width:min(88vw,650px);text-align:center;transform:translate(-50%,-50%) scale(.86);filter:drop-shadow(0 4px 12px #000)}
+#glide[data-space] .glDay div{margin:auto}
+#glide[data-space] .glDay strong{font:italic 400 clamp(37px,5.8vw,82px)/1.01 Script,Georgia,serif;color:#fff3dd}
+#phone[data-glide=day] #glide[data-space] .glDay{transform:translate(-50%,-50%) scale(1)}
+#glide[data-space] .glTools button,#glide[data-space] #glideVoice{background:#08080b5e;backdrop-filter:blur(15px)}
+#glide[data-space] #glideVoice[aria-pressed=true]{color:#ffddab;border-color:#ebbb80}
+#phone[data-glide=walk] #glide p{font-style:italic;color:#ffe2b2}
+@keyframes enterHall{from{opacity:0}to{opacity:1}}
+@media(max-width:640px){#glide .memoryWords{left:11%;top:26%;font-size:clamp(42px,12vw,72px)}#glide[data-space] .glDay strong{font-size:40px}}

@@ -69,10 +69,14 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_551351b_and_repeat(self):
         self.check_voice_upgrade("551351b", {"server.py", "mac_pairing.py", phone.PAGE})
 
+    def test_voice_upgrade_from_2777b40_and_repeat(self):
+        self.check_voice_upgrade("2777b40", {"server.py", "mac_pairing.py", phone.PAGE})
+
     def check_voice_upgrade(self, revision, changed):
         self.status.return_value = True
         released = {}
-        for name in phone.SUPPORTED:
+        # None of these releases included the Mac actions module.
+        for name in phone.SUPPORTED.keys() - {"mac_actions.py"}:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
@@ -98,10 +102,30 @@ class PhoneUpdate(unittest.TestCase):
         for name in changed:
             self.assertEqual((backup / name).read_bytes(), released[name])
             self.assertEqual((self.server / name).read_bytes(), self.new[name])
-        for name in phone.SUPPORTED.keys() - changed:
+        self.assertFalse((backup / "mac_actions.py").exists())
+        self.assertEqual((self.server / "mac_actions.py").read_bytes(), self.new["mac_actions.py"])
+        for name in released.keys() - changed:
             self.assertFalse((backup / name).exists())
             self.assertEqual((self.server / name).read_bytes(), released[name])
         self.assertEqual((self.server / ".env").read_bytes(), self.old[".env"])
+
+    def test_missing_action_module_is_repaired_and_reloaded_once(self):
+        self.status.return_value = True
+        for name, content in self.new.items():
+            if name != "mac_actions.py":
+                (self.server / name).write_bytes(content)
+        self.assertEqual(phone.main("--install"), 0)
+        self.assertEqual(phone.main("--check"), 0)
+        self.restart.assert_called_once_with(True)
+
+    def test_incomplete_action_payload_leaves_installation_untouched(self):
+        (self.source / "mac_actions.py").unlink()
+        with self.assertRaisesRegex(phone.UpdateError, "incomplete"):
+            phone.main("--install")
+        self.assertFalse((self.server / "mac_actions.py").exists())
+        self.assertFalse((self.base / "cockpit-versions").exists())
+        self.qr.assert_not_called()
+        self.restart.assert_not_called()
 
     def test_dashboard_managed_installation_and_receipt(self):
         old = b"managed by dashboard updater"
@@ -137,6 +161,7 @@ class PhoneUpdate(unittest.TestCase):
         for name, data in self.old.items():
             self.assertEqual((self.server / name).read_bytes(), data)
         self.assertFalse((self.server / "mac_pairing.py").exists())
+        self.assertFalse((self.server / "mac_actions.py").exists())
         self.assertEqual([c.args[0] for c in self.restart.call_args_list], [True, False])
 
     def test_changed_or_unknown_files_left_alone(self):
@@ -161,6 +186,7 @@ class PhoneUpdate(unittest.TestCase):
         self.assertEqual(editor.read_bytes(), b"concurrent")
         self.assertEqual((self.server / "server.py").read_bytes(), self.old["server.py"])
         self.assertFalse((self.server / "mac_pairing.py").exists())
+        self.assertFalse((self.server / "mac_actions.py").exists())
         self.restart.assert_not_called()
 
     def test_no_writes_on_missing_dependency_or_offline(self):
@@ -198,7 +224,8 @@ class MacEntry(unittest.TestCase):
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
                                *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
-                               *((name, ref) for ref in ["58296d6", "551351b"] for name in phone.SUPPORTED)]:
+                               *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
+                                 for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
@@ -213,6 +240,8 @@ class MacEntry(unittest.TestCase):
         self.assertGreater(voice.index("open 'http://localhost:8765/hud/cockpit/'"), update)
         self.assertNotIn("open=devices", voice)
         self.assertNotIn("#code", voice)
+        checked = shared.split("for file in ", 1)[1].split("; do", 1)[0].split()
+        self.assertEqual(set(checked), {"install/pair_phone.py"} | {"server/" + key for key in phone.SUPPORTED})
         self.assertIn('exec "$python" -I -B -X utf8 install/pair_phone.py --voice', shared)
         self.assertLess(shared.index('git hash-object --no-filters -- "$file"'), shared.index("--voice"))
 

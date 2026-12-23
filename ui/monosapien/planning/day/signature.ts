@@ -241,6 +241,9 @@ export function signatureStudio(ctx){
   };
   artwork(root,n);
   entered(root.closest('.psSheet') as HTMLElement);
+  // The guided visit opens the real pillar and its artwork without
+  // requesting any personal health records for a passing introduction.
+  if(n===2&&document.getElementById('glide'))return;
   const topic=n===1?'/api/vault/doc/north-star':n===8?'/api/vault/projects':'';
   root.classList.add('psView');
   const panel=(data,detail,extra)=>panelFor(n)(n,{...ctx,data,detail,extra,preview,icon});

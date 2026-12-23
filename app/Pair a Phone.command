@@ -8,7 +8,7 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 [[ "$(uname -s)" == Darwin && $EUID != 0 ]] || fail 'Run this on your Mac without sudo.'
 python="$HOME/.monosapiens/app/server/.venv/bin/python"
 [[ -x "$python" ]] || fail 'Open Monosapiens Setup first to finish installing this Mac.'
-for file in install/pair_phone.py server/mac_pairing.py server/server.py server/requirements.txt server/hud/cockpit/index.html; do
+for file in install/pair_phone.py server/mac_actions.py server/mac_pairing.py server/server.py server/requirements.txt server/hud/cockpit/index.html; do
   ref=$(git rev-parse --verify "HEAD:$file") || fail 'Run this from the updated Git checkout.'
   [[ -f "$file" && ! -L "$file" && "$(git hash-object --no-filters -- "$file")" == "$ref" ]] ||
     fail 'The update files have local edits. Your installation is unchanged.'

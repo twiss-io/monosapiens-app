@@ -24,7 +24,7 @@ export function pulse(what:'step'|'open'|'ready'|'sent'|'saved'){
 
 // Retain only the originating control, never form values or account data.
 let profileReturn='',fromTools=false;
-export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,macAudio=false,macOwner=false,voiceApi=undefined,assistantLabel='',setupChanged=undefined}){
+export function personalSpace({show,item,btn,escape,icon,life,native,remote,devices=false,macAudio=false,macOwner=false,controlMac=false,voiceApi=undefined,assistantLabel='',setupChanged=undefined}){
  const returning=!!document.querySelector('#dialog .ccBar [data-act="personal"]')&&
   !document.activeElement?.matches('.ccBody [data-act="personal"]');
  const voiceSettings=!returning&&!!document.querySelector('#dialog .ccBody [data-act="personal"]');
@@ -36,6 +36,7 @@ export function personalSpace({show,item,btn,escape,icon,life,native,remote,devi
  (fromTools?btn('tools-all',icon('left',16)+'All tools','link'):'')+'<div class="personalList">'+
  item('guide-profile','Edit my profile',escape([alias,life.person?.timezone].filter(Boolean).join(' · ')||'Name, time zone and interests'),'chev',icon('pen',18))+
  (release?item('tools-settings','Settings',remote?'Access, connections and privacy':'Accounts, preferences and privacy','chev',icon('shield',18)):'')+
+ (controlMac?item('mac-access','Mac control','App permissions and a first command','chev',icon('shield',18)):'')+
  (devices?item('devices','Paired devices','Pair your phone or remove browser access','chev',icon('shield',18)):'')+
  '</div>'+
  (release?'<div class="personalList">'+

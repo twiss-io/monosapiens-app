@@ -118,6 +118,124 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.phone.post(PAIR+"status", json={})).json()["status"], "paired")
         return key
 
+    async def test_mac_permissions_poll_is_private_read_only_and_fresh(self):
+        app = self.app
+        url = "/api/mac/permissions"
+        before = dict(installed=True, accessibility=False, screen_recording=False)
+        after = dict(before, accessibility=True)
+        # A poll must bypass cached Setup results. Only three flags are public.
+        with patch.object(app, "_MAC_HOST", True), patch.object(app, "_APPS") as cache, \
+                patch.object(app.connections, "run_json", side_effect=[
+                    dict(before, message="helper details"), dict(after, ready=False), None,
+                    dict(before, accessibility="true")]) as helper, \
+                patch.object(app.mac_actions, "execute") as execute:
+            for expected in (before, after):
+                response = await self.desktop.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), expected)
+                self.assertIn("no-store", response.headers["cache-control"])
+            for _ in range(2):
+                self.assertEqual((await self.desktop.get(url)).status_code, 503)
+            self.assertEqual(helper.call_count, 4)
+            for call in helper.call_args_list:
+                self.assertEqual(call.args[0], ["/bin/bash", str(app.INSTALL_DIR/"computer-use.sh"), "status"])
+            self.assertFalse(cache.mock_calls)
+            execute.assert_not_called()
+            helper.reset_mock()
+            helper.side_effect = None
+            helper.return_value = after
+            for invalid in ({}, [], {"which": None}, {"which": "other"}):
+                self.assertEqual((await self.desktop.post("/api/connections/apps", json=invalid)).status_code, 400)
+            helper.assert_not_called()
+            for which in ("accessibility", "screen-recording"):
+                r = await self.desktop.post("/api/connections/apps", json={"which": which})
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(helper.call_args.args[0], ["/bin/bash", str(app.INSTALL_DIR/"computer-use.sh"), "open", which])
+            self.assertEqual(helper.call_count, 2)
+
+    async def test_mac_consent_requires_local_owner_even_with_a_valid_request_id(self):
+        app = self.app
+        endpoint = "/api/mac/decision"
+        command = {"input": "Monosapiens, open Calculator"}
+        await self.paired()
+        with patch.object(app, "_MAC_HOST", True), patch.object(app, "_assistant_name", return_value=""), \
+                patch.object(app, "_MAC_PENDING", {}), patch.object(app, "share_exchange"), \
+                patch.object(app.connections, "run_json") as helper, patch.object(app, "HERMES") as agent, \
+                patch.object(app.mac_actions, "execute") as execute:
+            key = (await self.desktop.post("/api/chat", json=command)).json()["macAction"]["id"]
+            decision = {"id":key, "allow":True}
+            anonymous = self.client(LOCAL)
+            self.assertEqual((await anonymous.post(endpoint, json=decision)).status_code, 401)
+            self.assertEqual((await anonymous.get("/api/mac/permissions")).status_code, 401)
+            for client in (self.phone, self.client(PHONE, True), self.client(LOCAL, True, "192.0.2.1")):
+                self.assertEqual((await client.get("/api/mac/permissions")).status_code, 403)
+                self.assertEqual((await client.post(endpoint, json=decision)).status_code, 403)
+                self.assertEqual((await client.post("/api/connections/apps", json={"which":"accessibility"})).status_code, 403)
+                preview = await client.post("/api/chat", json=command)
+                self.assertNotIn("macAction", preview.json())
+                self.assertIn("signed-in dashboard", preview.json()["text"])
+                self.assertEqual(set(app._MAC_PENDING), {key})
+            for headers in ({"origin":PHONE}, {"x-forwarded-for":"127.0.0.1"}, {"sec-fetch-site":"cross-site"}):
+                self.assertEqual((await self.desktop.post(endpoint, json=decision, headers=headers)).status_code, 403)
+            with patch.object(app, "_MAC_HOST", False):
+                self.assertEqual((await self.desktop.get("/api/mac/permissions")).status_code, 403)
+                self.assertEqual((await self.desktop.post(endpoint, json=decision)).status_code, 403)
+            with patch.dict(os.environ, JARVIS_HUD_TOKEN=""):
+                self.assertEqual((await self.desktop.post(endpoint, json=decision)).status_code, 403)
+            self.assertEqual(set(app._MAC_PENDING), {key})
+            helper.assert_not_called()
+            execute.assert_not_called()
+            agent.get_session_id.assert_not_called()
+
+    async def test_mac_chat_confirms_only_the_original_command_once(self):
+        app = self.app
+        endpoint = "/api/mac/decision"
+        command = "Alfred, open Calculator"
+        expected = app.mac_actions.plan("open Calculator")
+        with patch.object(app, "_MAC_HOST", True), patch.object(app, "_assistant_name", return_value="Alfred"), \
+                patch.object(app, "_MAC_PENDING", {}), patch.object(app, "share_exchange") as history, \
+                patch.object(app, "HERMES") as agent, patch.object(app.mac_actions, "execute",
+                        return_value={"ok":True, "message":"Calculator approved."}) as execute:
+            async def request():
+                preview = await self.desktop.post("/api/chat", json={"input":command})
+                self.assertEqual(preview.status_code, 200)
+                self.assertIn("no-store", preview.headers["cache-control"])
+                action = preview.json()["macAction"]
+                self.assertEqual(set(action), {"id", "title", "detail"})
+                self.assertEqual(action["title"], expected["title"])
+                self.assertEqual(action["detail"], expected["detail"])
+                return action["id"]
+
+            key = await request()
+            execute.assert_not_called()
+            history.assert_not_called()
+            for bogus in ("different", "", None, []):
+                self.assertEqual((await self.desktop.post(endpoint, json={"id":bogus, "allow":True})).status_code, 410)
+            data = {"id":key, "allow":True, "action":{"kind":"app", "app":"Safari"}}
+            first, duplicate = await asyncio.gather(*(self.desktop.post(endpoint, json=data) for _ in range(2)))
+            self.assertEqual(sorted((first.status_code, duplicate.status_code)), [200, 410])
+            success = first if first.status_code == 200 else duplicate
+            self.assertEqual(success.json()["text"], "Calculator approved.")
+            execute.assert_called_once_with(expected)
+            history.assert_called_once_with("hud", "", command, "Calculator approved.")
+            for denied in (False, 1, "true"):
+                key = await request()
+                result = await self.desktop.post(endpoint, json={"id":key, "allow":denied})
+                self.assertEqual(result.status_code, 200)
+                self.assertIn("left your Mac", result.json()["text"])
+                self.assertEqual((await self.desktop.post(endpoint, json={"id":key, "allow":True})).status_code, 410)
+            key = await request()
+            app._MAC_PENDING[key] = (0, *app._MAC_PENDING[key][1:])
+            self.assertEqual((await self.desktop.post(endpoint, json={"id":key, "allow":True})).status_code, 410)
+            key = await request()
+            with patch.dict(os.environ, JARVIS_HUD_TOKEN="replacement"):
+                result = await self.client(LOCAL, True).post(endpoint, json={"id":key, "allow":True},
+                                                             headers={"x-jarvis-token":"replacement"})
+                self.assertEqual(result.status_code, 410)
+            self.assertEqual(app._MAC_PENDING, {})
+            execute.assert_called_once_with(expected)
+            agent.get_session_id.assert_not_called()
+
     async def test_local_owner_only(self):
         probe = self.client(LOCAL)
         r = await probe.get("/api/life")
@@ -331,6 +449,13 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(outgoing[0]["type"], "websocket.accept")
                 self.assertTrue(any("Review this request on your Mac" in m.get("text","") for m in outgoing))
                 self.assertEqual(self.app.PHONE.sockets[ws], key)
+                with patch.object(self.app, "_MAC_HOST", True), patch.object(self.app.mac_actions, "execute") as execute:
+                    conn = self.app.ConnState()
+                    action = self.app.mac_actions.plan("open Calculator")
+                    reply = await asyncio.wait_for(self.app._voice_mac_action(ws, conn, action), 2)
+                    self.assertIn("signed-in dashboard", reply)
+                    self.assertIsNone(conn.mac_review)
+                    execute.assert_not_called()
                 await self.action("revoke", id=key)
                 self.assertEqual(outgoing[-1]["code"], 4401)
                 self.assertNotIn(ws, self.app.PHONE.sockets)

@@ -41,6 +41,99 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         self.timing = app.TurnTiming(1, speak=True)
         self.conn = app.ConnState(timing=self.timing, audio_chunks=[self.packet])
 
+    async def test_mac_voice_approvals_are_local_single_use_and_cancellable(self):
+        from starlette.websockets import WebSocket
+        app = self.server
+        self.pipe.turn_counter = 0
+        self.pipe.transcribe = AsyncMock(return_value="Monosapiens, open Notes")
+        self.pipe.stream_response_audio = AsyncMock()
+        self.pipe._send_tts_sentence = AsyncMock()
+        incoming, outgoing = asyncio.Queue(), asyncio.Queue()
+        scope = dict(type="websocket", scheme="ws", path="/ws", query_string=b"",
+                     client=("127.0.0.1", 55000), server=("127.0.0.1", 8765),
+                     headers=[(b"origin", b"http://localhost:8765"), (b"host", b"localhost:8765"),
+                              (b"cookie", b"jarvis_token=test-owner-only")])
+        ws = WebSocket(scope, incoming.get, outgoing.put)
+
+        async def send(**event):
+            await incoming.put({"type":"websocket.receive", "text":json.dumps(event)})
+
+        async def until(kind):
+            while True:
+                message = await asyncio.wait_for(outgoing.get(), 4)
+                self.assertEqual(message["type"], "websocket.send")
+                event = json.loads(message["text"])
+                self.assertNotEqual(event["type"], "error", event)
+                if event["type"] == kind:
+                    return event
+
+        async def preview():
+            await send(type="start")
+            await send(type="stop", speak=False)
+            event = await until("approval_request")
+            self.assertEqual(event["approval_id"], event["run_id"])
+            self.assertTrue(event["data"]["mac"])
+            self.assertIn("Notes", event["data"]["description"])
+            return dict(type="approval_decision", run_id=event["run_id"], approval_id=event["approval_id"])
+
+        with patch.object(app, "_MAC_HOST", True), patch.dict(os.environ, JARVIS_HUD_TOKEN="test-owner-only"), \
+                patch.object(app, "PIPELINE", self.pipe), patch.object(app, "_start_soniox"), \
+                patch.object(app, "_answer_chat_approval", AsyncMock()) as chat, \
+                patch.object(app.mac_actions, "execute", return_value={"message":"Notes approved."}) as execute, \
+                patch.object(app, "share_exchange") as history:
+            await incoming.put({"type":"websocket.connect"})
+            task = asyncio.create_task(app.websocket_endpoint(ws))
+            try:
+                self.assertEqual((await asyncio.wait_for(outgoing.get(), 4))["type"], "websocket.accept")
+                denied = await preview()
+                await send(**dict(denied, run_id="wrong"), decision="allow")
+                await send(**dict(denied, approval_id="wrong"), decision="allow")
+                await send(**denied, decision="deny")
+                self.assertEqual((await until("approval_closed"))["approval_id"], denied["approval_id"])
+                self.assertIn("left your Mac", (await until("done"))["timing"]["response_text"])
+                execute.assert_not_called()
+
+                cancelled = await preview()
+                await send(type="stop_run")
+                self.assertEqual((await until("agent_status"))["state"], "stopped")
+                await send(**cancelled, decision="allow")  # late reply to a cancelled turn
+                approved = await preview()
+                self.assertNotEqual(approved["approval_id"], cancelled["approval_id"])
+                await send(**denied, decision="allow")  # cannot approve a different turn
+                execute.assert_not_called()
+                await send(**approved, decision="allow", action={"kind":"app", "app":"Safari"})
+                await send(**approved, decision="allow")
+                self.assertEqual((await until("approval_closed"))["approval_id"], approved["approval_id"])
+                self.assertEqual((await until("done"))["timing"]["response_text"], "Notes approved.")
+                await send(**approved, decision="allow")  # replay after completion
+            finally:
+                await incoming.put({"type":"websocket.disconnect", "code":1000})
+                await asyncio.wait_for(task, 4)
+            execute.assert_called_once_with(app.mac_actions.plan("open Notes"))
+            self.assertEqual(history.call_count, 2)
+            self.pipe.stream_response_audio.assert_not_called()
+            self.pipe.hermes.post_approval.assert_not_called()
+            chat.assert_not_called()
+
+    async def test_nonlocal_voice_cannot_request_mac_review(self):
+        from starlette.websockets import WebSocket
+        app = self.server
+        headers = [(b"host",b"localhost:8765"), (b"origin",b"http://localhost:8765"),
+                   (b"cookie",b"jarvis_token=test-owner-only")]
+        base = dict(type="websocket", scheme="ws", path="/ws", query_string=b"", headers=headers,
+                    client=("127.0.0.1", 55000), server=("127.0.0.1", 8765))
+        action = app.mac_actions.plan("Open Calculator")
+        with patch.object(app, "_MAC_HOST", True), patch.dict(os.environ, JARVIS_HUD_TOKEN="test-owner-only"), \
+                patch.object(app.mac_actions, "execute") as execute:
+            for variant in (dict(client=("192.0.2.1", 55000)), dict(scheme="wss"), dict(server=("127.0.0.1",9444)),
+                            dict(headers=headers+[(b"x-forwarded-for", b"127.0.0.1")]),
+                            dict(headers=headers[:2], query_string=b"token=test-owner-only")):
+                ws = WebSocket(dict(base, **variant), AsyncMock(), AsyncMock())
+                answer = await asyncio.wait_for(app._voice_mac_action(ws, self.conn, action), 2)
+                self.assertIn("signed-in dashboard", answer)
+                self.assertIsNone(self.conn.mac_review)
+            execute.assert_not_called()
+
     async def test_settings_only_return_safe_names_and_connection_flags(self):
         config = dict(self.pipe.cfg, voice={"voice_id":"exampleid1234"},
                       hermes={"voice_model":"spoken"}, stt={"model":"/private/path/small.en"})
@@ -213,6 +306,15 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             rename.assert_not_called()
         self.assertEqual(settings.read_bytes(), original)
 
+    async def test_tour_naming_leads_to_mac_lesson_only_on_the_local_mac(self):
+        app = self.server
+        self.workspace()
+        for prompt in ("I’ll call you Alfred", "Keep Monosapiens", "Skip"):
+            for local in (False, True):
+                reply, _ = app._quick_reply(prompt, voice=True, tour_step=2, mac_lesson=local)
+                self.assertEqual("Open Calculator" in reply, local)
+        self.assertNotIn("Calculator", app._quick_reply("I’ll call you Alfred", voice=True)[0])
+
     async def test_tour_voice_context_is_scoped_to_one_step(self):
         app = self.server
         self.workspace()
@@ -220,7 +322,8 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             (1, "A walk"), (1, "Walking."), (1, "I want to focus."), (1, "Deep work"),
             (1, "More time with my kids"), (1, "I’d like to spend time with my family"),
             (1, "Skip"), (2, "Keep Monosapiens"), (2, "Skip"), (3, "My day"), (3, "Pillars"),
-            (1, "End tour"), (2, "Stop the tour"), (3, "End the tour"),
+            (4, "Skip"), (4, "Next"), (4, "Continue"),
+            (1, "End tour"), (2, "Stop the tour"), (3, "End the tour"), (4, "Stop the tour"),
         ]
         for step, utterance in questions:
             self.assertIsNone(app._quick_reply(utterance, voice=True), utterance)
@@ -230,7 +333,7 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("saved", text.lower())
             if step == 1 and utterance not in {"Skip", "End tour"}:
                 self.assertIn("Review the time", text)
-        for invalid_step in (-1, True, "1", 1.0, 0, 4):
+        for invalid_step in (-1, True, "1", 1.0, 0, 5):
             self.assertIsNone(app._quick_reply("End tour", voice=True, tour_step=invalid_step))
         for text in ("What do you think?", "No thanks.", "Send Mail", "Book Dinner", "Good Night", "No",
                      "Call Charlie", "What About Tomorrow", "Jamie?", "My Day", "Make A Reservation",
@@ -266,7 +369,7 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         ws.headers = {}
         ws.accept = AsyncMock()
         ws.send_json = AsyncMock()
-        cases = [1, 2, 3, 0, 4, True, 1.0, "1", {}, None]
+        cases = [1, 2, 3, 4, 0, 5, True, 1.0, "1", {}, None]
         for primary in (True, False):
             received = []
             packets = []
@@ -289,7 +392,7 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
                     patch.object(app.PHONE, "guard_voice", AsyncMock()), patch.object(app, "_start_soniox"), \
                     patch.object(app, "_run_turn", record):
                 await app.websocket_endpoint(ws)
-            self.assertEqual(received, [1,2,3,0,0,0,0,0,0,0])
+            self.assertEqual(received, [1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0])
 
     def test_tour_intents_are_explicit_and_do_not_claim_saves(self):
         for phrase in ("show me around", "give me a tour", "show me my day", "show me my pillars",

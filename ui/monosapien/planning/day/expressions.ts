@@ -4,6 +4,8 @@ export interface Expression {
  tilt:number
  pitch:number
  breath:number
+ reach:number
+ weight:number
  wave:number
  strength:number
 }
@@ -15,8 +17,8 @@ const damp=(v:number,target:number,dt:number,tau:number)=>v+(target-v)*(1-Math.e
 // Start at the neck and follow the real pauses and rises in the two envelopes.
 // One turn gets one preferred shoulder, then the next turn changes the angle.
 export function expressions(){
- const pose:Expression={turn:0,tilt:0,pitch:0,breath:0,wave:0,strength:0};
- const sides=[-1,.78,-.57,1];
+ const pose:Expression={turn:0,tilt:0,pitch:0,breath:0,reach:0,weight:0,wave:0,strength:0};
+ const sides=[-1,.9,-.8,1];
  let index=0,side=sides[0],started=-10,phrase=-10,waiting=-10,answer=-10;
  let cueAt=-10,kind='plain',peakAt=-10,accent=0,average=0;
  let waveAt=-10,outward=false,power=0;
@@ -75,10 +77,17 @@ export function expressions(){
    const emphasis=accent*reply*pulse(now-peakAt,.21,.47);
    const answerArc=reply*pulse(onset,.4,1.17);
    // Greeting is a small bow and return. A question settles at a listening angle.
-   const turn=side*(.091*focus-.094*reflect-.064*answerArc+.068*curious+.043*confirm);
-   const tilt=side*(.042*focus-.034*reflect+.037*curious-.018*answerArc+.014*emphasis);
-   const pitch=.017*focus-.018*reflect-.024*answerArc-.022*curious-.019*warm+
-    .056*greeting*pulse(onset,.48,.6)+.042*emphasis+.037*confirm;
+   // Shift the torso towards one shoulder as the head comes forward.
+   // Reach governs depth, weight governs lateral balance. Keep the lean
+   // through the silence after a phrase so the nod has a stable starting pose.
+   const reach=listen*.78+.32*focus+.14*reflect+.18*curious;
+   const weight=side*(.63*listen+.34*focus-.48*reflect-.34*answerArc+.3*curious);
+   const turn=side*(.125*focus+.035*listen-.115*reflect-.096*answerArc+.084*curious+.06*confirm);
+   const tilt=side*(.082*focus+.043*listen-.063*reflect+.082*curious-.04*answerArc+.022*emphasis);
+   const pitch=.024*focus-.018*reflect-.044*answerArc-.028*curious-.028*warm+
+    .129*greeting*pulse(onset,.48,.6)+.063*emphasis+.068*confirm;
+   pose.reach=damp(pose.reach,reach,dt,.17);
+   pose.weight=damp(pose.weight,weight,dt,.23);
    pose.turn=damp(pose.turn,turn,dt,.175);
    pose.tilt=damp(pose.tilt,tilt,dt,.155);
    pose.pitch=damp(pose.pitch,pitch,dt,.115);

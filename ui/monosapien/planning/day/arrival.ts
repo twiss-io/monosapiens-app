@@ -132,7 +132,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     if(!name){error.textContent='Enter a name or choose Skip.';return}
     const introduce=guided?.()&&!sample&&firstVisit();
     const voice=speak&&wake.enabled();
-    if(introduce&&voice)firstDay.prepare();
+    if(introduce&&voice)handle('tour-prepare');
     busy=true;save.textContent='Saving…';
     const lock=(disabled:boolean)=>root.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button').forEach(v=>v.disabled=disabled);
     lock(true);
@@ -144,7 +144,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
       busy=false;finish(true);
       document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true});
       if(introduce){
-       handle('tour-arrive');if(voice)fig.cue('Welcome!');firstDay.show(voice)
+       handle(voice?'tour-arrive':'tour-quiet')
       }
      }else page(3)
     }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
@@ -237,6 +237,6 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    begin()
   },
   replay:(value='')=>{first=value;begin()},
-  end:()=>{firstDay.stop();finish()},quiet:()=>{firstDay.stop();dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
+  question:firstDay.show,end:()=>{firstDay.stop();finish()},quiet:()=>{firstDay.stop();dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
  }
 }

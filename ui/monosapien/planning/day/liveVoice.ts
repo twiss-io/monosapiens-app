@@ -19,7 +19,7 @@ type VoiceHooks = {
   error:(message:string)=>void
   refresh:()=>void
   openView?:(meta:{view:'pillar',id:string})=>void
-  approval?:(description:string,decide:(allow:boolean)=>void)=>void
+  approval?:(description:string,decide:(allow:boolean)=>void,mac?:boolean)=>void
   approvalClosed?:()=>void
   commit?:()=>void
   resume?:()=>boolean
@@ -131,7 +131,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     // The encrypted PC transport can wait up to 180 s for a single turn.
     const relay='trialFetch' in window;
     const replyWait=relay?185000:65000;
-    let progressTimer=0,startedAt=0,stage='',draft='',detached=false;
+    let progressTimer=0,startedAt=0,stage='',draft='',detached=false,macAction=false;
     function update(message:string){
       if(signal.aborted||!sent||done||approvalId||speaking)return;
       if(stage!==message){stage=message;startedAt=performance.now()}
@@ -172,7 +172,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function complete(){
       if(signal.aborted)return;
-      if(continuous&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
+      if(continuous&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
         // Leave a brief gap for the speaker tail. There is no live input
         // during the reply. Ending or hiding the session cancels this gap.
         clearTimeout(timer);
@@ -272,7 +272,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden)return;
-      if(!sent||(continuous&&!detached)){end();return}
+      if(!sent||approvalId||(continuous&&!detached&&!macAction)){end();return}
       // A reply must never begin speaking into a locked or backgrounded
       // phone. Keep the text result and avoid replaying it on return.
       textOnly();
@@ -419,7 +419,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         case 'agent_status':
           if(event.state==='stopped'){done=true;end()}
           else if(sent){
-            const phases:Record<string,string>={transcribing:'Transcribing',thinking:'Getting your reply',tool_use:'Checking details',speaking:skipAudio?'Writing':'Preparing voice'};
+            const phases:Record<string,string>={transcribing:'Transcribing',thinking:'Getting your reply',tool_use:'Checking details',mac_opening:'Opening on your Mac',speaking:skipAudio?'Writing':'Preparing voice'};
             if(Object.hasOwn(phases,event.state))update(phases[event.state])
           }
           // "speaking" may precede audio or a text-only reply if TTS isn't set up.
@@ -433,11 +433,14 @@ export function makeLiveVoice(ui:VoiceHooks){
             end('This request could not be reviewed here. No approval was sent.');break;
           }
           approvalId=id;run=owner;
+          macAction=d.mac===true&&typeof owner==='string'&&owner.startsWith('mac-');
+          if(macAction&&(detached||document.hidden)){end();break}
           ui.approval(String(d.command||d.description||d.preview||JSON.stringify(d)),allow=>{
             if(signal.aborted||done||approvalId!==id||!sent)return;
             approvalId='';
+            if(macAction)timeout(replyWait,timedOut);
             send({type:'approval_decision',run_id:owner,approval_id:id,decision:allow===true?'allow':'deny'});
-          });
+          },macAction);
           break;
         }
         case 'approval_closed':

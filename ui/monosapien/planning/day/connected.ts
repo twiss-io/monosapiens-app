@@ -36,10 +36,12 @@ import {healthIntent,healthConversation} from './healthConversation';
 import {readSeasons,seasonPath,type Season} from './seasonPlan';
 import {presence} from './presence';
 import {calendarBounds} from './dayContext';
-import {localDates} from './dailyInsight';
+import {dailyInsight,localDates} from './dailyInsight';
+import {guidedTour} from './guidedTour';
 import {eventsForDay} from './timeline';
 import {dailyWelcome} from './dailyWelcome';
 import {narrator} from './narrator';
+import {macSetup,reviewMac} from './macControl';
 import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
 import {makeWorkflows} from './workflows';
@@ -179,8 +181,10 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ glide.stop();
  if(macPhone){leaveMacPhone();return}
  macDesktop=false;
+ document.querySelector<HTMLDialogElement>('dialog.macConfirm')?.close();
  document.getElementById('closeDevices')?.click();
  answer.clear();
  plan.close();modelLabels({});
@@ -445,7 +449,34 @@ function renameAssistant(){
 function clearForGuide(){
  stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';answer.clear()
 }
-const trail=firstSteps({host,phone,fig,paint,persist,canName,handle,resetReply:clearForGuide});
+const canMac=()=>macDesktop&&life?.macControl===true&&!locked;
+const trail=firstSteps({host,phone,fig,paint,persist,canName,canMac,handle,resetReply:clearForGuide});
+function tryMac(){
+ if(canMac()&&!typed&&!voiceActive&&dialog.hidden&&!field.value.trim())void sendText('Open Calculator',false)
+ else if(field.value.trim())field.focus()
+}
+const glide=guidedTour({phone,host,fig,brief,dialog,close,
+ valid:()=>!!life&&!locked&&!typed&&!voiceActive&&!field.value.trim(),
+ voiceAvailable:()=>!fixture&&!preview&&!localTrial&&!!navigator.mediaDevices?.getUserMedia,
+ day:()=>{
+  const today=dailyInsight({life,events,open:tasks.filter(t=>!t.done),people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()});
+  const empty=['rec-addTask','rec-journal','refresh'].includes(today.action);
+  return empty?{label:'An idea for today',detail:'A walk after lunch?'}:{label:dateText(sceneTime()),detail:today.detail}
+ },
+ land(automatic:boolean,aloud:boolean,listen:boolean){
+  trail.start(automatic);
+  if(!trail.step())return;
+  const start=()=>{
+   if(!document.hidden&&dialog.hidden&&trail.step()===1&&!locked&&!voiceActive&&!typed&&!field.value.trim()&&life)handle('start-live')
+  };
+  guide.question(aloud,listen?start:undefined);
+  if(listen&&!aloud)start()
+ }
+});
+function macResult(text:string){
+ if(trail.step()!==4||!dialog.hidden||locked||!canMac())return;
+ clearForGuide();paint();trail.result(text)
+}
 const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue'),paint,trail):null;
 const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
 const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
@@ -796,6 +827,12 @@ async function sendText(text:string,inline:boolean){
   if(!nativeRemote())poll=window.setTimeout(pollQueue,650);
   const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'});
   if(locked||sessionAtStart!==sessionEpoch)return;
+  if(d.macAction&&canMac()){
+   clearTimeout(poll);clearTimeout(patient);
+   d.text=await reviewMac(api,d.macAction);
+   if(locked||sessionAtStart!==sessionEpoch)return;
+   if(!inline&&trail.step()===4){fig.react('confirm');macResult(d.text);return d.text}
+  }
   if(typeof d.assistantName==='string')receivedName(d.assistantName);
   if(d.sculptureLight)applyLight(d.sculptureLight);
   reply=String(d.text||'No text came back.');say(reply);fig.react('idle');fig.speak(1.15,reply);
@@ -855,7 +892,7 @@ function compose(text=''){
 }
 const stage=presence({host,phone,fig,btn,preview,first:firstName});
 let voicePrior:{question:string,reply:string,baseline:typeof changes,hidden:boolean}|null=null;
-let handsFree=false,voiceInText=false;
+let handsFree=false,voiceInText=false,macTurn=false;
 let voiceViews:number[]=[],voiceReady=false,readSilently=false,voiceAudible=false;
 function microphone(state:string){
  voiceActive=state!=='idle';
@@ -881,12 +918,13 @@ function microphone(state:string){
   if(!voiceInText&&!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'){
    // Only the gallery owns voiceReveal and removes it on exit. A sheet
    // opened from speech must leave the composer available when it closes.
-   const handled=tourAcknowledgement||guidedSetup()&&showRequest(lastQuestion,true);
+   const handled=macTurn||tourAcknowledgement||guidedSetup()&&showRequest(lastQuestion,true);
    if(!handled&&brief.present(addressed(lastQuestion),voiceViews))phone.classList.add('voiceReveal')
   }
   if(voiceInText){voiceInText=false;$('dcNotice').hidden=true;$('dcComposer').removeAttribute('aria-busy');inputState()}
   if(tourAcknowledgement){tourAcknowledgement=false;clearForGuide();paint()}
-  voiceReady=false;voiceViews=[];return
+  if(macTurn&&voiceReady)macResult(reply);
+  macTurn=false;voiceReady=false;voiceViews=[];return
  }
  fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
 }
@@ -944,9 +982,10 @@ const voice=makeLiveVoice({
   show('Voice unavailable',tone(escape(message))+main('compose','Type instead')+small('talk','Try again','mic')+small('thread','Check conversation','note'),'Voice')
  },
  approvalClosed:()=>{if(approveSpeech){approveSpeech=null;close()}},
- approval:(description,answer)=>{
+ approval:(description,answer,mac)=>{
+  if(mac){macTurn=true;handsFree=false}
   approveSpeech=answer;
-  show('Review this request','<pre class="liveDetail">'+escape(description)+'</pre>'+main('permit','Allow once')+small('refuse','Deny','close'),'Voice request')
+  show(mac?'Allow this on your Mac?':'Review this request','<pre class="liveDetail">'+escape(description)+'</pre>'+main('permit','Allow once')+small('refuse','Deny','close'),'Voice request')
  }
 });
 function tourRoute(text:string){
@@ -964,6 +1003,10 @@ function showRequest(text:string,voice:boolean){
  if(target){
   if(voice)handsFree=false;
   take();handle(target);return true
+ }
+ if(canMac()&&/^(?:set up (?:mac|app) control|(?:show|open) (?:my )?(?:mac|app) permissions)$/i.test(clean)){
+  if(voice){handsFree=false;clearForGuide();paint()}
+  take();handle('mac-access');return true
  }
  if(trail.respond(addressed(text),voice)){
   if(voice){handsFree=false;clearForGuide();paint()}else take();return true
@@ -994,8 +1037,15 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
- if(k==='tour-arrive'&&guidedSetup()){trail.start(true);return}
- if(k==='tour-start'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){close();trail.start();return}
+ if(k==='tour-prepare'){glide.prepare();return}
+ if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){glide.start(true,k==='tour-arrive');return}
+ if(k==='tour-start'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){
+  close();guide.quiet();if(trail.step())trail.finish();clearForGuide();glide.start(false,spokenReplies());return
+ }
+ if(k==='mac-calculator'){tryMac();return}
+ if(k==='mac-access'&&canMac()&&!typed&&!voiceActive&&canLeave()){
+  macSetup({api,show,close,trial:tryMac,inside:trail.step()===4,advance:trail.advance});return
+ }
  if(k==='assistant-name'&&canName()&&!voiceActive&&!typed&&canLeave()){renameAssistant();return}
  if(!typed&&!voiceActive&&!locked&&guidedSetup())trail.action(k);
  if(k==='day-ask'&&starting()&&setup?.firstChoice()&&!approvals.length)k='guide-resume';
@@ -1131,7 +1181,7 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,macOwner:macDesktop,voiceApi:api,assistantLabel:canName()?assistant():'',
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,macOwner:macDesktop,controlMac:canMac(),voiceApi:api,assistantLabel:canName()?assistant():'',
    setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;

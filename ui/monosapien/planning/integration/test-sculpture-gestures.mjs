@@ -68,6 +68,24 @@ try{
     }
     return {face,base}
    }
+   // Measure the actual silhouette under the same artwork. A change to the
+   // waveform or sheen alone must never satisfy a lean or a nod.
+   function contour(){
+    const {width:w,height:h,data}=pixels[1]();
+    let top=0,span=0,center=0,rows=0;
+    for(let y=0;y<h*.53;y++){
+     let left=w,right=0;
+     for(let x=0;x<w;x++)if(data[4*(y*w+x)+1]>44){
+      left=Math.min(left,x);right=x
+     }
+     if(!top&&right-left>w*.075)top=y;
+     if(top&&y-top>h*.095&&y-top<h*.185){
+      span+=right-left;center+=(left+right)/2;rows++
+     }
+    }
+    return {top:top/h,width:span/(rows*w),center:center/(rows*w)}
+   }
+   const silhouette={rest:contour()};
    const checks={idle:difference()};
    for(let i=0;i<15;i++){if(i%3===0)active.typing();advance(1)}
    checks.typing=difference();
@@ -75,9 +93,10 @@ try{
    advance(60);checks.returned=difference();
    active.react('listen');
    for(let i=0;i<20;i++){active.presence(.58);advance(1)}
-   checks.listen=difference();
-   active.presence(0);advance(12);checks.nod=difference();
-   active.react('think');advance(17);checks.think=difference();
+   checks.listen=difference();silhouette.lean=contour();
+   active.presence(0);advance(12);checks.nod=difference();silhouette.nod=contour();
+   advance(2);silhouette.hold=contour();
+   active.react('think');advance(15);checks.think=difference();silhouette.up=contour();
    active.react('idle');active.speak(1.15,'I can help with that.');
    advance(7);checks.reply=difference();
    advance(30);
@@ -95,19 +114,24 @@ try{
    for(let i=0;i<15;i++){idle.presence(.22);active.presence(.22);advance(1)}
    checks.turns=difference();
    idle.stop();active.stop();advance(64);checks.restored=difference();
-   return checks
+   return {checks,silhouette}
   },{mode,art});
   assert.deepEqual(errors,[]);
   if(mode==='reduce')assert.deepEqual(result,['still',0]);
   else{
-   console.log(mode,Object.fromEntries(Object.entries(result).map(([k,v])=>[k,[+v.face.toFixed(2),+v.base.toFixed(2)]])));
-   for(const [key,{face,base}] of Object.entries(result)){
+   const {checks,silhouette:{rest,lean,nod,hold,up}}=result;
+   console.log(mode,result.silhouette);
+   console.log(mode,Object.fromEntries(Object.entries(checks).map(([k,v])=>[k,[+v.face.toFixed(2),+v.base.toFixed(2)]])));
+   for(const [key,{face,base}] of Object.entries(checks)){
     if(['idle','returned','settled','restored'].includes(key))assert(face<.35,key+' did not settle');
     else assert(face>1.5,key+' lacks a distinct reaction');
     assert(base<.8,key+' moved the base')
    }
-   assert(result.pause.face>result.typing.face,'Missing acknowledgement on a typing pause');
-   assert(result.nod.face>result.listen.face,'Missing acknowledgement on a speech pause')
+   assert(checks.pause.face>checks.typing.face,'Missing acknowledgement on a typing pause');
+   assert(lean.width>rest.width*1.06,'The head must visibly approach the user');
+   assert(Math.abs(lean.center-rest.center)>.032,'Missing lateral weight shift');
+   assert(Math.min(nod.top,hold.top)-lean.top>.035,'Missing a sustained nod after speech');
+   assert(nod.top-up.top>.033,'The head should rise again after the nod')
   }
   await page.close();console.log('PASS sculpture gestures',mode)
  }

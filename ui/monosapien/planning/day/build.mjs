@@ -32,7 +32,8 @@ const bundle=await build({configFile:false,root:here,publicDir:false,resolve:{al
   if(id.endsWith('/livestate.ts'))return src.slice(0,src.indexOf("addEventListener('pointermove'"))+src.slice(src.indexOf('/** breathRate:'));
  }}],
  build:{write:false,target:'es2021',minify:true,lib:{entry:connected?'./connected.ts':'./day.ts',name:'MonoDay',formats:['iife']}}});
-const js=[bundle].flat()[0].output.find(f=>f.type==='chunk').code;
+// Normalize indentation and trailing whitespace in bundled multiline GLSL.
+const js=[bundle].flat()[0].output.find(f=>f.type==='chunk').code.replace(/[ \t]+(?=\r?\n)/g,'').replace(/^[ \t]* \t[ \t]*/gm,indent=>indent.replaceAll('\t','  '));
 const asset=(p,t)=>'data:'+t+';base64,'+read('../../cockpit/public/'+p).toString('base64');
 // Use the original, unmodified home sculpture for every state and fallback.
 const pictures={'F-home.png':asset('figure/F-home.png','image/png')};
@@ -46,7 +47,9 @@ if(connected){
  pictures.wire=asset('figure/F-wire.png','image/png');
  pictures.encounter=read('encounter-warm.mp3').toString('base64');
  pictures.firstDay=read('firstDay.mp3').toString('base64');
+ for(const cue of ['glideHello','glideMemory','glideDay','glidePillars','glideWalk','glideHealth'])pictures[cue]=read(cue+'.mp3').toString('base64');
  pictures.tourName=read('tourName.mp3').toString('base64');
+ pictures.tourMac=read('tourMac.mp3').toString('base64');
  pictures.tourAsk=read('tourAsk.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));
 }

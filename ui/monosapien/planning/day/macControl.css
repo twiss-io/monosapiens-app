@@ -1,0 +1,22 @@
+
+.macConfirm{box-sizing:border-box;margin:auto;width:min(425px,92vw);padding:27px;background:radial-gradient(ellipse at top right,#302820,#171617 60%);color:#fcf7ef;border:1px solid #e6d6b640;border-radius:24px;box-shadow:0 24px 75px #0008}
+.macConfirm::backdrop{background:#06050694;backdrop-filter:blur(8px)}
+.macConfirm small{font:600 11px Manrope;letter-spacing:1.5px;text-transform:uppercase;color:#e5c999}
+.macConfirm h2,#macSetup h3{font:400 26px/1.2 var(--display,Georgia);margin:15px 0 7px;letter-spacing:-.02em}
+.macConfirm p,#macSetup p{font:400 15px/1.55 Manrope;color:#e7e0d8;margin:0 0 17px;overflow-wrap:anywhere}
+.macConfirm div,.macChoices{display:flex;gap:9px;flex-wrap:wrap}
+.macConfirm button,#macSetup button{display:flex;justify-content:center;align-items:center;font:600 14px/1.4 Manrope;min-height:45px;color:#efe5d5;border:1px solid #fff2;flex:1 1 auto;border-radius:28px;padding:10px 16px}
+.macConfirm .macYes,#macSetup .macYes{background:linear-gradient(135deg,#f5e0bd,#fffbf4);color:#201e19}
+#macSetup .macYes{width:100%}
+#macSetup [role=status]{font-size:13px;min-height:21px;color:#dfc69f}
+.macFlags{margin-bottom:16px}
+.macFlags div{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #fff2;padding:12px 0;font:500 14px/1.45 Manrope}
+.macFlags span+span{color:#aaa5a0}
+.macFlags .granted{color:#fce5b4}
+.macFlags .granted:before{content:'✓ ';font-size:14px}
+#macSetup .macArt{display:grid;place-items:center;border:1px solid #ffe3b519;background:radial-gradient(ellipse at 50% 100%,#b894613d,transparent 77%),#171617;border-radius:22px;height:134px}
+.macArt div{width:136px;height:87px;border-radius:10px;border:1px solid #ffe7bc63;padding:8px;display:flex;gap:4px;position:relative;box-shadow:0 10px 32px #0005}
+.macArt i{width:4px;height:4px;background:#ffe9bf8a;border-radius:50%}
+.macArt span{position:absolute;inset:12px 0 0;display:grid;place-items:center;color:#f9d8a8}
+@media(prefers-reduced-motion:no-preference){.macArt span{animation:macRise .75s ease both}}
+@keyframes macRise{from{opacity:0;transform:translateY(9px)}}
