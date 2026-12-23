@@ -52,10 +52,11 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   cap.setAttribute('aria-label',wide?'Collapse message':'Expand message');
   if(cap.dataset.wide!==String(wide)){cap.innerHTML=expand(wide);cap.dataset.wide=String(wide)}
   mic.hidden=!editing||!canDictate()||active;mic.disabled=input.disabled;
-  talk.hidden=!mic.hidden||active;
+  talk.hidden=has||active;
   model.disabled=input.disabled||active;
-  talk.disabled=active||input.disabled;
-  send.hidden=!editing||active;send.disabled=!has||input.disabled||active;
+  const awaiting=form.getAttribute('aria-busy')==='true';
+  talk.disabled=active||input.disabled||awaiting;mic.disabled=input.disabled||awaiting;
+  send.hidden=!has||active;send.disabled=!has||input.disabled||active||awaiting;
   count.textContent=input.value.length>5400||wide?input.value.length+' / 6000':'';
   size()
  }
@@ -118,7 +119,7 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
  cap.onclick=()=>{wide=!wide;input.focus({preventScroll:true});update()};
  input.addEventListener('focus',()=>{guide.quiet();enabled=true;layout();update();requestAnimationFrame(layout)});
  input.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==input){enabled=false;if(!form.contains(document.activeElement))wide=false;update()}},145)});
- input.addEventListener('input',()=>{message();update()});
+ input.addEventListener('input',()=>{if(!form.hasAttribute('aria-busy'))message();update()});
  input.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();cancelEdit();return}
   if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.shiftKey||active||input.disabled)return;

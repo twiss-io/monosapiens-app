@@ -212,6 +212,11 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   if(shortcut.textContent!==message)shortcut.textContent=message;
   line.hidden=!message;line.dataset.act=key;line.title=message
  }
- return {show,clear,status,begin,recent,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
+ function progress(message:string,preview=false){
+  if(!waiting||!message)return;
+  if(preview)wrap.classList.remove('isThinking');
+  if(preview||wrap.classList.contains('isThinking'))body.textContent=message
+ }
+ return {show,clear,status,begin,recent,progress,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
   collapse(){if(expanded){expand(false);(more.hidden?close:more).focus({preventScroll:true})}}}
 }

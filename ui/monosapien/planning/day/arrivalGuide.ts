@@ -1,0 +1,108 @@
+// One short, local introduction when a new profile lands on Overview.
+// Reuse the existing choice card. Never cover the composer or open a mic.
+export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string,w:number)=>string,output:(level:number)=>void){
+ let stopAudio:(()=>void)|undefined;
+ let button:HTMLButtonElement|undefined;
+ let words:HTMLSpanElement|undefined;
+ let prepared:Promise<AudioBuffer|null>|undefined;
+ let start:((clip:AudioBuffer)=>void)|undefined;
+ const stop=()=>stopAudio?.();
+ const source=()=>(window as any).pictures?.firstDay;
+ function caption(line=''){
+  if(words&&words.textContent!==line)words.textContent=line
+ }
+ function label(active:boolean,retry=false){
+  if(!button)return;
+  button.title=active?'Stop welcome':retry?'Tap to hear the welcome':'Replay welcome';
+  button.setAttribute('aria-label',button.title);
+  button.innerHTML=icon(active?'stop':'sound',17);
+  button.classList.toggle('playing',active)
+ }
+ function ready(){
+  const mode=phone.dataset.voice;
+  return button?.isConnected&&!document.hidden&&!host.inert&&(!mode||mode==='idle')&&
+   !phone.matches('.inArrival,.dcRecording,.dcWriting')&&!!button.getClientRects().length
+ }
+ // Unlock audio on the actual Save gesture. Wait for the profile to save
+ // before starting, and retire blocked contexts instead of playing later.
+ function prepare(){
+  stop();
+  if(!source()||!window.AudioContext||document.hidden)return;
+  let ctx:AudioContext;
+  try{ctx=new AudioContext()}catch{return}
+  const lifetime=new AbortController(),{signal}=lifetime;
+  let frame=0,node:AudioBufferSourceNode|undefined;
+  let timeout=window.setTimeout(()=>close(true),10000);
+  function close(retry=false){
+   if(signal.aborted)return;
+   lifetime.abort();clearTimeout(timeout);cancelAnimationFrame(frame);
+   stopAudio=start=prepared=undefined;
+   if(node){node.onended=null;try{node.stop()}catch{}}
+   void ctx.close().catch(()=>{});output(0);caption();label(false,retry)
+  }
+  stopAudio=()=>close();
+  function interrupt(e:Event){
+   if(button&&e.composedPath().includes(button))return;
+   close()
+  }
+  for(const type of ['pointerdown','keydown','click','input'])document.addEventListener(type,interrupt,{signal,capture:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)close()},{signal});
+  window.addEventListener('pagehide',stopAudio,{signal});
+  try{
+   const bytes=Uint8Array.from(atob(source()),c=>c.charCodeAt(0));
+   prepared=Promise.all([ctx.resume(),ctx.decodeAudioData(bytes.buffer)]).then(([,clip])=>clip).catch(()=>null)
+  }catch{close(true);return}
+  start=clip=>{
+   if(!ready()||ctx.state!=='running'){close(true);return}
+   clearTimeout(timeout);
+   timeout=window.setTimeout(()=>close(),(clip.duration+1)*1000);
+   const meter=ctx.createAnalyser();meter.fftSize=256;
+   node=ctx.createBufferSource();node.buffer=clip;node.connect(meter);meter.connect(ctx.destination);
+   node.onended=()=>close();node.start();label(true);
+   const began=ctx.currentTime,samples=new Float32Array(256);
+   function follow(){
+    if(signal.aborted)return;
+    if(!ready()||ctx.state!=='running'){close();return}
+    // Match the two opening lines to the bundled recording. The final
+    // question and its actions stay in the same place when audio stops.
+    const elapsed=ctx.currentTime-began;
+    caption(elapsed<2.64?'Hey, welcome to your first day.':elapsed<5.85?'I’ll help you find time for what matters.':'');
+    meter.getFloatTimeDomainData(samples);
+    let power=0;for(const x of samples)power+=x*x;
+    output(Math.min(1,Math.sqrt(power/samples.length)*5.8));
+    frame=requestAnimationFrame(follow)
+   }
+   follow()
+  }
+ }
+ async function play(){
+  const pending=prepared,begin=start;
+  if(!pending||!begin)return;
+  label(true);
+  const clip=await pending;
+  if(begin!==start)return;
+  if(!clip){stop();label(false,true);return}
+  try{begin(clip)}catch{stop();label(false,true)}
+ }
+ function show(voice:boolean){
+  const card=host.querySelector<HTMLElement>('#setupNudge.firstChoice:not([hidden]) .snFirst');
+  if(!card){stop();return}
+  const title=card.querySelector('strong'),meta=card.querySelector('.snMeta'),hint=card.querySelector('.snHint');
+  if(!title||!meta||!hint){stop();return}
+  meta.textContent='Your first day';
+  title.textContent='What would you like to make room for this week?';
+  hint.textContent='Choose one. I’ll find a time for you to review.';
+  if(!voice||!source()||!window.AudioContext){stop();return}
+  const question=document.createElement('span');question.textContent=title.textContent;
+  words=document.createElement('span');words.setAttribute('aria-hidden','true');
+  title.classList.add('firstDayCaption');title.replaceChildren(words,question);
+  button=document.createElement('button');
+  button.type='button';button.id='firstDayVoice';card.classList.add('withFirstDayVoice');card.append(button);
+  button.onclick=()=>{
+   if(stopAudio){stop();return}
+   prepare();void play()
+  };
+  label(false,true);void play()
+ }
+ return {prepare,show,stop}
+}

@@ -13,6 +13,10 @@ for file in install/pair_phone.py server/mac_pairing.py server/server.py server/
   [[ -f "$file" && ! -L "$file" && "$(git hash-object --no-filters -- "$file")" == "$ref" ]] ||
     fail 'The update files have local edits. Your installation is unchanged.'
 done
+# Update Voice opens the dashboard itself, only after a successful update.
+if [[ "${1:-}" == --voice ]]; then
+  exec "$python" -I -B -X utf8 install/pair_phone.py --voice
+fi
 "$python" -I -B -X utf8 install/pair_phone.py --interactive
 printf '%s\n' 'Sign in on this Mac if asked, then use the camera on your phone to scan the pairing code.'
 open 'http://localhost:8765/hud/cockpit/?open=devices'

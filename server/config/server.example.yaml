@@ -34,7 +34,9 @@ stt:
   provider: local           # local = Whisper on this Mac; soniox = Soniox cloud, streamed (needs SONIOX_API_KEY in server/.env)
   soniox_model: stt-rt-v6
   languages: []             # Soniox language hints, e.g. [en, zh]
-  model: small.en           # LOCAL model (fallback if remote configured; primary otherwise)
+  model: small.en           # Local model. Choose a multilingual model for other languages.
+  local_language: null      # Detect on multilingual models, or choose one language code (e.g. en).
+  local_terms: [Monosapiens, Singapore, SGD, MRT, HDB, CPF, PayNow]  # Mac-only hints. [] disables.
   device: cpu
   compute_type: int8
   sample_rate: 16000

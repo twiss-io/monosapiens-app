@@ -63,6 +63,40 @@ class PhoneUpdate(unittest.TestCase):
         self.qr.assert_called_once_with(self.base)
         self.restart.assert_called_once_with(True)
 
+    def test_voice_upgrade_from_58296d6_and_repeat(self):
+        self.status.return_value = True
+        released = {}
+        for name in phone.SUPPORTED:
+            result = subprocess.run(["git", "show", f"58296d6:server/{name}"], cwd=ROOT, capture_output=True)
+            if result.returncode:
+                self.skipTest("Full Git history unavailable")
+            released[name] = result.stdout
+            (self.server / name).write_bytes(result.stdout)
+            if name not in {"server.py", phone.PAGE}:
+                (self.source / name).write_bytes(result.stdout)
+
+        self.assertEqual(phone.main("--check"), 3)
+        with patch("builtins.input", return_value="n"):
+            self.assertEqual(phone.main("--voice"), 2)
+        self.restart.assert_not_called()
+        self.assertFalse((self.base / "cockpit-versions").exists())
+        with patch("builtins.input", return_value="yes") as confirmation:
+            self.assertEqual(phone.main("--voice"), 0)
+            self.assertEqual(phone.main("--voice"), 0)
+            confirmation.assert_called_once()
+        self.restart.assert_called_once_with(True)
+        self.qr.assert_called_once_with(self.base)
+        self.assertEqual(phone.main("--check"), 0)
+
+        backup, = (self.base / "cockpit-versions").glob("before-phone-*")
+        for name in ("server.py", phone.PAGE):
+            self.assertEqual((backup / name).read_bytes(), released[name])
+            self.assertEqual((self.server / name).read_bytes(), self.new[name])
+        for name in ("mac_pairing.py", "requirements.txt"):
+            self.assertFalse((backup / name).exists())
+            self.assertEqual((self.server / name).read_bytes(), released[name])
+        self.assertEqual((self.server / ".env").read_bytes(), self.old[".env"])
+
     def test_dashboard_managed_installation_and_receipt(self):
         old = b"managed by dashboard updater"
         (self.server / phone.PAGE).write_bytes(old)
@@ -157,11 +191,24 @@ class MacEntry(unittest.TestCase):
 
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
-                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"])]:
+                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
+                               *((name, "58296d6") for name in phone.SUPPORTED)]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
             self.assertIn(hashlib.sha256(result.stdout).hexdigest(), phone.SUPPORTED[name])
+
+    def test_voice_launcher_shares_checks_and_skips_pairing(self):
+        voice = (ROOT / "app/Update Voice.command").read_text(encoding="utf8")
+        shared = (ROOT / "app/Pair a Phone.command").read_text(encoding="utf8")
+        self.assertIn('launcher="app/Pair a Phone.command"', voice)
+        self.assertIn('git hash-object --no-filters -- "$launcher"', voice)
+        update = voice.index('/bin/bash "$launcher" --voice')
+        self.assertGreater(voice.index("open 'http://localhost:8765/hud/cockpit/'"), update)
+        self.assertNotIn("open=devices", voice)
+        self.assertNotIn("#code", voice)
+        self.assertIn('exec "$python" -I -B -X utf8 install/pair_phone.py --voice', shared)
+        self.assertLess(shared.index('git hash-object --no-filters -- "$file"'), shared.index("--voice"))
 
     def test_packaged_and_checkout_paths(self):
         self.assertIn("qrcode==8.2", (ROOT / "server/requirements.txt").read_text(encoding="utf8"))

@@ -77,7 +77,7 @@ export function presence({host,phone,fig,btn,preview,first}){
  const trace=waveform(cue.querySelector('canvas')!);
  const title=$('voiceHeading'),detail=$('voiceDetail'),status=cue.querySelector('b')!,words=$('voiceWords');
  const left=cue.querySelector<HTMLElement>('.vLeft')!,right=cue.querySelector<HTMLElement>('.vRight')!;
- let current='idle',timer=0,transcript='',response='',page=-1,caption:string[]=[],total=0;
+ let current='idle',silentMode=false,transcript='',response='',page=-1,caption:string[]=[],total=0;
  // Only the controls of the current voice turn should be focusable. Leave
  // the gallery, approval sheet and host's own inert state under their owners.
  const quiet=host.querySelectorAll('.dcHeader,.dcLeft,.dcRight,#dcActivity,#cmPeek,.liveDock,#orbit,#dcComposer,.dcReply');
@@ -118,7 +118,7 @@ export function presence({host,phone,fig,btn,preview,first}){
  function mode(state:string,handsFree=false,silent=false){
   if(current===state)return;
   const entering=current==='idle',focused=cue.contains(document.activeElement);
-  current=state;clearTimeout(timer);
+  current=state;silentMode=silent;
   const active=state!=='idle',listen=state==='listen',wait=state==='think',speak=state==='speak';
   quiet.forEach(el=>el.inert=active);
   phone.classList.toggle('withCue',active);head.hidden=cue.hidden=!active;
@@ -130,27 +130,24 @@ export function presence({host,phone,fig,btn,preview,first}){
    if(focused&&!host.inert&&!document.hidden)$('dcSpeak').focus({preventScroll:true});
    return
   }
-  const stop=handsFree?'End chat':wait?'Stop waiting':speak?'Stop playback':listen?'Discard':'Cancel';
-  left.innerHTML=btn('cancel',icon(speak?'stop':'close',20)+'<span>'+stop+'</span>','vKey',stop);
+  const stop=preview?(listen?'Discard':'Cancel'):'Back to chat';
+  left.innerHTML=btn('cancel',icon(preview?'close':'note',20)+'<span>'+stop+'</span>','vKey',stop);
   right.innerHTML=listen?btn('finish',icon('send',23)+'<span>Send</span>','vKey voiceFinish','Send voice message'):
    wait&&!preview?btn('text-only',icon('quiet',20)+'<span>Text only</span>','vKey','Read this reply silently'):
    speak?btn('read-reply',icon('note',20)+'<span>Read</span>','vKey','Read conversation'):'';
   if(entering||focused)left.querySelector('button')!.focus({preventScroll:true});
-  status.textContent=listen?'Listening':wait?'Thinking…':speak?'Speaking':'Opening microphone…';
+  status.textContent=listen?'Listening':wait?'Transcribing':speak?'Speaking':'Opening microphone…';
   const name=first();
   const req=speak&&transcript?requestFor(transcript,{people:[]}):null;
   const headline=req?.overview?'Your day.':req?.gallery?'Twelve pillars.':req?.ids.length===1?'Your '+names[req.ids[0]].toLowerCase()+'.':'Monosapiens';
-  title.textContent=listen?('I’m listening'+(name&&name.length<=14?', '+name:'')+'.'):wait?(preview?'One moment.':'Let me think.'):speak?headline:'One moment.';
+  title.textContent=listen?('I’m listening'+(name&&name.length<=14?', '+name:'')+'.'):wait?(preview?'One moment.':transcript?'I heard you.':'I’m listening back.'):speak?headline:'One moment.';
   detail.textContent=wait?'Microphone off':speak?'Speaking  ·  Mic off':'Voice';
   if(listen){
    recording(0,preview?60:90,false);
    show(handsFree?(silent?'Pause to send · Text only is on':'Pause to send · I’ll listen again after replying'):!release&&preview?'Ask about the sample day · Tap ↑ to send':'Tap the arrow to send');
    pulse('ready');
   }else if(wait){
-   show(transcript||'Waiting for a reply…');
-   if(!preview)timer=window.setTimeout(()=>{
-    if(current==='think')show('Still waiting. You can stop and check our conversation later.')
-   },11000);
+   show(response||transcript||'You can switch back to chat at any time.');
   }else if(speak){
    right.hidden=!response;
    if(response){split();progress(0)}else show('Playing your reply…');
@@ -160,9 +157,23 @@ export function presence({host,phone,fig,btn,preview,first}){
  }
  return {
   mode,recording,progress,
+  status(message:string){
+   if(current!=='think')return;
+   const label=message.split(' · ')[0];
+   if(status.textContent!==label)status.textContent=label;
+   if(!silentMode)detail.textContent=message.includes(' · ')?'Mic off  ·  '+message.split(' · ')[1]:'Microphone off';
+   title.textContent=label==='Checking details'?'Checking details.':response?'Monosapiens':transcript?'I heard you.':'Transcribing…'
+  },
+  preview(text:string){
+   response=text.trim();
+   if(current==='speak'||current==='think'){
+    split();show(caption.at(-1)||response);title.textContent='Monosapiens';
+    if(current==='think')status.textContent='Writing'
+   }
+  },
   silence(){
    if(current!=='think')return;
-   detail.textContent='Text reply  ·  Mic off';
+   silentMode=true;detail.textContent='Text reply  ·  Mic off';
    right.innerHTML='<span class="vQuiet">'+icon('quiet',19)+'Reply muted</span>';
    left.querySelector('button')?.focus({preventScroll:true});
   },

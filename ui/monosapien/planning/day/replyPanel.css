@@ -2,7 +2,7 @@
    details with the live conversation, never the controls at the bottom. */
 .linked .answerWrap[hidden],.linked .answerWrap [hidden],.linked .dcReply .dcLine[hidden],
 .linked #desktop.hasReply .dcTalk .dcReply,.linked #desktop.hasReply #cmPeek,
-.linked #desktop.hasReply .dcRight,.linked #desktop[inert] .answerWrap,.linked #phone:is(.inArrival,.inBrief) .answerWrap{display:none!important}
+.linked #desktop.hasReply .dcRight,.linked #desktop[inert] .answerWrap,.linked #phone:is(.inArrival,.inBrief,.withCue) .answerWrap{display:none!important}
 .linked #desktop.hasReply .dcIntro #dayWelcome{visibility:hidden}
 .linked #desktop.hasReply .dcTalk{min-height:0;flex:none}
 .answerWrap{

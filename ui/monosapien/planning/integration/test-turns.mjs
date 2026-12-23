@@ -95,7 +95,7 @@ try{
  await click('return-today');
  assert.ok(await page.locator('#checkChanges').isHidden());
  assert.ok(!/Test reply/.test(await page.innerText('#sentence')));
- await click('talk');await click('start');
+ await click('talk');
  await page.locator('#micCue').filter({hasText:'Listening'}).waitFor();await page.waitForTimeout(850);
  await click('finish');await click('refuse');await page.locator('#micCue').filter({hasText:'Speaking'}).waitFor();
  await page.locator('#micCue').waitFor({state:'hidden'});
@@ -115,7 +115,7 @@ try{
  await click('close');
  assert.deepEqual(requests,['/api/chat','/api/chat/approvals/turn-a']);
  health=true;unavailable=false;
- await click('talk');await click('start');
+ await click('talk');
  await page.locator('#micCue').filter({hasText:'Listening'}).waitFor();await page.waitForTimeout(350);
  await click('finish');await page.locator('#micCue').filter({hasText:'Speaking'}).waitFor();
  assert.equal(await page.locator('.healthPanel').count(),0);
@@ -127,7 +127,7 @@ try{
  await page.locator('#dialog').waitFor({state:'hidden'});
  assert.equal(await page.locator('#phone.voiceReveal').count(),0);
  health=false;report=true;unavailable=false;
- await click('talk');await click('start');
+ await click('talk');
  await page.locator('#micCue').filter({hasText:'Listening'}).waitFor();await page.waitForTimeout(350);
  await click('finish');await page.locator('#micCue').filter({hasText:'Speaking'}).waitFor();
  assert.equal(await page.locator('#briefRow').isVisible(),false);

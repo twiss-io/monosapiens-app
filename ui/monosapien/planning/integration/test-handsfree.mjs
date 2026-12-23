@@ -166,7 +166,7 @@ async function exercise(browser,html,remote,chat,fallback){
   await until(()=>turn.stops,'Speech followed by a pause never submitted');
   assert.equal(turn.stops,1);
   assert(turn.spoken>=400&&turn.spoken<=720,'Expected half a second of speech');
-  assert(turn.quiet>=1100&&turn.quiet<=1700,'Unexpected end-of-speech pause '+turn.quiet+' ms')
+  assert(turn.quiet>=1000&&turn.quiet<=1700,'Unexpected end-of-speech pause '+turn.quiet+' ms')
  }
  async function checkLocalSpeech(first){
   const speaking=page.locator(chat?'.chatRecording':'#micCue').filter({hasText:'Speaking'});

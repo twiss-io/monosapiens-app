@@ -45,6 +45,7 @@ if(connected){
  pictures.horizon='data:image/png;base64,'+read('journey-horizon.png').toString('base64');
  pictures.wire=asset('figure/F-wire.png','image/png');
  pictures.encounter=read('encounter-warm.mp3').toString('base64');
+ pictures.firstDay=read('firstDay.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));
 }
 const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');

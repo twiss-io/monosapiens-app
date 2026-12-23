@@ -169,6 +169,9 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         for path in ["/api/settings/keys", "/api/dash-ticket", "/api/system", "/api/backup", "/api/providers",
                      "/api/vault/export", "/api/hermes/health", DEVICES, "/api/connections"]:
             self.assertEqual((await self.phone.get(path)).status_code, 403)
+        self.assertEqual((await self.phone.get("/api/voice/options")).status_code, 200)
+        self.assertEqual((await self.phone.put("/api/settings/keys", json={})).status_code, 403)
+        self.assertEqual((await self.phone.post("/api/connections/elevenlabs", json={})).status_code, 403)
         self.assertEqual((await self.phone.post("/api/chat", json={})).status_code, 400)
         self.assertEqual((await self.phone.post("/api/chat/approvals/one", json={})).status_code, 403)
         self.assertEqual((await self.phone.get("/api/life", headers={"origin": DOMAIN})).status_code, 401)

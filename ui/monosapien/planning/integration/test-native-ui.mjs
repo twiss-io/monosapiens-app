@@ -148,9 +148,13 @@ try{
   await page.locator('#dialog [data-act="guide-profile"]').click();
   await page.locator('#dialog input[name="alias"]').waitFor();
   await close();
+  await page.evaluate(()=>Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
+   window.requestedMic=true;throw new DOMException('Test only','NotAllowedError')
+  }}));
   await click('talk');
-  assert.equal(await page.locator('#quickNext').isChecked(),false);
-  assert(await page.locator('.voiceWelcome').isVisible());
+  await page.waitForFunction(()=>window.requestedMic);
+  await page.locator('#dialog button[data-act="compose"]').waitFor();
+  assert(await page.locator('.voiceWelcome').isHidden());
   assert(await page.locator('#micCue').isHidden());
   await close();
   await page.locator(width>700?'.dcTab[data-act=pillars]':'.liveTab[data-act=pillars]').click();

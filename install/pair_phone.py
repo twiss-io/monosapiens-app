@@ -1,6 +1,6 @@
-"""Add phone pairing to an existing Mac without reinstalling the vault or agent.
+"""Update voice, phone pairing and the dashboard without reinstalling the vault or agent.
 
-Run with the installed voice Python from Setup.app or Pair a Phone.command.
+Run with the installed voice Python from Setup.app, Pair a Phone or Update Voice.
 Only those entry points may choose to install. Checking never starts a service,
 generates an invitation, reads a HUD token, or enables remote networking.
 """
@@ -18,14 +18,24 @@ PAGE = "hud/cockpit/index.html"
 # Known, unmodified Mac releases. The server stayed at 9e441d8 through c5a29ca.
 # A cockpit is optional on an original installation.
 SUPPORTED = {
-    "mac_pairing.py": {None},
-    "requirements.txt": {"e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15"},
-    "server.py": {"b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5"},
+    "mac_pairing.py": {
+        None,
+        "81a826250d713475d7f74b9d78aa0985fdaf2dacd38797e2109df70badb9615d",  # 58296d6
+    },
+    "requirements.txt": {
+        "e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15",
+        "1a04b391fe77591991639ee843fbea0c6ecd8e4cf9d059cbf24522b2c56bf7bd",  # 58296d6
+    },
+    "server.py": {
+        "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5",
+        "0dfe41adf67a41b437a915140e26077399a5f8f3aebc7d04feb4a409f816266a",  # 58296d6
+    },
     PAGE: {
         None,
         "33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a",  # 38a0490
         "7c51ade9ea4e79f5a5c14e5044a502060ed57704126e668a8b162850575dcb03",  # 6adccb5
         "3bb1d0a812085591b96a2bce43ee62046697a7f2992c48241a145d30da4ecb8f",  # c5a29ca
+        "575d92b6ec24edb96c6273682ccc873a401cf6e48b760fb687b048f5c5458338",  # 58296d6
     },
 }
 
@@ -41,7 +51,7 @@ def probe():
         connection.request("GET", "/api/life", headers={"Host": "localhost:8765"})
         response = connection.getresponse()
         if response.status != 401:
-            raise UpdateError("Turn on dashboard sign-in on this Mac before pairing a phone.")
+            raise UpdateError("Turn on dashboard sign-in on this Mac before updating.")
         return response.getheader("X-Monosapiens-Pairing") == "desktop"
     except (OSError, http.client.HTTPException) as exc:
         raise UpdateError("Start Monosapiens on this Mac, then try again.") from exc
@@ -118,12 +128,12 @@ def changes(base, source):
         if folder.is_symlink() or (not folder.is_dir() and folder != server / "hud/cockpit"):
             raise UpdateError("Use a regular Monosapiens installation and an intact update.")
     if server.resolve() == source.resolve() or not read_file(server / "server.py"):
-        raise UpdateError("Open the new Setup app or run Pair a Phone from the separate Git checkout.")
+        raise UpdateError("Open the new Setup app or run the update from a separate Git checkout.")
     result = {}
     for name, known in SUPPORTED.items():
         new = read_file(source / name)
         if not new:
-            raise UpdateError("The phone update is incomplete. Download a fresh copy.")
+            raise UpdateError("The update is incomplete. Download a fresh copy.")
         old = read_file(server / name)
         if old == new:
             continue
@@ -215,13 +225,14 @@ def main(action):
         return 0
     if action == "--check":
         return 3
-    if action == "--interactive":
-        print("This adds phone pairing and restarts Monosapiens briefly. Finish any conversation first.")
+    if action in {"--interactive", "--voice"}:
+        print("This updates voice and the dashboard" + (" and adds phone pairing" if not ready else "") + ".")
+        print("Finish any conversation first. Monosapiens may restart briefly.")
         if input("Continue? [y/N] ").strip().lower() not in {"y", "yes"}:
             print("Nothing changed.")
             return 2
     elif action != "--install":
-        raise UpdateError("Run Pair a Phone.command or use Monosapiens Setup.")
+        raise UpdateError("Run Update Voice.command, Pair a Phone.command or Monosapiens Setup.")
     install(base, files, ready)
     return 0
 

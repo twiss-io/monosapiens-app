@@ -12,7 +12,7 @@
 .wfBody .mainComposer{position:relative;flex:none;gap:7px;isolation:isolate}
 .mainComposer button{flex:none;min-width:44px;height:44px;gap:6px;border-radius:50%;color:#f7f5f0}
 .wfBody .mainComposer [hidden]{display:none}
-.mainComposer :is(.chatEntry,.chatRecording,.chatConsent,.chatReview){
+.mainComposer :is(.chatEntry,.chatRecording,.chatReview){
  display:flex;align-items:flex-end;gap:2px;padding:6px;
  background:linear-gradient(145deg,#222225,#151517) padding-box,var(--edge) border-box;
  border-radius:29px;border:1px solid transparent;box-shadow:0 6px 28px #0004
@@ -37,11 +37,11 @@
 .mainComposer .chatRecording>div{min-width:0;text-align:center;color:#efdbbe;font-size:12px}
 .chatLevels{height:27px;display:flex;align-items:center;justify-content:center;gap:3px}
 .chatLevels i{height:3px;width:3px;border-radius:4px;background:#e6c297}
-.mainComposer :is(.chatConsent,.chatReview){display:block;padding:15px 18px 9px;border-radius:22px}
-.mainComposer :is(.chatConsent,.chatReview) p{max-height:15vh;overflow:auto;color:#ded7cd;font-size:14px}
-.mainComposer :is(.chatConsent,.chatReview)>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
-.mainComposer :is(.chatConsent,.chatReview) button{border-radius:22px;font-size:14px}
-.mainComposer :is(.chatConsent,.chatReview) [data-start]{padding:0 15px}
+.mainComposer :is(.chatReview){display:block;padding:15px 18px 9px;border-radius:22px}
+.mainComposer :is(.chatReview) p{max-height:15vh;overflow:auto;color:#ded7cd;font-size:14px}
+.mainComposer :is(.chatReview)>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.mainComposer :is(.chatReview) button{border-radius:22px;font-size:14px}
+.mainComposer :is(.chatReview) [data-start]{padding:0 15px}
 .chatPortrait{display:none}
 @media(prefers-reduced-motion:no-preference){
  .chatLevels i{transition:height 65ms}
@@ -69,7 +69,7 @@
  .chatShort .wfBody:has(.mainComposer){gap:6px}
  #phone #dialog .wfSheet.chatTiny:has(.mainComposer){--portrait:46px}
  #phone #dialog .wfSheet.chatTiny:has(.mainComposer) #sheetTitle{margin-bottom:9px}
- .chatShort .mainComposer :is(.chatConsent,.chatReview) p{max-height:45px}
+ .chatShort .mainComposer :is(.chatReview) p{max-height:45px}
 }
 @media(max-width:365px){
  .wfBody:has(.mainComposer) .wfChip svg{display:none}
@@ -80,3 +80,6 @@
 
 .mainComposer .chatReview p{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .mainComposer .chatReview [data-allow]{padding-inline:15px;border:1px solid #e6d5b768;color:var(--accent)}
+
+.mainComposer .chatRecording [data-cancel].toChat{width:77px;min-height:51px;flex-direction:column;gap:4px;border-radius:16px;font:500 11px/1.2 Manrope;white-space:nowrap;color:#f4dfc6}
+.mainComposer .chatRecording [data-cancel].toChat span{display:block;font:inherit}

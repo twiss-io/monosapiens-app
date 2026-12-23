@@ -8,7 +8,33 @@ Your Mac runs Monosapiens and holds your records. Each phone connects to the sam
 - **Installing for the first time** — Use Monosapiens Setup built from this branch. Finish the desktop setup and select **Pair a phone**. A previously downloaded Setup app does not include this change.
 - **Already updated** — Open [Paired devices on this Mac](http://localhost:8765/hud/cockpit/?open=devices) or select your initials → **Paired devices** in the local cockpit. Sign in on your Mac if prompted.
 
-The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
+The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
+
+## Voice on an existing Mac
+
+Finish any conversation first. In a separate Git checkout of the updated feature branch, double-click **app → Update Voice.command**. Keep Monosapiens running, confirm the update with **y**, then wait for the dashboard to open. Reload the page on paired phones. This updates the server and dashboard together without changing your profile or pairing the phone again.
+
+### Start a conversation
+
+1. In **Overview** or **Chat**, tap the waveform beside an empty message or press **⌘ Shift Space** with the page active. You can also use **Ctrl Shift Space**. Allow microphone access if the browser asks.
+2. Speak naturally. With **Hands-free voice chat** on, a pause of about a second sends the turn. The microphone pauses during the reply. It listens again after successful playback while the page stays in front. For long pauses, turn hands-free off and use the send arrow.
+3. Tap **Back to chat** or repeat the shortcut. A recording you haven’t sent is discarded. If you already sent it, the reply can finish as text while you draft a follow-up.
+
+On the first visit, **Voice & text** lets the sculpture introduce the first step after you save your profile. If your browser blocks the recording, use the speaker on the first-day card. **Text only** keeps it quiet. The introduction never starts the microphone.
+
+### Make voice your own
+
+Select your initials → **Profile**. Check **Spoken replies** first. **Test speaker** checks the Mac audio path on your current device. It always uses the Mac sample.
+
+Open **Voice & listening** to see what handles each part of the conversation.
+
+- **Listening** converts speech into text. The default Mac setup uses local Whisper. For Singapore English, try adding names and spellings you use often, such as Tampines or kopi. These hints are saved in this browser and sent to your Mac for the final local transcription. Avoid sensitive words on a shared browser. Clear the field to remove your hints. An English-only recognition model can still struggle when you switch languages.
+- **Replies** use the configured voice model. When the Mac has a different chat model, you can turn on **Use my chat model for voice replies**. Changing this setting may start a different model session. It does not change speech recognition.
+- **Reply voice** controls how you hear the answer. Automatic uses an existing ElevenLabs connection if configured, with Mac speech as a fallback. Choose **Mac system voice** to bypass ElevenLabs on this device. If the browser offers installed English voices, choosing one reads the completed response locally. These choices apply on your next turn.
+- **Stream while I speak** is optional on a Mac using local transcription. It streams microphone audio to [Soniox](https://docs.soniox.com/api-reference/stt/websocket-api) during capture, including audio you later discard. This tab option excludes vault names and spelling hints. The key stays on the Mac. Use **Switch back to local listening** to stop streaming for future turns. If streaming fails, the server tries local transcription. A Mac already using a workspace-wide speech service keeps that configuration.
+- **Set up ElevenLabs** on the Mac uses your own key and optional voice ID. This enables [streamed speech](https://elevenlabs.io/docs/api-reference/text-to-speech/stream) from reply text for devices using Automatic. The key stays on the Mac. A saved key does not guarantee that the account or voice works. Both optional providers can charge for use.
+
+For a quick check, ask “How does my afternoon look?” Watch the transcript first. Wrong words point to recognition. Correct words with a slow answer point to model or tool time. An answer that appears promptly but takes time to hear points to speech playback. Only use real microphone tests with information you’re comfortable sharing with the configured services.
 
 ## Connect the first phone
 

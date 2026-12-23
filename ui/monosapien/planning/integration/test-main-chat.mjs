@@ -98,9 +98,10 @@ for(const width of [390,1440,320,1024]){
  // Keep the keyboard and message history on screen together. Enter must
  // not send during composition, or for a normal phone keyboard return.
  await press(input);
- await mic.waitFor();assert(await form.locator('[data-voice]').isHidden());
+ await mic.waitFor();assert(await form.locator('[data-voice]').isVisible(),'Voice remains available at an empty keyboard');
  if(phone){await keyboard(width===320?355:405);await fits()}
  await input.fill('A shorter version, please.');
+ assert(await form.locator('[data-voice]').isHidden(),'Protect an unsent draft');
  if(phone){
   assert(await page.locator('.chatPortrait #sculpture').count());
   await page.screenshot({path:fileURLToPath(new URL('chat-keyboard-'+width+'.png',dir)),clip:{x:0,y:0,width,height:width===320?355:405}})

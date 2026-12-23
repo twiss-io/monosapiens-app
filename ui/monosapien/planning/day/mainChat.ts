@@ -37,8 +37,6 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  caption+control('mic','Dictate into your message',icon('mic',21))+
  control('voice','Voice chat',waves)+
  '<button type="submit" aria-label="Send message" title="Send message" hidden>'+icon('send',22)+'</button></div>'+
- '<div class="chatConsent" hidden><p></p><div><button type="button" data-back>Cancel</button>'+
- '<button type="button" data-start>'+icon('mic',18)+'Start listening</button></div></div>'+
  '<div class="chatReview" data-voice-review role="group" aria-label="Review this voice request" hidden>'+
  '<strong>Review this request</strong><p tabindex="0"></p>'+
  '<div><button type="button" data-deny>Deny</button><button type="button" data-allow>Allow once</button></div></div>'+
@@ -55,7 +53,7 @@ export function makeMainChat(ui:Context){
   const get=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
   const form=get<HTMLFormElement>('.mainComposer'),input=get<HTMLTextAreaElement>('textarea');
   const entry=get('.chatEntry'),status=get('.chatStatus'),log=get('.wfLog'),latest=get('[data-latest]');
-  const approval=get('[data-approval]'),consent=get('.chatConsent'),record=get('.chatRecording');
+  const approval=get('[data-approval]'),record=get('.chatRecording');
   const review=get('[data-voice-review]'),deny=get<HTMLButtonElement>('[data-deny]'),allow=get<HTMLButtonElement>('[data-allow]');
   const request=get('[data-voice-review] p');
   const mic=get<HTMLButtonElement>('[data-mic]'),voice=get<HTMLButtonElement>('[data-voice]');
@@ -70,7 +68,7 @@ export function makeMainChat(ui:Context){
   const life=new AbortController(),{signal}=life;
   const valid=()=>root.isConnected&&!signal.aborted;
   const {fig,field}=ui;
-  let messages=initial,waiting=false,mode:'idle'|'dictate'|'voice'|'intro'='idle';
+  let messages=initial,waiting=false,mode:'idle'|'dictate'|'voice'='idle';
   let sent=false,heard='',answered=false,follow=true,lastBar=0;
   let audible=false,answer='',commitVoice:(()=>void)|undefined;
   const place=()=>{
@@ -161,11 +159,11 @@ export function makeMainChat(ui:Context){
    const has=!!input.value.trim(),busy=waiting||ui.busy();
    submit.hidden=!has;submit.disabled=!has||busy;
    mic.hidden=!ui.native()||(!has&&document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
-   voice.hidden=has||!mic.hidden;voice.disabled=busy;
-   consent.hidden=mode!=='intro';entry.hidden=mode!=='idle';
+   voice.hidden=has;voice.disabled=busy;
+   entry.hidden=mode!=='idle';
    journalRow.hidden=!currentEntry||mode!=='idle';
    record.hidden=!review.hidden||(mode!=='dictate'&&mode!=='voice');
-   form.toggleAttribute('data-speaking',mode==='voice'||mode==='intro');
+   form.toggleAttribute('data-speaking',mode==='voice');
    modelLabels();
    get<HTMLButtonElement>('.chatModel').disabled=busy||mode!=='idle';
    fit()
@@ -238,7 +236,10 @@ export function makeMainChat(ui:Context){
   function elapsed(sec:number){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
   function begin(kind:'dictate'|'voice'){
    mode=kind;sent=false;heard=answer='';answered=audible=false;input.blur();notice();
-   label(cancel,kind==='voice'&&handsFree?'End voice chat':'Cancel recording','close');cancel.hidden=false;
+   cancel.classList.toggle('toChat',kind==='voice');
+   label(cancel,kind==='voice'?'Back to chat':'Cancel recording',kind==='voice'?'note':'close');
+   if(kind==='voice')cancel.insertAdjacentHTML('beforeend','<span>Back to chat</span>');
+   cancel.hidden=false;
    label(stop,kind==='voice'?'Send voice message':'Transcribe into draft',kind==='voice'?'send':'tick');
    stop.hidden=false;stop.disabled=true;meter.textContent='Opening microphone…';
    bars.forEach(b=>b.style.height='3px');
@@ -276,7 +277,7 @@ export function makeMainChat(ui:Context){
    if(mode!=='idle'||ui.busy()||waiting||!ui.native())return;
    from=input.selectionStart;to=input.selectionEnd;begin('dictate');void dictation.start()
   };
-  let quiet=false,handsFree=false;
+  let quiet=false,handsFree=false,inText=false;
   const live=makeLiveVoice({
    // Only a direct connection can return a decision to a live run.
    // Keep the chat mounted while the user considers this request.
@@ -302,15 +303,16 @@ export function makeMainChat(ui:Context){
    unavailable(){if(valid())notice('Audio unavailable. Your reply is in this chat.')},
    phase(state){
     if(state==='idle'){
-     idle();
+     if(inText&&!answered)waiting=false;
+     inText=false;idle();
      if(sent&&!answered){ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
      return
     }
     if(state==='listen'){
      stop.disabled=false;fig.react('listen')
     }else{
-     stop.hidden=true;label(cancel,handsFree?'End voice chat':state==='speak'?'Stop playback':'Stop waiting','stop');
-     meter.textContent=state==='speak'?'Speaking…':'Thinking…';
+     stop.hidden=true;
+     meter.textContent=state==='speak'?'Speaking…':'Transcribing…';
      if(state==='think'){fig.react('think');if(quiet)live.textOnly()}
     }
    },
@@ -326,6 +328,11 @@ export function makeMainChat(ui:Context){
     heard=text;ui.heard(text);notice('');
     paint([...messages,{role:'user',via:'voice',content:text}])
    },
+   status(text){if(valid()&&!inText)meter.textContent=text},
+   preview(text){
+    if(!valid())return;
+    paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',via:'voice',content:text}])
+   },
    reply(text){
     if(!valid())return;
     answered=true;waiting=true;answer=text;ui.answered(text);
@@ -340,16 +347,7 @@ export function makeMainChat(ui:Context){
    quiet=!spokenReplies();handsFree=automatic;
    begin('voice');commitVoice=ui.beforeVoice();void live.start(automatic)
   }
-  voice.onclick=()=>{
-   if(mode!=='idle'||waiting||ui.busy())return;
-   if(directMic()){startVoice(true);return}
-   mode='intro';notice('');
-   get('.chatConsent p').textContent=(ui.remote()?'Audio stays in this browser until you send it to your PC. ':'Your microphone streams to the voice service while you speak. ')+
-    'Speak for up to 90 seconds, then tap ↑. The transcript stays in this chat.'+(ui.native()?' For up to 5 minutes, tap the text field and use the mic.':'');
-   controls();get('[data-start]').focus({preventScroll:true})
-  };
-  get('[data-start]').onclick=()=>startVoice(false);
-  get('[data-back]').onclick=()=>{mode='idle';controls();voice.focus({preventScroll:true})};
+  voice.onclick=()=>{if(mode==='idle')startVoice(directMic())};
   stop.onclick=()=>{
    if(mode==='dictate')dictation.finish();
    else if(mode==='voice'&&!sent&&!stop.disabled){
@@ -358,7 +356,13 @@ export function makeMainChat(ui:Context){
   };
   cancel.onclick=()=>{
    if(mode==='dictate')dictation.cancel();
-   else if(mode==='voice')live.cancel()
+   else if(mode==='voice'){
+    handsFree=false;
+    if(live.back()){
+     inText=true;mode='idle';waiting=true;controls();notice('Finishing your reply in text…',true)
+    }
+    if(valid())input.focus({preventScroll:true})
+   }
   };
   function detach(){
    if(signal.aborted)return;

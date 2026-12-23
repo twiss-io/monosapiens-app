@@ -116,3 +116,14 @@
 .voiceWelcome .answerMode label:has(input:checked){background:linear-gradient(160deg,#3f3930,#201f1c);color:#ffe3ba;border-color:#eacf9e99}
 .voiceWelcome .answerMode label:focus-within{outline:1px solid #ffebce;outline-offset:2px}
 @media(max-width:360px){.voiceWelcome .answerMode label{font-size:12px}}
+
+#dialog .voiceOptions{display:block;width:100%;padding:0 4px;text-align:left;color:#f2ede5;font:500 15px/1.4 Hanken,Manrope,sans-serif}
+#dialog .voiceOptions summary{padding:16px 0;cursor:pointer;color:#edce9f}
+#dialog .voiceOptions>div{padding:0 0 14px}
+#dialog .voiceOptions [hidden]{display:none!important}
+#dialog .voiceOptions label{display:block;margin:15px 0 4px}
+#dialog .voiceOptions p,#dialog .voiceOptions [role=status]{font-size:13.5px;line-height:1.5;color:#cdc7bd;margin:6px 0}
+#dialog .voiceOptions :is(input:not([type=checkbox]),select){display:block;color-scheme:dark;box-sizing:border-box;width:100%;min-width:0;max-width:100%;background:#1b1b1d;border:1px solid #e8d9bd36;border-radius:12px;color:#fff9ef;padding:11px;margin-top:6px;font:400 16px Hanken,Manrope,sans-serif}
+#dialog .voiceOptions .voiceFollow{display:flex;align-items:center;gap:9px;min-height:37px}
+#dialog .voiceOptions input[type=checkbox]{accent-color:#edce9f;width:18px;height:18px}
+#dialog .voiceOptions button{display:block;margin:14px 0 6px;border:1px solid #eadabd66;border-radius:22px;padding:12px 18px;color:#f1d5aa;background:#efcb950e}

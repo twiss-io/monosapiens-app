@@ -1,3 +1,4 @@
+import {preferences,stopOptions,streamListening} from './voiceOptions';
 // A voice session has one microphone and a separate authenticated socket for each turn.
 // The server authenticates the browser cookie at the WebSocket handshake.
 import {cadenceState,makeCadenceMeter} from './cadence';
@@ -9,6 +10,8 @@ type VoiceHooks = {
   recording?:(elapsedSeconds:number,limitSeconds:number,full:boolean)=>void
   transcript:(text:string,final:boolean)=>void
   reply:(text:string)=>void
+  preview?:(text:string)=>void
+  status?:(message:string)=>void
   error:(message:string)=>void
   refresh:()=>void
   openView?:(meta:{view:'pillar',id:string})=>void
@@ -71,7 +74,7 @@ export async function loadRecorder(ctx:AudioContext){
 }
 
 export function makeLiveVoice(ui:VoiceHooks){
-  let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void}|undefined;
+  let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void,back:()=>boolean}|undefined;
 
   type Device={ctx:AudioContext,mic:MediaStream};
   async function start(continuous=false,device?:Device){
@@ -87,6 +90,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     catch {ui.phase('idle');ui.error('Audio is unavailable. You can still type.');return}
     // Some browsers populate the installed voice list asynchronously.
     try{window.speechSynthesis?.getVoices()}catch{}
+    const pref=preferences();
     const lifetime=new AbortController();
     const {signal}=lifetime;
     let socket:WebSocket|undefined, stream:MediaStream|undefined=device?.mic;
@@ -108,7 +112,19 @@ export function makeLiveVoice(ui:VoiceHooks){
     const interrupted='Microphone interrupted. Try again or type your message.';
     const timedOut='Voice timed out. Check the conversation before trying again.';
     // The encrypted PC transport can wait up to 180 s for a single turn.
-    const replyWait=185000;
+    const relay='trialFetch' in window;
+    const replyWait=relay?185000:65000;
+    let progressTimer=0,startedAt=0,stage='',draft='',detached=false;
+    function update(message:string){
+      if(signal.aborted||!sent||done||approvalId||speaking)return;
+      if(stage!==message){stage=message;startedAt=performance.now()}
+      const elapsed=Math.floor((performance.now()-startedAt)/1000);
+      ui.status?.(elapsed>=8?message+' · '+elapsed+'s':message)
+    }
+    function heartbeat(){
+      if(signal.aborted||done){clearInterval(progressTimer);return}
+      if(stage)update(stage)
+    }
     function timeout(ms:number,message:string){
       clearTimeout(timer);
       timer=window.setTimeout(()=>end(message),ms);
@@ -150,7 +166,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(signal.aborted)return;
       lifetime.abort();
       turn=undefined;
-      clearTimeout(timer);clearTimeout(connectTimer);clearTimeout(resumeTimer);
+      clearInterval(progressTimer);clearTimeout(timer);clearTimeout(connectTimer);clearTimeout(resumeTimer);
       pending=[];pendingBytes=0;
       const keep=again&&!document.hidden&&!skipAudio&&stream?.getAudioTracks()[0]?.readyState==='live';
       releaseMic(!!keep);
@@ -195,8 +211,10 @@ export function makeLiveVoice(ui:VoiceHooks){
       // detection. A remote turn is still local, so avoid uploading silence.
       if(!bytes||(!heardSound&&'trialFetch' in window)){end(noSpeech);return}
       sent=true;
+      update(relay?'Sending voice message':'Transcribing');
+      progressTimer=window.setInterval(heartbeat,1000);
       timeout(replyWait,timedOut);
-      send('trialFetch' in window?{type:'stop'}:{type:'stop',speak:!skipAudio});
+      send('trialFetch' in window?{type:'stop'}:{type:'stop',speak:!skipAudio,...stopOptions(pref)});
     }
     function hold(){
       // At the relay's exact byte limit, retire the microphone but keep the
@@ -216,7 +234,16 @@ export function makeLiveVoice(ui:VoiceHooks){
       capture?.port.postMessage('flush');
       timeout(3000,'The microphone did not finish. Please try again.');
     }
-    turn={finish,cancel:()=>end(),textOnly};
+    // Switching to text keeps an already submitted turn alive. Never send a
+    // partial recording just because the person tapped Back to chat.
+    function back(){
+      if((!sent&&!flushing)||done||approvalId){end();return false}
+      detached=true;textOnly();
+      // During flush the track is already muted. Let the last PCM packet arrive.
+      if(sent)releaseMic();
+      return true
+    }
+    turn={finish,cancel:()=>end(),textOnly,back};
     window.addEventListener('pagehide',turn.cancel,{signal});
     function textOnly(){
       if(skipAudio||signal.aborted)return;
@@ -228,7 +255,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden)return;
-      if(!sent||continuous){end();return}
+      if(!sent||(continuous&&!detached)){end();return}
       // A reply must never begin speaking into a locked or backgrounded
       // phone. Keep the text result and avoid replaying it on return.
       textOnly();
@@ -282,7 +309,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(done){complete();return}
           // Do not flash the thinking cue in natural gaps between sentences.
           pauseTimer=window.setTimeout(()=>{
-            if(speaking&&!playing.size&&!signal.aborted){speaking=false;ui.phase('think')}
+            if(speaking&&!playing.size&&!signal.aborted){speaking=false;ui.phase('think');update('Preparing voice')}
           },220);
         }
       };
@@ -299,7 +326,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       try{
         const synth=window.speechSynthesis;
         const voices=synth?.getVoices().filter(v=>v.localService);
-        const voice=voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
+        const voice=voices?.find(v=>'device:'+v.voiceURI===pref.output)||voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
         if(!voice||synth.speaking||synth.pending)return false;
         const line=fallback=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
         line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
@@ -324,11 +351,20 @@ export function makeLiveVoice(ui:VoiceHooks){
       const event=JSON.parse(data);
       if(event.type==='life_changed'){ui.refresh();return}
       if(event.source==='chat')return;
-      if(sent)timeout(replyWait,timedOut);
+      // Only a meaningful transition on this turn extends the idle deadline.
+      // Broadcasts and repeated 'thinking' events cannot mask a hung request.
+      if(sent&&['transcript','run_started','approval_request','approval_resolved'].includes(event.type))timeout(replyWait,timedOut);
       const text=typeof event.text==='string'?event.text:'';
       switch(event.type){
         case 'partial_transcript': if(recording)ui.transcript(text,false);break;
-        case 'transcript': if(sent){personal.commit(text);ui.transcript(text,true)}break;
+        case 'transcript': if(sent){personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
+        case 'reply_delta':
+          if(sent&&text&&!approvalId&&(!event.run_id||!run||run===event.run_id)){
+            timeout(replyWait,timedOut);
+            draft=(draft+' '+text.trim()).trim().slice(0,12000);
+            ui.preview?.(draft);update(skipAudio?'Writing':'Preparing voice')
+          }
+          break;
         case 'run_started':if(sent&&typeof event.run_id==='string')run=event.run_id;break;
         case 'open_view':{
           // Accept only read-only pillar references for this turn. Never treat a
@@ -343,6 +379,10 @@ export function makeLiveVoice(ui:VoiceHooks){
         }
         case 'agent_status':
           if(event.state==='stopped'){done=true;end()}
+          else if(sent){
+            const phases:Record<string,string>={transcribing:'Transcribing',thinking:'Getting your reply',tool_use:'Checking details',speaking:skipAudio?'Writing':'Preparing voice'};
+            if(Object.hasOwn(phases,event.state))update(phases[event.state])
+          }
           // "speaking" may precede audio or a text-only reply if TTS isn't set up.
           break;
         case 'approval_request':{
@@ -373,6 +413,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         case 'error':
           done=true;
           if(event.message==='No transcript detected.')end(noSpeech);
+          else if(event.message==='Review this request on your Mac.')end('Review this request on your Mac. No approval was sent here.');
           else if(event.message==='That action needs review on the signed-in PC dashboard.')
             end('Review this request on your signed-in PC. No approval was sent here.');
           else if(event.message==='Keep the recording under 90 seconds.')
@@ -458,14 +499,14 @@ export function makeLiveVoice(ui:VoiceHooks){
           // audio time, so a busy UI thread cannot manufacture a pause.
           const ms=slice.byteLength*1000/bytesPerSecond;
           const level=Number(data.level)||0;
-          const loud=level>Math.max(.055,Math.min(.25,3.2*floor));
+          const loud=level>Math.max(.038,Math.min(.23,2.8*floor));
           if(loud){speechMs+=ms;pauseMs=0}
           else{
             floor=.97*floor+.03*level;
             pauseMs+=ms;
             if(pauseMs>260&&speechMs<220)speechMs=0
           }
-          if(speechMs>=220&&(pauseMs>=1300||bytes>=limit*bytesPerSecond)){finish();return}
+          if(speechMs>=220&&(pauseMs>=1050||bytes>=limit*bytesPerSecond)){finish();return}
           if(!speechMs&&bytes>=30*bytesPerSecond){end();return}
         }
         if(bytes>=limit*bytesPerSecond){hold();return}
@@ -473,7 +514,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         const elapsed=Math.floor(bytes/bytesPerSecond);
         if(elapsed!==seconds){seconds=elapsed;ui.recording?.(seconds,limit,false)}
       };
-      if(!send({type:'start',sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
+      if(!send({type:'start',...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
       recording=true;
       input.connect(capture);
       lastPacket=performance.now();
@@ -492,5 +533,5 @@ export function makeLiveVoice(ui:VoiceHooks){
       else end('Could not start voice. Check your microphone and connection.');
     }
   }
-  return {start,finish:()=>turn?.finish(),cancel:()=>turn?.cancel(),textOnly:()=>turn?.textOnly()};
+  return {start,finish:()=>turn?.finish(),cancel:()=>turn?.cancel(),textOnly:()=>turn?.textOnly(),back:()=>turn?.back()??false};
 }

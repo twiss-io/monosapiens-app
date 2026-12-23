@@ -613,7 +613,7 @@ async function checkChanges(){
 }
 const recall=makeRecall({...components,icon:i,mark,getDraft:()=>field.value,
  current:()=>({question:lastQuestion,reply,changes:!checkButton.hidden,via,pending:typed,timezone:zone})});
-const shortcuts=makeShortcuts({show,btn,escape,launch,assets,remote:isRemote,windowsSettings});
+const shortcuts=makeShortcuts({show,btn,escape,launch:key=>key==='voice'?handle('talk'):launch(key),assets,remote:isRemote,windowsSettings});
 function thread(){recall.open(lastQuestion?'latest':undefined)}
 async function latestReply(){
  const at=sessionEpoch;
@@ -793,11 +793,11 @@ function compose(text=''){
 }
 const stage=presence({host,phone,fig,btn,preview,first:firstName});
 let voicePrior:{question:string,reply:string,baseline:typeof changes,hidden:boolean}|null=null;
-let handsFree=false;
+let handsFree=false,voiceInText=false;
 let voiceViews:number[]=[],voiceReady=false,readSilently=false,voiceAudible=false;
 function microphone(state:string){
  voiceActive=state!=='idle';
- stage.mode(state,handsFree,readSilently);
+ if(!voiceInText)stage.mode(state,handsFree,readSilently);
  modelLabels();
  if(state==='think'&&!preview&&readSilently){voice.textOnly();stage.silence()}
  if(!voiceActive){
@@ -816,12 +816,13 @@ function microphone(state:string){
    if(reply)say(reply);
   }
   voicePrior=null;
-  if(!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'){
+  if(!voiceInText&&!preview&&voiceReady&&!answer.journaling()&&dialog.hidden&&!field.value&&!locked&&!typed&&document.visibilityState==='visible'){
    // Only the gallery owns voiceReveal and removes it on exit. A sheet
    // opened from speech must leave the composer available when it closes.
    const handled=guidedSetup()&&showRequest(lastQuestion,true);
    if(!handled&&brief.present(lastQuestion,voiceViews))phone.classList.add('voiceReveal')
   }
+  if(voiceInText){voiceInText=false;$('dcNotice').hidden=true;$('dcComposer').removeAttribute('aria-busy');inputState()}
   voiceReady=false;voiceViews=[];return
  }
  fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
@@ -865,6 +866,8 @@ const voice=makeLiveVoice({
   stage.transcript(text)
  },
  recording:stage.recording,progress:stage.progress,
+ status:message=>{stage.status(message);if(lastQuestion&&!reply&&!voicePrior)answer.progress(message)},
+ preview:text=>{stage.preview(text);if(lastQuestion&&!reply&&!voicePrior)answer.progress(text,true)},
  reply:text=>{voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
  error:message=>{
   if(locked)return;
@@ -937,7 +940,7 @@ function handle(k:string){
  }
  if(!voiceActive&&!typed&&day.action(k))return;
  if(guide.active()&&(k.startsWith('pillar-')||['talk','voice-offer','capture','recall-history','brief-today','brief-gallery','intake-file','coach','meet','goal'].includes(k))){
-  guide.end();composer.release();if(k==='talk'&&!directMic())k='voice-offer'
+  guide.end();composer.release()
  }
  if(k==='close'){if(canLeave()&&!brief.leavePanel())close();return}
  // Life Studio's own save and multiple-choice buttons keep their draft.
@@ -997,6 +1000,17 @@ function handle(k:string){
   voice.finish();return
  }
  if(k==='text-only'&&phone.dataset.voice==='think'){readSilently=true;voice.textOnly();stage.silence();return}
+ // Reading an answer while it is still streaming must not cancel the run.
+ if(k==='read-reply'&&voiceActive&&!voiceReady)k='cancel';
+ if(k==='cancel'&&!preview&&voiceActive&&!approveSpeech&&!voiceInText){
+  handsFree=false;voiceViews=[];voiceInText=true;stage.mode('idle');
+  if(voice.back()){
+   fig.react('think');$('dcComposer').setAttribute('aria-busy','true');
+   $('dcNotice').textContent='Finishing your reply in text…';$('dcNotice').hidden=false
+  }
+  if(!locked&&dialog.hidden)compose();
+  return
+ }
  if(k==='cancel'||k==='read-reply'){
   const sent=!voicePrior&&!voiceReady;
   voiceReady=false;voiceViews=[];voice.cancel();
@@ -1029,11 +1043,11 @@ function handle(k:string){
  if(shortcuts.action(k)||recall.action(k)||intake.action(k)||records.handle(k)||tools.action(k))return;
  switch(k){
   case 'guide':close();guide.replay(firstName());break;
-  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,
+  case 'personal':personalSpace({show,item,btn,icon:i,escape,life,native,remote:isRemote(),devices:canPair(),macAudio:macDesktop||macPhone,macOwner:macDesktop,voiceApi:api,
    setupChanged:guidedSetup()?reminderChanged:undefined});break;
   case 'voice-offer':case 'talk':
    if(typed)break;
-   if(k==='talk'&&!fixture&&!localTrial&&directMic()){handle('start-live');break}
+   if(k==='talk'&&!fixture&&!localTrial){handle(directMic()?'start-live':'start');break}
    if(native||macDesktop||macPhone){
     const example=tasks.some(t=>!t.done)?'What needs my attention today?':'Show me the twelve pillars.';
     show('Let’s talk.', '<div class="voiceExample"><small>Try asking</small><p>“'+example+'”</p></div>'+
@@ -1083,6 +1097,13 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||plan.active())return;
+ if(e.code==='Space'&&(e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&!e.isComposing){
+  if(e.repeat){e.preventDefault();return}
+  if(locked||!life||document.hidden||guide.active()||brief.active()||typed||composer.active())return;
+  const shortcut=document.querySelector<HTMLButtonElement>(!dialog.hidden?'.mainComposer .chatRecording:not([hidden]) [data-cancel].toChat:not([hidden]),.mainComposer .chatEntry:not([hidden]) [data-voice]:not([hidden])':voiceActive?'#micCue [data-act=cancel]':'#dcSpeak');
+  if(shortcut&&!shortcut.disabled&&shortcut.getClientRects().length){e.preventDefault();shortcut.click()}
+  return
+ }
  if(e.key==='Escape'&&dialog.hidden&&host.classList.contains('readingReply')&&!voiceActive&&!guide.active()){
   e.preventDefault();answer.collapse();return
  }

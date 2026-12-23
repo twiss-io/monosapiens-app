@@ -104,9 +104,9 @@ async function exercise(browser,width){
  async function start(n){
   assert.equal(await form.locator('textarea').inputValue(),'');
   await tap(form.locator('[data-voice]'));
-  assert.equal(await page.evaluate(()=>window.micTracks.length),n-1);
-  await tap(form.locator('[data-start]'));
   await stop.waitFor();
+  assert.equal(await page.evaluate(()=>window.micTracks.length),n,'Manual voice needs only one tap');
+  assert(await form.getByRole('button',{name:'Back to chat'}).isVisible());
   await until(()=>turns[n-1]?.heard,'Expected a non-silent synthetic mic stream');
   assert.equal(turns.length,n);assert(!turns[n-1].sent);
   assert(await old.isVisible()&&await log.isVisible(),'History disappeared while listening');

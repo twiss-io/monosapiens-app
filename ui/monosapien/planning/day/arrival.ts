@@ -1,5 +1,6 @@
 import {release} from './release';
 import {awakening} from './awaken';
+import {firstDayGuide} from './arrivalGuide';
 import {encounter} from './encounter';
 import {makeDictation} from './dictate';
 import {motionAllowed} from './visualMotion';
@@ -20,6 +21,7 @@ type ArrivalOptions={
 };
 export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize,devices,guided}:ArrivalOptions){
  const home=host.querySelector<HTMLElement>('.dcCore')!;
+ const firstDay=firstDayGuide(host,phone,icon,n=>fig.output(n));
  const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)});
  const field=document.getElementById('dcInput') as HTMLTextAreaElement;
  const root=document.createElement('section');
@@ -113,7 +115,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<form id="arrivalProfile"><label class="arrName">What should I call you?<span class="arrField"><input id="arrivalName" maxlength="60" required type="text" autocomplete="given-name" placeholder="Your name" enterkeyhint="done" value="'+escape(name)+'">'+
     (canDictate()?'<button id="arrivalNameMic" type="button" aria-label="Dictate your name">'+icon('mic',20)+'</button>':'')+'</span></label>'+
     '<div id="arrivalNameVoice" hidden><button id="arrivalNameCancel" type="button" aria-label="Cancel dictation">'+icon('close')+'</button><span id="arrivalNameTimer" role="status"></span><button id="arrivalNameDone" type="button" aria-label="Transcribe name">'+icon('tick')+'</button></div>'+
-    '<fieldset><legend>When you speak, I’ll reply with</legend>'+
+    '<fieldset><legend>'+(guided?.()?'How should I welcome you and reply?':'When you speak, I’ll reply with')+'</legend>'+
     '<label><input type="radio" name="voice" value="both" '+(speak?'checked':'')+'>'+icon('sound',17)+'Voice & text</label>'+
     '<label><input type="radio" name="voice" value="text" '+(!speak?'checked':'')+'>'+icon('note',17)+'Text only</label></fieldset>'+
     (plans()?setupPlan:'')+
@@ -128,6 +130,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     speak=(at('input:checked') as HTMLInputElement).value==='both';
     const error=at('#arrivalError'),save=at('#arrivalSave');error.textContent='';
     if(!name){error.textContent='Enter a name or choose Skip.';return}
+    const introduce=guided?.()&&!sample&&firstVisit();
+    const voice=speak&&wake.enabled();
+    if(introduce&&voice)firstDay.prepare();
     busy=true;save.textContent='Saving…';
     const lock=(disabled:boolean)=>root.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button').forEach(v=>v.disabled=disabled);
     lock(true);
@@ -137,9 +142,10 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
      rememberVisit();before=name;first=name.split(/\s+/)[0];pulse('saved');lock(false);
      if(guided?.()){
       busy=false;finish(true);
-      document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true})
+      document.querySelector<HTMLElement>('#desktop .dayAsk')?.focus({preventScroll:true});
+      if(introduce)firstDay.show(voice)
      }else page(3)
-    }catch(e){if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
+    }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}
    }
   }else{
@@ -177,6 +183,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  }
  function begin(){
   if(active||host.inert||phone.classList.contains('withCue'))return;
+  firstDay.stop();
   previous=document.activeElement as HTMLElement|null;
   active=true;interrupted.abort();before=name=fullName();speak=spokenReplies();
   root.innerHTML='<canvas id="arrCloth" aria-hidden="true"></canvas><header class="arrTop">'+
@@ -228,6 +235,6 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    begin()
   },
   replay:(value='')=>{first=value;begin()},
-  end:()=>finish(),quiet:()=>{dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
+  end:()=>{firstDay.stop();finish()},quiet:()=>{firstDay.stop();dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
  }
 }

@@ -10,7 +10,7 @@ WebSocket protocol (client → server):
   {"type":"approval_decision", "run_id":..., "approval_id":<request_id>, "decision":"allow"|"deny"}
 
 Server → client JSON events:
-  status, transcript, partial_transcript, agent_status{thinking|tool_use|speaking},
+  status, transcript, partial_transcript, agent_status{transcribing|thinking|tool_use|speaking}, reply_delta{text},
   run_started{run_id}, approval_request{...}, error, done{timing}
 plus binary 16 kHz mono int16 PCM TTS audio.
 
@@ -45,7 +45,8 @@ from anthropic import Anthropic
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from RealtimeSTT import AudioToTextRecorder
+if sys.platform != "darwin":
+    from RealtimeSTT import AudioToTextRecorder
 
 import life  # Monosapiens vault reader (server/life.py)
 from mac_pairing import MacPairing
@@ -100,8 +101,11 @@ def read_usage() -> dict:
             data = {"total": {}, "days": {}}
     return {"total": data.get("total", {}), "today": data.get("days", {}).get(_today(), {})}
 ENV_PATHS = [Path.home() / ".hermes" / ".env", ROOT / ".env"]
-SENTENCE_RE = re.compile(r"(.+?[.!?])(?=\s|$)", re.DOTALL)
-THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+SENTENCE_RE = re.compile(r"[.!?](?=\s|$)")
+THINK_RE = re.compile(
+    r"<(think|thinking|reasoning|analysis|tool_call|tool_calls|tool_result|tool_response|function_call|function_calls)"
+    r"\b[^>]*>.*?(?:</\1\s*>|$)|<\|.*$", re.DOTALL | re.IGNORECASE,
+)
 CODEBLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
 # Secret-shaped strings are never sent to cloud TTS (privacy filter):
 SECRET_RES = [
@@ -184,6 +188,9 @@ class TurnTiming:
     llm_provider: str = ""
     llm_model: str = ""
     speak: bool | None = None
+    output: str = 'auto'
+    follow_chat: bool = False
+    local_words: str = ''
     tts_failed: bool = False
     sentence_started: bool = False
     mac_speech_failed: bool = False
@@ -313,7 +320,7 @@ class HermesAPI:
     @staticmethod
     def _parse_sse(resp) -> Iterator[tuple[str, str]]:
         event_name = ""
-        for raw in resp.iter_lines(decode_unicode=True):
+        for raw in resp.iter_lines(chunk_size=1, decode_unicode=True):
             if raw is None:
                 continue
             if raw.startswith("event: "):
@@ -362,12 +369,41 @@ class HermesAPI:
 # ==================================================================== Pipeline
 
 
+class MacWhisper:
+    """The browser already provides the full 16 kHz clip. No mic queue or second recorder."""
+    def __init__(self, stt: dict):
+        from faster_whisper import WhisperModel
+        self.model = WhisperModel(stt["model"], device=stt.get("device", "cpu"),
+                                  compute_type=stt.get("compute_type", "int8"))
+
+    def decode(self, samples, stt: dict, partial: bool) -> str:
+        # Short spelling hints for Singapore English. Never copy these into a cloud request.
+        terms = stt.get("local_terms", ["Monosapiens", "Singapore", "SGD", "MRT", "HDB", "CPF", "PayNow"])
+        hints = ", ".join(t.strip() for t in terms if isinstance(t, str) and t.strip())[:240] \
+            if isinstance(terms, list) else ""
+        # English-only models inherently use en. Let multilingual models detect the language
+        # unless the user has explicitly selected one. Soniox's language hints are separate.
+        if stt.get("extra_terms"):
+            hints = ", ".join(filter(None, (stt["extra_terms"], hints)))[:320]
+        lang = stt.get("local_language") or None
+        segments, _ = self.model.transcribe(
+            samples, language=lang, hotwords=hints or None,
+            beam_size=1 if partial else 2, best_of=1, temperature=0.0,
+            condition_on_previous_text=False, vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 650, "speech_pad_ms": 300},
+        )
+        return "".join(segment.text for segment in segments).strip()
+
+
 class VoicePipelineServer:
     def __init__(self, cfg: dict):
         self.cfg = cfg
         self.turn_counter = 0
         self.hermes = HermesAPI(cfg)
         self.stt_lock = asyncio.Lock()
+        self.mac_whisper = MacWhisper(cfg["stt"]) if sys.platform == "darwin" else None
+        if self.mac_whisper:
+            return
         self.recorder = AudioToTextRecorder(
             model=cfg["stt"]["model"],
             use_microphone=False,
@@ -385,12 +421,16 @@ class VoicePipelineServer:
         self.turn_counter += 1
         return self.turn_counter
 
-    async def transcribe(self, audio: bytes, timing: TurnTiming | None = None) -> str:
+    async def transcribe(self, audio: bytes, timing: TurnTiming | None = None, *, partial=False) -> str:
+        if not audio:
+            return ""
         if timing:
             timing.stt_start_monotonic = time.perf_counter()
         # 1) GPU worker (if configured and reachable) — big model, ~0.3s
         remote = self.cfg["stt"].get("remote") or {}
-        if remote.get("url"):
+        # Avoid duplicating slow network calls on every caption, particularly if the
+        # optional GPU worker is offline. It still gets the complete audio on stop.
+        if remote.get("url") and not partial:
             text = await asyncio.to_thread(self._remote_stt, audio, remote)
             if text is not None:
                 if timing:
@@ -399,7 +439,19 @@ class VoicePipelineServer:
                 return text
         # 2) local Whisper fallback
         sample_rate = int(self.cfg["stt"].get("sample_rate", 16000))
-        samples = (np.frombuffer(audio, dtype=np.int16).astype(np.float32) / 32768.0).copy()
+        samples = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768.0
+        if self.mac_whisper:
+            if partial and self.stt_lock.locked():
+                return ""
+            # Keep the model off the event loop. A caption must never queue behind a final.
+            async with self.stt_lock:
+                options = self.cfg["stt"]
+                if timing and timing.local_words:
+                    options = dict(options, extra_terms=timing.local_words)
+                text = await asyncio.to_thread(self.mac_whisper.decode, samples, options, partial)
+            if timing:
+                timing.stt_final_monotonic = time.perf_counter()
+            return text
         try:
             async with self.stt_lock:
                 self.recorder.feed_audio(samples, original_sample_rate=sample_rate)
@@ -440,21 +492,24 @@ class VoicePipelineServer:
         if provider == "hermes":
             try:
                 h = self.cfg.get("hermes") or {}
-                # Voice gets its own Hermes conversation: Hermes locks a conversation to the
-                # model of its first turn, and voice runs on a faster model than typed chat.
+                # A voice-specific choice takes precedence. Otherwise match the current
+                # typing model rather than reusing a session pinned to an older selection.
                 conversation = h.get("voice_conversation") or conversation
-                session_id = self.hermes.get_session_id(conversation, pin=_voice_pin(h))
+                pin = (_typing_pin() or _voice_pin(h)) if timing.follow_chat else (_voice_pin(h) or _typing_pin())
+                session_id = self.hermes.get_session_id(conversation, pin=pin)
                 timing.hermes_session = session_id
-                gen = self._hermes_turn(session_id, transcript, timing, h, conversation)
+                gen = self._hermes_turn(session_id, transcript, timing, h, conversation, pin)
                 first = next(gen)
             except StopIteration:
                 return
             except Exception as exc:
-                fb = (self.cfg.get("hermes") or {}).get("fallback_provider", "anthropic")
-                print(f"Hermes unavailable ({type(exc).__name__}: {exc}); fallback={fb}", flush=True)
-                timing.errors.append(f"hermes_fallback: {exc}")
-                if not fb:
+                fb = (self.cfg.get("hermes") or {}).get("fallback_provider")
+                # Do not switch services for a rejected model selection. Only a
+                # connection failure with a configured fallback may leave Hermes.
+                if (not isinstance(exc, requests.ConnectionError) or fb != "anthropic" or
+                        not os.environ.get(llm.get("api_key_env", "ANTHROPIC_API_KEY"))):
                     raise
+                timing.errors.append("Hermes unreachable. Configured fallback used.")
                 yield ("text", "Agent backend offline. Running in basic mode. ")
                 provider = fb
             else:
@@ -484,11 +539,11 @@ class VoicePipelineServer:
 
     def _hermes_turn(
         self, session_id: str, transcript: str, timing: TurnTiming, h: dict, conversation: str,
+        pin: dict | None,
     ) -> Iterator[tuple[str, str]]:
         timing.llm_provider = "hermes"
-        timing.llm_model = h.get("voice_model") or "hermes-agent"
+        timing.llm_model = (pin or {}).get("model") or "hermes-agent"
         timeout = float(h.get("timeout", 240))
-        pin = _voice_pin(h)
         extra = {**pin, "require_model_lock": True} if pin else None
         if h.get("voice_brief", True):
             transcript = _voice_brief(h.get("instructions")) + "\n\n" + transcript
@@ -502,6 +557,7 @@ class VoicePipelineServer:
             # stale session id (e.g. Hermes DB reset) -> recreate once
             if "404" in str(exc):
                 session_id = self.hermes.get_session_id(conversation, force_new=True, pin=pin)
+                timing.hermes_session = session_id
                 for kind, value in self.hermes.chat_stream_events(session_id, transcript, timeout, extra):
                     if kind == "text" and timing.llm_first_token_monotonic is None:
                         timing.llm_first_token_monotonic = time.perf_counter()
@@ -533,13 +589,13 @@ class VoicePipelineServer:
         response = requests.post(
             url, params=params,
             headers={"xi-api-key": key, "Accept": "application/octet-stream", "Content-Type": "application/json"},
-            json=payload, stream=True, timeout=120,
+            json=payload, stream=True, timeout=(3, 6),
         )
         if response.status_code >= 400:
             response.close()
-            raise RuntimeError(f"ElevenLabs HTTP {response.status_code}: {response.text[:1000]}")
+            raise RuntimeError(f"ElevenLabs HTTP {response.status_code}")
         try:
-            for chunk in response.iter_content(chunk_size=4096):
+            for chunk in response.iter_content(chunk_size=1280):
                 if not chunk:
                     continue
                 if timing.first_tts_audio_byte_monotonic is None:
@@ -555,28 +611,33 @@ class VoicePipelineServer:
     ) -> None:
         pending = ""
         full_response: list[str] = []
-        spoken = False
         await ws.send_json({"type": "agent_status", "state": "thinking"})
 
-        q: asyncio.Queue = asyncio.Queue()
+        # Consume Hermes events independently of speech synthesis. A slow TTS
+        # request must not hold up readable text or a pending action approval.
+        speech: asyncio.Queue = asyncio.Queue()
 
-        async def forward() -> None:
-            try:
-                async for item in self._async_llm_events(transcript, timing, conn.conversation):
-                    await q.put(item)
-                await q.put(None)
-            except Exception as exc:
-                await q.put(exc)
+        async def speak() -> None:
+            while (sentence := await speech.get()) is not None:
+                conn.spoken_sentences.append(sentence)
+                await self._send_tts_sentence(ws, sentence, timing)
 
-        forward_task = asyncio.create_task(forward())
+        async def publish(sentence: str) -> None:
+            clean = self._clean_for_tts(sentence)
+            if not clean or timing.interrupted:
+                return
+            first = timing.first_sentence_monotonic is None
+            if first:
+                timing.first_sentence_monotonic = time.perf_counter()
+            await ws.send_json({"type": "reply_delta", "text": clean if first else " " + clean})
+            if timing.speak is not False:
+                if first:
+                    await ws.send_json({"type": "agent_status", "state": "speaking"})
+                speech.put_nowait(clean)
+
+        worker = asyncio.create_task(speak())
         try:
-            while True:
-                item = await q.get()
-                if item is None:
-                    break
-                if isinstance(item, Exception):
-                    raise item
-                kind, value = item
+            async for kind, value in self._async_llm_events(transcript, timing, conn.conversation):
                 if kind == "run":
                     timing.run_id = value
                     conn.current_run_id = value
@@ -599,30 +660,32 @@ class VoicePipelineServer:
                 if kind == "final":
                     info = json.loads(value)
                     timing.interrupted = info.get("interrupted", False)
+                    # Some providers supply a completed answer without any text deltas.
+                    content = info.get("content")
+                    if isinstance(content, str) and content:
+                        if not full_response:
+                            pending = content
+                        full_response = [content]
                     continue
-                # kind == "text"
+                if kind != "text":
+                    continue
                 full_response.append(value)
                 pending += value
+                # Never split private blocks, markup or secrets at punctuation.
+                # Hold structured content for one sanitization pass at completion.
+                if any(mark in pending for mark in ("<", "`", "-----BEGIN", "[", "{")):
+                    continue
                 sentences, pending = self._extract_complete_sentences(pending)
                 for sentence in sentences:
-                    clean = self._clean_for_tts(sentence)
-                    if not clean:
-                        continue
-                    if timing.first_sentence_monotonic is None:
-                        timing.first_sentence_monotonic = time.perf_counter()
-                    if not spoken:
-                        await ws.send_json({"type": "agent_status", "state": "speaking"})
-                        spoken = True
-                    conn.spoken_sentences.append(clean)
-                    await self._send_tts_sentence(ws, clean, timing)
-            tail = self._clean_for_tts(pending.strip())
-            if tail:
-                conn.spoken_sentences.append(tail)
-                await self._send_tts_sentence(ws, tail, timing)
+                    await publish(sentence)
+            await publish(pending)
+            speech.put_nowait(None)
+            await worker
         finally:
-            if not forward_task.done():
-                forward_task.cancel()
-        timing.response_text = "".join(full_response).strip()
+            if not worker.done():
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+        timing.response_text = THINK_RE.sub("", "".join(full_response)).strip()
 
     async def _async_llm_events(
         self, transcript: str, timing: TurnTiming, conversation: str,
@@ -649,10 +712,10 @@ class VoicePipelineServer:
         await worker_task
 
     async def _send_tts_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
-        if not sentence or timing.speak is False:
+        if not sentence or timing.speak is False or timing.output == "device":
             return
         voice = self.cfg.get("voice") or {}
-        if (not timing.tts_failed and connections.speech_ready(str(voice.get("voice_id") or ""),
+        if (timing.output != "mac" and not timing.tts_failed and connections.speech_ready(str(voice.get("voice_id") or ""),
                                                                bool(speech_key(voice)))):
             try:
                 timing.sentence_started = False
@@ -713,7 +776,7 @@ class VoicePipelineServer:
         sentences = []
         last_end = 0
         for match in SENTENCE_RE.finditer(text):
-            sentences.append(match.group(1).strip())
+            sentences.append(text[last_end:match.end()].strip())
             last_end = match.end()
         return sentences, text[last_end:]
 
@@ -1995,6 +2058,30 @@ async def connections_open_setup(request: Request) -> JSONResponse:
     return JSONResponse({"ok": ok, "message": "" if ok else "Open Monosapiens Setup once from Finder, then try again."})
 
 
+@app.get("/api/voice/options")
+async def voice_options() -> JSONResponse:
+    """Read-only display data for the current device. Never return credentials or endpoints."""
+    stt = CFG.get("stt") or {}
+    voice = CFG.get("voice") or {}
+    llm = CFG.get("llm") or {}
+    pin = _voice_pin(CFG.get("hermes") or {}) if llm.get("provider") == "hermes" else {}
+    chat = (_typing_pin() or {}) if llm.get("provider") == "hermes" else {}
+    recognizer = "Whisper · " + str(stt.get("model") or "local").split("/")[-1]
+    if stt.get("provider") == "soniox" and _soniox_key():
+        recognizer = "Soniox · streaming"
+    elif (stt.get("remote") or {}).get("url"):
+        recognizer = "Remote transcription"
+    return JSONResponse({
+        "ok": True, "listening": recognizer,
+        "voiceModel": pin.get("model") or pin.get("provider") or chat.get("model") or llm.get("model") or "Workspace default",
+        "chatModel": chat.get("model") or "",
+        "eleven": connections.speech_ready(str(voice.get("voice_id") or ""), bool(speech_key(voice))),
+        "hasKey": bool(speech_key(voice)),
+        "offerStreaming": stt.get("provider", "local") == "local" and not (stt.get("remote") or {}).get("url"),
+        "sonioxKey": bool(_soniox_key()),
+    }, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/voice/sample")
 async def test_mac_speaker():
     """A fixed phrase, never an arbitrary speech endpoint or a paid voice call."""
@@ -2251,6 +2338,7 @@ class ConnState:
     interrupt_note: str | None = None
     partial_task: asyncio.Task | None = None
     last_partial_bytes: int = 0
+    buffered_bytes: int = 0
     soniox: "stt_soniox.SonioxStream | None" = None
 
 
@@ -2269,9 +2357,12 @@ def _stt_terms() -> list[str]:
     return sorted(set(names))[:200]
 
 
-def _start_soniox(ws: WebSocket, conn: "ConnState") -> None:
+def _start_soniox(ws: WebSocket, conn: "ConnState", *, tab_request: bool = False) -> None:
     stt = CFG.get("stt") or {}
-    if stt.get("provider") != "soniox" or not _soniox_key():
+    # A Mac owner can opt in for this tab without changing other devices or
+    # disclosing any vault names. Preserve existing workspace-level settings.
+    tab_only = tab_request and stt.get("provider", "local") == "local" and not (stt.get("remote") or {}).get("url")
+    if (not tab_only and stt.get("provider") != "soniox") or not _soniox_key():
         conn.soniox = None
         return
 
@@ -2282,7 +2373,7 @@ def _start_soniox(ws: WebSocket, conn: "ConnState") -> None:
     conn.soniox = stt_soniox.SonioxStream(
         _soniox_key(), model=str(stt.get("soniox_model") or stt_soniox.DEFAULT_MODEL),
         sample_rate=int(stt.get("sample_rate", 16000)), languages=list(stt.get("languages") or []),
-        terms=_stt_terms(), on_partial=partial)
+        terms=[] if tab_only else _stt_terms(), on_partial=partial)
 
 
 async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnState) -> None:
@@ -2292,6 +2383,7 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
     conn.audio_chunks = []
     stream, conn.soniox = conn.soniox, None
     try:
+        await ws.send_json({"type": "agent_status", "state": "transcribing"})
         transcript = None
         if stream is not None:
             timing.stt_start_monotonic = time.perf_counter()
@@ -2369,16 +2461,22 @@ def _maybe_schedule_partial(ws: WebSocket, pipeline: VoicePipelineServer, conn: 
         return
     if conn.partial_task and not conn.partial_task.done():
         return
-    buf = b"".join(conn.audio_chunks)
+    size = conn.buffered_bytes
     min_new = int(16000 * 2 * float(stt_cfg.get("partial_interval", 1.2)))
-    if len(buf) < 16000 or len(buf) - conn.last_partial_bytes < min_new or len(buf) > 16000 * 2 * 30:
+    if size < 16000 or size - conn.last_partial_bytes < min_new or size > 16000 * 2 * 30:
         return
-    conn.last_partial_bytes = len(buf)
+    # Joining the entire turn on every audio packet makes long dictation quadratic.
+    # Don't start a fresh preview during the pause that triggers hands-free submission.
+    if not np.any(np.abs(np.frombuffer(conn.audio_chunks[-1], dtype="<i2").astype(int)) > 100):
+        return
+    conn.last_partial_bytes = size
+    buf = b"".join(conn.audio_chunks)
+    turn = conn.timing
 
     async def run() -> None:
         try:
-            text = await pipeline.transcribe(buf)
-            if text and conn.recording:
+            text = await pipeline.transcribe(buf, partial=True)
+            if text and conn.recording and conn.timing is turn:
                 await ws.send_json({"type": "partial_transcript", "text": text})
         except Exception:
             pass
@@ -2398,7 +2496,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
         return
     print(f"voice socket connected (origin={ws.headers.get('origin')})", flush=True)
     await ws.accept()
-    pipeline = get_pipeline()
+    # Startup may still be warming the model. Never block the entire server on its lock.
+    pipeline = PIPELINE or await asyncio.to_thread(get_pipeline)
     conn = ConnState(conversation=(CFG.get("hermes") or {}).get("conversation", "jarvis-main"))
     watcher = None
     if companion:
@@ -2423,22 +2522,28 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     if event.get("conversation"):
                         conn.conversation = str(event["conversation"])
                     conn.audio_chunks = []
-                    conn.last_partial_bytes = 0
+                    conn.last_partial_bytes = conn.buffered_bytes = 0
                     conn.recording = True
                     conn.timing = TurnTiming(turn_id=pipeline.next_turn_id())
                     conn.timing.audio_start_monotonic = time.perf_counter()
                     conn.timing.stt_model = CFG["stt"]["model"]
                     if conn.soniox is not None:          # a stream left over from a cut-off turn
                         await conn.soniox.close()
-                    _start_soniox(ws, conn)
+                    _start_soniox(ws, conn, tab_request=primary and event.get("stream_listening") is True)
                     await ws.send_json({"type": "status", "message": f"Turn {conn.timing.turn_id} recording started."})
                 elif etype == "stop":
-                    if conn.timing is None:
+                    if conn.timing is None or not conn.recording:
                         await ws.send_json({"type": "error", "message": "Received stop before start."})
                         continue
                     conn.recording = False
                     if isinstance(event.get("speak"), bool):
                         conn.timing.speak = event["speak"]
+                    if event.get("output") in ("mac", "device"):
+                        conn.timing.output = event["output"]
+                    conn.timing.follow_chat = event.get("follow_chat") is True
+                    words = event.get("local_words")
+                    if isinstance(words, str):
+                        conn.timing.local_words = " ".join(words[:160].split())
                     conn.timing.end_of_speech_monotonic = time.perf_counter()
                     conn.turn_task = asyncio.create_task(_run_turn(ws, pipeline, conn))
                 elif etype == "stop_run":
@@ -2465,8 +2570,12 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 else:
                     await ws.send_json({"type": "error", "message": f"Unknown event type: {etype}"})
             elif "bytes" in message and message["bytes"] is not None:
-                if conn.recording:
+                if conn.recording and message["bytes"]:
+                    if len(message["bytes"]) % 2:
+                        await ws.send_json({"type": "error", "message": "Expected whole 16-bit samples."})
+                        continue
                     conn.audio_chunks.append(message["bytes"])
+                    conn.buffered_bytes += len(message["bytes"])
                     if conn.soniox is not None and not conn.soniox.failed:
                         await conn.soniox.feed(message["bytes"])
                     else:
@@ -2480,6 +2589,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             watcher.cancel()
         if conn.turn_task and not conn.turn_task.done():
             conn.turn_task.cancel()
+        if conn.partial_task and not conn.partial_task.done():
+            conn.partial_task.cancel()
         if conn.soniox is not None:
             await conn.soniox.close()
         print("Client disconnected", flush=True)
