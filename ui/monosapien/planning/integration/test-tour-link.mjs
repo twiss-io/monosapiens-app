@@ -62,21 +62,32 @@ async function exercise(browser,phone){
   const start=page.getByRole('button',{name:/^(?:start|play) (?:the )?(?:guided )?tour\b/i});
   await tour.or(start).first().waitFor();
   if(!await tour.isVisible())await tap(start);
-  await page.locator('#phone[data-glide=hello] #glide').waitFor();
+  const intro=page.locator('#phone[data-glide=hello] #glide[data-interview=intro]');
+  await intro.locator('#glExplore').waitFor();
+  assert.equal(await intro.locator('.glInput input').isVisible(),true);
   assert.equal(await page.locator('#firstMeeting,#arrivalProfile').count(),0,'Existing user sent to onboarding');
   if(phone){
    // Advance with the public controls. Wait for each matching gallery card
    // and dashboard example, rather than relying on a particular frame rate.
    const next=page.locator('#glideNext');
-   for(const scene of ['memory','day']){
-    await tap(next);await page.locator('#phone[data-glide="'+scene+'"]').waitFor()
-   }
+   await tap(intro.locator('#glExplore'));
+   await page.locator('#phone[data-glide=memory]').waitFor();
+   await tap(next);await page.locator('#phone[data-glide=day]').waitFor();
+   let advance=next;
    for(const [n,name] of names.entries()){
-    await tap(next);
+    await tap(advance);
+    advance=next;
     const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
     await page.locator(stop+' #briefRow.brCeremony .brNow[data-card="'+n+'"]').waitFor({state:'attached'});
     await page.locator(stop+' #glide .glVisit[data-pillar="'+n+'"][data-phase="show"] .glTarget').waitFor();
-    assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard')
+    assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard');
+    if(n===2){
+     await tap(page.locator('#glTry'));
+     const question=page.locator(stop+' #glide[data-interview=pillar]');
+     await question.locator('.glInput input').fill('A morning walk');
+     await question.locator('.glInput button[type=submit]').waitFor();
+     advance=question.locator('#glExplore')
+    }
    }
    await tap(next);await page.locator('#phone[data-glide=return]').waitFor();
    await tap(next)

@@ -84,6 +84,14 @@ async function check(browser,width,height,reduced){
   await focus(2);
   await tap(gallery.locator(phone?'#brView':'.brNow'));
   await opened(2);
+  const layouts=page.locator('.psSheet .psLayouts');
+  for(const [mode,panel] of [['goals','psGoal'],['activity','psActivity'],['default','psFocus']]){
+   const option=layouts.locator('[data-layout-mode='+mode+']');
+   await tap(option);
+   assert.equal(await option.getAttribute('aria-pressed'),'true');
+   await page.locator('.psSheet .psLayouts + .'+panel).waitFor();
+   assert.equal(await layouts.evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'Layout options clipped');
+  }
   await tap(page.locator('.psSheet [data-act=brief-back]'));
   await focus(2);
   await page.locator('#dialog').waitFor({state:'hidden'});
@@ -132,6 +140,8 @@ async function check(browser,width,height,reduced){
   if(!phone&&process.argv.slice(3).includes('--ritual')){
    const before=reads.length;
    await tap(gallery.locator('.galleryTour'));
+   await tap(page.locator('#glide[data-interview=intro] #glExplore'));
+   await page.locator('#phone[data-glide=memory]').waitFor();
    for(const [n,name] of names.entries()){
     const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
     const visit=stop+' #glide .glVisit[data-pillar="'+n+'"]';

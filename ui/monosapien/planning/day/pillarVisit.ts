@@ -96,7 +96,13 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
  panel.setAttribute('aria-hidden','true');panel.onclick=open;
  screen.append(panel);
  let n=-1,phase='',sample:HTMLElement,target:HTMLElement,body:HTMLElement,cursor:HTMLElement;
- let cue=0,seen=false,layout='',pose:{y:number,size:number}|undefined;
+ let cue=0,layout='',pose:{y:number,size:number}|undefined;
+ // Focus alone does not count as typing. The artist's pose engine uses
+ // real input cadence without holding on to the user's words.
+ screen.addEventListener('input',ev=>{
+  if((ev.target as Element)?.closest('.glInput'))return; // guideInput owns this field.
+  if((ev.target as Element)?.matches('textarea,input:not([type]),input[type=text],[contenteditable=true]'))fig.typing()
+ });
  let ink:HTMLElement[]=[];
  function guide(){
   // Centre the figure in the actual space between controls and dashboard.
@@ -116,7 +122,7 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   return pose
  }
  function begin(index:number){
-  n=index;phase='';seen=false;cue=0;
+  n=index;phase='';cue=0;
   panel.hidden=n<0;panel.style.opacity='0';
   if(n<0){panel.replaceChildren();delete panel.dataset.pillar;delete panel.dataset.phase;return}
   panel.dataset.pillar=String(n);
@@ -146,14 +152,15 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   if(n<0)return;
   const ease=(a:number,b:number)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x)};
   const depth=motion?ease(.155,.304)*(1-ease(.892,.99)):Number(t>=.185&&t<.98);
+  if(depth&&!screen.hasAttribute('data-space'))guide();
   panel.style.opacity=String(depth);
   body.style.pointerEvents=depth>.8?'auto':'none';
   const state=t<.275?'enter':t<.56?'show':t<.91?'example':'leave';
   if(state!==phase){phase=state;panel.dataset.phase=state}
   if(!cue&&t>=.24){cue=1;line.textContent=words[n][1]}
-  if(!seen&&t>.48){seen=true;if(motion)fig.react('confirm')}
+  // The transition to the example cues a nod in guideMovement. Calling
+  // react('confirm') here would stop the ongoing narration envelope.
   if(!depth)return;
-  guide();
   body.style.transform=motion?'translate3d('+((1-depth)*38)+'px,0,0) scale('+(.89+.11*depth)+')':'none';
   const point=motion?ease(.28,.455):1,press=motion?ease(.455,.505)*(1-ease(.505,.55)):0;
   const show=motion?ease(.54,.62):Number(t>=.56);

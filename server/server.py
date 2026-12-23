@@ -4,6 +4,8 @@
 WebSocket protocol (client → server):
   {"type":"start", "sample_rate":16000, "format":"pcm_s16le", "channels":1,
    "conversation": "jarvis-main"?}          begin a turn (mid-turn = barge-in)
+  start flags: career_planning=true for guided drafts, dictation=true for local transcription only
+  For dictation wait for status{dictation:true} before sending PCM. No chat, history or TTS.
   <binary int16 16 kHz mono PCM chunks>
   {"type":"stop"}                            end of speech, process turn
   {"type":"stop_run"}                        halt the running agent turn
@@ -196,6 +198,8 @@ class TurnTiming:
     speak: bool | None = None
     output: str = 'auto'
     follow_chat: bool = False
+    career_planning: bool = False
+    dictation: bool = False
     tour_step: int = 0
     local_words: str = ''
     tts_failed: bool = False
@@ -437,7 +441,7 @@ class VoicePipelineServer:
         remote = self.cfg["stt"].get("remote") or {}
         # Avoid duplicating slow network calls on every caption, particularly if the
         # optional GPU worker is offline. It still gets the complete audio on stop.
-        if remote.get("url") and not partial:
+        if remote.get("url") and not partial and not (timing and timing.dictation):
             text = await asyncio.to_thread(self._remote_stt, audio, remote)
             if text is not None:
                 if timing:
@@ -2317,7 +2321,7 @@ async def voice_options() -> JSONResponse:
     elif (stt.get("remote") or {}).get("url"):
         recognizer = "Remote transcription"
     return JSONResponse({
-        "ok": True, "listening": recognizer,
+        "ok": True, "listening": recognizer, "dictation": True,
         "voiceModel": pin.get("model") or pin.get("provider") or chat.get("model") or llm.get("model") or "Workspace default",
         "chatModel": chat.get("model") or "",
         "eleven": connections.speech_ready(str(voice.get("voice_id") or ""), bool(speech_key(voice))),
@@ -2864,6 +2868,7 @@ class ConnState:
     mac_review: tuple | None = None
     audio_chunks: list = field(default_factory=list)
     recording: bool = False
+    companion_id: str | None = None
     timing: TurnTiming | None = None
     turn_task: asyncio.Task | None = None
     current_run_id: str | None = None
@@ -2910,6 +2915,130 @@ def _start_soniox(ws: WebSocket, conn: "ConnState", *, tab_request: bool = False
         terms=[] if tab_only else _stt_terms(), on_partial=partial)
 
 
+# A bounded, affirmative intent opens an editable draft. Mentions, negation,
+# questions about an existing plan and requests for a second action fall
+# through to the usual conversation. No date or goal is written here.
+_CAREER_INTENT = re.compile(
+    r"(?:(?:ok(?:ay)?|hey|hi|hello|monosapiens?|please|so) )*"
+    r"(?:(?:can|could|would) (?:you |we )(?:please )?)?"
+    r"(?:"
+    r"(?:(?:i (?:have|want|need|have got|would like)|i've got|i'd like|open|show me) )?"
+    r"(?:(?:a |my |the )?career (?:plan|planning|goals?)|a plan for my career)"
+    r"|(?:(?:i (?:want|need) to|i'd like to|let's|lets|let us) )?(?:help me )?"
+    r"(?:plan (?:out |for )?my career|(?:make|create|start|build|set|work on|map out|discuss|"
+    r"talk about|go through) (?:a |my )?career (?:plan|goals?))"
+    r")(?: (?:and |is to |is |to |so i can |my goal is to |i want to )?"
+    r"(?P<goal>(?:lead|manage|build|grow|get|earn|become|work|change|switch|move|start|improve|join|find|"
+    r"launch|secure|make|reach|finish|learn|master|apply|run|land|take|win|increase|develop|sell|double) .+?))?"
+    r"(?: please)?"
+)
+
+
+def _career_opener(text: str) -> tuple[int | None, str, str | None] | None:
+    if len(text) > 460 or not text.isprintable():
+        return None
+    line = re.sub(r"[\s,.?!:;，。？！…]+", " ", text.lower().replace("’", "'")).strip()
+    dates = re.findall(r"\b(?:20[0-9]{2}|next year|this year)\b", line)
+    if len(dates) > 1:
+        return None
+    if dates:
+        line = " ".join(re.sub(r"\b(?:(?:for|in|by) )?(?:20[0-9]{2}|next year|this year)\b", "", line).split())
+    match = _CAREER_INTENT.fullmatch(line)
+    if not match:
+        return None
+    goal = match.group("goal")
+    # The draft is only for an affirmative outcome. Leave ambiguous requests
+    # and extra instructions to normal chat and its approval path.
+    if goal and re.search(r"n't\b|\b(?:not|never|no|but|unless|instead|then|please|also|and|or|"
+                          r"can you|could you|would you|send|email|delete|cancel|book|schedule|remind)\b", goal):
+        return None
+    year = None
+    if dates:
+        year = int(dates[0]) if dates[0].isdigit() else _profile_now().year + int(dates[0] == "next year")
+    target = f"{year} " if year else ""
+    question = "What’s your starting point today?" if goal else "What would you like to be different by December?"
+    return year, f"Let’s shape your {target}career plan. {question}", goal
+
+
+# These are the cockpit's public pillar order and display modes. Only a
+# complete, explicit layout request can change a view on the speaking device.
+_PILLARS = ("Faith", "Identity", "Health", "Time", "People", "Learning",
+            "Career", "Brand", "Work", "Finance", "Lifestyle", "Legacy")
+# Keep the destination vocabulary and explicit requests in sync with
+# pillarDraft.ts. A voice acknowledgement identifies the view only. The
+# cockpit owns the editable text and the user's separate save confirmation.
+_GOAL_DESTINATIONS = {name.lower(): i for i, name in enumerate(_PILLARS)}
+for _i, _title in enumerate((
+    "faith & inner compass", "identity & life vision", "health & longevity", "time & energy",
+    "people & relationships", "learning & development", "career & profession", "branding & authority",
+    "work & opportunity", "finance & wealth", "lifestyle & fulfilment", "legacy & stewardship",
+)):
+    _GOAL_DESTINATIONS[_title] = _GOAL_DESTINATIONS[_title.replace(" & ", " and ")] = _i
+_GOAL_DESTINATIONS.update(spiritual=0, relationships=4, education=5, branding=7, financial=9, finances=9)
+_GOAL_TARGET = "(" + "|".join(map(re.escape, _GOAL_DESTINATIONS)) + r") (?:pillar )?goal"
+_NAMED_GOAL = re.compile(r"my " + _GOAL_TARGET + r"(?: is(?: to)? | ?: ?)(.+)")
+_SET_GOAL = re.compile(r"(?:set|add|record|save) (?:my |a |a new )?" + _GOAL_TARGET + r"(?: to | of | ?: ?)(.+)")
+_FILE_GOAL = re.compile(r"(?:put|add|file|record|save) (.+) (?:in|under|to|into|as) (?:my |the )?" + _GOAL_TARGET + "s?")
+_AVOID_GOAL = re.compile(
+    r"\b(?:not|no|never|nope|don'?t|can'?t|won'?t|wouldn'?t|shouldn'?t|isn'?t|wasn'?t|maybe|if|whether|"
+    r"should|could|journal(?:ing)?|diary|private|cancel|forget|discard|overwrite|replace|remove|delete|undo)\b"
+    r"|[?;？！；]|\b(?:and|then|but) (?:please |also )?(?:set|add|file|save|put|send|open|post|book|schedule|"
+    r"my|email|text|message|remind|call)\b"
+)
+
+
+def _pillar_draft(text: str) -> int | None:
+    if len(text) > 1000 or not text.isprintable() or "•" in text or "season (" in text.lower():
+        return None
+    request = " ".join(text.lower().replace("’", "'").split())
+    request = re.sub(r"^(?:(?:hey|hello|hi|ok(?:ay)?|so|monosapiens?)[ ,.!]+)+", "", request)
+    if re.match(r"^(?:can|could|would|will) you (?:please )?(?:put|add|file|record|save|set) ", request):
+        request = re.sub(r"^(?:can|could|would|will) you ", "", request).removesuffix("?")
+    request = re.sub(r"^please[, ]+", "", request).rstrip(".!")
+    request = re.sub(r",? please$", "", request)
+    if _AVOID_GOAL.search(request):
+        return None
+    match = _NAMED_GOAL.fullmatch(request) or _SET_GOAL.fullmatch(request)
+    if match:
+        name, goal = match.groups()
+    else:
+        match = _FILE_GOAL.fullmatch(request)
+        if not match:
+            return None
+        goal, name = match.groups()
+    goal = goal.strip()
+    if not any(c.isalnum() for c in goal) or len(goal.encode("utf-16-le")) > 1800:
+        return None
+    if goal in {"to", "it", "this", "that", "something", "one", "a goal"} or re.search(r"\bgoals? (?:is|to)\b", goal):
+        return None
+    return _GOAL_DESTINATIONS[name]
+
+
+_LAYOUT_INTENT = re.compile(
+    r"(?:(?:hey|please|ok(?:ay)?|monosapiens?) )*(?:(?:can|could|would) you (?:please )?)?"
+    r"(?:(?:put|show|move) (goals?|activity) first (?:in|on|for) (?:the |my )?([a-z]+)(?: pillar)?"
+    r"|(?:change|set|switch) (?:the |my )?([a-z]+)(?: pillar)? layout to (goals?|activity) first"
+    r"|(?:reset|restore) (?:the |my )?([a-z]+)(?: pillar)? layout)(?: please)?"
+)
+
+
+def _pillar_layout(text: str) -> tuple[int, str, str] | None:
+    if len(text) > 120 or not text.isprintable():
+        return None
+    line = re.sub(r"[\s,.?!:;，。？！…]+", " ", text.lower()).strip()
+    match = _LAYOUT_INTENT.fullmatch(line)
+    if not match:
+        return None
+    mode, name, target, choice, restore = match.groups()
+    pillar = (name or target or restore).title()
+    if pillar not in _PILLARS:
+        return None
+    if restore:
+        return _PILLARS.index(pillar), "default", f"Restoring the original {pillar} layout."
+    layout = "activity" if (mode or choice) == "activity" else "goals"
+    return _PILLARS.index(pillar), layout, f"I’ll put {layout} first in {pillar}."
+
+
 async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnState) -> None:
     timing = conn.timing
     assert timing is not None
@@ -2927,8 +3056,17 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
                 timing.stt_final_monotonic = time.perf_counter()
         if transcript is None:                      # local Whisper, or Soniox's fallback
             transcript = await pipeline.transcribe(audio, timing)
-        timing.transcript = transcript
+        # A device may have been revoked while speech recognition was running.
+        if conn.companion_id and (await PHONE.device(ws) != conn.companion_id or
+                                  PHONE.sockets.get(ws) != conn.companion_id):
+            await PHONE.disconnect(conn.companion_id)
+            return
         await ws.send_json({"type": "transcript", "text": transcript})
+        if timing.dictation:
+            await ws.send_json({"type": "done", "dictation": True, "turn_id": timing.turn_id,
+                                "timing": {"response_text": ""}})
+            return
+        timing.transcript = transcript
         if not transcript:
             await ws.send_json({"type": "error", "message": "No transcript detected."})
         else:
@@ -2944,11 +3082,29 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             context = {"tour_step": timing.tour_step} if timing.tour_step else {}
             if timing.tour_step == 2 and _local_mac_voice(ws):
                 context["mac_lesson"] = True
-            action = await asyncio.to_thread(_mac_plan, transcript) if _MAC_HOST else None
-            if action:
-                quick = (await _voice_mac_action(ws, conn, action), None)
+            plan = _career_opener(transcript) if timing.career_planning else None
+            layout = _pillar_layout(transcript) if timing.career_planning and not plan else None
+            draft = _pillar_draft(transcript) if timing.career_planning and not plan and not layout else None
+            if plan:
+                year, opener, goal = plan
+                event = {"type": "career_plan", "year": year}
+                if goal:
+                    event["goal"] = goal
+                await ws.send_json(event)
+                quick = (opener, None)
+            elif layout:
+                pillar, mode, message = layout
+                await ws.send_json({"type": "pillar_layout", "pillar": pillar, "layout": mode})
+                quick = (message, None)
+            elif draft is not None:
+                await ws.send_json({"type": "pillar_draft", "pillar": draft})
+                quick = ("I have a draft. Please review it.", None)
             else:
-                quick = await asyncio.to_thread(_quick_reply, transcript, voice=True, **context)
+                action = await asyncio.to_thread(_mac_plan, transcript) if _MAC_HOST else None
+                if action:
+                    quick = (await _voice_mac_action(ws, conn, action), None)
+                else:
+                    quick = await asyncio.to_thread(_quick_reply, transcript, voice=True, **context)
             if quick:
                 timing.response_text, changed = quick
                 timing.llm_provider, timing.llm_model = "local", "quick-reply"
@@ -2978,14 +3134,17 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
         timing.errors.append("turn cancelled (barge-in or stop)")
         raise
     except Exception as exc:
-        timing.errors.append(f"{type(exc).__name__}: {exc}")
+        if not timing.dictation:
+            timing.errors.append(f"{type(exc).__name__}: {exc}")
         try:
-            await ws.send_json({"type": "error", "message": str(exc)})
+            message = "Couldn’t transcribe this recording. You can still type." if timing.dictation else str(exc)
+            await ws.send_json({"type": "error", "message": message})
         except Exception:
             pass
     finally:
         timing.total_done_monotonic = timing.total_done_monotonic or time.perf_counter()
-        pipeline.log_turn(timing)
+        if not timing.dictation:
+            pipeline.log_turn(timing)
         conn.timing = None
         conn.current_run_id = None
 
@@ -3057,7 +3216,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
     await ws.accept()
     # Startup may still be warming the model. Never block the entire server on its lock.
     pipeline = PIPELINE or await asyncio.to_thread(get_pipeline)
-    conn = ConnState(conversation=(CFG.get("hermes") or {}).get("conversation", "jarvis-main"))
+    conn = ConnState(companion_id=companion, conversation=(CFG.get("hermes") or {}).get("conversation", "jarvis-main"))
     watcher = None
     if companion:
         PHONE.sockets[ws] = companion
@@ -3078,12 +3237,17 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 etype = event.get("type")
                 if etype == "start":
                     await _cancel_active_turn(ws, pipeline, conn)  # barge-in
-                    if event.get("conversation"):
+                    if "dictation" in event and not isinstance(event["dictation"], bool):
+                        await ws.close(code=4400)
+                        return
+                    if event.get("conversation") and not event.get("dictation"):
                         conn.conversation = str(event["conversation"])
                     conn.audio_chunks = []
                     conn.last_partial_bytes = conn.buffered_bytes = 0
                     conn.recording = True
-                    conn.timing = TurnTiming(turn_id=pipeline.next_turn_id())
+                    conn.timing = TurnTiming(turn_id=pipeline.next_turn_id(),
+                                             dictation=event.get("dictation") is True,
+                                             career_planning=event.get("career_planning") is True)
                     step = event.get("tour_step")
                     if type(step) is int and step in (1, 2, 3, 4):
                         conn.timing.tour_step = step
@@ -3091,6 +3255,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.timing.stt_model = CFG["stt"]["model"]
                     if conn.soniox is not None:          # a stream left over from a cut-off turn
                         await conn.soniox.close()
+                        conn.soniox = None
+                    if conn.timing.dictation:
+                        await ws.send_json({"type": "status", "dictation": True, "turn_id": conn.timing.turn_id})
+                        continue
                     _start_soniox(ws, conn, tab_request=primary and event.get("stream_listening") is True)
                     await ws.send_json({"type": "status", "message": f"Turn {conn.timing.turn_id} recording started."})
                 elif etype == "stop":
@@ -3109,6 +3277,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.timing.end_of_speech_monotonic = time.perf_counter()
                     conn.turn_task = asyncio.create_task(_run_turn(ws, pipeline, conn))
                 elif etype == "stop_run":
+                    if conn.recording and conn.timing and conn.timing.dictation:
+                        conn.recording = False
+                        conn.audio_chunks.clear()
+                        conn.timing = None
                     await _cancel_active_turn(ws, pipeline, conn)
                     await ws.send_json({"type": "agent_status", "state": "stopped"})
                 elif etype == "approval_decision":
@@ -3141,8 +3313,13 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     if len(message["bytes"]) % 2:
                         await ws.send_json({"type": "error", "message": "Expected whole 16-bit samples."})
                         continue
+                    if conn.timing and conn.timing.dictation and conn.buffered_bytes + len(message["bytes"]) > 60 * 32000:
+                        await ws.close(code=1009)
+                        return
                     conn.audio_chunks.append(message["bytes"])
                     conn.buffered_bytes += len(message["bytes"])
+                    if conn.timing and conn.timing.dictation:
+                        continue  # Private clips only need a final local transcript.
                     if conn.soniox is not None and not conn.soniox.failed:
                         await conn.soniox.feed(message["bytes"])
                     else:

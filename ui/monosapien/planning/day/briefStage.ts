@@ -550,7 +550,7 @@ export function makeBriefStage({phone,host,dialog,field,show,close,handle,escape
    if(next>=0){
     index=selected=next;lastPillar=id(next);
     if(room)queueMicrotask(()=>{
-     const panel=dialog.querySelector<HTMLElement>('.brDetailSheet[data-pillar="'+next+'"]');
+     const panel=dialog.querySelector('.brDetailSheet[data-pillar="'+next+'"]') as HTMLElement|null;
      if(panel&&current==='panel'&&selected===next)room?.enter(next,panel)
     })
    }else end(false)

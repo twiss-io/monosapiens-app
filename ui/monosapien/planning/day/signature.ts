@@ -4,6 +4,7 @@ import {icon,names} from './craft';
 import {makePillarNotes,noteLabels} from './pillarNotes';
 import {pulse} from './feedback';
 import {release} from './release';
+import {mountPillarLayout} from './pillarLayout';
 
 const id=(n:number)=>String(n+1).padStart(2,'0');
 const amount=(v:number)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:2});
@@ -280,6 +281,7 @@ export function signatureStudio(ctx){
      if(html){slot.classList.add('psInteractive');slot.innerHTML=html;select()}
     })()
    }
+   if(!preview)queueMicrotask(()=>{if(root.isConnected)mountPillarLayout(root,n)});
    if(nav)queueMicrotask(select);
    const explore=preview?'<div class="psActions psBrowse">'+btn('guide-'+number,icon('star',16)+'<span>View goal</span>','psSecondary')+(nav&&!nav.many?btn('brief-all','All pillars','psPrimary'):btn('pillar-'+next,'<span>Next · '+names[next]+'</span>'+icon('next',16),'psPrimary'))+'</div>':'';
    const records=preview?entries.map(v=>item(key(()=>ctx.tour.detail(n,v)),e(v.name),e(String(v.type).replaceAll('_',' ')))).join(''):entries.map(v=>recLink(v)).join('');
@@ -287,10 +289,11 @@ export function signatureStudio(ctx){
     (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)})))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
-    (!preview&&detail?.goals&&![0,1,6,10].includes(n)?'<div class="psGoal">'+caption('My goal')+line(detail.goals)+'</div>':'')+
+    (!preview?'<div class="psGoal"'+(detail?.goals&&![0,1,6,10].includes(n)?'':' hidden')+'>'+caption('My goal')+line(detail?.goals||(detail?'Choose a goal for '+names[n].toLowerCase()+'.':'Goals unavailable. Reopen this pillar to retry.'))+'</div><div class="psActivity">':'')+
     (entries.length?head('Filed here · '+entries.length)+records:'')+
     (!preview&&notes.length?head('Notes · '+notes.length)+notes.map(v=>item('rec-note-'+e(v.id),e(v.title),'','chev',icon('note',18))).join(''):'')+
     (!entries.length&&!notes.length?'<div class="psEmpty">'+line(detail?'Your '+names[n].toLowerCase()+' notes and records will appear here.':'Pillar notes unavailable. Reopen this pillar to retry.')+'</div>':'')+
+    (!preview?'</div>':'')+
     (links.length?head('Shared with')+links.filter(a=>names[+a.pillar-1]).map(a=>pRow(+a.pillar-1,howMany(a.via.length,'shared record'))).join(''):'')+
     (preview?'':'<details class="psAbout"><summary>About '+names[n]+icon('down',16)+'</summary>'+
      line(data.purpose||p.title||names[n])+'<div class="psTags">'+(data.domains||[]).map(a=>'<span>'+e(a.name)+'</span>').join('')+'</div>'+

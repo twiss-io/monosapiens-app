@@ -4,6 +4,22 @@ import {preferences,stopOptions,streamListening} from './voiceOptions';
 // A voice session has one microphone and a separate authenticated socket for each turn.
 // The server authenticates the browser cookie at the WebSocket handshake.
 import {cadenceState,makeCadenceMeter} from './cadence';
+export function openVoiceSocket(){
+ const url=new URL('/ws',location.href);
+ url.protocol=location.protocol==='https:'?'wss:':'ws:';
+ return new WebSocket(url.href)
+}
+// Guided follow-ups and chat use the same installed voice and speaking rate.
+// The caller owns playback, cancellation and any follow-up recording.
+export function deviceReply(text:string,output=preferences().output){
+ const synth=window.speechSynthesis;
+ const voices=synth?.getVoices().filter(v=>v.localService);
+ const voice=voices?.find(v=>'device:'+v.voiceURI===output)||voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
+ if(!voice||synth.speaking||synth.pending)return;
+ const line=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
+ line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
+ return {synth,line}
+}
 type VoiceHooks = {
   phase:(state:'listen'|'think'|'speak'|'idle')=>void
   level:(amplitude:number)=>void
@@ -132,7 +148,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     // The encrypted PC transport can wait up to 180 s for a single turn.
     const relay='trialFetch' in window;
     const replyWait=relay?185000:65000;
-    let progressTimer=0,startedAt=0,stage='',draft='',detached=false,macAction=false;
+    let progressTimer=0,startedAt=0,stage='',draft='',detached=false,macAction=false,guidedTurn=false;
     function update(message:string){
       if(signal.aborted||!sent||done||approvalId||speaking)return;
       if(stage!==message){stage=message;startedAt=performance.now()}
@@ -173,7 +189,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function complete(){
       if(signal.aborted)return;
-      if(continuous&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
+      if(continuous&&!guidedTurn&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
         // Leave a brief gap for the speaker tail. There is no live input
         // during the reply. Ending or hiding the session cancels this gap.
         clearTimeout(timer);
@@ -342,17 +358,20 @@ export function makeLiveVoice(ui:VoiceHooks){
     function localReply(text:string){
       if(skipAudio||document.hidden||!text)return false;
       try{
-        const synth=window.speechSynthesis;
-        const voices=synth?.getVoices().filter(v=>v.localService);
-        const voice=voices?.find(v=>'device:'+v.voiceURI===pref.output)||voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
-        if(!voice||synth.speaking||synth.pending)return false;
-        const line=fallback=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
-        line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
-        line.onstart=()=>{if(!signal.aborted){speaking=true;ui.phase('speak');ui.output(.18)}};
+        const local=deviceReply(text,pref.output);
+        if(!local)return false;
+        const {synth,line}=local;fallback=line;
+        line.onstart=()=>{if(!signal.aborted&&fallback===line){
+          timeout(Math.min(180000,10000+text.length*130),'Voice playback stopped. Your reply is in Chat.');
+          speaking=true;ui.phase('speak');ui.output(.18)
+        }};
         line.onboundary=e=>{if(!signal.aborted)ui.progress?.(e.charIndex/text.length)};
         line.onend=()=>{if(!signal.aborted){fallback=undefined;complete()}};
         line.onerror=()=>{if(!signal.aborted){fallback=undefined;end();ui.unavailable?.()}};
-        timeout(Math.min(180000,10000+text.length*130),'Voice playback stopped. Your reply is in Chat.');
+        // A device may advertise speech but never dispatch onstart. Keep the
+        // finished text answer accessible even if its speech queue stalls.
+        clearTimeout(timer);
+        timer=window.setTimeout(()=>{if(fallback===line&&!signal.aborted){end();ui.unavailable?.()}},4500);
         synth.speak(line);return true
       }catch{fallback=undefined;return false}
     }
@@ -396,6 +415,11 @@ export function makeLiveVoice(ui:VoiceHooks){
         case 'assistant_name':
           if(sent&&typeof event.name==='string'&&(!event.run_id||!run||run===event.run_id)&&
              (!event.conversation||event.conversation===(ui.conversation||'monosapiens-main')))ui.assistantName?.(event.name);
+          break;
+        case 'pillar_draft':
+        case 'career_plan':
+        case 'pillar_layout':
+          if(sent&&!relay)guidedTurn=true;
           break;
         case 'transcript': if(sent){personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
         case 'reply_delta':
@@ -492,9 +516,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     try{
       // Resume inside the tap, before any asynchronous permission prompt.
       timeout(60000,'The microphone didn’t open. Check the site’s microphone permission.');
-      const url=new URL('/ws',location.href);
-      url.protocol=location.protocol==='https:'?'wss:':'ws:';
-      const ws=socket=new WebSocket(url.href);
+      const ws=socket=openVoiceSocket();
       ws.binaryType='arraybuffer';
       ws.onmessage=e=>{
         try {receive(e.data)}
@@ -565,7 +587,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         if(elapsed!==seconds){seconds=elapsed;ui.recording?.(seconds,limit,false)}
       };
       const tour=ui.tourStep?.();
-      if(!send({type:'start',...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
+      if(!send({type:'start',...(!relay&&!(window as any).monosapiensNative?{career_planning:true}:{}),...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
       recording=true;
       input.connect(capture);
       lastPacket=performance.now();

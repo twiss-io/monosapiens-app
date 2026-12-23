@@ -53,6 +53,7 @@ async function exercise(browser,mobile,chat){
  ];
  const endpoints={
   '/api/voice/options':{listening:'Whisper · small.en',offerStreaming:true,sonioxKey:true,voiceModel:'voice-model',chatModel:'chat-model',eleven:true,hasKey:true},
+  '/api/vault/pillars/07-career':{id:'07-career',goals:'',why:'',current_state:'',version:'v1',onboarding_version:'v2',onboarding:[]},
   '/api/life':{person:{alias:'Sam',timezone:'Asia/Singapore'},activity:[],
    pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar',pct:0}))},
   '/api/calendar':{connected:false,events:[]},'/api/chat/approvals':{approvals:[]},
@@ -84,6 +85,7 @@ async function exercise(browser,mobile,chat){
     const msg=JSON.parse(packet);
     t.commands.push(msg.type);
     if(msg.type==='stop')t.stop=msg;
+    if(msg.type==='start'&&msg.career_planning!==true)errors.push('Missing guided actions');
     if(msg.type==='start'&&!!msg.stream_listening!==(!mobile&&!chat))errors.push('Unexpected transcription choice');
     if(msg.type==='start'&&msg.conversation!=='monosapiens-main')errors.push('Wrong thread')
    }else {
@@ -248,8 +250,19 @@ async function exercise(browser,mobile,chat){
   await page.getByText(/Voice timed out/).first().waitFor();
   await cue.waitFor({state:'hidden'});
   await until(()=>last.commands.includes('stop_run'),'Timed out turn was not cancelled');
+  if(!chat)await tap(page.locator("#dialog .sheetTop [data-act=close]"));
+  const plan=await begin(6);await send(plan);
+  const request='Okay, 2027 I have career plan.';
+  plan.send({type:'transcript',text:request});
+  plan.send({type:'career_plan',year:2027});
+  plan.send({type:'reply_delta',text:'What would you like to achieve?'});
+  commit(plan,request,'What would you like to achieve?');
+  await page.locator('.cpPlan #sheetTitle').filter({hasText:'Career 2027'}).waitFor();
+  assert.equal(await page.locator('.cpMonths button').count(),12);
+  assert.equal(turns.length,6);
+  assert(await page.evaluate(()=>window.micTest.tracks.every(t=>t.readyState==='ended')));
   assert.deepEqual(errors,[]);
-  console.log('PASS',name,'voice entry, Back to chat, preview, muted reply, stale timeout')
+  console.log('PASS',name,'voice entry, Back to chat, preview, muted reply, stale timeout, spoken career handoff')
  }catch(e){
   await shot('error');
   console.error(name,errors,turns,await cue.textContent().catch(()=>''));throw e

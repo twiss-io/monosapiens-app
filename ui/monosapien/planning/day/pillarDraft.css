@@ -1,0 +1,46 @@
+#phone #dialog .sheet.pillarDraft{
+ --pd-line:#f4dfc522;--pd-warm:#e9cda8;
+ color:#f6f3ee;text-align:left;overflow-wrap:anywhere;scroll-padding:84px 0 24px;
+ background:radial-gradient(ellipse 100% 41% at 45% 22%,#cba67712,transparent 95%),linear-gradient(161deg,#1a1919,#101010 58%,#0c0c0d) padding-box;
+ border-color:var(--pd-line);padding-bottom:max(16px,env(safe-area-inset-bottom))
+}
+#phone #dialog .pillarDraft .sheetTop{margin-bottom:0}
+#phone #dialog .pillarDraft .sheetTop,#phone #dialog .pillarDraft .sheetTop:before{background:#1a1919}
+#phone #dialog .pillarDraft #sheetTitle{
+ margin:clamp(14px,3vh,30px) 0 12px;font:400 clamp(30px,2.6vw,38px)/1.12 var(--display);letter-spacing:-.04em
+}
+.pillarDraft .pdBody{min-width:0;width:100%}
+.pillarDraft .pdArt{
+ display:flex;align-items:center;justify-content:center;overflow:hidden;
+ height:clamp(75px,16vh,160px);border:1px solid var(--pd-line);border-radius:20px;margin-bottom:20px;
+ background:radial-gradient(ellipse at center,#b1977230,transparent 70%),#0b0a09
+}
+.pillarDraft .pdArt ms-art{width:100%;flex:none;mix-blend-mode:screen;mask-image:linear-gradient(transparent,#000 18% 82%,transparent)}
+.pillarDraft .pdArt ms-art img{height:100%;object-fit:contain}
+.pillarDraft .pdLabel span{font:500 14px/1.5 Manrope,sans-serif;color:var(--pd-warm)}
+#phone #dialog .pillarDraft .pdLabel textarea{
+ width:100%;box-sizing:border-box;display:block;resize:vertical;
+ min-height:78px;margin:8px 0 0;padding:13px 15px;border:1px solid #ffffff2b;border-radius:16px;
+ background:#ffffff09;color:inherit;font:400 16px/1.5 Manrope,sans-serif
+}
+#phone #dialog .pillarDraft .pdLabel textarea[readonly]{background:transparent;border-color:var(--pd-line)}
+.pillarDraft .pdBody :is(summary,textarea,button):focus-visible{outline:1px solid var(--pd-warm);outline-offset:2px}
+.pillarDraft .pdBody details,.pillarDraft .pdNote{font:400 14px/1.5 Manrope,sans-serif;color:#cec8c0;margin:12px 0}
+.pillarDraft .pdBody details summary{color:var(--pd-warm);cursor:pointer;padding:6px 0}
+.pillarDraft .pdBody details p{margin:5px 0;max-height:24vh;overflow:auto;white-space:pre-wrap}
+.pillarDraft .pdActions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#phone #dialog .pillarDraft .pdActions .metal{flex:1 1 auto;font-size:15px;margin:4px 1px;min-height:48px;gap:8px;padding-inline:16px}
+#phone #dialog .pillarDraft [data-draft=back]{min-height:44px;padding:0 12px;color:#e2dcd5;font-size:14px}
+.pillarDraft .pdActions button:disabled{opacity:.55;cursor:default}
+#phone #dialog .pillarDraft .pdBody [hidden]{display:none}
+.pillarDraft .pdChat{padding-top:16px;margin-top:17px;border-top:1px solid var(--pd-line)}
+@media(max-height:710px),(max-width:680px){
+ .pillarDraft .pdArt{height:clamp(62px,12vh,108px);margin-bottom:12px}
+ .pillarDraft .pdChat{margin-top:10px;padding-top:12px}
+ .pillarDraft .pdNote{font-size:13px;margin:10px 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .pillarDraft .pdArt,.pillarDraft .pdLabel textarea{animation:pdReveal .5s cubic-bezier(.18,.72,.33,1) backwards}
+ .pillarDraft .pdLabel textarea{animation-delay:.14s}
+ @keyframes pdReveal{from{opacity:0;transform:translateY(7px)}}
+}

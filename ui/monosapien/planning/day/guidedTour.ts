@@ -4,12 +4,11 @@ import {lifeWorld} from './lifeWorld';
 import {motionAllowed} from './visualMotion';
 import styles from './guidedTour.css?inline';
 
-// Use the signed-in overview and its gallery. This tour has no write, chat
-// or computer-use API. Voice can start only at handoff after an explicit opt-in.
-export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voiceAvailable}){
+// Wait for a real choice. Only the optional gallery walkthrough advances itself.
+export function guidedTour({phone,host,fig,brief,dialog,day,land,valid,connect,respond,first,year}){
  const style=document.createElement('style');style.textContent=styles;document.head.append(style);
  const route=['hello','memory','day',...names.map(n=>n.toLowerCase()),'return'];
- const lines:Record<string,string>={hello:'Let me show you around.',memory:'It all has a place here.',day:'I’ll start with your day.',return:'Tell me a goal. I’ll help you find time for it.'};
+ const lines:Record<string,string>={hello:'Let’s start with you.',memory:'It all has a place here.',day:'I’ll start with your day.',return:'Tell me a goal. I’ll help you find time for it.'};
  const duration:Record<string,number>={hello:3950,memory:5670,day:4420,return:4750};
  const assets=(window as any).pictures;
  let context:AudioContext|undefined,preflight=0;
@@ -27,7 +26,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    preflight=window.setTimeout(release,16000)
   }catch{release()}
  }
- function start(automatic:boolean,aloud:boolean,replay=false){
+ function start(automatic:boolean,aloud:boolean,replay=false,begin=0){
   if(active)return;
   if(!valid()||document.hidden){release();return}
   if(aloud)prepare();else release();
@@ -42,14 +41,15 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    '<div class="glDay" aria-hidden="true"><div></div><span></span><strong></strong></div>'+
    '<div class="glNarration"><p role="status" aria-live="polite"></p><div class="glProgress" aria-hidden="true">'+
    '</div><div class="glRoute"><button id="glidePrev" aria-label="Previous stop">'+icon('left',17)+'</button><button id="glideOpen" hidden></button><button id="glideNext" aria-label="Next stop">'+icon('chev',17)+'</button></div></div>'+
-   '<button id="glideVoice" aria-pressed="false">'+icon('mic',16)+'<span>Answer by voice after tour</span></button>';
+   '<div class="glAsk"><span class="glWelcome"></span><h2 id="glQuestion"></h2><div class="glInput"></div>'+
+   '<div class="glChoices"><button id="glCareer"></button><button id="glExplore"></button></div></div>';
   const find=(id:string)=>screen.querySelector<HTMLElement>(id)!;
-  const sound=find('#glideSound'),pause=find('#glidePause'),voice=find('#glideVoice');
+  const sound=find('#glideSound'),pause=find('#glidePause');
   screen.insertAdjacentHTML('beforeend','<div class="memoryWords" aria-hidden="true"><span>Your plans.</span><span>Your people.</span><span>Your memories.</span></div>');
   let world:ReturnType<typeof lifeWorld>,elapsed=0;
-  const clips=['glideHello','glideMemory','glideDay',...names.map(()=>'glideVisits'),'glideHealth'];
+  const clips=['glideInvite','glideMemory','glideDay',...names.map(()=>'glideVisits'),'glideHealth'];
   let dots:Element[]=[];
-  let scene=-1,paused=false,muted=!aloud,listen=false,clock=0,prev=performance.now(),until=0;
+  let scene=-1,paused=false,muted=!aloud,clock=0,prev=performance.now(),until=0;
   let frame=0,token=0,inGallery=false;
   let node:AudioBufferSourceNode|undefined,meter:AnalyserNode|undefined;
   const samples=new Float32Array(256);
@@ -72,13 +72,13 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
   function controls(){
    pause.innerHTML=icon(paused?'play':'pause',17);pause.setAttribute('aria-label',paused?'Resume tour':'Pause tour');
    sound.innerHTML=icon('sound',17)+(muted&&replay?'<span>Hear tour</span>':'');sound.classList.toggle('isQuiet',muted);sound.setAttribute('aria-label',muted?'Hear tour':'Mute tour');
-   voice.setAttribute('aria-pressed',String(listen));
-   voice.querySelector('span')!.textContent=listen?'Mic starts after the question':'Answer by voice after tour';
+   pause.hidden=!!screen.dataset.interview;
+   sound.hidden=screen.dataset.interview==='pillar';
    screen.classList.toggle('glPaused',paused)
   }
   function speak(){
    silence();
-   if(muted||paused||scene<0)return;
+   if(muted||paused||scene<0||screen.dataset.interview==='pillar'||document.activeElement?.matches('.glInput input')||screen.querySelector('.glInput form:not([data-phase=idle])'))return;
    const a=audio.get(clips[scene]),ctx=context;
    if(!a||!ctx||ctx.state==='closed'){muted=true;controls();return}
    if(ctx.state!=='running'){
@@ -113,7 +113,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    quietPortrait(false);fig.pause(false);world?.dispose();screen.remove();delete phone.dataset.glide;
    fig.react('idle');
    if(continueTour&&valid()&&!document.hidden){
-    if(!replay||(!skip&&listen))land(automatic,!skip&&!muted,!skip&&listen);
+    if(!replay)land(automatic,!skip&&!muted,false);
     else document.getElementById('dcSpeak')?.focus({preventScroll:true})
    }
   }
@@ -121,7 +121,39 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
   let intro=false;
   const prevStop=find('#glidePrev'),nextStop=find('#glideNext'),openStop=find('#glideOpen');
   const caption=find('.glNarration p');
-  const visit=pillarVisit(screen,caption,fig,()=>openStop.click());
+  const visit=pillarVisit(screen,caption,fig,()=>{if(!screen.dataset.interview)openStop.click()});
+  const ask=find('.glAsk'),career=find('#glCareer'),explore=find('#glExplore');
+  const questions=['What would you like to make time for in your practice?','What kind of person do you want to become?',
+   'What would you like to change about your health?','What deserves more of your time?',
+   'Who would you like to stay closer to?','What would you love to learn?',
+   'What would you like to make happen at work?','What do you want to be known for?',
+   'What would you like to finish?','What are you saving for?','What would make your day feel better?',
+   'What do you want to pass on?'];
+  const entry=connect(find('.glInput'),(text,spoken)=>{
+   if(!valid()||signal.aborted)return;
+   if(/^(?:please )?(?:show me (?:around|(?:all )?(?:12|twelve)(?: pillars)?)|(?:start|continue|resume)(?: the)?(?: tour)?|take (?:me on )?(?:the )?tour)[.! ]*$/i.test(text)){explore.click();return}
+   const index=inGallery?scene-3:-1;
+   finish(false);respond(text,spoken,index)
+  },()=>{intro=true;silence();if(paused)setPaused(false)});
+  function interview(on:boolean){
+   (find('.glInput input') as HTMLInputElement).value='';entry.cancel();
+   if(on){
+    silence();
+    screen.dataset.interview=inGallery?'pillar':'intro';
+    const name=first();
+    find('.glWelcome').textContent=inGallery?names[scene-3]:name?'Let’s start with you, '+name+'.':'Let’s start with you.';
+    find('#glQuestion').textContent=inGallery?questions[scene-3]:'What would you like to make happen?';
+    career.textContent='Plan my career';career.hidden=inGallery&&scene!==9;
+    explore.innerHTML=(inGallery?'Continue tour':'Explore all 12 pillars')+icon('chev',14);
+    if(inGallery){clock=until*.8;fig.react('listen')}
+   }else delete screen.dataset.interview;
+   ask.hidden=!on;controls()
+  }
+  career.onclick=()=>{if(valid()){finish(false);respond('Plan my career for '+year(),false,-1)}};
+  explore.onclick=()=>{if(!signal.aborted)step(1)};
+  const tryIt=document.createElement('button');tryIt.id='glTry';tryIt.textContent='Try this';openStop.after(tryIt);
+  tryIt.onclick=()=>{if(!inGallery)return;if(paused)setPaused(false);interview(true);find('.glInput input').focus({preventScroll:true})};
+  signal.addEventListener('abort',()=>entry.stop(),{once:true});
   // Keep the original woven figure on screen when WebGL is unavailable.
   const still=document.createElement('div');still.className='glStill';still.hidden=true;screen.append(still);
   const silk=document.getElementById('silk')!;
@@ -150,7 +182,8 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    }else if(!visiting&&inGallery){leaveGallery();inGallery=false}
    phone.dataset.glide=name;
    screen.classList.toggle('visiting',visiting);
-   openStop.hidden=!visiting;
+   interview(n===0);
+   openStop.hidden=tryIt.hidden=!visiting;
    prevStop.toggleAttribute('disabled',n===0);
    nextStop.setAttribute('aria-label',n===route.length-1?'Finish tour':'Next stop');
    const number=find('.glNumber');number.hidden=!visiting;
@@ -160,7 +193,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    }
    const line=caption;
    visit.begin(visiting?pillar:-1);
-   if(!visiting){line.textContent=lines[name];quietPortrait(false)}
+   if(!visiting){line.textContent=lines[name];quietPortrait(!world&&n===0)}
    dots.forEach((dot,i)=>{
     dot.classList.toggle('glSeen',i<=n);
     dot.toggleAttribute('hidden',visiting&&(i<3||i>=3+names.length))
@@ -188,8 +221,8 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    if(signal.aborted)return;
    if(!valid()||!dialog.hidden){finish(false);return}
    if(!paused){
-    const dt=Math.max(0,Math.min(600,now-prev));clock+=dt;elapsed+=dt;
-    if(!intro&&clock>380){intro=true;speak()}
+    const dt=Math.max(0,Math.min(600,now-prev));if(!screen.dataset.interview||scene===0)clock+=dt;elapsed+=dt;
+    if(!intro&&clock>380){intro=true;if(!document.hidden)speak()}
     const phase=Math.min(1,clock/until);
     if(inGallery){
      const motion=motionAllowed();
@@ -208,7 +241,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
      for(const v of samples)sum+=v*v;
      fig.output(Math.min(1,Math.sqrt(sum/samples.length)*5.8))
     }
-    if(clock>=until)view(scene+1)
+    if(!screen.dataset.interview&&clock>=until)view(scene+1)
    }
    prev=now;
    if(!signal.aborted)frame=requestAnimationFrame(tick)
@@ -229,23 +262,22 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    try{await context?.resume()}catch{}
    setTimeout(()=>{if(!signal.aborted&&scene===n&&!muted)speak()},250)
   };
-  voice.hidden=!voiceAvailable();
-  voice.onclick=()=>{listen=!listen;controls()};
   find('#glideSkip').onclick=()=>finish(true,true);
   document.addEventListener('keydown',e=>{
    e.stopImmediatePropagation();
    if(e.key==='Escape'){e.preventDefault();finish(true,true)}
+   if(e.key!=='Tab'&&(screen.dataset.interview||e.target instanceof HTMLInputElement))return;
    if(e.key===' '&&e.target===screen){e.preventDefault();setPaused(!paused)}
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1);return}
    if(e.key==='Tab'){
     e.preventDefault();
-    const buttons=Array.from(screen.querySelectorAll('button:not([hidden],[disabled])')).filter(b=>b.getClientRects().length);
+    const buttons=Array.from(screen.querySelectorAll<HTMLElement>('input,button:not([hidden],[disabled])')).filter(b=>b.getClientRects().length);
     const k=buttons.indexOf(document.activeElement as HTMLButtonElement);
     buttons[(k+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()
    }
   },{signal,capture:true});
   document.addEventListener('focusin',ev=>{if(!screen.contains(ev.target as Node))screen.focus({preventScroll:true})},{signal,capture:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){listen=false;setPaused(true)}},{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(screen.dataset.interview)silence();else setPaused(true)}},{signal});
   // Pausing freezes narration, not the viewport. Refit the original figure
   // if the phone rotates or the user resizes a paused walkthrough.
   const refit=new ResizeObserver(()=>{
@@ -261,7 +293,7 @@ export function guidedTour({phone,host,fig,brief,dialog,close,day,land,valid,voi
    try{world=lifeWorld(screen)}catch{world=undefined}
   }
   find('.glProgress').innerHTML='<i></i>'.repeat(route.length);dots=Array.from(screen.querySelectorAll('.glProgress i'));
-  decode();prev=performance.now();view(0);frame=requestAnimationFrame(tick)
+  decode();prev=performance.now();view(begin);frame=requestAnimationFrame(tick)
  }
  return {start,prepare,active:()=>!!active,stop:()=>{dispose();release()}}
 }

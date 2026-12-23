@@ -688,7 +688,7 @@ export function makeControlCenter({api,show,escape,btn,handle,isTrial,isRemote,i
         if(key==='appearance')return preferences([]);
         if(key==='settings')return group(session()+nav('personal','Voice and interaction','mic','On this device')+
           nav('guide-profile','Name, time zone and personal context','pen','Your profile'))+info;
-        return info+bar(action('tools-settings','Settings'))
+        return info+bar(btn('tools-settings',e('Settings')+icon('chev',15),'ccLink'))
       }
       if(native&&(!local||key==='guild'))return nativePanel();
       if(demo&&macOnly.has(key))return '<div class="ccHero">'+icon('shield',26)+text('Connected Mac required',description[key])+'</div>'+

@@ -157,3 +157,17 @@ body:not(.artMotion) ms-art>canvas{display:none}
 #playArt[hidden]{display:none!important}
 #playArt{color:#e5c7a4}
 @media(max-width:420px){.dcHeader:has(#playArt:not([hidden])) .dcBrand span{display:none}}
+
+/* Per-pillar priority without replacing the interactive instruments. */
+.psView>.psLayouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:2px;margin:1px 0 14px;padding:3px;background:#14141682;border:1px solid #e8d6b926;border-radius:24px}
+.psView .psLayouts button{display:block;padding:5px 2px;min-height:38px;font-size:12px;font-weight:500;line-height:1.2;letter-spacing:.005em;color:#bcb8b3;border-radius:22px;border:1px solid transparent;transition:color .2s,background-color .2s}
+.psView .psLayouts button[aria-pressed=true]{color:#f4e7d5;border-color:#e4bf8842;background:linear-gradient(135deg,#f0d3aa25,#b99a7916)}
+.psView .psLayouts button:hover{color:#fff}
+.psView .psLayouts button:focus-visible{outline:2px solid #f1d3ad;outline-offset:1px}
+.psView>.psGoal[hidden]{display:none}
+.psView[data-layout=goals]>.psGoal,.psView[data-layout=activity]>.psActivity{margin:12px 0 0;padding:16px;border:1px solid #c3a67733;border-radius:18px;background:linear-gradient(112deg,#edd2af10,transparent 90%)}
+.psView[data-layout=goals]>.psGoal .psLine{margin:7px 0 0;font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+.psView[data-layout=activity]>.psActivity{padding:10px 13px}
+.psView[data-layout=activity]>.psActivity>:first-child{margin-top:5px}
+@media(pointer:coarse){.psView .psLayouts button{min-height:42px}}
+@media(prefers-reduced-motion:reduce){.psView .psLayouts button{transition:none}}

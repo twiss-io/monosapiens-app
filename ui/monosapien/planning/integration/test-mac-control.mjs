@@ -68,11 +68,13 @@ async function exercise(browser,width,role){
  let ready;
  await page.addInitScript(()=>{
   localStorage.setItem('ms.interaction.quick','off');
+  window.tourMic={starts:0,stops:0};
   navigator.mediaDevices.getUserMedia=async()=>{
+   window.tourMic.starts++;
    const ctx=new AudioContext(),sink=ctx.createMediaStreamDestination();
    await ctx.resume();
    const [track]=sink.stream.getAudioTracks(),stop=track.stop.bind(track);
-   track.stop=()=>{stop();if(ctx.state!=='closed')void ctx.close()};
+   track.stop=()=>{if(track.readyState!=='ended')window.tourMic.stops++;stop();if(ctx.state!=='closed')void ctx.close()};
    return sink.stream
   }
  });
@@ -110,18 +112,19 @@ async function exercise(browser,width,role){
   if(width!==1000)await tap('label:has(input[value=text])');
   await tap('#arrivalSave');
   if(width===1000){
-   // One opt-in. Never open the microphone during narration, and let the
-   // user immediately cancel the first question without sending a request.
-   await tap('#glideVoice');
-   await el('#phone[data-glide=health]').waitFor({timeout:25000});
-   assert.deepEqual(starts,[]);
-   await el('#firstDayVoice.playing').waitFor();
-   assert.deepEqual(starts,[]);
-   await el('#micCue [data-act=cancel]').waitFor();
-   await page.waitForTimeout(550);
-   await tap('#micCue [data-act=cancel]');
-   await el('#micCue').waitFor({state:'hidden'});
-   assert.deepEqual(starts,[1]);starts.length=0;assert.deepEqual(decisions,[])
+   // Voice is opt-in. Cancelling the recording releases the actual track
+   // before dictation or a chat turn is sent.
+   const field='#glide[data-interview=intro] .glInput';
+   await el(field+' .geMic').waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.tourMic),{starts:0,stops:0});
+   await tap(field+' .geMic');
+   await el(field+' form[data-phase=recording]').waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.tourMic),{starts:1,stops:0});
+   await tap(field+' .geStop');
+   await el(field+' form[data-phase=idle]').waitFor();
+   await page.waitForFunction(()=>window.tourMic.stops===1);
+   assert.deepEqual(starts,[]);assert.deepEqual(requests,[]);assert.deepEqual(decisions,[]);
+   await tap('#glideSkip')
   }else await page.locator('#glideSkip').click();
   await el('#firstMeeting').waitFor({state:'detached'});
   await step(1);await shotsFor('plan');await tour('pass');await step(2);await shotsFor('name');

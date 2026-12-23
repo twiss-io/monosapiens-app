@@ -1,0 +1,74 @@
+#phone #dialog .cpPlan{
+ --cpGold:#ecd0a5;--cpLine:#fce8cf22;--cpSoft:#c8c0b4;
+ background:radial-gradient(ellipse 115% 50% at 65% 12%,#a281491b,transparent),linear-gradient(165deg,#191817,#0e0e0f 68%) padding-box;
+ border-color:var(--cpLine);text-align:left;color:#f7f3ed;scroll-padding-top:76px
+}
+#phone #dialog .cpPlan .sheetTop,#phone #dialog .cpPlan .sheetTop:before{background:#1e1c19;margin-bottom:0}
+#phone #dialog .cpPlan #sheetTitle{font:400 clamp(32px,3vw,42px)/1.1 var(--display,Georgia);letter-spacing:-.04em;margin:16px 0}
+#phone #dialog .cpPlan #sheetTitle em{color:var(--cpGold);font-weight:400}
+.cpContent{font:400 14px/1.45 Manrope,sans-serif;min-width:0;overflow-wrap:anywhere}
+.cpContent [hidden],.cpContent :is(.cpSaved,.cpIdeas,.cpActions,.cpFollow):empty{display:none}
+.cpContent :is(button,input,select){color:inherit;font:inherit}
+.cpContent button{cursor:pointer}
+.cpContent button:disabled{opacity:.42;cursor:default}
+.cpContent button:focus-visible,.cpContent input:focus-visible{outline:1px solid var(--cpGold);outline-offset:1px}
+.cpCalendar{background:linear-gradient(160deg,#ffffff0c,transparent 52%),#101010bb;border-radius:21px;border:1px solid var(--cpLine);padding:14px 14px 10px}
+.cpMonthBar,.cpLabel{display:flex;justify-content:space-between;align-items:center;gap:5px;color:var(--cpGold);font-size:12px}
+.cpMonthBar strong{font-size:16px;color:#f5ebdf;font-weight:500}
+.cpMonths,.cpDates{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center}
+.cpMonths{border-bottom:1px solid var(--cpLine);padding:10px 0;margin-bottom:9px}
+.cpMonths button,.cpDates button{font-size:12px;min-height:30px;color:#d5cdc3;border-radius:11px;line-height:1;padding:0}
+.cpMonths button[aria-pressed=true]{background:#e7be8022;color:#f1d5a8;box-shadow:inset 0 0 0 1px #ebc3894a}
+.cpDates{grid-template-columns:repeat(7,1fr);justify-items:center;align-items:center}
+.cpDates button{width:100%;font-variant-numeric:tabular-nums;color:#f4efea;font-size:13px}
+.cpDates small{color:#baa888;font-size:10px;padding:2px 0}
+.cpCalendar button:not(:disabled):hover{background-color:#fff1}
+.cpDates button[aria-pressed=true],.cpDates button[aria-pressed=true]:hover{background:#efd6ac;color:#241e17;border-radius:50%;width:31px;opacity:1;box-shadow:0 0 18px #eeb35238}
+.cpGoal,.cpSession,.cpContent details{position:relative;padding:14px 2px 12px;border-bottom:1px solid var(--cpLine)}
+.cpContent details{font-size:13px;color:var(--cpSoft)}
+.cpContent summary{cursor:pointer}
+.cpGoal p{margin:4px 0 0;font-size:17px;letter-spacing:-.02em}
+.cpLabel button{font-size:13px;color:#d8d0c6;min-height:32px}
+.cpLabel span{font-size:11px;color:var(--cpSoft)}
+.cpContent .cpSession :is(input,select){width:100%;background:#ffffff09;border:1px solid var(--cpLine);border-radius:12px;padding:8px 11px;margin:5px 0;min-height:43px;font:400 16px/1.3 Manrope,sans-serif;color:#fff5e6;color-scheme:dark}
+.cpContent .cpSession select option{background:#181818}
+.cpWhen{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:var(--cpSoft)}
+.cpCheck,.cpSaved{font-size:13px;color:var(--cpGold);margin:6px 0 0}
+.cpPrompt{font:400 19px/1.32 Manrope,sans-serif;letter-spacing:-.025em;margin:18px 0 14px;text-wrap:pretty}
+.cpActions,.cpIdeas,.cpFollow{display:flex;flex-wrap:wrap;gap:7px}
+.cpActions button,.cpIdeas button,.cpFollow button{font-size:13px;color:#f5dfbd;border:1px solid #e7c18a42;border-radius:21px;min-height:42px;padding:9px 14px;background:#eeca8009;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.cpActions button{flex:1 1 138px;margin-top:12px;border-radius:16px}
+.cpActions button[data-cp=add]{background:linear-gradient(118deg,#d6c09d,#fcf1df 72%,#e0c395);color:#1e1914}
+.cpIdeas button:hover,.cpActions button:hover,.cpFollow button:hover{border-color:#eac78e}
+.cpFollow button{border:none;background:none;padding-inline:0;margin-right:10px}
+.cpInput{padding:14px 0 max(10px,env(safe-area-inset-bottom));position:sticky;bottom:-1px;background:linear-gradient(transparent,#101010 18%);z-index:2}
+#phone #dialog:has(.careerPanel) .scrim{background:linear-gradient(90deg,#05050611,#08070928 64%,#05050566);backdrop-filter:none}
+@media(min-width:980px){
+ .cockpit #phone #dialog .cpPlan{width:clamp(428px,35vw,540px);padding-bottom:6px}
+}
+@media(max-width:540px){
+ #phone #dialog .cpPlan{padding-inline:18px;padding-bottom:4px}
+ .cpCalendar{padding:11px}
+ .cpPrompt{font-size:17px}
+ .cpDates button,.cpMonths button{min-height:29px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .cpCalendar,.cpGoal,.cpSession,.cpDates button[aria-pressed=true]{animation:cpSettle .46s cubic-bezier(.2,.68,.23,1) both}
+ .cpSession{animation-delay:.05s}
+ @keyframes cpSettle{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+
+.cpContent button.cpMonthBar{min-height:34px;width:100%;font-size:12px;color:var(--cpGold);padding:0;gap:9px}
+.cpMonthBar strong{margin-right:auto}
+.cpMonthBar:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(-45deg);margin:4px 4px 0 0}
+.cpFold .cpMonthBar:after{transform:rotate(135deg);margin:0 4px 4px 0}
+.cpFold :is(.cpDates,.cpMonths){display:none}
+.cpCalendar.cpFold{padding-block:7px;border-radius:14px}
+#phone #dialog .cpPlan .cpContent{flex:none}
+#phone #dialog .cpPlan .cpActions [hidden],#phone #dialog .cpPlan .cpFollow [hidden]{display:none}
+#phone:has(.careerPanel) .dcTalk,#phone:has(.careerPanel) .dcByline{visibility:hidden}
+@media(max-height:820px){
+ #phone #dialog .cpPlan #sheetTitle{margin:8px 0 14px}
+ .cpPlan .cpGoal,.cpPlan .cpSession{padding:9px 2px}
+ .cpPlan .cpPrompt{font-size:17px;margin:12px 0}
+}

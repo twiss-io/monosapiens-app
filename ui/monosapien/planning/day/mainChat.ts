@@ -24,7 +24,7 @@ type Context={
  interrupted:()=>void
  heard:(text:string)=>void
  assistantName:(name:string)=>void
- guideRequest:(text:string)=>boolean
+ guideRequest:(text:string,voice?:boolean,follow?:boolean)=>boolean
  answered:(text:string)=>void
 };
 export type MainChat=ReturnType<typeof makeMainChat>;
@@ -319,7 +319,7 @@ export function makeMainChat(ui:Context){
      if(inText&&!answered)waiting=false;
      const navigate=answered&&!inText&&valid()&&!input.value.trim()&&heard;
      inText=false;idle();
-     if(navigate&&ui.guideRequest(navigate))return;
+     if(navigate&&ui.guideRequest(navigate,true,handsFree&&audible&&!quiet))return;
      if(sent&&!answered){ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
      return
     }
@@ -404,6 +404,6 @@ export function makeMainChat(ui:Context){
   if(ui.busy())notice('Waiting for a reply…',true);
   controls();showAnswer()
  }
- return {mount,settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible),
+ return {mount,detach:()=>view?.detach(),settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible),
   journal:(entry?:JournalEntry)=>view?.journal(entry)}
 }

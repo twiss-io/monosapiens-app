@@ -112,3 +112,29 @@
  .glDemo{bottom:-22px}
  #glide.visiting .glNarration p{font-size:13px;min-height:auto}
 }
+/* During the two short orientation shots the portrait stays beside the
+   captions. On narrow screens use the area between the toolbar and text. */
+#phone[data-glide=memory] #glide[data-space] .memoryWords{
+ left:7%;top:25%;font-size:clamp(30px,min(5.25vw,9svh),90px)
+}
+#phone[data-glide=memory] #glide[data-space] .memoryWords span:nth-child(2){margin-left:5vw}
+#phone[data-glide=memory] #glide[data-space] .memoryWords span:last-child{margin-left:9vw}
+#phone[data-glide=day] #glide[data-space] .glDay{left:30%;width:47vw;top:40%;text-align:left}
+#phone[data-glide=day] #glide[data-space] .glDay div{margin:0;width:80%}
+#phone[data-glide=day] #glide[data-space] .glDay strong{
+ display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
+ font-size:clamp(26px,min(4.6vw,7.5svh),76px)
+}
+#glide[data-interview] .glStill{opacity:1}
+@media(max-width:680px) and (orientation:portrait){
+ #phone[data-glide=memory] #glide[data-space] .memoryWords{
+  top:38%;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;
+  font-size:min(10vw,6svh)
+ }
+ #phone[data-glide=day] #glide[data-space] .glDay{left:50%;width:90vw;text-align:center;top:49%}
+ #phone[data-glide=day] #glide[data-space] .glDay div{margin:auto}
+ #phone[data-glide=day] #glide[data-space] .glDay strong{font-size:min(9vw,5.3svh);-webkit-line-clamp:3}
+}
+@media(max-height:540px){
+ #phone[data-glide=day] #glide[data-space] .glDay strong{-webkit-line-clamp:2}
+}

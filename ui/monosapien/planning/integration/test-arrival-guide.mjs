@@ -63,6 +63,10 @@ try{
   await page.locator('#firstMeeting').waitFor({state:'detached'});
   const glide=page.locator('#glide');
   await glide.waitFor();
+  const intro=page.locator('#glide[data-interview=intro]');
+  await intro.locator('#glExplore').waitFor();
+  assert.equal(await intro.locator('.glInput input').isVisible(),true);
+  assert.equal(await intro.locator('#glidePause').isVisible(),false);
   const capture=async name=>{
    if(!process.env.MS_MAC_SHOTS)return;
    await page.screenshot({path:join(process.env.MS_MAC_SHOTS,width+'-glide-'+name+'.png'),timeout:18000})
@@ -78,6 +82,8 @@ try{
   };
   if(mode==='spoken'){
    await scene('hello');
+   await intro.locator('#glExplore').click();
+   await page.locator('#phone[data-glide=memory]').waitFor();
    await page.locator('#glidePause').click();
    await page.getByRole('button',{name:'Resume tour'}).click();
    const spatial=await glide.getAttribute('data-space')==='on';
@@ -111,7 +117,9 @@ try{
    await page.getByRole('button',{name:'Hear tour'}).waitFor();
    await page.locator('#glideSkip').click()
   }else{
-   await page.waitForTimeout(600);await page.locator('#glideSkip').click()
+   await intro.locator('.glInput input').fill('I’m thinking about my week');
+   await intro.locator('.glInput button[type=submit]').waitFor();
+   await page.locator('#glideSkip').click()
   }
   const card=page.locator('#setupNudge.firstChoice');
   await glide.waitFor({state:'detached',timeout:12500});await card.waitFor();await capture('answer');

@@ -78,6 +78,9 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_fcf1179_and_repeat(self):
         self.check_voice_upgrade("fcf1179", {"server.py", phone.PAGE}, has_actions=True)
 
+    def test_voice_upgrade_from_58e9588_and_repeat(self):
+        self.check_voice_upgrade("58e9588", {"server.py", phone.PAGE}, has_actions=True)
+
     def check_voice_upgrade(self, revision, changed, has_actions=False):
         self.status.return_value = True
         released = {}
@@ -232,7 +235,7 @@ class MacEntry(unittest.TestCase):
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
                                *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
-                               *((name, ref) for ref in ["fe11a2c", "fcf1179"] for name in ["server.py", phone.PAGE]),
+                               *((name, ref) for ref in ["fe11a2c", "fcf1179", "58e9588"] for name in ["server.py", phone.PAGE]),
                                *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
                                  for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)

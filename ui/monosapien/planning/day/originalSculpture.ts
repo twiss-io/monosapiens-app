@@ -1,5 +1,6 @@
 import {weave,W,H} from './silkMotion';
 import {expressions} from './expressions';
+import {guideMovement} from './guideMovement';
 import {motionAllowed,motionControl,onVisualMotion} from './visualMotion';
 type State='idle'|'rest'|'listen'|'think'|'confirm';
 const vertex=`#version 300 es
@@ -72,7 +73,7 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
  let state:State='idle',clock=0,opening=0,since=0,frame=0,last=0,paused=false;
  let input=0,output=0,atIn=-1,atOut=-1,voiceEnd=0;
  let lean=0,heard=0,speech=0,think=0;
- const gesture=expressions();
+ const gesture=expressions(),guide=guideMovement();
  // Treat a run of keys or syllables as one gesture. Only timings and
  // levels drive the pose. No text, samples or key identities are retained.
  let keyAt=-10,keyStart=-10,phraseAt=-10,phraseStart=-10,syllableAt=-10;
@@ -112,7 +113,10 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
   const speaking=voiceEnd>clock||clock-syllableAt<.35;
   delivery=follow(delivery,speaking?1:0,speaking?.23:.36);
   if(state==='confirm'&&clock-since>1.22)state='idle';
-  if(!document.body.querySelector(".inBrief #briefRow:not([hidden]):not(.brArriving)")||!canvas.dataset.ready)render();
+  // Only a regular open gallery covers the figure. In the tour the live
+  // canvas has moved into the scene and must continue rendering there.
+  const row=document.getElementById('briefRow');
+  if(!row||row.hidden||row.classList.contains('brCeremony')||row.classList.contains('brArriving')||!canvas.dataset.ready)render();
   if(motionAllowed())schedule()
  }
  const controller={
@@ -207,7 +211,9 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    // Let the chin settle briefly at the bottom, then lift more slowly.
    const phase=clamp(elapsed<.34?elapsed/.34:1-(elapsed-.455)/.55);
    const nod=dipSize*phase*phase*(3-2*phase);
-   const pose=gesture.step(clock,elapsedFrame,state==='listen'?lean:0,heard,think,speech,delivery,action);
+   const base=gesture.step(clock,elapsedFrame,state==='listen'?lean:0,heard,think,speech,delivery,action);
+   const pose=guide(base,clock,elapsedFrame,state==='listen',state==='idle'&&clock-keyAt<1.36,
+    state==='think',speech,delivery,action,nod);
    elapsedFrame=0; // Resizing may redraw the same frame.
    submit(compute!(clock,lean,heard,speech,think,action,opener,nod,delivery,pose),framing,opener);
    if(backend!==kind)show(kind);

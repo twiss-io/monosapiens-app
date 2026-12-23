@@ -162,3 +162,52 @@
 #phone[data-glide] #briefRow.brCeremony #brTrack{will-change:auto}
 @media(max-width:620px){#glide .glNumber{top:max(16px,env(safe-area-inset-top));font-size:11px}}
 @media(max-height:480px){#glide .glNumber{top:6px}}
+
+#glide .glAsk[hidden],#glide[data-interview] .glNarration,#glide[data-interview] .glNumber{display:none}
+#glide .glAsk{z-index:2;position:relative;width:min(100%,565px);text-align:center;padding:12px 0 min(2svh,18px);animation:enterHall .5s ease-out both}
+#glide .glWelcome{color:#e2c497;font:500 13px/1.4 Manrope,sans-serif;letter-spacing:.035em}
+#glide #glQuestion{font:400 clamp(30px,3vw,47px)/1.04 var(--display,Georgia);letter-spacing:-.043em;margin:10px 0 22px;text-wrap:balance;color:#fbf6ed;text-shadow:0 2px 18px #000c}
+#glide .glChoices{display:flex;gap:10px;justify-content:center;margin-top:13px}
+#glide .glChoices button,#glide #glTry{padding:0 16px;font-size:13px;white-space:nowrap}
+#glide #glExplore{color:#e5ccaa;background:none;border-color:transparent}
+#glide #glTry{background:#eddabe;color:#201b16}
+#glide[data-interview=pillar] .glAsk{background:linear-gradient(0deg,#080809 37%,#080809e0 82%,transparent);padding:22px 10px 0}
+#glide[data-interview=pillar] #glQuestion{font-size:clamp(23px,2vw,32px);margin:8px 0 12px}
+#glide[data-interview=pillar] .glWelcome{display:none}
+#glide[data-interview=intro] .glStill{left:50%;top:35%;width:min(96vw,59svh);height:auto;bottom:auto}
+#glide[data-interview=intro]:has(.glStill:not([hidden])){background:radial-gradient(ellipse at 50% 40%,#27221c,#09090b 67%)}
+#phone #dialog .cpPortrait{display:none}
+@media(max-width:980px){
+ #phone #dialog .careerPanel .sheetTop{position:sticky;top:0;min-height:68px;z-index:5}
+ #phone #dialog .careerPanel .sheetTop .eyebrow{max-width:39%;line-height:1.4}
+ #phone #dialog .cpPortrait{display:block;position:absolute;left:53%;top:50%;transform:translate(-50%,-50%);height:68px;width:75px;pointer-events:none;mix-blend-mode:screen}
+ #phone #dialog .cpPortrait #silk{inset:0;width:100%;height:100%;transform:none;transition:none}
+}
+#phone :is(#glide,#dialog) .guideEntry{display:flex;align-items:center;gap:4px;border:1px solid #f6e5cf42;border-radius:32px;background:linear-gradient(120deg,#282727ef,#1a1918ee);box-shadow:inset 0 1px 0 #fff1,0 8px 30px #0003;padding:6px;min-height:58px;backdrop-filter:blur(18px)}
+#phone :is(#glide,#dialog) .guideEntry:focus-within{border-color:#edcc96ac}
+#phone :is(#glide,#dialog) .guideEntry input{color:#fff;font:400 16px/1.4 Manrope,sans-serif;text-align:left;margin:0;padding:0 4px 0 14px;min-width:0;flex:1;width:0;height:42px;background:none;border:none;outline:none}
+#phone :is(#glide,#dialog) .guideEntry input::placeholder{color:#c9c2bb}
+#phone :is(#glide,#dialog) .guideEntry button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:#f4e9d8;color:#201e1a;border:none}
+#phone :is(#glide,#dialog) .guideEntry .geStop{background:transparent;color:#f3e6d7}
+#phone :is(#glide,#dialog) .guideEntry[data-phase=recording] .geMic{background:#ebc68c;box-shadow:0 0 0 calc(3px + 10px * var(--pulse,0)) #eec58f36}
+#phone :is(#glide,#dialog) .guideEntry [hidden]{display:none}
+.geHint:not(:empty){display:block;margin-top:9px;color:#e4bd93;font:500 13px/1.4 Manrope,sans-serif}
+@media(max-width:540px){
+ #glide .glChoices{gap:1px}
+ #glide .glChoices button{font-size:12px;padding:0 9px}
+ #glide #glQuestion{font-size:clamp(27px,8.6vw,36px)}
+ #glide #glideOpen{min-width:0;padding:0 11px}
+ #glide .glRoute{gap:6px}
+}
+@media(max-height:630px){
+ #glide .glAsk{padding:4px 0}
+ #glide #glQuestion{font-size:25px;margin:5px 0 12px}
+ #glide .glWelcome{display:none}
+ #glide .glChoices{margin-top:4px}
+}
+@media(max-height:460px){#glide .glAsk{background:linear-gradient(transparent,#080809bc 30%)}}
+@media(prefers-reduced-motion:reduce){#glide .glAsk{animation:none}}
+
+#phone #dialog .psSheet:has(.psAsk){padding-bottom:max(10px,env(safe-area-inset-bottom));scroll-padding-bottom:125px}
+#phone #dialog .psAsk{position:sticky;bottom:-10px;z-index:4;flex:none;width:100%;margin-top:18px;padding:16px 1px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#101010 12%);box-shadow:0 14px 0 #101010}
+#phone #dialog .psSpeakHint{color:#e5c8a3;font-size:13px;line-height:1.5;margin-bottom:9px;text-align:center}

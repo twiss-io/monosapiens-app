@@ -362,6 +362,232 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(app._quick_reply("I’ll call you Jaime", voice=True, tour_step=2)[1], "Jaime")
         self.assertEqual(app._assistant_name(), "Jaime")
 
+    def test_career_planning_intent_requires_personal_affirmation(self):
+        recognize = self.server._career_opener
+        for prompt in ("Okay 2027 I have a career plan", "Please plan my career for 2027.",
+                       "I’ve got a 2027 career plan", "Can you help me plan my career in 2027?",
+                       "In 2027, let’s plan my career.", "I have a plan for my career in 2027."):
+            year, opener, goal = recognize(prompt)
+            self.assertIsNone(goal)
+            self.assertEqual(year, 2027, prompt)
+            self.assertIn("2027 career plan", opener)
+        self.assertIsNone(recognize("I want to plan my career")[0])
+        for prompt in ("I don’t have a career plan.", "Don’t plan my career", "No career plan for 2027.",
+                       "What is a career plan?", "My friend has a 2027 career plan.", "Plan dinner in 2027",
+                       "Tell me about careers", "I have a career", "I have a career plan and send it to Maya",
+                       "I have no career plan", "I have a career plan for 2027 or 2028", "2027", "Career"):
+            self.assertIsNone(recognize(prompt), prompt)
+
+    def test_career_outcomes_and_relative_dates_are_unambiguous(self):
+        recognize = self.server._career_opener
+        with patch.object(self.server, "_profile_now", return_value=types.SimpleNamespace(year=2031)):
+            for prompt in ("Next year, I want to plan my career and lead a team.",
+                           "Plan my career for next year, I want to lead a team."):
+                year, question, goal = recognize(prompt)
+                self.assertEqual((year, goal), (2032, "lead a team"))
+                self.assertIn("starting point", question)
+            self.assertEqual(recognize("Career plan this year")[0], 2031)
+        for prompt in ("My 2027 career goal is to lead a regional product team.",
+                       "I would like a career plan for 2027 to join a new company.",
+                       "Plan my career in 2027 so I can launch a design studio."):
+            self.assertEqual(recognize(prompt)[0], 2027)
+            self.assertTrue(recognize(prompt)[2])
+        for prompt in ("I want to plan my career and email my manager.",
+                       "My career plan is to switch jobs but not this year.",
+                       "My career goal is to lead a team then email Maya.",
+                       "Plan my career next year and cancel all my appointments.",
+                       "In 2027, I want to plan my career and lead a team and send a message.",
+                       "Plan my career in 2027 or next year.", "Not a career plan next year."):
+            self.assertIsNone(recognize(prompt), prompt)
+
+    def test_draft_only_accepts_explicit_unambiguous_pillar_goals(self):
+        parse = self.server._pillar_draft
+        for index, name in enumerate(("Faith", "Identity", "Health", "Time", "People", "Learning",
+                                      "Career", "Brand", "Work", "Finance", "Lifestyle", "Legacy")):
+            self.assertEqual(parse(f"My {name} goal is to take a short walk."), index)
+        for prompt, index in (
+            ("Okay, my Learning goal is to learn French.", 5),
+            ("Hey Monosapiens, can you please add a new Education goal to learn French?", 5),
+            ("Save a Health and Longevity pillar goal of walking at lunch.", 2),
+            ("Record my Finance & Wealth goal: start a buffer.", 9),
+            ("File a trip to Lisbon under my Lifestyle goals.", 10),
+            ("Please put a weekly call in my relationships goals.", 4),
+            ("My spiritual goal is to reflect every morning.", 0),
+        ):
+            self.assertEqual(parse(prompt), index, prompt)
+        for prompt in (
+            "Learn French", "My new Learning goal?", "My Learning goal is to learn French?",
+            "What is my Learning goal?", "His Learning goal is to learn French", "Add a Travel goal to go abroad",
+            "I don't want to set my Learning goal to learn French", "My Learning goal is not to learn French.",
+            "Maybe my Learning goal is to learn French", "My Learning goal is to learn French and send a message",
+            "My Learning goal is to learn French then email my tutor", "My Learning goal is to cancel a lesson",
+            "My Learning goal is to learn French and my Health goal is to walk", "My Learning goal is to do a diary",
+            "My Learning goal is to replace it", "My Learning goal is to", "Set a Learning goal to this",
+            "My Learning goal is to learn French • Go abroad", "My Learning goal is to learn French\nThen send",
+            "Set my Learning goal to " + "a" * 901,
+        ):
+            self.assertIsNone(parse(prompt), prompt)
+
+    async def test_pillar_draft_opt_in_avoids_hermes_and_preserves_career_priority(self):
+        app = self.server
+        prompt = "My learning goal is to learn French."
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "share_exchange") as history, patch.object(app, "_MAC_HOST", True), \
+                patch.object(app, "_mac_plan", return_value=None) as action, \
+                patch.object(app, "_quick_reply", return_value=("Legacy", None)) as ordinary:
+            for line, enabled, target in (
+                (prompt, True, 5), ("My Faith goal is to reflect.", True, 0),
+                ("My career goal is to lead a team.", True, "career"),
+                (prompt, False, None), ("Tell me about French lessons", True, None),
+            ):
+                self.ws.send_json.reset_mock()
+                self.pipe.transcribe = AsyncMock(return_value=line)
+                timing = app.TurnTiming(1, speak=False, career_planning=enabled)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(timing=timing))
+                events = self.messages()
+                if target == "career":
+                    self.assertEqual(events[2]["type"], "career_plan")
+                elif target is not None:
+                    self.assertEqual(events[2], {"type":"pillar_draft","pillar":target})
+                    self.assertEqual(events[3], {"type":"reply_delta","text":"I have a draft. Please review it."})
+                    self.assertEqual(events[4]["type"], "done")
+                    history.assert_called_with("voice", "", line, events[3]["text"])
+                    ordinary.assert_not_called()
+                    action.assert_not_called()
+                else:
+                    self.assertEqual(events[2], {"type":"reply_delta","text":"Legacy"})
+            self.assertEqual(ordinary.call_count, 2)
+            self.assertEqual(action.call_count, 2)
+            self.pipe.stream_response_audio.assert_not_called()
+
+    def test_layout_accepts_only_specific_view_commands(self):
+        recognize = self.server._pillar_layout
+        for i, name in enumerate(("Faith", "Identity", "Health", "Time", "People", "Learning",
+                                  "Career", "Brand", "Work", "Finance", "Lifestyle", "Legacy")):
+            self.assertEqual(recognize(f"Put goals first in {name}")[:2], (i, "goals"))
+            self.assertEqual(recognize(f"Change the {name} layout to activity first.")[:2], (i, "activity"))
+            self.assertEqual(recognize(f"Please restore the {name} layout")[:2], (i, "default"))
+        for prompt in ("Don't put goals first in Health", "Change the layer in Health", "Restore my work",
+                       "Should I put goals first in Health?", "Restore the Work layout and email me",
+                       "Restore the Travel layout", "Change the Time layout to finance first"):
+            self.assertIsNone(recognize(prompt), prompt)
+
+    async def test_layout_and_career_goal_emit_before_reply_only_for_opted_in_cockpit(self):
+        app = self.server
+        with patch.object(app, "share_exchange"), patch.object(app, "_quick_reply", return_value=("Legacy", None)) as quick, \
+                patch.object(app, "_MAC_HOST", False):
+            for prompt, enabled, event in (
+                ("Put goals first in Career", True, {"type":"pillar_layout","pillar":6,"layout":"goals"}),
+                ("In 2027 I want to plan my career and lead a team", True,
+                 {"type":"career_plan","year":2027,"goal":"lead a team"}),
+                ("Put goals first in Career", False, None),
+                ("Plan my career", False, None),
+            ):
+                self.ws.send_json.reset_mock()
+                self.pipe.transcribe = AsyncMock(return_value=prompt)
+                timing = app.TurnTiming(1, speak=False, career_planning=enabled)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(timing=timing))
+                messages = self.messages()
+                if event:
+                    self.assertEqual(messages[2], event)
+                    self.assertEqual(messages[3]["type"], "reply_delta")
+                else:
+                    self.assertEqual(messages[2], {"type":"reply_delta","text":"Legacy"})
+            self.assertEqual(quick.call_count, 2)
+
+    async def test_career_opener_is_spoken_once_without_submitting_a_plan(self):
+        app = self.server
+        prompt = "Okay, 2027, I have a career plan."
+        self.timing.career_planning = True
+        self.pipe.transcribe = AsyncMock(return_value=prompt)
+        self.pipe._send_tts_sentence = AsyncMock()
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "share_exchange") as history, patch.object(app, "_mac_plan") as action, \
+                patch.object(app, "_quick_reply") as quick, patch.object(app, "_MAC_HOST", True):
+            await app._run_turn(self.ws, self.pipe, self.conn)
+            events = self.messages()
+            self.assertEqual([event["type"] for event in events],
+                             ["agent_status","transcript","career_plan","reply_delta","agent_status","done"])
+            self.assertEqual(events[2]["year"], 2027)
+            opener = events[3]["text"]
+            self.assertIn("2027 career plan", opener)
+            self.assertIn("December?", opener)
+            self.assertEqual(opener, events[-1]["spoken_text"])
+            self.pipe._send_tts_sentence.assert_awaited_once_with(self.ws, opener, self.timing)
+            history.assert_called_once_with("voice", "", prompt, opener)
+            action.assert_not_called()
+            quick.assert_not_called()
+            self.pipe.stream_response_audio.assert_not_called()
+
+    async def test_private_draft_uses_only_local_stt_and_never_logs_or_sends(self):
+        app = self.server
+        self.timing.dictation = self.timing.career_planning = True
+        self.pipe.cfg["stt"]["remote"] = {"url":"https://invalid.example"}
+        self.pipe.stt_lock = asyncio.Lock()
+        self.pipe._remote_stt = MagicMock()
+        self.pipe.mac_whisper = MagicMock()
+        self.pipe.mac_whisper.decode.return_value = "I have a 2027 career plan."
+        self.pipe._send_tts_sentence = AsyncMock()
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "share_exchange") as history, patch.object(app, "_quick_reply") as quick, \
+                patch.object(app, "_mac_plan") as action:
+            await app._run_turn(self.ws, self.pipe, self.conn)
+            self.assertEqual([event["type"] for event in self.messages()], ["agent_status","transcript","done"])
+            self.assertTrue(self.messages()[-1]["dictation"])
+            self.assertEqual(self.messages()[-1]["timing"], {"response_text":""})
+            self.assertEqual(self.messages()[1]["text"], self.pipe.mac_whisper.decode.return_value)
+            self.assertEqual(self.timing.transcript, "")
+            self.assertFalse(self.conn.audio_chunks)
+            for fn in (action, quick, history, self.pipe.log_turn, self.pipe._remote_stt,
+                       self.pipe._send_tts_sentence, self.pipe.stream_response_audio):
+                fn.assert_not_called()
+
+    async def test_dictation_revocation_and_errors_do_not_disclose_private_text(self):
+        app = self.server
+        ws = MagicMock(send_json=AsyncMock(),close=AsyncMock())
+        self.conn.companion_id = "paired"
+        self.timing.dictation = True
+        self.pipe.transcribe = AsyncMock(return_value="private answer")
+        with patch.dict(app.PHONE.sockets, {ws:"paired"}), patch.object(app.PHONE, "device", AsyncMock(return_value=None)):
+            await app._run_turn(ws, self.pipe, self.conn)
+            ws.close.assert_awaited_once_with(code=4401)
+            self.assertNotIn("private answer", str(ws.send_json.await_args_list))
+        self.pipe.transcribe = AsyncMock(side_effect=RuntimeError("private answer"))
+        await app._run_turn(self.ws, self.pipe, app.ConnState(timing=app.TurnTiming(2, dictation=True)))
+        self.assertEqual(self.messages()[-1]["type"], "error")
+        self.assertNotIn("private answer", str(self.messages()))
+        self.pipe.log_turn.assert_not_called()
+
+    async def test_ws_draft_acknowledgement_and_planner_flags_are_per_turn(self):
+        app = self.server
+        pipe = types.SimpleNamespace(next_turn_id=lambda: 1)
+        ws = MagicMock(accept=AsyncMock(),send_json=AsyncMock(),headers={})
+        turns, packets = [], []
+        for flags in ({"dictation":True,"stream_listening":True},{"career_planning":True},
+                      {"career_planning":"true"},{}):
+            packets.extend([{"text":json.dumps({"type":"start", **flags})},{"bytes":self.packet},
+                            {"text":'{"type":"stop","speak":true}'}])
+        packets.append({"type":"websocket.disconnect"})
+
+        async def receive():
+            await asyncio.sleep(0)
+            return packets.pop(0)
+
+        async def record(_ws, _pipe, conn):
+            turns.append((conn.timing.dictation, conn.timing.career_planning))
+            conn.timing = None
+
+        ws.receive = receive
+        with patch.object(app, "_ws_allowed", return_value=True), patch.object(app, "PIPELINE", pipe), \
+                patch.object(app, "_start_soniox") as cloud, patch.object(app, "_run_turn", record), \
+                patch.object(app, "_maybe_schedule_partial") as partial:
+            await app.websocket_endpoint(ws)
+        self.assertEqual(turns, [(True,False),(False,True),(False,False),(False,False)])
+        self.assertEqual(cloud.call_count, 3)
+        self.assertEqual(partial.call_count, 3)
+        ack = [c.args[0] for c in ws.send_json.await_args_list if c.args[0].get("dictation")]
+        self.assertEqual(ack, [{"type":"status","dictation":True,"turn_id":1}])
+
     async def test_voice_start_accepts_tour_step_only_for_exact_integers(self):
         app = self.server
         pipe = types.SimpleNamespace(next_turn_id=lambda: 1)

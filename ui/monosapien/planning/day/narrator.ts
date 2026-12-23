@@ -17,7 +17,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
   void c.close().catch(()=>{});
   restore?.();restore=undefined
  }
- async function read(button:HTMLElement,line:string,rate=cadenceState().rate){
+ async function read(button:HTMLElement,line:string,rate=cadenceState().rate,finished?:()=>void){
   const notice=button.closest('.jr')?.querySelector<HTMLElement>('.jrAlert')||button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
   if(active){stop();return}
   const saved=button.innerHTML,original=button.getAttribute('aria-label');
@@ -55,7 +55,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
    const src=c.createBufferSource(),meter=c.createAnalyser();meter.fftSize=256;
    const samples=new Float32Array(meter.fftSize);
    src.buffer=buffer;src.playbackRate.value=rate;src.connect(meter);meter.connect(c.destination);
-   src.onended=()=>{if(active===c)stop()};
+   src.onended=()=>{if(active===c){stop();finished?.()}};
    set('');wave?.classList.add('lit');
    const animate=()=>{
     if(active!==c)return;
