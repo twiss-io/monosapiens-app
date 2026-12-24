@@ -276,8 +276,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def people_save(pid: str, request: Request):
         b = await request.json()
         f = person_file(pid)
-        keep, _ = va.split_front(va.read_versioned(f)[0])   # fields the page doesn't edit survive the save
-        v = va.write_cas(f, va.render_person(b, today(), keep), str(b.get("version", "")))
+        original, _ = va.read_versioned(f)
+        v = va.write_cas(f, va.render_person(b, today(), original=original), str(b.get("version", "")))
         touch_pillar("05-people")
         return ok(version=v)
 
@@ -671,6 +671,13 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
 
     CORE_DOCS = {"north-star", "current-season", "profile"}
 
+    def edited_body(b):
+        # An empty string explicitly clears the text. A null or missing body
+        # is never a request to clear the saved document.
+        if not isinstance(b.get("body"), str):
+            raise ValueError("The text is missing. Your saved copy is unchanged.")
+        return b["body"]
+
     @r.get("/api/vault/doc/{name}")
     @guarded
     async def doc_get(name: str):
@@ -689,7 +696,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         text, _ = va.read_versioned(f)
         meta = {k: v for k, v in (b.get("meta") or {}).items() if re.fullmatch(r"[a-z_]{1,30}", k)}
         new = va.set_front(text or f"---\ntype: {name}\n---\n", meta, today())
-        new = va.with_body(new, str(b.get("body") or ""))
+        if "body" in b:
+            new = va.with_body(new, edited_body(b))
         return ok(version=va.write_cas(f, new, str(b.get("version", ""))))
 
     def journal_file(day: str) -> Path:
@@ -709,15 +717,19 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @guarded
     async def journal_get(day: str):
         text, v = va.read_versioned(journal_file(day))
-        return ok(day=day, body=va.split_front(text)[1] if text.startswith("---") else text, version=v)
+        return ok(day=day, body=va.split_front(text)[1], version=v)
 
     @r.put("/api/vault/journal/{day}")
     @guarded
     async def journal_put(day: str, request: Request):
         b = await request.json()
-        body = str(b.get("body") or "")
-        text = f"---\ntype: journal\ndate: {day}\nupdated: {today().isoformat()}\n---\n{body}" + ("" if body.endswith("\n") else "\n")
-        return ok(version=va.write_cas(journal_file(day), text, str(b.get("version", ""))))
+        body = edited_body(b)
+        path = journal_file(day)
+        original, _ = va.read_versioned(path)
+        text = va.set_front(original, {"type": "journal", "date": day}, today())
+        if body and not body.endswith("\n") and body != va.split_front(text)[1]:
+            body += "\n"
+        return ok(version=va.write_cas(path, va.with_body(text, body), str(b.get("version", ""))))
 
     # ---------------------------------------------------------- Knowledge: notes, files, memory
     @r.get("/api/vault/notes")
@@ -758,7 +770,8 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         text, _ = va.read_versioned(f)
         meta = {"title": b["title"]} if b.get("title") else {}
         new = va.set_front(text, meta, today())
-        new = va.with_body(new, str(b.get("body") or ""))
+        if "body" in b:
+            new = va.with_body(new, edited_body(b))
         return ok(version=va.write_cas(f, new, str(b.get("version", ""))))
 
     @r.delete("/api/vault/notes/{folder}/{name}")

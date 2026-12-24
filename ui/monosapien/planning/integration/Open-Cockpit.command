@@ -34,6 +34,7 @@ previous_setup='33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a
 shipped_page() {
   case "$1" in
     "$legacy"|"$previous_setup") return 0 ;;
+    a0c76e6e291275d14ef52cb380d73769bfdfc854c884eca4bbb6034d8c1bb42d) return 0 ;; # c9252df
     04c2ad5ee143e201f036df2a6b68abf85bef337b4d62eed30c79e068074f7d29) return 0 ;; # bf00f7c
     be5d114a2eef7c022344509966e3cdc3efa96ecb517f497be880c98598830cc5) return 0 ;; # 27181af
     20f2898d8610482104c4e299101cd5705180131ebb309f1ced5ac835d2e47b2e) return 0 ;; # 58e9588

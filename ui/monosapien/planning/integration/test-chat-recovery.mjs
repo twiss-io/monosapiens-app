@@ -70,6 +70,21 @@ async function probe(browser,mode){
    await input.fill(text);
    await Promise.all([page.waitForRequest(req=>new URL(req.url()).pathname==='/api/chat'),page.click('.mainComposer button[type=submit]')]);
    if(mode.endsWith('new'))await input.fill('Keep this newer draft.');
+   if(mode.startsWith('draft-chat-open')){
+    fail();
+    await page.locator('.chatStatus').filter({hasText:'No reply confirmed'}).waitFor();
+    if(mode.endsWith('new')){
+     assert.equal(await input.inputValue(),'Keep this newer draft.');
+     await page.locator('.wfLog article').filter({hasText:'Send unconfirmed'}).getByText(text,{exact:true}).waitFor()
+    }else{
+     assert.equal(await input.inputValue(),text);
+     let warned=false;
+     page.once('dialog',async d=>{warned=true;await d.dismiss()});
+     await page.click('.mainComposer button[type=submit]');
+     assert(warned,'A missing reply does not prove the message never arrived');
+     assert.equal(await input.inputValue(),text)
+    }
+   }
    await page.click('#dialog .sheetTop [data-act=close]');
    if(mode.endsWith('reopen'))await page.click('.dcHeader nav [data-act=chat-main]');
    if(mode.endsWith('reopen'))await input.waitFor();
@@ -125,5 +140,5 @@ async function probe(browser,mode){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--mute-audio']});
 try{
- for(const mode of ['draft-chat','draft-chat-new','draft-chat-reopen','hidden','stopped','interrupted','review-chat-deny','review-chat-allow','review-chat-close'])await probe(browser,mode)
+ for(const mode of ['draft-chat','draft-chat-new','draft-chat-reopen','draft-chat-open','draft-chat-open-new','hidden','stopped','interrupted','review-chat-deny','review-chat-allow','review-chat-close'])await probe(browser,mode)
 }finally{await browser.close()}

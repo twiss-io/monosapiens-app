@@ -13,6 +13,9 @@ sys.path.insert(0, str(ROOT / "install"))
 import pair_phone as phone
 sys.path.pop(0)
 
+VAULT_MODULES = {"vault_api.py", "entities.py", "pages_api.py"}
+SERVICE_UPDATE = VAULT_MODULES | {"server.py", phone.PAGE}
+
 
 class PhoneUpdate(unittest.TestCase):
     def setUp(self):
@@ -24,6 +27,7 @@ class PhoneUpdate(unittest.TestCase):
         self.source = self.home / "Setup.app/Contents/Resources/payload/server"
         self.old = {"server.py": b"old service", "requirements.txt": b"old packages",
                     phone.PAGE: b"old cockpit", ".env": b"unchanged", "hud/index.html": b"classic"}
+        self.old.update({name: ("installed " + name).encode() for name in VAULT_MODULES})
         self.new = {key: ("new " + key).encode() for key in phone.SUPPORTED}
         for root, data in ((self.server, self.old), (self.source, self.new)):
             for key, contents in data.items():
@@ -63,39 +67,46 @@ class PhoneUpdate(unittest.TestCase):
         self.qr.assert_called_once_with(self.base)
         self.restart.assert_called_once_with(True)
 
+    def test_voice_upgrade_from_38a0490_and_repeat(self):
+        self.check_voice_upgrade("38a0490", SERVICE_UPDATE | {"requirements.txt"}, has_pairing=False)
+
     def test_voice_upgrade_from_58296d6_and_repeat(self):
-        self.check_voice_upgrade("58296d6", {"server.py", phone.PAGE})
+        self.check_voice_upgrade("58296d6", SERVICE_UPDATE | {"mac_pairing.py"})
 
     def test_voice_upgrade_from_551351b_and_repeat(self):
-        self.check_voice_upgrade("551351b", {"server.py", "mac_pairing.py", phone.PAGE})
+        self.check_voice_upgrade("551351b", SERVICE_UPDATE | {"mac_pairing.py"})
 
     def test_voice_upgrade_from_2777b40_and_repeat(self):
-        self.check_voice_upgrade("2777b40", {"server.py", "mac_pairing.py", phone.PAGE})
+        self.check_voice_upgrade("2777b40", SERVICE_UPDATE | {"mac_pairing.py"})
 
     def test_voice_upgrade_from_fe11a2c_and_repeat(self):
-        self.check_voice_upgrade("fe11a2c", {"server.py", phone.PAGE}, has_actions=True)
+        self.check_voice_upgrade("fe11a2c", SERVICE_UPDATE, has_actions=True)
 
     def test_voice_upgrade_from_fcf1179_and_repeat(self):
-        self.check_voice_upgrade("fcf1179", {"server.py", phone.PAGE}, has_actions=True)
+        self.check_voice_upgrade("fcf1179", SERVICE_UPDATE, has_actions=True)
 
     def test_voice_upgrade_from_bf00f7c_and_repeat(self):
-        self.check_voice_upgrade("bf00f7c", {"server.py", phone.PAGE}, has_actions=True)
+        self.check_voice_upgrade("bf00f7c", SERVICE_UPDATE, has_actions=True)
 
     def test_dashboard_upgrade_from_27181af_and_repeat(self):
         self.check_voice_upgrade("27181af", {phone.PAGE}, has_actions=True)
 
     def test_voice_upgrade_from_58e9588_and_repeat(self):
-        self.check_voice_upgrade("58e9588", {"server.py", phone.PAGE}, has_actions=True)
+        self.check_voice_upgrade("58e9588", SERVICE_UPDATE, has_actions=True)
 
-    def check_voice_upgrade(self, revision, changed, has_actions=False):
-        self.status.return_value = True
+    def test_service_upgrade_from_c9252df_and_repeat(self):
+        self.check_voice_upgrade("c9252df", SERVICE_UPDATE, has_actions=True)
+
+    def check_voice_upgrade(self, revision, changed, has_actions=False, has_pairing=True):
+        self.status.return_value = has_pairing
+        if subprocess.run(["git", "rev-parse", "--verify", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            self.skipTest("Full Git history unavailable")
         released = {}
         for name in phone.SUPPORTED:
-            if name == "mac_actions.py" and not has_actions:
+            if (name == "mac_actions.py" and not has_actions) or (name == "mac_pairing.py" and not has_pairing):
                 continue
-            result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
-            if result.returncode:
-                self.skipTest("Full Git history unavailable")
+            result = subprocess.run(["git", "cat-file", "blob", f"{revision}:server/{name}"],
+                                    cwd=ROOT, capture_output=True, check=True)
             released[name] = result.stdout
             (self.server / name).write_bytes(result.stdout)
             if name not in changed:
@@ -108,6 +119,7 @@ class PhoneUpdate(unittest.TestCase):
         self.assertFalse((self.base / "cockpit-versions").exists())
         with patch("builtins.input", return_value="yes") as confirmation:
             self.assertEqual(phone.main("--voice"), 0)
+            self.status.return_value = True
             self.assertEqual(phone.main("--voice"), 0)
             confirmation.assert_called_once()
         if changed == {phone.PAGE}:
@@ -121,9 +133,9 @@ class PhoneUpdate(unittest.TestCase):
         for name in changed:
             self.assertEqual((backup / name).read_bytes(), released[name])
             self.assertEqual((self.server / name).read_bytes(), self.new[name])
-        self.assertFalse((backup / "mac_actions.py").exists())
-        if not has_actions:
-            self.assertEqual((self.server / "mac_actions.py").read_bytes(), self.new["mac_actions.py"])
+        for name in self.new.keys() - released.keys():
+            self.assertFalse((backup / name).exists())
+            self.assertEqual((self.server / name).read_bytes(), self.new[name])
         for name in released.keys() - changed:
             self.assertFalse((backup / name).exists())
             self.assertEqual((self.server / name).read_bytes(), released[name])
@@ -137,6 +149,19 @@ class PhoneUpdate(unittest.TestCase):
         self.assertEqual(phone.main("--install"), 0)
         self.assertEqual(phone.main("--check"), 0)
         self.restart.assert_called_once_with(True)
+
+    def test_missing_vault_modules_stop_before_update(self):
+        for name in VAULT_MODULES:
+            for root, contents, message in [(self.server, self.old, "left untouched"),
+                                             (self.source, self.new, "incomplete")]:
+                with self.subTest(name=name, root=root):
+                    (root / name).unlink()
+                    with self.assertRaisesRegex(phone.UpdateError, message):
+                        phone.main("--install")
+                    (root / name).write_bytes(contents[name])
+        self.assertFalse((self.base / "cockpit-versions").exists())
+        self.qr.assert_not_called()
+        self.restart.assert_not_called()
 
     def test_incomplete_action_payload_leaves_installation_untouched(self):
         (self.source / "mac_actions.py").unlink()
@@ -243,8 +268,9 @@ class MacEntry(unittest.TestCase):
 
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
-                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca", "27181af"]),
-                               *((name, ref) for ref in ["fe11a2c", "fcf1179", "58e9588", "bf00f7c"] for name in ["server.py", phone.PAGE]),
+                               *((name, ref) for ref in ["38a0490", "6adccb5", "c5a29ca", "fe11a2c", "fcf1179",
+                                                         "58e9588", "27181af", "bf00f7c", "c9252df"]
+                                 for name in SERVICE_UPDATE),
                                *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
                                  for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
@@ -256,6 +282,8 @@ class MacEntry(unittest.TestCase):
         script = (ROOT / "Update Monosapiens.command").read_text(encoding="utf8")
         files = script.split("files=(", 1)[1].split(")", 1)[0].split()
         self.assertCountEqual(files, ["install/pair_phone.py"] + ["server/" + key for key in phone.SUPPORTED])
+        self.assertTrue(VAULT_MODULES <= phone.SUPPORTED.keys())
+        self.assertTrue(all(None not in phone.SUPPORTED[name] for name in VAULT_MODULES))
         pin = (ROOT / "app/update.sha256").read_text(encoding="utf8")
         expected = "".join(f"{hashlib.sha256((ROOT / file).read_bytes()).hexdigest()}  {file}\n" for file in files)
         self.assertEqual(pin, expected, "Refresh app/update.sha256 after changing any update input")

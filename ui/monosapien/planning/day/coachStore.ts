@@ -21,7 +21,7 @@ export function coachStore(api:CoachApi,active:()=>boolean){
  async function save(doc:SeasonDoc,season:Season,archive:boolean,target?:string){
   const body=writeSeason(doc,season,archive,target);
   check(active);
-  try{await api(seasonPath,'PUT',{body,meta:{},version:doc.version})}catch{}
+  try{await api(seasonPath,'PUT',{body,meta:{},version:doc.version},AbortSignal.timeout(30000))}catch{}
   check(active);
   const latest=await api(seasonPath);
   check(active);readSeason(latest);
@@ -32,7 +32,7 @@ export function coachStore(api:CoachApi,active:()=>boolean){
   check(active);
   const exists=(b:TaskBook)=>ownTasks(b,s).some(t=>taskDay(t)===day&&clean(t.text)===title);
   if(exists(book))return book;
-  try{await api(taskPath,'POST',{title,star:true,tags:['focus',s.tag,'on-'+day],version:book.version})}catch{}
+  try{await api(taskPath,'POST',{title,star:true,tags:['focus',s.tag,'on-'+day],version:book.version},AbortSignal.timeout(30000))}catch{}
   check(active);
   const after=await tasks();
   if(!exists(after))throw Error('The task wasn’t confirmed. Check your tasks before trying again.');
@@ -40,7 +40,7 @@ export function coachStore(api:CoachApi,active:()=>boolean){
  }
  async function finish(book:TaskBook,t:FocusTask){
   check(active);
-  try{await api(taskPath+'/'+t.id,'PATCH',{done:true,expect:t.text,version:book.version})}catch{}
+  try{await api(taskPath+'/'+t.id,'PATCH',{done:true,expect:t.text,version:book.version},AbortSignal.timeout(30000))}catch{}
   check(active);
   const after=await tasks();
   if(!after.tasks.some(a=>a.done&&a.text===t.text&&a.id===t.id&&t.tags.every(tag=>a.tags.includes(tag))))throw Error('I couldn’t verify completion. Reopen your tasks to check for changes.');

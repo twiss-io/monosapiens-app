@@ -118,6 +118,38 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.phone.post(PAIR+"status", json={})).json()["status"], "paired")
         return key
 
+    async def test_desktop_draft_marker_requires_same_local_owner_and_vault(self):
+        app = self.app
+        await self.paired()
+        path, key = "/api/life", "x-monosapien-workspace"
+        with tempfile.TemporaryDirectory() as home, patch.object(app, "_MAC_HOST", True), \
+                patch.object(app, "_vault", return_value=home), patch.object(app, "_typing_pin", return_value={}), \
+                patch.object(app, "_voice_pin", return_value={}), patch.object(app, "speech_key", return_value=""):
+            manifest = Path(home) / app.life.SYSTEM / "vault.yaml"
+            self.assertNotIn(key, (await self.desktop.get(path)).headers)
+            manifest.parent.mkdir()
+            manifest.write_text("name: isolated")
+            response = await self.desktop.get(path)
+            marker = response.headers[key]
+            self.assertRegex(marker, r"^mac-v1-[0-9a-f]{64}$")
+            self.assertEqual(response.headers["cache-control"], "private, no-store")
+            self.assertNotIn(marker, response.text)
+            self.assertEqual((await self.desktop.get(path)).headers[key], marker)
+            anonymous = self.client(LOCAL)
+            for client in (anonymous, self.phone, self.client(PHONE, True), self.client(LOCAL, True, "192.0.2.1")):
+                self.assertNotIn(key, (await client.get(path)).headers)
+            self.assertEqual((await anonymous.get(path, headers={"x-jarvis-token":marker})).status_code, 401)
+            self.assertNotIn(key, (await self.desktop.get(path, headers={"x-forwarded-for":"127.0.0.1"})).headers)
+            with patch.dict(os.environ, JARVIS_HUD_TOKEN="other-owner"):
+                self.assertNotEqual((await self.desktop.get(path, headers={"x-jarvis-token":"other-owner"})).headers[key], marker)
+            with patch.dict(os.environ, JARVIS_HUD_TOKEN=""):
+                self.assertNotIn(key, (await self.desktop.get(path)).headers)
+            with patch.object(app, "_DRAFT_KEY", b"new-test-process"):
+                self.assertNotEqual((await self.desktop.get(path)).headers[key], marker)
+            manifest.rename(manifest.with_name("prior.yaml"))
+            manifest.write_text("name: replaced")
+            self.assertNotEqual((await self.desktop.get(path)).headers[key], marker)
+
     async def test_mac_permissions_poll_is_private_read_only_and_fresh(self):
         app = self.app
         url = "/api/mac/permissions"

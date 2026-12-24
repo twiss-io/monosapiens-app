@@ -12,8 +12,9 @@ for (const [width,height] of [[1378,840],[390,844]]){
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,reducedMotion:'reduce',timezoneId:'Asia/Singapore',serviceWorkers:'block'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(5000);
 
- const today='2026-12-21';
- const api={'/api/life':{today,person:{alias:'Tester',timezone:'Asia/Singapore'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar '+(i+1),pct:0})),activity:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/settings/app':{settings:[]},'/api/vault/doc/profile':{meta:{alias:'Tester'},body:'Saved Profile',version:'new'},'/api/vault/doc/north-star':{body:'Saved vision',version:'new',meta:{}}};
+ const today='2026-12-21';let noteAttempts=0;
+ const task={id:3,text:'Call Anna',tags:['on-2026-12-23'],done:false,star:false,project:'marketing'};
+ const api={'/api/life':{today,person:{alias:'Tester',timezone:'Asia/Singapore'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar '+(i+1),pct:0})),activity:[]},'/api/vault/tasks':{tasks:[task],version:'v1'},'/api/vault/pillars':{pillars:[]},'/api/vault/people':{people:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/settings/app':{settings:[]},'/api/vault/doc/profile':{meta:{alias:'Tester'},body:'Saved Profile',version:'new'},'/api/vault/doc/north-star':{body:'Saved vision',version:'new',meta:{}}};
 
  const ann={id:'ann-smith',name:'Ann Smith',orgs:[],last_met:'2026-12-20',role:'Product Manager',circle:'Work',version:'2',notes:'Phone · +65 8123 4567\nEmail · ann.smith@example.com'};
  api['/api/vault/people']={people:[ann]};api['/api/vault/people/ann-smith']=ann;
@@ -23,6 +24,9 @@ for (const [width,height] of [[1378,840],[390,844]]){
  await page.routeWebSocket('**/*',ws=>{errors.push('Unexpected network socket');ws.close()});
  await page.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url()),path=url.pathname;
+  if(url.origin==='https://cockpit.invalid'&&req.method()==='POST'&&path==='/api/vault/notes'){
+   noteAttempts++;return r.abort()
+  }
   if(url.origin==='https://cockpit.invalid'&&req.method()==='GET'){
    if(path==='/hud/cockpit/')return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
    const headers={'X-Monosapiens-Native':'windows'};
@@ -83,6 +87,24 @@ for (const [width,height] of [[1378,840],[390,844]]){
  const entry=el('.recHost textarea[name=body]');await entry.fill('Private journal draft');
  await done();await click('.recCalendar [data-act=rec-day-2026-12-22]');
  assert.equal(await prompts(),2);assert.equal(await entry.inputValue(),'Private journal draft');
+ await reset();
+ // Line IDs can now refer to another task with the same name.
+ await click('.dcHeader [data-act=tools-all]');await chooseTool(page,'rec-tasks');
+ await el('.recHost [data-act=rec-task-3]').waitFor();
+ task.project='personal';
+ await click('.recHost [data-act=rec-task-3]');
+ await el('.recHost').filter({hasText:'list has changed'}).waitFor();
+ assert.equal(await el('.recHost [data-act=rec-save]').count(),0);await done();
+ // A POST can succeed on the host even if the response is lost. Check before retrying.
+ await click('.dcHeader [data-act=tools-all]');await chooseTool(page,'rec-notes');
+ await click('.recHost [data-act=rec-addNote]');
+ await el('.recHost [name=title]').fill('Meeting');
+ await el('.recHost textarea[name=body]').fill('Private notes');
+ await click('.recHost [data-act=rec-save]');
+ await el('.recMsg').filter({hasText:'Check your notes'}).waitFor();
+ const before=await prompts();await click('.recHost [data-act=rec-save]');
+ assert.equal(noteAttempts,1);assert.equal(await prompts(),before+1);
+ assert.equal(await el('.recHost textarea[name=body]').inputValue(),'Private notes');
  assert.deepEqual(errors,[]);
  console.log('PASS attachment notes, card OCR, draft message and journal navigation',width);
  await page.close();

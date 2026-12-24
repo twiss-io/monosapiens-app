@@ -102,6 +102,11 @@ export function makeLiveVoice(ui:VoiceHooks){
   type Device={ctx:AudioContext,mic:MediaStream};
   async function start(continuous=false,device?:Device){
     if(turn)return; // Keep a single request in flight.
+    if(document.hidden){
+      device?.mic.getTracks().forEach(t=>t.stop());
+      if(device)void device.ctx.close().catch(()=>{});
+      ui.phase('idle');return
+    }
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||
        !['https:','http:'].includes(location.protocol)||!window.AudioContext||!window.AudioWorkletNode){
       ui.phase('idle');
@@ -158,7 +163,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function releaseMic(retain=false){
       clearInterval(watch);
-      stream?.getTracks().forEach(t=>{t.onended=null;if(retain)t.enabled=false;else t.stop()});
+      stream?.getTracks().forEach(t=>{t.onended=t.onmute=null;if(retain)t.enabled=false;else t.stop()});
       if(!retain)stream=undefined;
       input?.disconnect();
       input=undefined;
@@ -194,6 +199,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       lifetime.abort();
       turn=undefined;
       clearInterval(progressTimer);clearTimeout(timer);clearTimeout(connectTimer);clearTimeout(resumeTimer);
+      const dispatched=sent&&!pending.length;
       pending=[];pendingBytes=0;
       const keep=again&&!document.hidden&&!skipAudio&&stream?.getAudioTracks()[0]?.readyState==='live';
       releaseMic(!!keep);
@@ -202,7 +208,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         socket.onopen=socket.onmessage=socket.onclose=socket.onerror=null;
         // On a direct connection this also requests that Hermes stop. The PC
         // relay only stops waiting, so a dispatched turn can still complete.
-        if(sent&&!done&&socket.readyState===WebSocket.OPEN){
+        if(dispatched&&!done&&socket.readyState===WebSocket.OPEN){
           try{socket.send(JSON.stringify({type:'stop_run'}))}catch{}
         }
         socket.close();
@@ -260,8 +266,8 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(full){submit();return}
       clearInterval(watch);
       stream?.getTracks().forEach(t=>{if(continuous)t.enabled=false;else t.stop()});
-      capture?.port.postMessage('flush');
       timeout(3000,'The microphone did not finish. Please try again.');
+      capture?.port.postMessage('flush');
     }
     // Switching to text keeps an already submitted turn alive. Never send a
     // partial recording just because the person tapped Back to chat.
@@ -356,13 +362,23 @@ export function makeLiveVoice(ui:VoiceHooks){
         const local=deviceReply(text,pref.output,speaker);
         if(!local)return false;
         const {synth,line}=local;fallback=line;
+        let started=false;
         line.onstart=()=>{if(!signal.aborted&&fallback===line){
+          started=true;
           timeout(Math.min(180000,10000+text.length*130),'Voice playback stopped. Your reply is in Chat.');
           speaking=true;ui.phase('speak');ui.output(.18)
         }};
         line.onboundary=e=>{if(!signal.aborted)ui.progress?.(e.charIndex/text.length)};
-        line.onend=()=>{if(!signal.aborted){fallback=undefined;complete()}};
-        line.onerror=()=>{if(!signal.aborted){fallback=undefined;end();ui.unavailable?.()}};
+        // Some installed voices end without ever starting. Never reopen
+        // a live mic on an inaudible, failed or cancelled local reply.
+        function settle(played:boolean){
+          if(signal.aborted||fallback!==line)return;
+          fallback=undefined;
+          if(played)complete();
+          else{playbackFailed=true;end()}
+        }
+        line.onend=()=>settle(started);
+        line.onerror=()=>settle(false);
         // A device may advertise speech but never dispatch onstart. Keep the
         // finished text answer accessible even if its speech queue stalls.
         clearTimeout(timer);
@@ -493,6 +509,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           hasReply=!!response.trim()&&!event.timing?.interrupted;
           if(hasReply){voiceSpeed(event.timing);ui.reply(response)}
           ui.refresh();
+          if(event.timing?.interrupted){end();return}
           // done can arrive several seconds before the scheduled audio ends.
           if(!playing.size){
             if(!playhead&&hasReply&&!skipAudio){
@@ -521,6 +538,9 @@ export function makeLiveVoice(ui:VoiceHooks){
       connectTimer=window.setTimeout(()=>end(disconnected),12000);
       ws.onopen=()=>{
         clearTimeout(connectTimer);
+        // Visibility can change before visibilitychange reaches this task.
+        if(signal.aborted)return;
+        if(document.hidden&&pending.length){end();return}
         for(const packet of pending)if(!send(packet))break;
         pending=[];pendingBytes=0
       };
@@ -538,11 +558,15 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(!track||(!device&&!track.enabled)||track.readyState==='ended'||document.hidden){end(interrupted);return}
       track.enabled=true;
       track.onended=()=>{if(recording)end('Microphone disconnected. Please try again.')};
+      // When the OS mutes us, incoming silence is not a deliberate pause.
+      // Release capture before onset detection can submit a partial turn.
+      track.onmute=()=>{if(recording)end(interrupted)};
       input=ctx.createMediaStreamSource(mic);
       capture=new AudioWorkletNode(ctx,'mono-pcm',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'});
       capture.onprocessorerror=()=>end('Audio capture stopped. Please try again.');
       capture.port.onmessage=({data})=>{
         if(signal.aborted||sent||full)return;
+        if(document.hidden){end();return}
         if(!data){submit();return}
         const remaining=limit*bytesPerSecond-bytes;
         const audio:ArrayBuffer=data.audio;

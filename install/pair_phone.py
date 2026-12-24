@@ -30,8 +30,14 @@ SUPPORTED = {
         "e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15",
         "1a04b391fe77591991639ee843fbea0c6ecd8e4cf9d059cbf24522b2c56bf7bd",  # 58296d6
     },
+    # These three dependencies were unchanged across the supported Mac builds.
+    # Require the shipped copy. A missing or edited vault module is not a clean upgrade.
+    "vault_api.py": {"b3701c5e977fb6adf9b573ed23f1ae8b19008021fb17aed11fd7f791c033ef89"},
+    "entities.py": {"a0f53e6e467324fcab200c63d735dd401089df265151f57febabbe9c04dcb650"},
+    "pages_api.py": {"b8b9a35d89740074922c97f3f5e6275c77e0bcc19759aabc5321bbd7ae8ca830"},
     "server.py": {
-        "789578e155c52f986f38258736983bba93327b0d95d3567209cea123d269c307",  # bf00f7c
+        "e9eb73b17f816eab523a74031c31f0637db75d6bf4a33c61f58c44230b0063f0",  # c9252df
+        "789578e155c52f986f38258736983bba93327b0d95d3567209cea123d269c307",  # 27181af, bf00f7c
         "1ce26393b6b1786454e4198c9080de2215fe3d31a0c74da0bfc3ba6df7b778ef",  # 58e9588
         "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5",
         "0dfe41adf67a41b437a915140e26077399a5f8f3aebc7d04feb4a409f816266a",  # 58296d6
@@ -40,6 +46,7 @@ SUPPORTED = {
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     PAGE: {
+        "a0c76e6e291275d14ef52cb380d73769bfdfc854c884eca4bbb6034d8c1bb42d",  # c9252df
         "04c2ad5ee143e201f036df2a6b68abf85bef337b4d62eed30c79e068074f7d29",  # bf00f7c
         "be5d114a2eef7c022344509966e3cdc3efa96ecb517f497be880c98598830cc5",  # 27181af
         "20f2898d8610482104c4e299101cd5705180131ebb309f1ced5ac835d2e47b2e",  # 58e9588

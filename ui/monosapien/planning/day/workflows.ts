@@ -23,7 +23,7 @@ type Context = {
 };
 type Go=()=>void;
 type Fields=Record<string,string>;
-type Task={id:number,text:string,done:boolean,project?:string};
+type Task={id:number,text:string,done:boolean,project?:string,tags?:string[],star?:boolean};
 type Project={id:number,name:string,status:string,notes:string[],tag:string,tasks:Task[]};
 type Portfolio={version:string,projects:Project[]};
 type Venture={name:string,subtitle:string,items:string[]};
@@ -87,7 +87,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
   const plate=(s:string)=>'<div class="wfPlate">'+s+'</div>';
   const bullets=(xs:string[])=>xs.length?'<ul>'+xs.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'';
   const input=(name:string,title:string,v='',type='text',extra='')=>'<label>'+e(title)+'<input type="'+type+'" name="'+name+'" value="'+e(v)+'" '+extra+'></label>';
-  const area=(name:string,title:string,v='',extra='')=>'<label>'+e(title)+'<textarea rows="4" name="'+name+'" '+extra+'>'+e(v)+'</textarea></label>';
+  const area=(name:string,title:string,v='',extra='')=>'<label>'+e(title)+'<textarea rows="4" name="'+name+'" '+extra+'>\n'+e(v)+'</textarea></label>';
   const select=(name:string,title:string,opts:Fields,v='')=>'<label>'+e(title)+'<select name="'+name+'">'+Object.entries(opts)
     .map(([k,t])=>'<option value="'+e(k)+'"'+(k===v?' selected':'')+'>'+e(t)+'</option>').join('')+'</select></label>';
   const pair=(a:string,b:string)=>'<div class="wfPair">'+a+b+'</div>';
@@ -108,7 +108,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
   // Each screen owns its callbacks. Replacing the body invalidates pending reads and writes.
   function page(title:string,back:Go,body:()=>string,tag='Workspace',backText='Back'){
     actions.clear();
-    const html='<div class="wfBody">'+bar(button(back===home?'All tools':backText,back,'left','wfBack'),'<span role="status"></span>')+
+    const html='<div class="wfBody"'+(back===home?'':' data-subpage')+'>'+bar(button(back===home?'All tools':backText,back,'left','wfBack'),'<span role="status"></span>')+
       body()+'<div role="alert"></div></div>';
     const old=current();
     if(old){
@@ -165,6 +165,17 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
   function confirm(title:string,body:string,choice:string,cancel:Go,yes:Go,danger=true){
     page(title,cancel,()=>plate(hint(body))+bar(button('Cancel',cancel),button(choice,yes,'',danger?'wfChip wfDelete':'wfChip wfAdd')),'Please confirm');
   }
+  // These creates do not carry a stable request ID. A server may finish
+  // after a lost reply, so require a deliberate second submit on this form.
+  const uncertain=new WeakMap<HTMLElement,string>();
+  async function create(url:string,body:object,what:string){
+    const root=current();
+    try{return await api(url,'POST',body)}
+    catch(err){
+      if(root?.isConnected)uncertain.set(root,what);
+      throw err
+    }
+  }
   function bind(root:HTMLElement,submit:(fields:Fields)=>void){
     const form=root.querySelector('form')!;
     const snapshot=()=>JSON.stringify(Array.from(form.elements)
@@ -174,6 +185,8 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
     drafts.set(root,()=>snapshot()!==baseline);
     form.onsubmit=ev=>{
       ev.preventDefault();
+      const pending=uncertain.get(root);
+      if(pending&&!window.confirm('The previous request may have gone through. Try again and risk a duplicate '+pending+'?'))return;
       const f:Fields={};
       new FormData(form).forEach((v,k)=>{f[k]=String(v).trim()});
       submit(f);
@@ -307,7 +320,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
             destination=start;
             const times=f.all_day?{all_day:true,date:f.date,tz:offset(start)}:{start:timestamp(start),end:timestamp(end)};
             const data={title:f.title,location:f.location,description:f.description,...times};
-            return ev?api(path(CAL,ev.id),'PUT',{...data,original:ev}):api(CAL,'POST',data);
+            return ev?api(path(CAL,ev.id),'PUT',{...data,original:ev}):create(CAL,data,'event');
           },()=>calendar(destination,mode),ev?'Save event':'Add event');
         if(ev)form.insertAdjacentHTML('afterend',del(remove));
         sync(form,'all_day',v=>({start:v?'':'on',end:v?'':'on',endDate:v||windows?'':'on'}));
@@ -344,9 +357,10 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
         const task=async (t?:Task,title?:string)=>{
           if(!t&&!title)throw Error('Enter a task first.');
           const {tasks,version}:{tasks:Task[],version:string}=await api(TASKS);
-          if(!t)return api(TASKS,'POST',{title,project:p.name,version});
+          if(!t)return create(TASKS,{title,project:p.name,version},'task');
           const fresh=tasks.find(x=>x.id===t.id);
-          if(!fresh||fresh.text!==t.text||fresh.done!==t.done||fresh.project!==t.project)throw Error('This task changed. Reopen Projects for the latest version.');
+          if(!fresh||fresh.text!==t.text||fresh.done!==t.done||fresh.project!==t.project||
+            fresh.star!==t.star||JSON.stringify(fresh.tags)!==JSON.stringify(t.tags))throw Error('This task changed. Reopen Projects for the latest version.');
           return api(path(TASKS,t.id),'PATCH',{done:!t.done,expect:t.text,version});
         };
         const root=page(p.name,list,()=>plate('<div class="wfMeter">'+ring(p)+'<div>'+label(stages[p.status])+hint(progress(p))+'</div></div>'+
@@ -478,7 +492,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
             if(+f.minutes>=60&&+f.minutes%60)throw Error('For intervals of an hour or more, enter whole hours in minutes.');
             const preset={kind:f.kind,day:f.day,time:f.time,expr:f.expr,minutes:f.minutes?+f.minutes:undefined};
             const body={name:f.name,preset,deliver:f.deliver,...(script?{}:{prompt:f.prompt})};
-            return j?api(path(JOBS,j.id),'PATCH',body):api(JOBS,'POST',body);
+            return j?api(path(JOBS,j.id),'PATCH',body):create(JOBS,body,'automation');
           },automations,draft?'Save draft':j?'Save automation':'Schedule');
         sync(form,'kind',k=>({time:['daily','weekdays','weekly'].includes(k)?'on':'',day:k==='weekly'?'on':'',minutes:k==='every'?'on':'',expr:k==='cron'?'on':''}));
       }
@@ -504,7 +518,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
           async f=>{
             if(!f.title)throw Error('Enter a name for this chat.');
             if(t)return api(path(CHATS,t.id),'PATCH',{title:f.title});
-            id=(await api(CHATS,'POST',{title:f.title})).id;
+            id=(await create(CHATS,{title:f.title},'chat')).id;
           },()=>chats(id),t?'Rename':'Create chat');
       }
       function thread(t:Topic,receipt?:string[],target?:ChatTarget){
@@ -518,7 +532,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
               const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
-                e([m.role==='user'?'You':assistant(),chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
+                e([m.role==='user'?'You':assistant(),m.unconfirmed?'Send unconfirmed':'',chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
                 (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(text)+'</div>':'<p class="wfText">'+e(text)+'</p>')+original+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
           const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats('',index),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
@@ -535,7 +549,7 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
           }
           const form=bind(root,fields=>void write(async()=>{
             if(!fields.input)throw Error('Type a message first.');
-            try{return await api(path(CHATS,t.id)+'/send','POST',{input:fields.input})}
+            try{return await create(path(CHATS,t.id)+'/send',{input:fields.input},'message')}
             catch{throw Error('No reply received. Reopen this chat before resending.')}
           },result=>thread(t,result.filed),'Waiting for a reply…','Sent'));
           // Existing topic sessions stay pinned to their original model.

@@ -235,14 +235,24 @@ function sourcePage(){
  return ''
 }
 function goBack(){
- if(locked||!canLeave())return;
+ if(locked||voiceActive)return;
+ // A workflow can replace its own content without opening another drawer.
+ // Let its local Back action handle the draft prompt and restore that page.
+ const child=dialog.querySelector<HTMLButtonElement>('.wfBody[data-subpage]:not(:has(.mainComposer)) .wfBack');
+ if(child){child.click();return}
+ if(!canLeave())return;
+ const parent=backTo.at(-1);
+ if(parent==='tools-all'||parent==='personal'){
+  // Keep the current dialog alive so the directory can recover the search,
+  // group and keyboard position held only for this visit.
+  clearPanel();handle(parent);return
+ }
  const destination=backTo.pop();
  if(!destination){if(!brief.leavePanel(true))close();return}
  const prior=backTo;
  close();backTo=prior;handle(destination)
 }
-function close(){
- releaseTabs?.();backTo=[];
+function clearPanel(){
  if(dialog.querySelector('.chatPortrait'))chat.detach();
  stopPlanning();journey.dispose();
  walkthrough?.silence();
@@ -251,7 +261,10 @@ function close(){
  intake.close();
  recorder.stop();meeting=null;
  if(approveSpeech){const deny=approveSpeech;approveSpeech=null;deny(false)}
- clearSettingKeys();
+ clearSettingKeys()
+}
+function close(){
+ releaseTabs?.();backTo=[];clearPanel();
  dialog.hidden=true;dialog.innerHTML='';host.inert=false;
  if(focus?.isConnected)focus.focus({preventScroll:true});focus=null;
  if(!locked&&life)trail.speak()
@@ -266,11 +279,15 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  stopPlanning();clearSettingKeys();
  releaseTabs?.();
  const source=sourcePage();
+ const target=cls==='personalSpace'?'personal':cls==='liveTools'?'tools-all':
+  cls==='timelineSheet'?'timeline':html.includes('id="changeList"')?'changes':
+  source==='changes'&&cls==='wfSheet'?'chat-main':'';
+ const returning=target?backTo.lastIndexOf(target):-1;
  if(dialog.hidden)focus=document.activeElement as HTMLElement;
- else if(source&&source!==backTo.at(-1)&&!(source==='changes'&&html.includes('id="changeList"'))&&
-  !(source==='timeline'&&html.includes('id="timelinePanel"'))&&!source.startsWith('pillar-')&&!locked){
-  if(source==='changes'&&backTo.at(-1)==='chat-main'&&cls==='wfSheet')backTo.pop();
-  else backTo=[...backTo.slice(-7),source]
+ else if(locked)backTo=[];
+ else if(returning>=0)backTo.length=returning;
+ else if(source&&source!==target&&source!==backTo.at(-1)&&!source.startsWith('pillar-')){
+  backTo=[...backTo.slice(-7),source]
  }
  const back=backTo.length&&!locked?btn('sheet-back',i('left',16)+'Back','sheetBack','Back'):'';
  host.inert=true;dialog.hidden=false;
@@ -278,7 +295,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  drawerTabs();guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
- clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
+ backTo=[];clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
  if(macPhone){leaveMacPhone();return}
  macDesktop=false;setGuideProvider(undefined,false);
  document.querySelector<HTMLDialogElement>('dialog.macConfirm')?.close();

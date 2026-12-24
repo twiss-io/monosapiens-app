@@ -59,7 +59,7 @@ async function commit(api:CoachApi,id:string,version:string,patch:object,active:
  if(JSON.stringify(payload).length>131072)throw Error('This entry is too long to save.');
  check(active);
  let receipt;
- try{receipt=await api(path(id),'PUT',payload)}catch{/* verify below */}
+ try{receipt=await api(path(id),'PUT',payload,AbortSignal.timeout(30000))}catch{/* verify below */}
  check(active);
  const after=await read(api,id);
  check(active);

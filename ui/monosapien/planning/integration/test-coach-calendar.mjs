@@ -6,7 +6,7 @@ const hooks=registerHooks({resolve(name,context,next){
   return next('data:text/javascript,export const now=()=>new Date()',context);
  return next(name==='./dayContext'?'./dayContext.ts':name,context)
 }});
-const {canReserve,reserveFocus,matchingFocus}=await import('../day/coachCalendar.ts');
+const {canReserve,reserveFocus,matchingFocus,focusInterval}=await import('../day/coachCalendar.ts');
 hooks.deregister();
 
 const input={day:'2099-06-01',time:'09:30',title:'Focus · Read chapter 1',minutes:25,zone:'Asia/Singapore',local:true};
@@ -26,6 +26,33 @@ function fixture(before=empty,after=row=>row,lost=false){
   return written?{...empty,events:[after(written)]}:before
  };
  return {calls,run:(change={})=>reserveFocus(api,{...input,...change})}
+}
+// Partial pages and floating dates are never evidence a time is clear.
+for(const patch of [{hasMore:true},{truncated:true},{nextPageToken:'p2'},
+ {events:[{...event,start:'2099-06-01T09:30:00',end:'2099-06-01T09:55:00'}]},
+ {events:[{...event,start:'2099-02-30T09:30:00+08:00',end:'2099-03-05T09:55:00+08:00'}]}]){
+ const f=fixture({...empty,...patch});
+ await assert.rejects(f.run());
+ assert.deepEqual(f.calls.map(c=>c.method),['GET'])
+}
+for(const [zone,day,time] of [['Australia/Lord_Howe','2027-04-04','01:45'],
+ ['Australia/Lord_Howe','2027-10-03','02:15'],['Pacific/Apia','2011-12-30','09:00']]){
+ assert.throws(()=>focusInterval({...input,zone,day,time}),/clocks change/)
+}
+assert.equal(await fixture({...empty,events:[{...event,cancelled:true}]}).run(),'saved');
+assert.equal(await fixture({...empty,events:[{...event,title:'Cancelled',status:'cancelled'}]}).run(),'saved');
+{
+ const writes=[],signals=[];let verified=false;
+ const api=async(path,method='GET',data,signal)=>{
+  if(method==='GET')return verified?{...empty,events:[{...event,id:writes[0]}]}:empty;
+  writes.push(data.request_id);signals.push(signal);verified=writes.length>1;
+  throw new DOMException('Timed out','TimeoutError')
+ };
+ await assert.rejects(reserveFocus(api,input),/confirm/);
+ assert.equal(writes.length,1);
+ assert.equal(await reserveFocus(api,input),'saved');
+ assert.deepEqual(writes,[writes[0],writes[0]],'Manual retry generated a different event ID');
+ assert(signals.every(signal=>signal instanceof AbortSignal))
 }
 assert(canReserve(empty,true));
 assert(!canReserve(empty,false));

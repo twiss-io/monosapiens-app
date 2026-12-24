@@ -2,7 +2,8 @@ import type {CoachApi,FocusTask} from './seasonPlan';
 import {calendarBounds} from './dayContext';
 import {planSlot} from './coachTime';
 import type {TimeChoice} from './coachTime';
-import {canReserve,reserveFocus,focusInterval} from './coachCalendar';
+import {canReserve,reserveFocus,focusInterval,usableCalendar} from './coachCalendar';
+export {usableCalendar};
 
 export type SlotChoice={day:string,time:string,minutes:number,title:string,writable:boolean,known:boolean};
 type Week={day:string,zone?:string,local:boolean,minutes:number,window:string,tasks:FocusTask[],titles:string[],now:Date,
@@ -13,30 +14,6 @@ const midnight=(day:string)=>Date.parse(day+'T00:00:00Z');
 const isoDay=(ms:number)=>new Date(ms).toISOString().slice(0,10);
 const validDay=(day:string)=>Number.isFinite(midnight(day))&&isoDay(midnight(day))===day;
 const plainTitle=(title:string)=>title.replace(/[\s\x00-\x1f\x7f-\x9f]+/g,' ').trim();
-
-// A malformed row must not be silently dropped and turn busy time into an opening.
-function completeEvent(event:any){
- if(!event)return false;
- if(event.cancelled||event.status==='cancelled')return true;
- const start=event.start||event.time||event.date;
- if(event.all_day||validDay(start))
-  return validDay(start)&&(!event.end||validDay(event.end)&&event.end>start);
- const instant=(value:string)=>{
-  const v=/^\d\d:\d\d/.test(value)?event.date+'T'+value:value;
-  if(typeof v!=='string'||!validDay(v.slice(0,10))||!/[T ](?:[01]\d|2[0-3]):[0-5]\d/.test(v))return NaN;
-  return Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(v)?v:v+'Z')
- };
- const from=instant(start);
- return Number.isFinite(from)&&(event.end?instant(event.end)>from:
-  Number.isInteger(event.duration_minutes)&&event.duration_minutes>0&&event.duration_minutes<=1440)
-}
-export function usableCalendar(calendar:any):boolean{
- if(!calendar||calendar.ok===false||!Array.isArray(calendar.events))return false;
- const {google}=calendar;
- if(google?.message==='Google Calendar could not refresh.'||
-    google?.connected&&google.message&&google.message!=='Google Calendar refreshed.')return false;
- return calendar.events.every(completeEvent)
-}
 
 // A single read covers seven civil days, including a possible clock change.
 // Read-only Windows responses only include the PC calendar, not Google's.
@@ -84,14 +61,10 @@ function unique(slots:SlotChoice[]){
 export async function bookWeek(api:CoachApi,slots:SlotChoice[],{zone,local,active}:Booking):Promise<{saved:SlotChoice[],remaining:SlotChoice[]}>{
  const queue=unique(slots).map(slot=>({...slot}));
  const saved:SlotChoice[]=[];
- const guarded:CoachApi=(...args)=>{
-  if(!active())throw Error('This session ended.');
-  return api(...args)
- };
  for(const slot of queue){
   if(!local||!slot.known||!slot.writable||!active())break;
   try{
-   await reserveFocus(guarded,{...slot,zone,local});
+   await reserveFocus(api,{...slot,zone,local},undefined,active);
    saved.push(slot)
   }catch{break}
  }

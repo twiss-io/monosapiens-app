@@ -1,5 +1,5 @@
 type Options = {
- api: (path:string, method?:'GET'|'PUT', payload?:object)=>Promise<unknown>;
+ api: (path:string, method?:'GET'|'PUT', payload?:object,signal?:AbortSignal)=>Promise<unknown>;
  initial: ()=>string;
  localOnly: ()=>boolean;
  applied: (alias:string)=>void;
@@ -27,10 +27,17 @@ export function makeFirstProfile({api,initial,localOnly,applied}:Options){
 
   // The native endpoint merges only the supplied metadata keys. Pass the
   // untouched body and the same read's version. Never retry a 409 automatically.
-  const result=await api(profilePath,'PUT',{version:doc.version,body:doc.body,meta:{alias}});
-  if(!object(result)||result.ok===false||typeof result.version!=='string'||!result.version){
-   throw Error('I couldn’t confirm your new name. Check My profile.');
+  let result:unknown;
+  try{
+   result=await api(profilePath,'PUT',{version:doc.version,body:doc.body,meta:{alias}},AbortSignal.timeout(18000));
+  }catch{
+   // A dropped confirmation may follow a successful update. Never repeat
+   // the write on timeout. Check the stored name before leaving this step.
   }
+  if(object(result)&&result.ok!==false&&typeof result.version==='string'&&result.version)return;
+  const check=await api(profilePath,'GET').catch(()=>null);
+  if(object(check)&&check.ok!==false&&object(check.meta)&&check.meta.alias===alias)return;
+  throw Error('I couldn’t confirm your name. Your entry is still here. Check your connection and try again.');
  }
 
  async function save(alias:string,spoken:boolean):Promise<void>{

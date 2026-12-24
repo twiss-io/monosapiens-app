@@ -100,7 +100,7 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  await search.fill('settings');
  await search.press('Enter');
  await page.locator('#dialog .ccBody:not([aria-busy])').waitFor();
- await checkFocus('.sheet button[data-act=close]');
+ await checkFocus('.sheet .sheetBack');
  await page.locator('.ccBar [data-act=tools-all]').click();
  await checkFocus('.ltResults [data-act=tools-settings]');
  assert.equal(await search.inputValue(),'settings');
@@ -113,9 +113,19 @@ for(const [width,height,local] of [[1338,841,true],[390,844,false],[320,620,fals
  await checkFocus('.personalSpace [data-act=tools-settings]');
  await page.locator('.personalSpace [data-act=tools-all]').click();
  await checkFocus('.ltPersonal [data-act=personal]');
+ assert.equal(await sheet.locator('.sheetBack').count(),0,'Returning to the directory must not loop through Profile');
  await search.fill('settings');
  await search.press('Enter');
  await page.locator('.ccBody:not([aria-busy])').waitFor();
+ await keyboard.press('Escape');
+ await checkFocus('.ltResults [data-act=tools-settings]');
+ assert.equal(await search.inputValue(),'settings');
+ await search.press('Enter');
+ await page.locator('.ccBody:not([aria-busy])').waitFor();
+ await page.locator('#dialog .sheetBack').click();
+ await checkFocus('.ltResults [data-act=tools-settings]');
+ assert.equal(await search.inputValue(),'settings');
+ await keyboard.press('Escape');
  await keyboard.press('Escape');
  await checkFocus('.dcHeader [data-act=tools-all]');
  await open();

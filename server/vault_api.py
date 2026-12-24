@@ -18,6 +18,8 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
+import entities as ents
+
 
 class Conflict(Exception):
     """The file changed since the page read it."""
@@ -36,10 +38,12 @@ def version_of(path: Path) -> str:
 def read_versioned(path: Path) -> tuple[str, str]:
     try:
         with open(path, encoding="utf-8", newline="") as f:   # keep \r\n as written
-            text = f.read()
+            # An atomic save can replace the path during this read. Return
+            # the version of our open copy, never that of the replacement.
+            st = os.fstat(f.fileno())
+            return f.read(), f"{st.st_mtime_ns}-{st.st_size}"
     except FileNotFoundError:
         return "", "0"
-    return text, version_of(path)
 
 
 LOCK_DIR = Path(tempfile.gettempdir()) / "monosapiens-vault-locks"   # never inside the vault
@@ -196,17 +200,15 @@ def person_path(folder: Path, name: str) -> Path:
 
 def split_front(text: str) -> tuple[dict, str]:
     """`---` key: value lines `---` + body. Values are plain strings."""
-    if not text.startswith("---\n"):
-        return {}, text
-    end = text.find("\n---\n", 4)
-    if end < 0:
+    match = ents.FRONT.match(text)
+    if not match:
         return {}, text
     meta = {}
-    for line in text[4:end].splitlines():
+    for line in match["head"].splitlines():
         if ":" in line:
             k, v = line.split(":", 1)
             meta[k.strip()] = v.strip()
-    return meta, text[end + 5:]
+    return meta, text[match.end():]
 
 
 def parse_person(text: str) -> dict:
@@ -216,7 +218,7 @@ def parse_person(text: str) -> dict:
         lines = lines[1:]
     return {"name": meta.get("name", ""), "circle": meta.get("circle", ""), "last_met": meta.get("last_met", ""),
             "updated": meta.get("updated", ""), "orgs": link_names(meta.get("orgs", "")), "role": meta.get("role", ""),
-            "notes": "\n".join(lines).lstrip("\n")}
+            "notes": "\n".join(lines).lstrip("\r\n")}
 
 
 def link_names(raw: str) -> list[str]:
@@ -224,7 +226,7 @@ def link_names(raw: str) -> list[str]:
     return re.findall(r"\[\[([^\]|#]+)", raw or "") or [x.strip().strip("'\"") for x in (raw or "").strip("[]").split(",") if x.strip()]
 
 
-def render_person(p: dict, today: date, keep: dict | None = None) -> str:
+def render_person(p: dict, today: date, keep: dict | None = None, *, original: str | None = None) -> str:
     """The card from a page's fields. `keep` is the file's current frontmatter: every field the page doesn't
     edit (orgs, role, source, pillars, anything added by hand or by Monosapiens) is written back unchanged."""
     name = single_line(p.get("name", ""))
@@ -238,6 +240,20 @@ def render_person(p: dict, today: date, keep: dict | None = None) -> str:
         extra["orgs"] = "[" + ", ".join(f'"[[{o}]]"' for o in orgs) + "]" if orgs else ""
     if "role" in p:
         extra["role"] = single_line(p.get("role", ""))
+    if original is not None:
+        prior = parse_person(original)
+        changes = {k: v for k, v in {**vals, **extra}.items() if k == "type" or (k in p and p[k] != prior.get(k))}
+        text = set_front(original, changes, today)
+        _, body = split_front(text)
+        nl = ents.FRONT.match(text)["nl"]
+        # Browser textareas normalise newlines. Preserve the original notes on metadata-only saves.
+        notes = str(p.get("notes") or "").replace("\r\n", "\n")
+        if "notes" in p and notes != prior["notes"].replace("\r\n", "\n"):
+            notes = notes.lstrip("\n").replace("\n", nl) or "## Notes from meetings"
+            return with_body(text, f"# {name}{nl}{nl}{notes}" + ("" if notes.endswith("\n") else nl))
+        if name != prior["name"] and body.startswith("# "):
+            return with_body(text, re.sub(r"^# [^\r\n]*", lambda _: f"# {name}", body))
+        return text
     lines = [f"{k}: {vals[k]}" for k in PERSON_KEYS[:-1]] + [f"{k}: {v}".rstrip() for k, v in extra.items()]
     front = "\n".join(lines + [f"updated: {vals['updated']}"])
     notes = str(p.get("notes") or "## Notes from meetings\n")
@@ -258,15 +274,7 @@ def list_people(folder: Path) -> list[dict]:
 
 def touch_updated(text: str, today: date) -> str:
     """Set the frontmatter `updated:` date (pillar READMEs, per the vault rules)."""
-    if not text.startswith("---\n"):
-        return text
-    end = text.find("\n---\n", 4)
-    head = text[:end]
-    if re.search(r"(?m)^updated:", head):
-        head = re.sub(r"(?m)^updated:.*$", f"updated: {today.isoformat()}", head, count=1)
-    else:
-        head += f"\nupdated: {today.isoformat()}"
-    return head + text[end:]
+    return set_front(text, {}, today) if ents.FRONT.match(text) else text
 
 
 # ---------------------------------------------------------------- schedules (Automations page)
@@ -409,23 +417,8 @@ def retag_tasks(text: str, old: str, new: str) -> str:
 def set_front(text: str, fields: dict, today: date) -> str:
     """Set single-line frontmatter fields (and `updated:`), keeping every other line, the body and the
     file's line endings as written. A file without frontmatter gets a new block in front of it."""
-    nl = "\r\n" if "\r\n" in text else "\n"
-    opener, closer = f"---{nl}", f"{nl}---{nl}"
-    end = text.find(closer, len(opener) - 1) if text.startswith(opener) else -1
-    if end < 0:                                    # no frontmatter: keep everything as the body
-        head, rest = [], closer + text
-    else:
-        inner = text[len(opener):end]
-        head, rest = (inner.split(nl) if inner else []), text[end:]
     fields = {**{k: single_line(v) for k, v in fields.items()}, "updated": today.isoformat()}
-    seen = set()
-    for i, line in enumerate(head):
-        k = line.split(":", 1)[0].strip()
-        if k in fields:
-            head[i] = f"{k}: {fields[k]}" if fields[k] else f"{k}: "
-            seen.add(k)
-    head += [f"{k}: {v}" for k, v in fields.items() if k not in seen]
-    return opener + nl.join(head) + rest
+    return ents.patch_front(text, {k: f"{k}: {v}" for k, v in fields.items()})
 
 
 def parse_onboarding(text: str) -> list[dict]:
@@ -451,13 +444,13 @@ def parse_onboarding(text: str) -> list[dict]:
 
 
 def set_answers(text: str, answers: list, today: date) -> str:
-    lines, i = text.split("\n"), -1
+    lines, i = text.splitlines(keepends=True), -1
     for n, line in enumerate(lines):
         if re.match(r"^- Q: ", line):
             i += 1
         elif re.match(r"^\s+A:", line) and 0 <= i < len(answers) and answers[i] is not None:
-            lines[n] = f"  A: {single_line(answers[i])}"
-    return touch_updated("\n".join(lines), today)
+            lines[n] = f"  A: {single_line(answers[i])}" + line[len(line.rstrip("\r\n")):]
+    return touch_updated("".join(lines), today)
 
 
 PILLAR_DIR = re.compile(r"^\d{2}-[a-z0-9-]+$")
@@ -505,7 +498,11 @@ def upload_name(filename: str) -> str:
 
 def with_body(text: str, body: str) -> str:
     """Keep the file's frontmatter block, replace everything after it."""
-    nl = "\r\n" if "\r\n" in text else "\n"
-    opener, closer = f"---{nl}", f"{nl}---{nl}"
-    end = text.find(closer, len(opener) - 1) if text.startswith(opener) else -1
-    return (text[: end + len(closer)] if end >= 0 else "") + str(body or "")
+    match = ents.FRONT.match(text)
+    head = text[:match.end()] if match else ""
+    # Textareas send LF even when a title-only change leaves the original body untouched.
+    if text[len(head):].replace("\r\n", "\n") == str(body or "").replace("\r\n", "\n"):
+        return text
+    if head and body and not head.endswith("\n"):
+        head += match["nl"]
+    return head + str(body or "")

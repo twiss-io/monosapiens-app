@@ -205,6 +205,39 @@ def test_set_front_without_frontmatter_keeps_body():
     assert out.endswith("# Health\n\nbody text\n") and "why: x" in out and out.startswith("---\n")
 
 
+def test_imported_pillar_header_and_body_can_have_different_line_endings():
+    header = "\ufeff---\r\ntitle: Health\r\nupdated: 2026-01-01\n# comment\r\n---\r\n"
+    body = "# Health\n\n---\nupdated: untouched\r\nLast line"
+    today = date(2026, 12, 7)
+    assert va.split_front(header + body) == ({"title": "Health", "updated": "2026-01-01"}, body)
+    assert va.touch_updated(header + body, today) == header.replace("2026-01-01", "2026-12-07") + body
+    assert va.with_body(header + body, "new") == header + "new"
+    assert va.with_body(header + body, body.replace("\r\n", "\n")) == header + body
+    assert va.with_body("---\r\n---", "new") == "---\r\n---\r\nnew"
+    malformed = "---\ntitle: x\n----\nbody"
+    assert va.touch_updated(malformed, today) == malformed
+
+
+def test_person_metadata_edit_preserves_windows_vault_notes_and_comments():
+    header = ('---\r\ntype: person\r\nname: Bo\r\n# custom\r\norgs: ["[[twiss]]"]\r\n'
+              'circle: friends\r\nupdated: 2026-01-01\r\n---\r\n')
+    body = "# Bo\r\n\r\n- one\r\n- two\nlast line"
+    src = header + body
+    p = va.parse_person(src)
+    assert p["notes"] == "- one\r\n- two\nlast line"
+    p.update(circle="work", notes=p["notes"].replace("\r\n", "\n"))
+    saved = va.render_person(p, date(2026, 12, 7), original=src)
+    assert saved == header.replace("friends", "work").replace("2026-01-01", "2026-12-07") + body
+    p.update(name="Bob", notes="new\nnotes")
+    assert va.render_person(p, date(2026, 12, 7), original=src).endswith("# Bob\r\n\r\nnew\r\nnotes\r\n")
+
+
+def test_onboarding_answer_preserves_windows_line_endings():
+    src = ONB.replace("\n", "\r\n")
+    saved = va.set_answers(src, ["7h", None], date(2026, 12, 7))
+    assert saved == src.replace("updated: ", "updated: 2026-12-07").replace("  A: \r\n", "  A: 7h\r\n")
+
+
 def test_set_front_crlf_keeps_body():
     src = "---\r\ntitle: H\r\nwhy: \r\n---\r\n# H\r\nbody\r\n"
     out = va.set_front(src, {"why": "y"}, date(2026, 12, 7))

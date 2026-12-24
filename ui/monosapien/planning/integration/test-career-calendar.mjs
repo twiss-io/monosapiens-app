@@ -75,6 +75,26 @@ for(const [worker,after,expected] of [
  assert.equal(writes(f).length,1)
 }
 {
+ // A timeout and unavailable readback must not lead to a duplicate import.
+ let state=google;
+ const signals=[];
+ const api=async(path,method='GET',data,signal)=>{
+  if(method==='GET'){
+   if(state instanceof Error)throw state;
+   return state
+  }
+  signals.push(signal);state=new Error('Offline');
+  throw new DOMException('Timeout','TimeoutError')
+ };
+ assert.equal((await save(api,block)).status,'uncertain');
+ assert.equal((await check(api,block)).status,'uncertain');
+ assert.equal((await save(api,block)).status,'uncertain');
+ assert.equal(signals.length,1);
+ assert(signals[0] instanceof AbortSignal);
+ state={...google,events:[event]};
+ assert.equal((await check(api,block)).status,'existing')
+}
+{
  const f=calendar(pc,data=>({id:data.request_id}),data=>({...event,id:data.request_id,source:pc.source}));
  assert.equal((await save(f.api,{...block,local:true})).status,'saved');
  const [c]=writes(f);assert.equal(c.data.start,'2099-06-01T09:30');assert.equal(c.data.tz,block.zone);

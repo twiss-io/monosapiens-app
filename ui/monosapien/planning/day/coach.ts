@@ -12,7 +12,7 @@ import {pulse} from './feedback';
 import {guideFor,amount,distance,checkpoint} from './coachPillars';
 import {mountFocus} from './coachFocus';
 import {mountFocusActivity,recommendedFocus} from './focusActivity';
-import {canReserve,reserveFocus} from './coachCalendar';
+import {canReserve,focusInterval,reserveFocus,usableCalendar} from './coachCalendar';
 import timerStyle from './coachFocus.css?inline';
 import styles from './coach.css?inline';
 
@@ -226,7 +226,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    if(!writable||!local()||!time||!step||busy||!get('[data-sc=reserve]'))return;
    lock(true);const box=get('.scReserve');box.textContent='Checking the calendar again…';
    try{
-    const result=await reserveFocus(api,{day:selected,time,minutes:draft.minutes,title:'Focus · '+step,zone:where,local:local()});
+    const result=await reserveFocus(api,{day:selected,time,minutes:draft.minutes,title:'Focus · '+step,zone:where,local:local()},undefined,alive);
     if(alive()){box.textContent=result==='saved'?'Added to your Monosapiens calendar.':'Already in your Monosapiens calendar.';finish()}
    }catch(error){if(alive())box.textContent=error instanceof Error?error.message:'I couldn’t confirm the block. Review your calendar.'}
    finally{if(alive())lock(false)}
@@ -261,23 +261,31 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    return new Intl.DateTimeFormat('en-GB',{timeZone:where,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())
   }
   async function calendar(day:string){
-   const {start,end}=calendarBounds(new Date(),where,day);
-   const c=await api('/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()})).catch(()=>null);
-   return {writable:canReserve(c,local()),known:!!c&&(c.connected===true||c.source==='windows-local')&&Array.isArray(c.events),events:Array.isArray(c?.events)?c.events:[]}
+   let c;
+   try{
+    const {start,end}=calendarBounds(new Date(),where,day);
+    c=await api('/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}))
+   }catch{/* Keep the untimed task option available. */}
+   const known=(c?.connected===true||c?.source==='windows-local')&&usableCalendar(c);
+   return {writable:known&&canReserve(c,local()),known,events:known?c.events:[]}
+  }
+  function futureSlot(value:string){
+   try{return focusInterval({day:selected,time:value,minutes:draft.minutes,zone:where}).first>Date.now()}
+   catch{return false}
   }
   function timeline(){
    const free=slot(),heading=selected===today?'Today':selected===shiftDay(today,1)?'Tomorrow':dateLabel(selected);
    const bar=(start:number,end:number,css='')=>'<i class="'+css+'" style="left:'+100*start/1440+'%;width:'+100*(end-start)/1440+'%"></i>';
    const clash=time&&conflicts(free.blocks,time,draft.minutes);
-   const past=time&&selected===today&&time<=clockNow();
-   const explain=clash?'That time overlaps a commitment or crosses midnight. Try a different time.':past?'Pick a time later today.':
-    !calendarKnown?'Calendar unavailable. Check your schedule or leave the time blank.':
+   const invalid=time&&!futureSlot(time);
+   const explain=clash?'That time overlaps a commitment or crosses midnight. Try a different time.':invalid?'Choose a future time that ends on the same day and avoids clock changes.':
+    !calendarKnown?'I couldn’t verify your calendar. Leave the time blank to save a dated task.':
     !time?'No time selected. Pick another day or save a task without a time.':
     free.obstacles.length?'Planned around '+e(mini(free.obstacles[0],46))+'.':'This window is open on your calendar.';
    get('.scTime').innerHTML='<div><b>'+heading+'</b><span>'+(time?time+' – '+hm(mins(time)+draft.minutes):'Any time')+'</span></div>'+
     '<aside aria-hidden="true">'+free.blocks.map(b=>bar(b.start,b.end)).join('')+(time?bar(mins(time),mins(time)+draft.minutes,'scBlock'):'')+'</aside>'+
     '<div class="scTicks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><p>'+explain+(calendarKnown?' I checked events visible here and timed tasks.':'')+'</p>';
-   get<HTMLButtonElement>('[data-sc=save]').disabled=!!clash||!!past
+   get<HTMLButtonElement>('[data-sc=save]').disabled=!!time&&(!calendarKnown||!!clash||!!invalid)
   }
   async function schedule(){
    const request=++revision;
@@ -288,7 +296,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
    const c=await calendar(selected);
    if(request!==revision||!alive()||mode!=='plan')return;
    events=c.events;calendarKnown=c.known;writable=c.writable;
-   const free=slot();time=calendarKnown?free.start:'';
+   const free=slot();time=calendarKnown&&free.available&&futureSlot(free.start)?free.start:'';
    const field=get<HTMLInputElement>('[name=time]');field.disabled=false;field.value=time;timeline()
   }
   let insight:Awaited<ReturnType<typeof recommendedFocus>>=null;
@@ -386,7 +394,7 @@ export function makeCoach({api,show,escape:e,handle,refresh,local,zone,name,fig,
     if(fresh.doc.version!==doc.version)return message('Your season changed on another device. Reopen it to review the changes.');
     book=fresh.book;events=c.events;calendarKnown=c.known;
     const exists=owns().some(t=>taskDay(t)===selected&&clean(t.text)===title);
-    if(time&&!exists&&(!calendarKnown||conflicts(slot().blocks,time,draft.minutes)||selected===date(new Date())&&time<=clockNow())){
+    if(time&&!exists&&(!calendarKnown||conflicts(slot().blocks,time,draft.minutes)||!futureSlot(time))){
      timeline();return message(calendarKnown?'Please choose another time or leave it blank.':'I couldn’t recheck your calendar. Leave the time blank to save a dated task.')
     }
     draft.weekOf=shiftDay(draft.start,7*Math.floor(between(draft.start,selected)/7));

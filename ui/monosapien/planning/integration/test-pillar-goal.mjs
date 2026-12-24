@@ -30,6 +30,22 @@ function fixture(id='06-learning'){
  }
  return {api,data,puts}
 }
+// On timeout verify once. A client can lose the response before or after
+// the versioned write reached the vault.
+for(const applied of [false,true]){
+ const {api}=fixture(),calls=[];
+ let timeout;
+ const delayed=async(path,method='GET',payload,signal)=>{
+  calls.push(method);
+  if(method==='GET')return api(path);
+  timeout=signal;
+  if(applied)await api(path,method,payload);
+  throw new DOMException('Timed out','TimeoutError')
+ };
+ assert.equal(await saveGoal(delayed,season,active),applied);
+ assert.deepEqual(calls,['GET','PUT','GET']);
+ assert(timeout instanceof AbortSignal)
+}
 for(const folder of folders){
  const {api,data}=fixture(folder),pillar=folder[3].toUpperCase()+folder.slice(4);
  assert.equal(await readGoal(api,pillar),data.goals);

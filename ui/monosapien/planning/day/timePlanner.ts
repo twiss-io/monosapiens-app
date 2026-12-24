@@ -2,8 +2,7 @@ import {bindDayPicker, dayText, shiftDay} from './dayPicker';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
 import {planSlot,conflicts} from './coachTime';
-import {focusInterval} from './coachCalendar';
-import {usableCalendar} from './seasonCalendar';
+import {calendarRows,focusInterval,usableCalendar} from './coachCalendar';
 import {checkCareerBlock,saveCareerBlock,downloadCareerBlock} from './careerCalendar';
 import {icon} from './craft';
 import styles from './timePlanner.css?inline';
@@ -145,10 +144,9 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
   if(!active()||id!==generation)return;
   busy=false;ready=true;grid.removeAttribute('aria-busy');
   const windows=c?.source==='windows-local',linked=windows||c?.connected===true;
-  const valid=linked&&usableCalendar(c);
-  const partial=!!(c?.truncated||c?.nextPageToken||c?.hasMore||c?.events?.length>=250);
-  known=valid&&!partial&&c.events.every(v=>v.cancelled||v.status==='cancelled'||allDay(v)||
-    [v.start,v.end].every(s=>typeof s==='string'&&/(Z|[+-]\d\d:?\d\d)$/i.test(s)));
+  const valid=linked&&calendarRows(c);
+  known=valid&&usableCalendar(c);
+  const partial=valid&&!known;
   if(valid)rows=c.events;
   const plan=(items:any[],len=60)=>planSlot({day,zone,now:new Date(),events:items,tasks:[],minutes:len});
   const all=plan(rows.filter(allDay)).blocks;

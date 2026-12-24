@@ -30,7 +30,8 @@ export function makeDictation(ui:Hooks,limitSeconds=DICTATION_SECONDS){
  const capacity=seconds*rate;
  let current:{finish:()=>void;cancel:()=>void}|undefined;
  async function start(){
-  if(current||document.hidden)return;
+  if(current)return;
+  if(document.hidden){ui.state('idle',0);return}
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||
      !window.AudioContext||!window.AudioWorkletNode||!['https:','http:'].includes(location.protocol)){
    ui.state('idle',0);
@@ -53,7 +54,7 @@ export function makeDictation(ui:Hooks,limitSeconds=DICTATION_SECONDS){
   }
   function stopInput(){
    clearInterval(watch);
-   stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});
+   stream?.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
    stream=undefined;
    source?.disconnect();source=undefined;
   }
@@ -113,7 +114,7 @@ export function makeDictation(ui:Hooks,limitSeconds=DICTATION_SECONDS){
      const text=response.text.trim();
      if(text)words.push(text)
     }catch{
-     failed('Couldn’t transcribe that recording. Check the PC connection or type instead.');return
+     failed('Couldn’t transcribe that recording. Check your connection or type instead.');return
     }
     from=to
    }
@@ -150,7 +151,7 @@ export function makeDictation(ui:Hooks,limitSeconds=DICTATION_SECONDS){
    clearTimeout(timer);
    const track=device.getAudioTracks()[0];
    if(!track||!track.enabled||track.readyState==='ended'||document.hidden){end(interrupted);return}
-   track.onended=()=>end(interrupted);
+   track.onended=track.onmute=()=>{if(phase==='recording')end(interrupted)};
    source=ctx.createMediaStreamSource(device);
    recorder=new AudioWorkletNode(ctx,'mono-pcm',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'});
    recorder.onprocessorerror=()=>end(interrupted);

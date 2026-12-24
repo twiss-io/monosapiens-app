@@ -16,10 +16,16 @@ export function preferences(){
 }
 // A signed-in Mac reports only its output capability. Never send guide scripts
 // to a speech service or write a new preference on someone's behalf.
-let macDesktop=false,eleven:boolean|undefined;
+let macDesktop=false,eleven:boolean|undefined,voiceSession=0;
 export function setGuideProvider(configured?:boolean,desktop=macDesktop){
  macDesktop=desktop;
  eleven=typeof configured==='boolean'?configured:undefined;
+ if(!desktop){
+  // The cloud transcription opt-in belongs to this desktop session.
+  // Sign-out can leave this tab and its storage open for the next person.
+  voiceSession++;
+  try{sessionStorage.removeItem(listenKey)}catch{}
+ }
  try{window.speechSynthesis?.getVoices()}catch{}
 }
 
@@ -147,7 +153,7 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
    }
    refresh();
    stream.onclick=async()=>{
-    const turnOn=!streamListening();
+    const turnOn=!streamListening(),session=voiceSession;
     if(turnOn&&!settings.sonioxKey&&!credential.value.trim()){status.textContent='Enter a Soniox key first.';return}
     stream.disabled=true;status.textContent='';
     try{
@@ -156,6 +162,7 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
       await api('/api/settings/keys','PUT',{name:'SONIOX_API_KEY',value:token},AbortSignal.timeout(12000));
       settings.sonioxKey=true
      }
+     if(session!==voiceSession||!panel.isConnected)return;
      if(turnOn)sessionStorage.setItem(listenKey,'yes');else sessionStorage.removeItem(listenKey);
      refresh();status.textContent='Applies from your next voice turn.'
     }catch{status.textContent='Couldn’t change listening. Check your Mac and browser settings.'}

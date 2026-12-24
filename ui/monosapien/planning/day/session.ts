@@ -59,11 +59,11 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
  const reconnect=()=>main('refresh','Try again','reset');
  function gate(){
   const title='Private workspace';
+  const notice=held?'<div id="recoveryHint">'+tone('Keep this tab open. Reconnect to the same workspace within ten minutes to recover your draft.')+'</div>':'';
   if(native()||remote()){
    code='';
    const hint=remote()?'Open a fresh private link while your computer is running. If you’ve already reconnected, try again here.':
     'Open the Monosapiens launcher on this PC to sign in. If you’ve already opened it in this browser, try again here.';
-   const notice=held?'<div id="recoveryHint">'+tone('Keep this tab open. Reconnect to the same workspace within ten minutes to recover your draft.')+'</div>':'';
    show('Reconnect your workspace',tone(hint)+notice+reconnect(),title,'sessionSheet');return
   }
   if(!secure){
@@ -75,7 +75,7 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
     '<label>Access code<input required type="password" id="sessionCode" autocomplete="current-password" maxlength="512" autocapitalize="none" spellcheck="false"></label>')+
    '<p id="sessionError" role="alert">'+(attempted?'That code wasn’t accepted. Check it and try again.':'')+'</p>'+
    '<button type="submit" class="metal">Sign in</button></form>';
-  show('Sign in to Monosapiens',(pairAvailable()?'<a class="fullHud" href="/hud/cockpit/?open=pair">Pair with your Mac</a>':'')+tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+form+
+  show('Sign in to Monosapiens',(pairAvailable()?'<a class="fullHud" href="/hud/cockpit/?open=pair">Pair with your Mac</a>':'')+tone('Use the access code from your Mac. Your session is shared with this browser’s dashboard.')+notice+form+
    '<a href="'+e(hudUrl())+'" class="fullHud" rel="noopener noreferrer" target="_blank">Open the sign-in dashboard</a>'+
    small('refresh','I’ve signed in. Reconnect','reset'),title,'sessionSheet');
   const el=document.querySelector<HTMLFormElement>('#sessionForm')!;
@@ -98,7 +98,13 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
  function connected(headers:Headers){
   if(attempted)attempted=false;
   code='';localLogout=native()&&!remote()&&headers.get('X-Monosapien-Session')==='local';
-  const marker=localLogout?headers.get('X-Monosapien-Workspace')||'':'';
+  // A Mac workspace marker is for same-tab recovery only. Keep phone,
+  // anonymous and remote clients out, and never grant PC sign-out rights.
+  const id=headers.get('X-Monosapien-Workspace')||'';
+  const macOwner=!native()&&!remote()&&!macPhone()&&secure&&location.protocol==='http:'&&
+   ['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&
+   headers.get('X-Monosapiens-Pairing')==='desktop'&&/^mac-v1-[0-9a-f]{64}$/.test(id);
+  const marker=localLogout&&id?'pc:'+id:macOwner?id:'';
   if(held&&held.workspace!==marker)discard();
   workspace=marker;
   clearTimeout(expireTimer);

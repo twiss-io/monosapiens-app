@@ -47,11 +47,16 @@ for (const [width,height] of [[1378,840],[390,844]]){
  assert((await el('#events').textContent()).includes('Pickup boxes'));
  await click('.tmPicker [aria-label="Next day"]');await el('[aria-pressed=true][data-day="2026-12-22"]').waitFor();
  await el('#timelineEntries[aria-busy=false]').waitFor();
- await el('#timelineEntries').getByRole('button',{name:'Calendar',exact:true}).click();
+ await el('#timelineEntries').getByRole('button',{name:'Open calendar',exact:true}).click();
  await el('.wfDay[aria-pressed=true]').waitFor();
  assert.match(await el('.wfDay[aria-pressed=true]').getAttribute('aria-label'),/22 December 2026/);
  await el('#dialog').getByRole('button',{name:'New event'}).click();
  assert.equal(await el('#dialog input[name=date]').inputValue(),'2026-12-22');
+ await click('#dialog .sheetBack');
+ await el('.wfDay[aria-pressed=true]').waitFor();
+ await page.keyboard.press('Escape');
+ await el('#timelinePanel [aria-pressed=true][data-day="2026-12-22"]').waitFor();
+ assert.equal(await el('#dialog .sheetBack').count(),0);
  await done();
  const profile=async()=>{await click('.dcHeader [data-act=personal]');await click('.personalSpace [data-act=guide-profile]');await el('.lsField [name=alias]').waitFor()};
  const prompts=()=>page.evaluate(()=>window.prompts?.length||0);

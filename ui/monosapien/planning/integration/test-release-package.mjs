@@ -220,17 +220,19 @@ try{
  assert.equal(hash(checkedIn),digest,'Refresh app/dashboard.sha256 after rebuilding the checked-in client');
  const shaFe='1596e43e846a71457e5349232c70375681be88a620e44c33e5f35b56f353d974';
  assert(source.includes(shaFe),'Missing fe11a2c recognition');
+ const shaC925='a0c76e6e291275d14ef52cb380d73769bfdfc854c884eca4bbb6034d8c1bb42d';
+ assert(source.includes(shaC925),'Missing c9252df recognition');
  let priorSetup=Buffer.from('<html>prior Setup installation</html>');
  if(process.argv[2]||existsSync(path.join(history,'.git'))){
-  const old=spawnSync('git',['-C',history,'cat-file','blob','fe11a2c:'+app],
+  const old=spawnSync('git',['-C',history,'cat-file','blob','c9252df:'+app],
    {cwd:sandbox,env:gitEnv,windowsHide:true,maxBuffer:24*1024*1024,timeout:20000});
-  if(old.status===0){priorSetup=old.stdout;assert.equal(hash(priorSetup),shaFe)}
+  if(old.status===0){priorSetup=old.stdout;assert.equal(hash(priorSetup),shaC925)}
  }
  const zipPage=inZip('test home/.monosapiens/app',app);
  const runZip=(args,ok,match,status)=>launch(args,ok,match,status,unpacked);
  save(inZip('.test-sandbox'),'temporary');save(inZip(wrapper),entry);
  save(inZip('ui/monosapien/planning/integration',installer),checkoutInstaller
-  .replace(shaFe,hash(priorSetup)).replace('umask 077','umask 077\ngit() { exit 75; }'));
+  .replace(shaC925,hash(priorSetup)).replace('umask 077','umask 077\ngit() { exit 75; }'));
  save(inZip('test home/.monosapiens/app/server/server.py'),'fake server');
  save(inZip('test home/.monosapiens/app/server/hud/index.html'),'original UI');
  save(inZip(app),checkedIn);save(zipPage,priorSetup);
@@ -256,6 +258,9 @@ try{
   .replace(/^open '(http:\/\/localhost:8765\/hud\/cockpit\/\?tour=all)'$/m,"printf 'TEST-OPEN %s\\n' '$1'");
  assert(combined.includes('TEST-WORKER')&&combined.includes('TEST-OPEN')&&!combined.includes('$HOME')&&!/^open /m.test(combined));
  const inputs=combined.split('files=(')[1].split(')')[0].split(/\s+/);
+ const service=['server/vault_api.py','server/entities.py','server/pages_api.py','server/server.py'];
+ assert.deepEqual(inputs,['install/pair_phone.py','server/mac_actions.py','server/mac_pairing.py',
+  ...service,'server/requirements.txt',app],'Both Git and archive checks must cover all update inputs');
  const fullManifest=folder=>save(path.join(folder,'app/update.sha256'),inputs.map(input=>
   hash(readFileSync(path.join(folder,input)))+'  '+input+'\n').join(''));
  const rootLaunch=(folder,status,run,opens)=>{
@@ -283,11 +288,15 @@ try{
   }
   rootLaunch(folder,0,true,true);
   rootLaunch(folder,2,true,false);
-  save(path.join(folder,'server/server.py'),'local edits');
-  if(folder===repo)fullManifest(folder); // A matching manifest cannot mask an edited checkout.
-  rootLaunch(folder,0,false,false)
+  for(const input of service){
+   const original=readFileSync(path.join(folder,input));
+   save(path.join(folder,input),'local edits');
+   if(folder===repo)fullManifest(folder); // A matching manifest cannot mask an edited checkout.
+   rootLaunch(folder,0,false,false);
+   save(path.join(folder,input),original)
+  }
  }
- console.log('PASS combined Git and ZIP launcher, service verification, cancelled update and one tour launch');
+ console.log('PASS combined Git and ZIP launcher, four service edit guards, cancelled update and one tour launch');
 
 }finally{
  const checked=realpathSync(sandbox);

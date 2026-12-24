@@ -10,7 +10,8 @@ python="$HOME/.monosapiens/app/server/.venv/bin/python"
 [[ -x "$python" ]] || fail 'Open Monosapiens Setup first to finish installing this Mac.'
 
 # Keep the input list fixed. Never let a supplied manifest choose which files to check.
-files=(install/pair_phone.py server/mac_actions.py server/mac_pairing.py server/server.py
+files=(install/pair_phone.py server/mac_actions.py server/mac_pairing.py
+       server/vault_api.py server/entities.py server/pages_api.py server/server.py
        server/requirements.txt server/hud/cockpit/index.html)
 for folder in app install server server/hud server/hud/cockpit; do
   [[ -d "$folder" && ! -L "$folder" ]] || fail 'Extract the entire update into its own folder first.'

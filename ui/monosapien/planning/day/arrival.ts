@@ -31,7 +31,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  let surface:ReturnType<typeof encounter>|undefined,previous:HTMLElement|null=null;
  let launchTimer=0;
  const interrupted=new AbortController();
- function note(){touched=true;interrupted.abort()}
+ function note(event:Event){
+  // Retrying the initial connection isn't a choice to skip the welcome.
+  if(event.target instanceof Element&&event.target.closest('[data-act="refresh"]'))return;
+  touched=true;interrupted.abort()
+ }
  // The sign-in sheet sits outside the workspace. Focusing it and entering a
  // code must not count as choosing an activity instead of the welcome.
  for(const type of ['pointerdown','keydown','focusin','input'])host.addEventListener(type,note,{capture:true,signal:interrupted.signal});

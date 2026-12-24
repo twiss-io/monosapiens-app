@@ -5,7 +5,7 @@ import type {CoachApi} from './seasonPlan';
 export type CareerBlock={day:string,time:string,minutes:number,title:string,zone?:string,local?:boolean};
 type Status='available'|'existing'|'conflict'|'import'|'invalid'|'saved'|'uncertain';
 type Result<S extends Status>={status:S,calendar:string,message:string};
-type Check=Result<Exclude<Status,'saved'|'uncertain'>>;
+type Check=Result<Exclude<Status,'saved'>>;
 type Saved=Result<Exclude<Status,'available'>>;
 type Active=()=>boolean;
 const pc='Monosapiens calendar',google='Google Calendar',path='/api/calendar';
@@ -36,20 +36,17 @@ const onGoogle=(c:any)=>c?.connected===true&&(!c.source||c.source==='google'||c.
 
 function inspect(c:any,b:Prepared):Check{
  const calendar=onPC(c)?pc:onGoogle(c)?google:'';
- if(!calendar||!usableCalendar(c)||c.truncated||c.nextPageToken||c.hasMore||c.events.length>=250)
+ if(!calendar||!usableCalendar(c))
   return fileOnly(calendar);
  // The Mac provider returns bounded Google results. Treat a full page or
  // dates without a usable offset as unverified instead of assuming free time.
  let busy=false;
  for(const row of c.events){
   if(row.cancelled||row.status==='cancelled')continue;
-  if(typeof row.start!=='string'||!row.start)return fileOnly(calendar);
   if(row.all_day||/^\d{4}-\d\d-\d\d$/.test(row.start)){
    if(row.start<=b.day&&(row.end?b.day<row.end:row.start===b.day))busy=true;
    continue
   }
-  if(![row.start,row.end].every(value=>typeof value==='string'&&/(Z|[+-]\d\d:?\d\d)$/i.test(value)))
-   return fileOnly(calendar);
   if(exact(row,b))return existing(calendar);
   if(Date.parse(row.start)<b.last&&b.first<Date.parse(row.end))busy=true
  }
@@ -60,11 +57,21 @@ function inspect(c:any,b:Prepared):Check{
  return result('available',calendar,'This time is open. I’ll check again before adding it.')
 }
 
+const unconfirmed=new WeakMap<CoachApi,Map<number,number>>();
 async function review(api:CoachApi,b:Prepared,active:Active):Promise<Check>{
  if(!active())return closed();
  let c;
- try{c=await api(b.query)}catch{return active()?fileOnly():closed()}
- return !active()?closed():b.first<=Date.now()?invalid():inspect(c,b)
+ try{c=await api(b.query)}catch{/* The last write could still be in progress. */}
+ if(!active())return closed();
+ if(b.first<=Date.now())return invalid();
+ const check=inspect(c,b),recent=unconfirmed.get(api),expiry=recent?.get(b.first);
+ // A timeout followed by an offline check must not offer a second copy via
+ // calendar import. Only a verified event or a fresh open slot resolves it.
+ if(expiry){
+  if(check.status==='existing'||check.status==='available'&&expiry<=Date.now())recent!.delete(b.first);
+  else return unsure(check.calendar)
+ }
+ return check
 }
 
 export async function checkCareerBlock(api:CoachApi,block:CareerBlock,active:Active=()=>true):Promise<Check>{
@@ -76,15 +83,14 @@ export async function checkCareerBlock(api:CoachApi,block:CareerBlock,active:Act
 // Only call after explicit approval. Serialize taps, recheck the interval
 // and verify the saved row. Never retry a POST on an ambiguous response.
 const pending=new WeakMap<CoachApi,{key:string,promise:Promise<Saved>}>();
-const unconfirmed=new WeakMap<CoachApi,Map<number,number>>();
 async function confirm(api:CoachApi,b:Prepared,active:Active):Promise<Saved>{
  const check=await review(api,b,active);
  const {calendar}=check;
  if(check.status!=='available')return result(check.status,calendar,check.message);
  if(!active())return closed();
  const recent=unconfirmed.get(api)||new Map<number,number>();
- for(const [key,expiry] of recent)if(expiry<=Date.now())recent.delete(key);
- if(recent.has(b.first))return unsure(calendar);
+ for(const key of recent.keys())if(key<=Date.now())recent.delete(key);
+ const unseen=()=>{recent.set(b.first,Date.now()+120000);return unsure(calendar)};
  const write=async(data:object)=>{
   if(!active()||b.first<=Date.now())throw Error('Session ended');
   recent.set(b.first,Date.now()+120000);unconfirmed.set(api,recent);
@@ -101,7 +107,7 @@ async function confirm(api:CoachApi,b:Prepared,active:Active):Promise<Saved>{
    const status=await reserveFocus(guarded,b);
    return done(status==='saved'?result('saved',pc,'Added to your Monosapiens calendar.'):existing(pc))
   }catch{
-   if(recent.has(b.first))return unsure(pc);
+   if(recent.has(b.first))return unseen();
    const fresh=await review(api,b,active);
    return fresh.status==='available'?fileOnly(pc):result(fresh.status,fresh.calendar,fresh.message)
   }
@@ -115,14 +121,14 @@ async function confirm(api:CoachApi,b:Prepared,active:Active):Promise<Saved>{
  }catch(err){
   denied=/\b403\b|forbidden|read.only|permission denied|insufficient permissions?|not connected|isn’t connected|manage this on your mac/i.test(String(err))
  }
- if(!active())return unsure(google);
+ if(!active())return unseen();
  let after;
  try{after=await api(b.query)}catch{/* The server may already have written the event. */}
  if(onGoogle(after)&&after.ok!==false&&Array.isArray(after.events)){
   const found=after.events.find((e:any)=>exact(e,b)&&(!id||e.id===id));
   if(found)return done(id?result('saved',google,'Added to Google Calendar.'):existing(google))
  }
- return denied?done(result('import',google,'Google Calendar didn’t allow the change. You can import this block instead.')):unsure(google)
+ return denied?done(result('import',google,'Google Calendar didn’t allow the change. You can import this block instead.')):unseen()
 }
 
 export function saveCareerBlock(api:CoachApi,block:CareerBlock,active:Active=()=>true):Promise<Saved>{

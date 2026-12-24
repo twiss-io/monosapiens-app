@@ -12,7 +12,7 @@ try{
   const mobile=width<500;
   const page=await browser.newPage({viewport:{width,height:width===320?680:mobile?844:900},hasTouch:mobile,isMobile:mobile,
    serviceWorkers:'block',reducedMotion:'reduce',timezoneId:'America/New_York'});
-  const errors=[],writes=[],reads=[];
+  const errors=[],writes=[],reads=[],topicPosts=[];
   page.setDefaultTimeout(6000);page.on('pageerror',e=>errors.push(e.message));
   const topics=[
    {id:'12',title:'Kyoto with family',messages:6,updated:Date.parse('2026-12-20T18:00:00Z')/1000},
@@ -43,6 +43,9 @@ try{
    if(url.origin===new URL(base).origin){
     if(path==='/hud/cockpit/')return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
     if(req.method()==='GET'&&data[path]){reads.push(path);return ok(data[path])}
+    if(req.method()==='POST'&&path==='/api/chats/12/send'){
+     topicPosts.push(req.postDataJSON().input);return route.abort()
+    }
     if(req.method()==='POST'&&path==='/api/chats'){
      const {title}=req.postDataJSON();writes.push(title);
      topics.push({id:'new',title,messages:0});data['/api/chats/new/messages']={messages:[]};
@@ -92,6 +95,14 @@ try{
    assert.equal(await el('#dcInput').inputValue(),'Keep this draft');
    await topic.fill('')
   }
+  await topic.fill('Send this once.');
+  await el('.wfInline [type=submit]').click();
+  await el('.wfBody [role=alert]').filter({hasText:'No reply received'}).waitFor();
+  let warned=false;
+  page.once('dialog',async d=>{warned=true;await d.dismiss()});
+  await el('.wfInline [type=submit]').click();
+  assert(warned);assert.deepEqual(topicPosts,['Send this once.']);
+  assert.equal(await topic.inputValue(),'Send this once.');await topic.fill('');
   const mainReads=()=>reads.filter(path=>path==='/api/chats/main/messages').length;
   const previous=mainReads();
   await click('All chats');await item('Kyoto').waitFor();

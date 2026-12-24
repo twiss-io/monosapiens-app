@@ -31,10 +31,10 @@ export function guideVoice(text:string,events:Events,rate=cadenceState().rate):G
   stopped=true;clearTimeout(timeout);
   line.onstart=line.onboundary=line.onerror=line.onend=null;
   window.removeEventListener('pagehide',cancel);
-  if(submitted){
-   try{synth.cancel()}catch{}
-   if(paused)try{synth.resume()}catch{}
-  }
+  if(submitted)try{synth.cancel()}catch{}
+  // The utterance can finish during pause, leaving the global queue
+  // paused even though this clip no longer needs cancellation.
+  if(paused&&synth.paused)try{synth.resume()}catch{}
  }
  function fail(){
   if(stopped)return;

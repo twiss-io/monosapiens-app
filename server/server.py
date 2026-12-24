@@ -24,6 +24,7 @@ and approval events. Falls back to direct Anthropic ("basic mode") if unreachabl
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 # Browsers send every localhost cookie with the voice socket handshake; other local dev apps
@@ -914,6 +915,29 @@ def _local_mac(request) -> bool:
                 and _request_authed(request))
 
 
+# An equality marker for a draft held in browser memory, never an access
+# credential. Restarting this server deliberately invalidates prior markers.
+_DRAFT_KEY = secrets.token_bytes(32)
+
+
+def _draft_workspace(request: Request) -> str:
+    if not _local_mac(request):
+        return ""
+    try:
+        root = Path(_vault()).resolve(strict=True)
+        descriptor = root / life.SYSTEM / "vault.yaml"
+        if descriptor.parent.is_symlink() or descriptor.is_symlink() or not descriptor.is_file():
+            return ""
+        home, manifest = root.stat(), descriptor.stat()
+        identity = [hud_token(), str(root), home.st_dev, home.st_ino,
+                    manifest.st_dev, manifest.st_ino, manifest.st_mtime_ns]
+    except (OSError, RuntimeError):
+        return ""
+    # The process secret keeps both the credential and the vault identity
+    # opaque. No names, filenames or reusable authentication data leave here.
+    return "mac-v1-" + hmac.digest(_DRAFT_KEY, json.dumps(identity).encode(), "sha256").hex()
+
+
 def _local_mac_voice(ws) -> bool:
     if not _MAC_HOST or not hud_token() or not getattr(ws, "scope", None):
         return False
@@ -1025,7 +1049,15 @@ async def api_auth_middleware(request: Request, call_next):
             and not connections.write_allowed(request.headers.get("origin"), request.headers.get("host", ""), REMOTE_HOSTS)):
         return Response(status_code=403, content="writes must come from the HUD")
     if request.url.path.startswith("/api/"):
-        return await PHONE.handle(request, call_next, _request_authed(request), _phone_network)
+        owner_snapshot = _MAC_HOST and request.method == "GET" and request.url.path == "/api/life"
+        before = _draft_workspace(request) if owner_snapshot else ""
+        response = await PHONE.handle(request, call_next, _request_authed(request), _phone_network)
+        if (before and response.status_code == 200
+                and response.headers.get("X-Monosapiens-Pairing") == "desktop"
+                and before == _draft_workspace(request)):
+            response.headers["X-Monosapien-Workspace"] = before
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
     resp = await call_next(request)
     # The HUD page itself is never kept stale: an open tab picks up updates on a normal reload.
     path = request.url.path

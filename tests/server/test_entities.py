@@ -49,6 +49,20 @@ def test_person_file_keeps_body_and_unknown_fields_and_lists_grow(vault):
     assert 'orgs: ["[[biohackk]]", "[[twiss]]"]' in text and "favourite: tea" in text and "- Head of Talent" in text
 
 
+@pytest.mark.parametrize("nl", ["\n", "\r\n"])
+def test_entity_metadata_edit_preserves_bytes_and_portable_path(vault, nl):
+    path = vault / "library/people/renae.md"
+    header = nl.join(["---", "type: person", "name: Renae", "# custom field", 'favourite: "tea"',
+                      "circle: work", "updated: 2026-01-01", "---", ""])
+    body = "# Renae\r\n\r\n- meeting\n---\nupdated: untouched\r\nLast line"
+    path.write_bytes((header + body).encode())
+    assert E.Index(vault).find("Renae", "person")["path"] == "library/people/renae.md"
+    E.upsert(vault, "person", "Renae", {"circle": "friend"}, today=D)
+    expected = header.replace("work", "friend").replace("2026-01-01", D.isoformat()) + body
+    assert path.read_bytes() == expected.encode()
+    assert E.split_front(expected)[1] == body
+
+
 def test_schema_refuses_bad_writes(vault):
     with pytest.raises(E.EntityError, match="not a known org"):
         E.upsert(vault, "money", "Mystery", {"kind": "income", "org": "Nowhere Ltd"})

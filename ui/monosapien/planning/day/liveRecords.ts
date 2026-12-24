@@ -46,6 +46,9 @@ const version=(data:{version:string})=>{
 };
 const orgNames=(p:Person)=>(p.orgs||[]).join(', ');
 const personCaption=(p:Person)=>join(p.role,orgNames(p),p.circle);
+// Task IDs are line numbers. The same title can recur in another project
+// or on another day, so compare the entire row the user selected.
+const taskSnapshot=(t:Task)=>JSON.stringify([t.text,t.done,t.star,t.project,t.tags]);
 const taskCaption=(t:Task)=>join(t.done?'Completed':t.star?'Priority':'Open',dayLabel(taskDate(t)),t.project,...t.tags.filter(v=>v!=='on-'+taskDate(t)).map(v=>'#'+v));
 const folderName=(name:string)=>name==='inbox'?'Inbox':name.replace(/^\d\d-/,'').replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
 
@@ -55,7 +58,8 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
  const field=(key:string,label:string,value='',type='text')=>'<label class="recField">'+label+
   '<input autocomplete="off" type="'+type+'" name="'+key+'" value="'+e(value)+'"></label>';
  const area=(key:string,label:string,value='',rows=6)=>'<label class="recField">'+label+
-  '<textarea rows="'+rows+'" name="'+key+'">'+e(value)+'</textarea></label>';
+  // The HTML parser consumes the first newline after <textarea>.
+  '<textarea rows="'+rows+'" name="'+key+'">\n'+e(value)+'</textarea></label>';
  const prose=(text:string)=>'<div class="recProse">'+e(text)+'</div>';
  const help=(text:string)=>'<p class="recHelp">'+e(text)+'</p>';
  const pair=(...parts:string[])=>'<div class="recActions">'+parts.join('')+'</div>';
@@ -144,13 +148,17 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   view.innerHTML=contents+'<div class="recMsg" role="alert"></div>'+main('rec-save',submit,'check')+back+danger;
   const msg=view.querySelector<HTMLElement>('.recMsg')!;
   const value=(key:string)=>view.querySelector<Field>('[name="'+key+'"]')!.value;
-  let busy=false;
+  let busy=false,uncertainNote=false;
   registerDraft(view,()=>busy);
   const send=async(deleting=false)=>{
    if(!active(view)||busy||view.hasAttribute('data-scanning'))return;
    let request:Write;
    try{request=deleting?remove!.request:build(value)}
    catch(error){msg.textContent=(error as Error).message;msg.scrollIntoView({block:'nearest'});return}
+   // A second create can produce a different filename on Mac. The first
+   // request may already have reached the vault, even on a network error.
+   const creatingNote=request.path==='notes'&&request.method==='POST';
+   if(creatingNote&&uncertainNote&&!window.confirm('This note may already be saved. Save again and risk a duplicate?'))return;
    busy=true;msg.textContent=deleting?'Removing…':'Saving…';
    const controls=view.closest('.sheet')!.querySelectorAll<Field|HTMLButtonElement>('button,input,select,textarea');
    controls.forEach(el=>el.disabled=true);
@@ -167,6 +175,9 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
      view.querySelector<HTMLButtonElement>('[data-act="rec-save"]')!.disabled=true;
      view.querySelector<HTMLButtonElement>('.recConfirm')?.setAttribute('disabled','');
      commit=undefined
+    }else if(creatingNote){
+     uncertainNote=true;
+     msg.textContent='Save unconfirmed. Check your notes before trying again. Your draft is still here. '+(err.message||'')
     }else msg.textContent=err.message||'Save failed. Your edits are still here.';
     msg.scrollIntoView({block:'nearest'});
     return
@@ -314,7 +325,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
  async function tasks(view:HTMLElement){
   const [{tasks:rows},day]:[{tasks:Task[]},string]=await Promise.all([get('tasks'),today()]);
   if(!active(view))return;
-  listed=new Map(rows.map(t=>[t.id,t.text]));
+  listed=new Map(rows.map(t=>[t.id,taskSnapshot(t)]));
   rows.sort((a,b)=>Number(a.done)-Number(b.done)||Number(b.star)-Number(a.star)||(taskDate(a)||'z').localeCompare(taskDate(b)||'z'));
   const focus=(t:Task)=>!t.done&&(t.star||taskDate(t)===day||t.tags.some(x=>x.toLowerCase()==='today'));
   const choices=byName(rows.flatMap(t=>[...t.tags.map(v=>'#'+v),t.project?'+'+t.project:'']));
@@ -329,12 +340,12 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   if(!active(view))return;
   const editing=action.startsWith('rec-editTask-'),existing=editing||action.startsWith('rec-task-');
   const id=Number(action.split('-').at(-1)),t:Task|undefined=existing?data.tasks.find((row:Task)=>row.id===id):undefined;
-  if(existing&&(!t||previous?.has(id)&&previous.get(id)!==t.text)){
+  if(existing&&(!t||previous?.has(id)&&previous.get(id)!==taskSnapshot(t))){
    view.innerHTML=tone('The list has changed. Open the latest tasks to check the right one.')+allTasks;return
   }
   const path='tasks/'+id,v=version(data);
   if(t&&!editing){
-   listed=new Map([[id,t.text]]);
+   listed=new Map([[id,taskSnapshot(t)]]);
    form(view,action,prose(t.text)+tone(e(taskCaption(t))),t.done?'Reopen task':'Mark complete',
     pair(small('rec-editTask-'+id,'Edit task','edit'),allTasks),()=>({
      path,method:'PATCH',payload:{done:!t.done,expect:t.text,version:v},label:t.done?'Task reopened':'Task completed'

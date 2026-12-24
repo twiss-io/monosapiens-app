@@ -118,6 +118,20 @@ const conflict=new Error('409 version conflict'),lost=new Error('Response lost')
  await assert.rejects(setup({...doc,version:''},book).store.read(),/season/i)
 }
 const body=writeSeason(doc,season),confirmed={body:body.replace(/\r?\n/g,'\r\n'),version:'d2'};
+{
+ const savedCopies=[confirmed,added,finished],signals=[],methods=[];
+ const store=coachStore(async(path,method='GET',body,signal)=>{
+  methods.push(method);
+  if(method==='GET')return savedCopies.shift();
+  signals.push(signal);
+  throw new DOMException('Timed out','TimeoutError')
+ },()=>true);
+ assert.deepEqual(await store.save(doc,season,false),confirmed);
+ assert.deepEqual(await store.add(book,season,day,title),added);
+ assert.deepEqual(await store.finish(added,task),finished);
+ assert(signals.every(s=>s instanceof AbortSignal));
+ assert.deepEqual(methods,['PUT','GET','POST','GET','PATCH','GET'])
+}
 const saveCalls=[[docPath,'PUT',{body,meta:{},version:doc.version}],[docPath,'GET']];
 for(const result of [{version:'d2'},lost]){
  const {store,calls}=setup(result,confirmed);

@@ -9,7 +9,8 @@ const dir=process.argv[2]||fileURLToPath(new URL('../release-review/',import.met
 const client=await readFile(join(dir,'Monosapiens-Connected.html'));
 const browser=await chromium.launch({channel:'chrome',args:['--disable-gpu','--mute-audio','--enable-unsafe-swiftshader']});
 try{
- for(const width of [1380,390]){
+ for(const width of [1380,390,1240]){
+  const mac=width===1240;
   const page=await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500,timezoneId:'Asia/Singapore',reducedMotion:'reduce',serviceWorkers:'block'});
   const origin='https://drafts.invalid',entry='/hud/cockpit/',now='2026-12-21',errors=[];
   await page.clock.setFixedTime(new Date(now+'T08:00:00+08:00'));
@@ -17,7 +18,7 @@ try{
   const data={
    '/api/life':{person:{alias:'Sam',timezone:'Asia/Singapore'},activity:[],pillars:[],today:now},
    '/api/vault/people':{people:[]},'/api/vault/tasks':{tasks:[],version:'1'},'/api/chat/approvals':{approvals:[]},
-   '/api/calendar':{source:'windows-local',connected:true,editable:true,events:[]},
+   '/api/calendar':{source:mac?'google':'windows-local',connected:true,editable:true,events:[]},
    '/api/vault/projects':{projects:[],version:'p1'},'/api/vault/business':{ventures:[],version:'b1'},
    '/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]}
   };
@@ -30,7 +31,7 @@ try{
   });
   await page.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url()),p=url.pathname;
-   const headers={'X-Monosapiens-Native':'windows','X-Monosapien-Settings':'local'};
+   const headers=mac?{'X-Monosapiens-Pairing':'desktop'}:{'X-Monosapiens-Native':'windows','X-Monosapien-Settings':'local'};
    if(url.origin===origin){
     if(p===entry)return r.fulfill({contentType:'text/html;charset=utf-8',body:client});
     if(p==='/favicon.ico')return r.fulfill({status:204});
@@ -45,7 +46,7 @@ try{
   });
   page.setDefaultTimeout(6000);
   await page.goto(origin+entry);
-  await l('#phone[data-source="Windows vault"]').waitFor();
+  await l(mac?'#phone[data-source="Vault"]':'#phone[data-source="Windows vault"]').waitFor();
   const close=l('#dialog button[data-act=close]');
   for(const [key,title] of [['calendar','New event'],['tools-projects','New project'],['tools-business','Add venture'],['tools-chat','New chat']]){
    await l('.dcHeader [data-act=tools-all]').click();await chooseTool(page,key);
@@ -66,7 +67,12 @@ try{
     }finally{release()}
     await l('.wfBody [role=alert]').filter({hasText:'Temporary failure'}).waitFor();
     assert(await close.isEnabled());assert(await input.isEditable());assert.equal(await input.inputValue(),'My unsaved work');
-    await input.fill('');await close.click();assert.equal(confirmations,base+3,'reverting edits removes the warning')
+    if(mac){
+     await l('.wfBody form [type=submit]').click();
+     assert.equal(confirmations,base+4);assert.equal(calls,1);
+     assert.equal(await input.inputValue(),'My unsaved work')
+    }
+    await input.fill('');await close.click();assert.equal(confirmations,base+(mac?4:3),'reverting edits removes the warning')
    }else{
     discard=true;await close.click();discard=false;
     assert.equal(confirmations,base+4)

@@ -26,7 +26,7 @@ try{
   const errors=[],writes=[];
   let releaseReply;
   const firstReply=new Promise(resolve=>releaseReply=resolve);
-  let body='Earlier thoughts.\n',version='1',conflict=false,uncertain=false,voiceFrames=0;
+  let body='\nEarlier thoughts.\n',version='1',conflict=false,uncertain=false,voiceFrames=0;
   page.on('pageerror',e=>errors.push(e.message));
   const record=(content,via='hud')=>{
    const text='Thanks for telling me.';
@@ -99,7 +99,7 @@ try{
   const firstSend=send('Journal: '+entry);
   try{await check('Saved to your journal')}finally{releaseReply()}
   await firstSend;
-  assert.equal(body,'Earlier thoughts.\n\n'+entry+'\n');
+  assert.equal(body,'\nEarlier thoughts.\n\n'+entry+'\n');
   await send('Journal: '+entry);await check('Already in your journal');
   assert.equal(writes.length,1);
   await send('I finished my MBA. Please do not save this.');
@@ -127,7 +127,7 @@ try{
   await receipt.click();
   const saved=page.locator('#dialog textarea[name=body]');await saved.waitFor();
   assert.equal(await saved.inputValue(),body);
-  const keep=page.locator('#dialog [data-act=rec-save]'),back=page.locator('#dialog [data-act=chat-main]');
+  const keep=page.locator('#dialog [data-act=rec-save]'),back=page.getByRole('button',{name:'Back to chat',exact:true});
   assert(await keep.isDisabled());assert.equal((await keep.innerText()).trim(),'Saved');
   assert(await keep.evaluate(button=>['::before','::after'].every(side=>getComputedStyle(button,side).content==='none')),
    'The saved status must not have a bright button behind the gold text');

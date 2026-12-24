@@ -12,11 +12,14 @@ const label=/^(?:(?:journal|diary)(?: entry)?\s*[:–—-]|dear (?:journal|diary
 // Keep conditional requests and references to missing content in conversation.
 // The journal writer can only save text supplied for the current day.
 const pendingConsent=/\b(?:wait (?:for my (?:approval|confirmation)|(?:for me to|until I) (?:confirm|approve|say yes))|ask me (?:first|before (?:saving|writing|adding))|only (?:once|if|after|when) I (?:confirm|approve))\b/i;
+// A trailing command can be conditional too, especially after dictation
+// adds a comma. Keep anything awaiting consent out of automatic filing.
+const holdRequest=/\b(?:(?:if|unless|until|after|once|when)\s+(?:I|we)\s+(?:confirm|approve|agree|say yes|give (?:you )?(?:the )?(?:okay|ok|go-ahead))|check with me (?:first|before)|not (?:just )?yet|hold off (?:on |until )?(?:saving|writing|logging|recording|adding))\b/i;
 const incomplete=/^(?:this|that|it|for me|please|(?:for )?(?:yesterday|today|tomorrow|later|now|next week)|(?:what|everything) I (?:just )?said(?: (?:before|earlier))?|my (?:last|previous) message)[.!?]*$/i;
 
 export function journalIntent(text:string):Intent|null{
  const raw=text.trim();
- if(!raw||privateRequest.test(raw)||pendingConsent.test(raw)||/\b(?:scratch that|never mind|nevermind|cancel (?:that|this)|actually,? don['’]?t)\b/i.test(raw))return null;
+ if(!raw||privateRequest.test(raw)||pendingConsent.test(raw)||holdRequest.test(raw)||/\b(?:scratch that|never mind|nevermind|cancel (?:that|this)|actually,? don['’]?t)\b/i.test(raw))return null;
  const request=raw.replace(preamble,'');
  let body=raw,automatic=false;
  const prefix=request.match(start)||request.match(label);

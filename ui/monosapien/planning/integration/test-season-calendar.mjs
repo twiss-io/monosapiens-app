@@ -45,6 +45,10 @@ const tasksOnly=await proposeWeek(async()=>({connected:false,events:[]}),{...tue
 assert.equal(tasksOnly.length,1);
 assert.equal(tasksOnly[0].known,false);
 assert.equal(tasksOnly[0].writable,false);
+const noCalendar={source:'none',connected:false,events:[]};
+assert.deepEqual(await proposeWeek(async()=>noCalendar,{...tuesday,allowTaskOnly:true}),tasksOnly);
+assert.deepEqual(await proposeWeek(async()=>noCalendar,tuesday),[]);
+assert.deepEqual(await proposeWeek(async()=>({...noCalendar,connected:true}),{...tuesday,allowTaskOnly:true}),[]);
 const one=await proposeWeek(async()=>({...calendar,events:[{all_day:true,start:day,end:'2099-06-07'}]}),request);
 assert.deepEqual(one.map(s=>s.day),['2099-06-07']);
 for(const result of [null,{}, {events:[],connected:false},{...calendar,events:null},
@@ -55,6 +59,11 @@ for(const result of [null,{}, {events:[],connected:false},{...calendar,events:nu
  {...calendar,google:{connected:true,message:'Google Calendar could not refresh.'}},
  {...calendar,events:[{all_day:true,start:day,end:'2099-06-08'}]}]){
  assert.deepEqual(await proposeWeek(async()=>result,request),[])
+}
+for(const patch of [{truncated:true},{nextPageToken:'more'},{hasMore:true},{source:'cache'},
+ {events:Array(250).fill({start:day,end:'2099-06-02',all_day:true})},
+ {events:[{start:'2099-06-01T09:00',end:'2099-06-01T10:00'}]}]){
+ assert.deepEqual(await proposeWeek(async()=>({connected:true,events:[],...patch}),request),[])
 }
 assert.deepEqual(await proposeWeek(async()=>{throw Error('Offline')},request),[]);
 for(const change of [{zone:'Unknown/Zone'},{day:'2099-02-29'},{minutes:-1},{titles:[]}]){
@@ -81,6 +90,16 @@ const api=async(path,method='GET',data)=>{
  if(rows.length===1)throw Error('Lost response');
  return {id:data.request_id}
 };
+{
+ const posts=[];let row;
+ const adapter=async(path,method='GET',data)=>{
+  if(method==='GET')return {...calendar,events:row?[row]:[]};
+  posts.push(data);row={id:data.request_id,title:data.title,start:data.start+':00+08:00',end:data.end+':00+08:00'}
+ };
+ const twice=await Promise.all([bookWeek(adapter,slots,opts),bookWeek(adapter,slots,opts)]);
+ assert.equal(posts.length,slots.length,'A weekly plan was submitted twice');
+ assert(twice.every(r=>r.saved.length===slots.length&&!r.remaining.length))
+}
 const partial=await bookWeek(api,slots,opts);
 assert.deepEqual(partial,{saved:slots.slice(0,1),remaining:slots.slice(1)});
 assert.equal(writes.length,1);

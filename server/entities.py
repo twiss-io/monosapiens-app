@@ -38,20 +38,43 @@ def slug(name: str) -> str:
 
 
 # ---------------------------------------------------------------- frontmatter
+# Vault files move between Windows and macOS. Match the delimiters independently
+# so a pasted body or a mixed-ending header can't change how the file is parsed.
+FRONT = re.compile(r"\A\ufeff?---(?P<nl>\r?\n)(?P<head>.*?)^---(?:\r?\n|\Z)", re.M | re.S)
+
+
+def patch_front(text: str, replacements: dict[str, str]) -> str:
+    """Replace whole field lines by key. Keep all other text and line endings verbatim."""
+    match = FRONT.match(text)
+    if match:
+        nl = match["nl"]
+        before, after = text[:match.start("head")], text[match.end("head"):]
+        lines = match["head"].splitlines(keepends=True)
+    else:
+        nl = "\r\n" if "\r\n" in text else "\n"
+        before, after = f"---{nl}", f"---{nl}" + text
+        lines = []
+    seen = set()
+    for i, line in enumerate(lines):
+        key, sep, _ = line.partition(":")
+        if sep and key in replacements:
+            lines[i] = replacements[key] + line[len(line.rstrip("\r\n")):]
+            seen.add(key)
+    lines.extend(line + nl for key, line in replacements.items() if key not in seen)
+    return before + "".join(lines) + after
+
+
 def split_front(text: str) -> tuple[list[tuple[str, str]], str]:
     """Ordered (key, raw value) pairs and the body. Keeps every key, known or not."""
-    if not text.startswith("---"):
-        return [], text
-    end = text.find("\n---", 3)
-    if end < 0:
+    match = FRONT.match(text)
+    if not match:
         return [], text
     pairs = []
-    for line in text[3:end].splitlines():
+    for line in match["head"].splitlines():
         m = re.match(r"^([A-Za-z_][\w-]*):\s?(.*)$", line)
         if m:
             pairs.append((m.group(1), m.group(2).rstrip()))
-    body = text[end + 4:]
-    return pairs, body[1:] if body.startswith("\n") else body
+    return pairs, text[match.end():]
 
 
 def parse_value(raw: str):
@@ -102,7 +125,8 @@ def _num(v):
 
 def _read(p: Path) -> str:
     try:
-        return p.read_text(encoding="utf-8")
+        with p.open(encoding="utf-8", newline="") as f:
+            return f.read()
     except OSError:
         return ""
 
@@ -137,7 +161,7 @@ def _file_entities(vault: Path, tname: str, tdef: dict) -> list[dict]:
         if tdef.get("body_kv"):
             fields[tdef["body_kv"]] = _body_kv(body)
         out.append({"type": tname, "id": f.stem, "name": fields.get("name") or f.stem, "fields": fields,
-                    "path": str(f.relative_to(vault))})
+                    "path": f.relative_to(vault).as_posix()})
     return out
 
 
@@ -446,23 +470,19 @@ def _check(schema: dict, idx: Index, tname: str, fields: dict) -> dict:
 def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".md")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     os.replace(tmp, path)
 
 
 def _merge_front(text: str, fields: dict, append_lists: bool) -> str:
-    pairs, body = split_front(text)
-    order = [k for k, _ in pairs]
-    cur = {k: parse_value(v) for k, v in pairs}
+    cur = {k: parse_value(v) for k, v in split_front(text)[0]}
+    changes = {}
     for k, v in fields.items():
         if append_lists and isinstance(v, list) and isinstance(cur.get(k), list):
             v = list(dict.fromkeys([*cur[k], *v]))
-        cur[k] = v
-        if k not in order:
-            order.append(k)
-    front = "\n".join(f"{k}: {render_value(cur[k])}".rstrip() for k in order)
-    return f"---\n{front}\n---\n{body}"
+        changes[k] = f"{k}: {render_value(v)}".rstrip()
+    return patch_front(text, changes)
 
 
 def upsert(vault: str | Path, tname: str, name: str, fields: dict | None = None, *, source: str = "ai",
@@ -506,20 +526,26 @@ def upsert(vault: str | Path, tname: str, name: str, fields: dict | None = None,
 
 def _with_kv(text: str, kv: dict) -> str:
     """Set `- key: value` lines in the body (adds or replaces each key; other lines stay)."""
-    lines = text.rstrip("\n").split("\n")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
     for k, v in kv.items():
         line = f"- {k}: {v}"
         hit = next((i for i, l in enumerate(lines) if (m := BODY_KV.match(l)) and m.group(1).strip() == str(k)), None)
         if hit is None:
-            lines.append(line)
+            if lines and not lines[-1].endswith("\n"):
+                lines[-1] += nl
+            lines.append(line + nl)
         else:
-            lines[hit] = line
-    return "\n".join(lines) + "\n"
+            old = lines[hit]
+            lines[hit] = line + old[len(old.rstrip("\r\n")):]
+    return "".join(lines)
 
 
 def _upsert_project(vault: Path, tdef: dict, existing: dict | None, name: str, clean: dict, pnames: dict) -> dict:
     path = vault / tdef["folder"]
-    lines = _read(path).splitlines() or ["# Projects", ""]
+    text = _read(path)
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines() or ["# Projects", ""]
     status = clean.pop("status", "") or (existing or {}).get("fields", {}).get("status", "todo")
     label = {"org": "Org", "people": "People", "goal": "Goal", "pillars": "Pillar"}
     if not existing:
@@ -546,7 +572,7 @@ def _upsert_project(vault: Path, tdef: dict, existing: dict | None, name: str, c
         else:
             lines.insert(start + 1, line)
             end += 1
-    _atomic_write(path, "\n".join(lines).rstrip("\n") + "\n")
+    _atomic_write(path, nl.join(lines).rstrip("\r\n") + nl)
     return {"id": existing["id"] if existing else slug(name), "type": "project", "created": not existing}
 
 

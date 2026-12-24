@@ -8,7 +8,7 @@ import {directMic,pulse,spokenReplies} from './feedback';
 import type {mountFigure} from './originalSculpture';
 import type {appendJournal} from './journalCapture';
 
-export type Message={role:string,content:string,ts?:string|number,via?:string,filed?:string[]};
+export type Message={role:string,content:string,ts?:string|number,via?:string,filed?:string[],unconfirmed?:boolean};
 type JournalEntry={day:string,automatic:boolean,save:()=>ReturnType<typeof appendJournal>};
 type Context={
  api:(path:string,method?:string,body?:object)=>Promise<any>
@@ -96,7 +96,7 @@ export function makeMainChat(ui:Context){
   const life=new AbortController(),{signal}=life;
   const valid=()=>root.isConnected&&!signal.aborted;
   const {fig,field}=ui;
-  let messages=initial,waiting=false,mode:'idle'|'dictate'|'voice'='idle';
+  let messages=initial,unconfirmed='',historyRevision=0,waiting=false,mode:'idle'|'dictate'|'voice'='idle';
   let sent=false,heard='',answered=false,follow=true,lastBar=0;
   let audible=false,answer='',commitVoice:(()=>void)|undefined;
   const place=()=>{
@@ -208,14 +208,14 @@ export function makeMainChat(ui:Context){
   // The API returns the saved thread without message IDs. A confirmed reply
   // remains readable even if rereading history fails. Never repeat the POST.
   async function reconcile(question:string,response:string|undefined,via:'hud'|'voice'){
-   const previous=messages;
+   const previous=messages,revision=++historyRevision;
    const user={role:'user',content:question,via};
    let saved:Message[]|undefined;
    try{
     const data=await ui.api('/api/chats/main/messages');
     if(Array.isArray(data.messages))saved=data.messages
    }catch{}
-   if(!valid())return;
+   if(!valid()||revision!==historyRevision)return;
    const matched=saved?.some((m,n,history)=>m.role==='user'&&m.content.trim()===question.trim()&&history[n+1]?.role==='assistant'&&
     (!response||history[n+1].content.trim()===response.trim())&&
     (n>=previous.length||m.ts!==previous[n]?.ts||previous[n]?.content!==question||previous[n+1]?.content!==history[n+1].content));
@@ -225,7 +225,13 @@ export function makeMainChat(ui:Context){
     notice('Reply received. Saved history couldn’t be confirmed.')
    }else{
     messages=saved||previous;
-    if(via==='hud'&&!input.value)draft(question);
+    if(via==='hud'){
+     unconfirmed=question;
+     if(!input.value)draft(question);
+     // A user may have started the next message while this request was
+     // pending. Keep the failed text available to copy without replacing it.
+     else if(input.value!==question)messages=[...messages,{...user,unconfirmed:true}]
+    }
     notice('No reply confirmed. Check the conversation before sending again.')
    }
    paint(messages)
@@ -245,7 +251,9 @@ export function makeMainChat(ui:Context){
    e.preventDefault();
    const text=input.value.trim();
    if(!valid()||mode!=='idle'||!text||waiting||ui.busy())return;
+   if(unconfirmed===text&&!window.confirm('Your message may already have reached Monosapiens. Send it again?'))return;
    if(ui.guideRequest(text))return;
+   unconfirmed='';historyRevision++;
    waiting=true;draft('');notice('',true);
    const pending=window.setTimeout(()=>{if(valid()&&waiting)notice('Thinking…',true)},400);
    paint([...messages,{role:'user',content:text,via:'hud'}]);
@@ -423,10 +431,11 @@ export function makeMainChat(ui:Context){
   view={detach,journal,approval:visible=>{approval.hidden=!visible},
    settled(){
     if(waiting||!valid())return;
+    const revision=++historyRevision;
     notice('');controls();
     void ui.api('/api/chats/main/messages').then(data=>{
-     if(valid()&&!waiting&&mode==='idle'&&Array.isArray(data.messages)){messages=data.messages;paint(messages)}
-    }).catch(()=>{if(valid())notice('Reopen chat to refresh this conversation.')})
+     if(revision===historyRevision&&valid()&&!waiting&&mode==='idle'&&Array.isArray(data.messages)){messages=data.messages;paint(messages)}
+    }).catch(()=>{if(revision===historyRevision&&valid()&&!waiting)notice('Reopen chat to refresh this conversation.')})
    }
   };
   if(ui.busy())notice('Waiting for a reply…',true);

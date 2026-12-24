@@ -364,6 +364,34 @@ def test_core_doc_and_journal(client, lifevault):
     assert client.get("/api/vault/journal/2026-13-99").status_code == 404
 
 
+@pytest.mark.parametrize("route,relative,patch", [
+    ("doc/profile", "pillars/00-core/profile.md", {"meta": {"alias": "Sam"}}),
+    ("notes/inbox/idea", "inbox/idea.md", {"title": "Renamed"}),
+    ("journal/2026-12-07", "journal/2026-12-07.md", None),
+])
+def test_metadata_edits_keep_personal_text(client, lifevault, route, relative, patch):
+    path = lifevault / relative
+    path.parent.mkdir(exist_ok=True, parents=True)
+    body = "\r\nMy notes\r\n\r\n---\r\nKeep this line.\r\n"
+    path.write_bytes(("---\r\ntitle: Idea\r\ncustom: keep\r\n---\r\n" + body).encode())
+    url = "/api/vault/" + route
+    version = client.get(url).json()["version"]
+    for payload in ({"body": None}, patch or {}):
+        response = client.put(url, json={"version": version, **payload})
+        if payload and payload == patch:
+            assert response.status_code == 200
+            version = response.json()["version"]
+        else:
+            assert response.status_code == 400
+        assert path.read_bytes().endswith(body.encode())
+    saved = client.put(url, json={"version": version, "body": body.replace("\r\n", "\n")})
+    assert saved.status_code == 200
+    assert b"custom: keep\r\n" in path.read_bytes()
+    assert path.read_bytes().endswith(body.encode())
+    assert client.put(url, json={"version": saved.json()["version"], "body": ""}).status_code == 200
+    assert client.get(url).json()["body"] == ""
+
+
 def test_notes_crud_and_move(client, lifevault):
     r = client.post("/api/vault/notes", json={"folder": "inbox", "title": "Idea", "body": "Try cold showers"})
     nid = r.json()["id"]

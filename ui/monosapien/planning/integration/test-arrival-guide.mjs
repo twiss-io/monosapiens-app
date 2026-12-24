@@ -14,6 +14,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mut
 try{
  const device=[1250,780,'device'];
  for(const [width,height,mode] of (process.env.MS_WELCOME_DEVICE_ONLY?[device]:[device,[1360,860,'spoken'],[390,844,'spoken'],[320,640,'text'],[1024,700,'muted'],[390,844,'blocked'],[1280,800,'interrupted']])){
+  if(process.env.MS_WELCOME_RECOVERY_ONLY&&!['muted','text'].includes(mode))continue;
   const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,reducedMotion:mode==='device'?'no-preference':'reduce',serviceWorkers:'block'});
   const issues=[],reads=[];
   page.setDefaultTimeout(11000);
@@ -52,6 +53,7 @@ try{
    '/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages:[]},
    '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}
   };
+  let offline=mode==='muted',lostReply=mode==='text',updates=0;
   let signIn=width===1360||mode==='text';
   await page.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname;
@@ -59,9 +61,14 @@ try{
     headers:mode==='device'&&path==='/api/life'?{'X-Monosapiens-Pairing':'desktop'}:{}});
    if(url.origin===origin){
     if(path===entry)return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
+    if(path==='/api/life'&&offline){offline=false;return r.abort()}
     if(path==='/api/life'&&signIn){signIn=false;return r.fulfill({status:401,json:{ok:false}})}
     if(path==='/favicon.ico')return r.fulfill({status:204});
-    if(path==='/api/vault/doc/profile'&&req.method()==='PUT'){Object.assign(person,req.postDataJSON().meta);return ok({version:'p2'})}
+    if(path==='/api/vault/doc/profile'&&req.method()==='PUT'){
+     updates++;Object.assign(person,req.postDataJSON().meta);
+     if(lostReply){lostReply=false;return r.abort()}
+     return ok({version:'p2'})
+    }
     if(api[path]&&req.method()==='GET'){reads.push(path);return ok(api[path])}
    }
    issues.push(req.method()+' '+path);return r.abort()
@@ -69,6 +76,7 @@ try{
   const welcome=page.locator('#firstDayVoice');
   const stats=()=>page.evaluate(()=>window.welcomeTest);
   await page.goto(origin+entry);
+  if(mode==='muted')await page.getByText('Vault unavailable. Retry',{exact:true}).click();
   if(width===1360||mode==='text'){
    await page.locator('#sessionCode').fill('isolated-access');
    await page.locator('#sessionForm button[type=submit]').click()
@@ -81,6 +89,7 @@ try{
   if(width===1360)await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('#arrivalSave').click();
   await page.locator('#firstMeeting').waitFor({state:'detached'});
+  assert.equal(updates,1,'A lost confirmation must not cause a duplicate profile write');
   const glide=page.locator('#glide');
   await glide.waitFor();
   const intro=page.locator('#glide[data-interview=intro]');
