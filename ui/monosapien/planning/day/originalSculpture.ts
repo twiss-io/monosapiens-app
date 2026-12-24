@@ -68,12 +68,40 @@ function software(art:HTMLImageElement,parent:HTMLElement){
  }
 }
 const clamp=(v:number)=>Number.isFinite(v)?Math.min(1,Math.max(0,v)):0;
+// The original right shoulder fades into a few fine threads. At full
+// displacement the inverse sampler can pull black through those last folds,
+// especially as their lighting dips. Ease just this fringe toward the
+// original pose, with a soft fill. Both renderers use the same field.
+function shoulderFringe(){
+ const ease=(t:number)=>{const u=clamp(t);return u*u*(3-2*u)};
+ const cells:number[]=[],weights:number[]=[];
+ for(let row=0;row<H;row++){
+  const y=(row+.5)/H;
+  const vertical=ease((y-.52)/.1)*ease((.86-y)/.1);
+  if(!vertical)continue;
+  for(let col=0;col<W;col++){
+   const w=vertical*ease(((col+.5)/W-.67)/.19);
+   if(w){cells.push(4*(row*W+col));weights.push(w)}
+  }
+ }
+ return (field:Float32Array)=>{
+  for(let k=0;k<cells.length;k++){
+   const i=cells[k],w=weights[k],light=field[i+2];
+   // Unused texels are all zero and are never refreshed by weave().
+   if(!field[i]&&!field[i+1]&&!light)continue;
+   field[i]*=1-.55*w;
+   field[i+1]*=1-.55*w;
+   field[i+2]=light+w*(.19-(light<0?.82:.32)*light)
+  }
+  return field
+ }
+}
 export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string>){
 
  let state:State='idle',clock=0,opening=0,since=0,frame=0,last=0,paused=false;
  let input=0,output=0,atIn=-1,atOut=-1,voiceEnd=0;
  let lean=0,heard=0,speech=0,think=0;
- const gesture=expressions(),guide=guideMovement();
+ const gesture=expressions(),guide=guideMovement(),settle=shoulderFringe();
  // Treat a run of keys or syllables as one gesture. Only timings and
  // levels drive the pose. No text, samples or key identities are retained.
  let keyAt=-10,keyStart=-10,phraseAt=-10,phraseStart=-10,syllableAt=-10;
@@ -215,7 +243,8 @@ export function mountFigure(canvas:HTMLCanvasElement,assets:Record<string,string
    const pose=guide(base,clock,elapsedFrame,state==='listen',state==='idle'&&clock-keyAt<1.36,
     state==='think',speech,delivery,action,nod);
    elapsedFrame=0; // Resizing may redraw the same frame.
-   submit(compute!(clock,lean,heard,speech,think,action,opener,nod,delivery,pose),framing,opener);
+   const field=compute!(clock,lean,heard,speech,think,action,opener,nod,delivery,pose);
+   submit(settle(field),framing,opener);
    if(backend!==kind)show(kind);
    if(!canvas.dataset.ready)canvas.dataset.ready='true'
   };

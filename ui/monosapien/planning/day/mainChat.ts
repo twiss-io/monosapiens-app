@@ -47,6 +47,31 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span></span></div>'+
  control('stop','Send voice message',icon('send',22))+'</div></form>';
 
+// Start typing from the transcript on a computer. Keep native editing,
+// accessibility controls, message selections and the phone keyboard intact.
+export function focusChat(input:HTMLTextAreaElement,signal:AbortSignal){
+ const sheet=input.closest<HTMLElement>('.wfSheet')!;
+ const desktop=matchMedia('(pointer:fine)');
+ const ready=()=>desktop.matches&&!document.hidden&&!input.disabled&&!input.readOnly&&
+  !input.closest('[hidden],[inert],[aria-hidden=true]')&&input.getClientRects().length>0&&
+  !document.querySelector('dialog[open]')&&!window.getSelection()?.toString();
+ const free=(node:Element|null)=>node===document.body||node===document.documentElement||
+  !!node&&sheet.contains(node)&&!node.closest('button,a,input,textarea,select,summary,[contenteditable],[role=button],[role=menuitem],[tabindex]:not(.wfLog,#sheetTitle)');
+ if(ready()&&free(document.activeElement))input.focus({preventScroll:true});
+ document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||event.isComposing||event.keyCode===229||
+   !event.key||[...event.key].length!==1||!event.key.trim()||!free(document.activeElement)||
+   !(event.target instanceof Element)||!free(event.target)||!ready())return;
+  const at=input.selectionStart;
+  if(at!==input.selectionEnd||input.maxLength>=0&&input.value.length+event.key.length>input.maxLength)return;
+  // The first key was directed at the transcript. Transfer it exactly once.
+  event.preventDefault();
+  input.focus({preventScroll:true});
+  input.setRangeText(event.key,at,at,'end');
+  input.dispatchEvent(new InputEvent('input',{bubbles:true,data:event.key,inputType:'insertText'}))
+ },{signal})
+}
+
 export function makeMainChat(ui:Context){
  let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void,journal:(entry?:JournalEntry)=>void}|undefined;
  // Reuse the overview draft so closing the drawer, switching input modes
@@ -159,10 +184,11 @@ export function makeMainChat(ui:Context){
   textBox.observe(input);
   signal.addEventListener('abort',()=>textBox.disconnect(),{once:true});
   window.addEventListener('resize',fit,{signal});
+  let passiveFocus=false;
   function controls(){
    const has=!!input.value.trim(),busy=waiting||ui.busy();
    submit.hidden=!has;submit.disabled=!has||busy;
-   mic.hidden=!ui.native()||(!has&&document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
+   mic.hidden=!ui.native()||!has&&(passiveFocus||document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
    voice.hidden=has;voice.disabled=busy;
    entry.hidden=mode!=='idle';
    journalRow.hidden=!currentEntry||mode!=='idle';
@@ -206,8 +232,10 @@ export function makeMainChat(ui:Context){
   }
   input.value=field.value;
   input.onfocus=controls;
+  input.onpointerdown=()=>{if(passiveFocus){passiveFocus=false;controls()}};
+  input.onblur=()=>{passiveFocus=false};
   form.addEventListener('focusout',()=>setTimeout(()=>{if(valid()&&mode==='idle')controls()},140),{signal});
-  input.oninput=()=>{if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
+  input.oninput=()=>{passiveFocus=false;if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
   input.onkeydown=ev=>{
    if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ev.keyCode===229)return;
    if(ev.metaKey||ev.ctrlKey||!matchMedia('(pointer:coarse)').matches){ev.preventDefault();form.requestSubmit()}
@@ -402,7 +430,9 @@ export function makeMainChat(ui:Context){
    }
   };
   if(ui.busy())notice('Waiting for a reply…',true);
-  controls();showAnswer()
+  controls();showAnswer();
+  passiveFocus=true;focusChat(input,signal);
+  if(document.activeElement!==input)passiveFocus=false
  }
  return {mount,detach:()=>view?.detach(),settled:()=>view?.settled(),approval:(visible:boolean)=>view?.approval(visible),
   journal:(entry?:JournalEntry)=>view?.journal(entry)}

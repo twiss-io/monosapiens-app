@@ -60,7 +60,7 @@ export function firstSteps({host,phone,fig,handle,persist,canName,canMac,paint,r
   if(!aloud())return;
   narration=firstDayGuide(host,phone,icon,v=>fig.output(v),step===2?'tourName':step===4?'tourMac':step===3?'tourAsk':'firstDay');
   button.hidden=false;
-  narration.handoff(button,step===1?5.85:0)
+  narration.handoff(button)
  }
  function finish(){change(0);pulse('step')}
  function choose(k:string){

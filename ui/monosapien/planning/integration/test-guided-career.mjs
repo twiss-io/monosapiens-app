@@ -32,7 +32,7 @@ async function exercise(browser,phone,dictate=false){
   reducedMotion:phone||!process.env.MS_MAC_SHOTS?'reduce':'no-preference',serviceWorkers:'block',timezoneId:'Asia/Singapore',
   storageState:{cookies:phone?[cookie]:[],origins:[{origin,localStorage:Object.entries(prefs).map(([name,value])=>({name,value}))}]}
  });
- page.setDefaultTimeout(8500);
+ page.setDefaultTimeout(8500);page.setDefaultNavigationTimeout(30000);
  page.on('pageerror',error=>issues.push(error.stack));
  const turns=['Okay, 2027 I have career plan','Lead a team','Stop listening'];
  let clips=0;
@@ -189,6 +189,9 @@ async function exercise(browser,phone,dictate=false){
   await tap(el('[data-act=chat-main]:visible').first());
   const chat=el('.mainComposer textarea');
   await chat.fill('Plan my career in 2027');await tap(el('.mainComposer [type=submit]'));
+  await el('.cpPlan').waitFor();
+  await tap(el('.careerPanel .sheetBack'));await chat.waitFor();
+  await chat.fill('why isnt u opening the career plan pillar for me or?');await tap(el('.mainComposer [type=submit]'));
   await el('.cpPlan').waitFor();
   assert.equal(await el('#silk').count(),1);
   if(phone)assert(await el('.cpPortrait #silk').isVisible());

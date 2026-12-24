@@ -1,7 +1,7 @@
 import {guideMic} from './guideMic';
 import {icon} from './craft';
 import {spokenReplies} from './feedback';
-import {deviceReply} from './liveVoice';
+import {deviceReply,guideVoice,hasGuideVoice} from './guideVoice';
 
 // One visible composer owns the mic for the whole exchange. A typed edit,
 // cancellation or a new panel always cancels further voice turns.
@@ -85,6 +85,19 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
   // Only a completed prompt can resume an existing guided voice session.
   // Playback errors, interruptions and text-only replies never open the mic.
   timer=window.setTimeout(failed,Math.min(90000,12000+text.length*140));
+  if(hasGuideVoice()){
+   const player=guideVoice(text,{
+    start(){
+     if(!canFollow()){cancel();return}
+     surface.dataset.attention='speak';fig.speak(Math.max(2,text.length/14),text)
+    },
+    end(){fig.stop();surface.dataset.attention='';after()},
+    failed
+   });
+   if(!player){failed();return}
+   stopPlayback=()=>{player.cancel();fig.stop()};
+   return
+  }
   if(native===true){
    const play=document.createElement('button');play.type='button';play.hidden=true;root.append(play);
    stopPlayback=()=>{play.remove();speech.stop()};

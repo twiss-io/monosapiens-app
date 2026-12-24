@@ -2,6 +2,7 @@ import {dailyInsight,type DailyInsight} from './dailyInsight';
 import {icon,names,$} from './craft';
 import {motionAllowed} from './visualMotion';
 import {pulse} from './feedback';
+import {hasGuideVoice} from './guideVoice';
 
 type Reply=[label:string,response:string,draft:string];
 function replies(question:string,period:string):Reply[]{
@@ -64,7 +65,7 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
   phrase=undefined;speech?.cancel();fig.stop();read.innerHTML=icon('sound',16);read.setAttribute('aria-label','Hear my greeting')
  }
  function listen(){
-  if(native()){
+  if(native()||hasGuideVoice()||read.classList.contains('isReading')){
    void speechPlayer.read(read,hello+' '+ask.textContent);return
   }
   if(phrase){silence();return}

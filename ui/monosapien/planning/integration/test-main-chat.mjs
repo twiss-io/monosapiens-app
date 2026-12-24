@@ -86,6 +86,7 @@ for(const width of [390,1440,320,1024]){
  await page.goto(base+'?open=chat');
  await log.waitFor();await input.waitFor();await form.locator('[data-voice]').waitFor();await fits();
  assert(await mic.isHidden(),'Only the conversation control should appear before editing');
+ assert.equal(await input.evaluate(n=>document.activeElement===n),!phone,'Desktop starts ready for typing and mobile avoids the keyboard');
  assert.equal(await log.locator('article').count(),initialCount);
  assert.equal(await page.evaluate(()=>window.tracks.length),0);
  await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -132,6 +133,31 @@ for(const width of [390,1440,320,1024]){
  assert(historyReads>beforeSend,'Read the persisted turn after sending');
  assert(await log.evaluate(n=>n.scrollTop<5),'An incoming reply must not pull a reader back to the end');
  assert.equal(await input.inputValue(),'');
+ if(!phone){
+  // Reading history should not require a click to type the next turn.
+  await log.focus();
+  await log.evaluate(n=>{const s=getSelection();s.selectAllChildren(n.querySelector('article'))});
+  await page.keyboard.press('p');assert.equal(await input.inputValue(),'','Protect text selection');
+  await page.evaluate(()=>getSelection().removeAllRanges());
+  await log.focus();
+  await log.evaluate(n=>{
+   for(const key of [{key:'p',ctrlKey:true},{key:'r',metaKey:true},{key:'e',altKey:true},{key:'a',isComposing:true},{key:'あ',keyCode:229}]){
+    if(!n.dispatchEvent(new KeyboardEvent('keydown',{...key,bubbles:true,cancelable:true})))throw Error('Keyboard shortcut or IME intercepted')
+   }
+  });
+  assert.equal(await input.inputValue(),'');
+  await form.locator('[data-voice]').focus();
+  await page.keyboard.press('x');assert.equal(await input.inputValue(),'','Leave focused controls alone');
+  await log.focus();
+  await page.keyboard.type('Here is my next line.');
+  assert.equal(await input.inputValue(),'Here is my next line.');
+  assert.equal(await page.locator('#dcInput').inputValue(),'Here is my next line.');
+  assert.equal(await log.evaluate(n=>n.scrollTop<5),true,'Typing must not lose the current passage');
+  await input.fill('');await input.blur();
+  await page.keyboard.type('Again');
+  assert.equal(await input.inputValue(),'Again','First character was lost or duplicated');
+  await input.fill('')
+ }
  if(phone){await keyboard(height);await fits()}
  await log.evaluate(n=>{n.scrollTop=n.scrollHeight});
  // Cancelling a recording must leave the draft untouched. Finishing one
@@ -174,6 +200,27 @@ for(const width of [390,1440,320,1024]){
  await input.fill('');
  await page.goto(base+'#/chat/main');await input.waitFor();
  assert.equal(await log.locator('article').count(),initialCount+4);
+ if(width===1440){
+  await page.setViewportSize({width:1800,height:1350});
+  const jump=page.locator('#dialog nav.workspaceJump');
+  await jump.locator('[data-act=chat-main][aria-current=page]').waitFor();
+  await page.getByRole('button',{name:'Vault changes'}).click();
+  const actions=page.locator('.changeActions');
+  await actions.waitFor();
+  assert(await actions.evaluate(row=>{
+   const [a,b]=[...row.children].map(el=>el.getBoundingClientRect());
+   const icon=row.querySelector('svg').getBoundingClientRect();
+   const range=document.createRange();range.selectNodeContents(row.firstElementChild.firstChild);
+   return icon.left>range.getBoundingClientRect().right&&a.right<b.left
+  }),'Refresh icon overlaps the label or adjacent button');
+  if(process.env.MS_MAC_SHOTS)await page.screenshot({path:process.env.MS_MAC_SHOTS+'/changes-1800.png'});
+  await actions.getByText('Check again').click();await actions.waitFor();
+  await page.locator('.sheetBack').click();await input.waitFor();
+  await jump.locator('[data-act=home]').click();await page.locator('#dialog').waitFor({state:'hidden'});
+  await page.locator('.dcHeader nav [data-act=chat-main]').click();await input.waitFor();
+  await jump.locator('[data-act=pillars]').click();
+  await page.locator('#briefRow .brNow').waitFor({state:'attached'})
+ }
  assert.deepEqual(errors,[]);await page.close();console.log('PASS Main chat navigation, typing, reading position, dictation and explicit send',width);
 }
 }finally{await browser.close()}

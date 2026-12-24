@@ -62,7 +62,7 @@ export function setPillarLayout(index:number,mode:string):void {
 // Move the live panels in reading order. Keep instrument state, expanded
 // notes and their event listeners intact when switching by voice or tap.
 export function mountPillarLayout(root:HTMLElement,index:number) {
- const find=(key:string)=>root.querySelector<HTMLElement>(':scope > .'+key);
+ const find=(key:string)=>root.querySelector<HTMLElement>(':scope > .'+key+', :scope > .psAside > .'+key);
  const focus=find('psFocus'),goal=find('psGoal'),activity=find('psActivity'),actions=find('psActions');
  if(!focus||!goal||!activity||!actions||find('psLayouts'))return;
  const hidden=goal.hidden;

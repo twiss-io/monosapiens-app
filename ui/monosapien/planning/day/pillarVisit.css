@@ -1,7 +1,11 @@
 /* A private, read-only pass through the same glass and dashboard controls. */
 #glide .glVisit{position:absolute;inset:max(76px,9svh) 0 max(176px,21svh);display:grid;grid-template-columns:46% 54%;align-items:center;justify-items:start;opacity:0;pointer-events:none;z-index:1;--pearl:#efd7b5;--thin:#ffffff1f;--smoke:#b6b5b7;--base:1;--highlight:0;--ink:100%;--gutter:0px;--iris:linear-gradient(112deg,#c1bfbe,#fffcf7 38%,#d9d4cb 94%);font:500 14px/1.45 Manrope,sans-serif}
 #glide .glVisit[hidden]{display:none}
-.glPanel{position:relative;grid-column:2;width:min(46vw,548px);padding:clamp(22px,2.1vw,34px);border:1px solid transparent;border-radius:30px;background:radial-gradient(ellipse at 82% 0%,#f3d2a10e,transparent 57%) padding-box,linear-gradient(143deg,#201f20fa,#111114fb 51%,#1c1917f7) padding-box,linear-gradient(136deg,#edd8b797,#e3d8c321 29%,#e4dcd529 74%,#ebd2b562) border-box;box-shadow:0 30px 80px #0007,inset 0 0 24px #fecea306;color:#f6f2ec;text-align:left;cursor:pointer;will-change:transform}
+.glPanel{position:relative;grid-column:2;width:min(46vw,548px);padding:clamp(22px,2.1vw,34px);border:1px solid transparent;border-radius:30px;color:#f6f2ec;text-align:left;cursor:pointer;isolation:isolate;will-change:transform}
+.glPanel:before{content:'';position:absolute;z-index:-1;inset:-1px;border:1px solid transparent;border-radius:inherit;transform:scale(var(--glass-x,1),var(--glass-y,1));background:radial-gradient(ellipse at 82% 0%,#f3d2a10e,transparent 57%) padding-box,linear-gradient(143deg,#201f20fa,#111114fb 51%,#1c1917f7) padding-box,linear-gradient(136deg,#edd8b797,#e3d8c321 29%,#e4dcd529 74%,#ebd2b562) border-box;box-shadow:0 30px 80px #0007,inset 0 0 24px #fecea306}
+.glPanel>:is(.glHead,.glLive,.glDemo){opacity:var(--reveal,1)}
+.glLive .psFocus{transform:translateX(calc(-4% * var(--slide,0))) scale(calc(1 - .035 * var(--slide,0)))}
+.glVisit:not([data-pillar="3"]) .glExample{transform:translateX(calc(8% * var(--base)));clip-path:inset(0 calc(8% * var(--base)) 0 0 round 18px)}
 .glPanel .glHead{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:clamp(10px,2.4svh,24px);position:relative}
 .glPanel .glHead h2{font:400 clamp(32px,3.35vw,51px)/1.1 Manrope,sans-serif;letter-spacing:-.06em;text-align:left;margin:4px 0 0;color:#f9f7f3}
 .glPanel .psScene{width:38%;max-width:180px;margin:0;flex:none;border:0;aspect-ratio:15/7;background:none;mask-image:radial-gradient(ellipse 53% 67%,#000 53%,transparent);mix-blend-mode:screen}

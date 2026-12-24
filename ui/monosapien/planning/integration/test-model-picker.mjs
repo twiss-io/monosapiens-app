@@ -231,9 +231,84 @@ async function exercise(browser,width,height,remote){
   console.log('PASS inline models, keyboard switching, provider consent, retry and drafts',width,remote?'remote':'local')
  }finally{await page.close()}
 }
+// Mac uses the signed-in Hermes catalog and keeps its own optional voice
+// pin. Paired browsers may see the active label but cannot change settings.
+async function exerciseMac(browser,paired){
+ const page=await browser.newPage({viewport:paired?{width:390,height:844}:{width:1280,height:800},
+  isMobile:paired,hasTouch:paired,reducedMotion:'reduce',serviceWorkers:'block'});
+ const errors=[],writes=[];
+ let current={provider,model:plan},lookups=0,checks=0;
+ const voice={provider:'anthropic',model:'claude-voice'};
+ const subscriptions=[{provider,label:'ChatGPT',models:[plan,'gpt-test']},
+  {provider:'anthropic',label:'Claude',models:['claude-test']},
+  {provider:'openrouter',label:'OpenRouter',models:['vendor/test']}];
+ const endpoints={'/api/calendar':{connected:false,events:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},
+  '/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},
+  '/api/chats/main/messages':{messages:[]}};
+ page.setDefaultTimeout(8500);
+ page.on('pageerror',err=>errors.push(err.message));
+ await page.addInitScript(()=>localStorage.setItem('monosapiens.arrival.v1','seen'));
+ await page.routeWebSocket(/.*/,ws=>{errors.push('Unexpected socket');ws.close()});
+ await page.route('**/*',r=>{
+  const req=r.request(),u=new URL(req.url()),path=u.pathname;
+  const ok=body=>r.fulfill({headers:{'X-Monosapiens-Pairing':paired?'phone':'desktop'},json:{ok:true,...body}});
+  if(u.origin===base.origin){
+   if(req.method()==='GET'){
+    if(path===base.pathname)return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
+    if(path==='/favicon.ico')return r.fulfill({status:204});
+    if(path==='/api/life')return ok({person:{alias:'Lee',timezone:'Asia/Singapore'},pillars:[],activity:[],
+     macControl:true,chatModels:{typing:current.model,voice:voice.model}});
+    if(endpoints[path])return ok(endpoints[path]);
+    if(path==='/api/connections'&&!paired){lookups++;return ok({models:{subscriptions,typing:current,voice}})}
+    if(path==='/api/voice/options'&&!paired){checks++;return ok({chatModel:current.model,voiceModel:voice.model})}
+   }
+   if(req.method()==='POST'&&path==='/api/connections/models'&&!paired){
+    const body=req.postDataJSON();writes.push(body);current=body.typing;return ok({})
+   }
+   if(req.method()==='POST'&&path==='/api/pairing/status'&&paired)return ok({status:'paired'})
+  }
+  errors.push(req.method()+' '+path);return r.abort()
+ });
+ try{
+  await page.goto(base.href);
+  const home=page.locator('#dcComposer .chatModel'),menu=page.locator('#quickModels');
+  await home.waitFor();assert.match(await home.textContent(),/Astra/);
+  if(paired){
+   assert.equal(await home.getAttribute('aria-disabled'),'true');
+   assert.equal(await home.getAttribute('aria-haspopup'),null);
+   assert(await menu.isHidden());assert.equal(lookups,0)
+  }else{
+   await home.click();await menu.getByText('OpenRouter').waitFor();
+   assert.equal(await menu.locator('[role=menuitemradio]').count(),4);
+   assert.equal(await menu.locator('.quickSettings').count(),0);
+   await menu.getByText('GPT-test',{exact:true}).click();await menu.waitFor({state:'hidden'});
+   assert.deepEqual(writes,[{typing:{provider,model:'gpt-test'}}]);assert.equal(checks,1);
+   assert.equal(await home.textContent(),'GPT-test')
+  }
+  await page.goto(base+'?open=chat');
+  const input=page.locator('.mainComposer textarea'),chip=page.locator('.mainComposer .chatModel');
+  await chip.waitFor();
+  if(paired){
+   assert.equal(await chip.getAttribute('aria-disabled'),'true');
+   assert.match(await chip.textContent(),/Astra/);assert.equal(lookups,0)
+  }else{
+   await input.fill('Keep my draft');await chip.click();await menu.getByText('claude-test').click();
+   await menu.getByText(/Claude will receive/).waitFor();
+   await page.keyboard.press('w');assert.equal(await input.inputValue(),'Keep my draft');
+   assert.equal(writes.length,1);
+   await menu.getByText('Use model').click();await menu.waitFor({state:'hidden'});
+   assert.deepEqual(writes[1],{typing:{provider:'anthropic',model:'claude-test'}});
+   assert.equal(checks,2);assert.equal(await chip.textContent(),'claude-test');
+   assert.equal(await input.inputValue(),'Keep my draft')
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS Mac inline model',paired?'paired read-only':'desktop owner, provider consent, independent voice, draft')
+ }finally{await page.close()}
+}
 const browser=await chromium.launch({channel:'chrome',headless:true,args:[
  '--disable-background-networking','--disable-gpu','--enable-unsafe-swiftshader','--mute-audio','--use-fake-device-for-media-stream'
 ]});
 try{
- for(const size of [[390,844,true],[1440,900,false],[320,710,true]])await exercise(browser,...size)
+ for(const paired of [false,true])await exerciseMac(browser,paired);
+ if(!process.argv.includes('--mac-only'))for(const size of [[390,844,true],[1440,900,false],[320,710,true]])await exercise(browser,...size)
 }finally{await browser.close()}

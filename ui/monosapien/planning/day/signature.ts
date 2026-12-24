@@ -8,6 +8,13 @@ import {mountPillarLayout} from './pillarLayout';
 import {mountTimePlanner} from './timePlanner';
 import {mountTool} from './pillarTools';
 
+// The generated wiki page is still editable in the vault. It is not a
+// personal note, a milestone or a check-in, even when it is the only file.
+export function visiblePillarItems(rows:any):any[]{
+ return Array.isArray(rows)?rows.filter(row=>row&&![row.id,row.name,row.title].some(field=>
+  /(?:^|\/)\s*_overview(?:\.md)?$/i.test(String(field||'').trim()))):[]
+}
+
 const id=(n:number)=>String(n+1).padStart(2,'0');
 const amount=(v:number)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:2});
 const howMany=(count:number,unit:string)=>amount(count)+' '+unit+(count===1?'':'s');
@@ -120,9 +127,18 @@ export function signatureStudio(ctx){
    sheet.querySelector('.psHeading>div')!.append(heading);
    if(nav){
     sheet.classList.add('brDetailSheet');
-    sheet.querySelector('.psHeading')!.insertAdjacentHTML('afterend','<div class="psAnswer">'+e(nav.point.line)+'</div>');
-    if(!nav.many)return;
+    sheet.querySelector('.psHeading')!.insertAdjacentHTML('afterend','<div class="psAnswer">'+e(nav.point.line)+'</div>')
    }
+   if(!preview){
+    const rail=document.createElement('div');
+    rail.className='psRail';
+    const art=sheet.querySelector('.psScene')!;
+    art.before(rail);
+    rail.append(art,sheet.querySelector('.psHeading')!);
+    const prompt=sheet.querySelector('.psAnswer');
+    if(prompt)rail.append(prompt)
+   }
+   if(nav&&!nav.many)return;
    // Swipe the artwork itself. Scrolling the reading area never changes pillars.
    const hero=sheet.querySelector<HTMLElement>('.psScene')!;
    let start:Touch|null=null;
@@ -261,8 +277,10 @@ export function signatureStudio(ctx){
    if(!data)return '<p class="psLine" role="alert">'+e(failure?.message||'This pillar couldn’t load.')+'</p>'+small('pillar-'+n,'Try again','reset');
    // Some vault summaries omit empty collections. Give every dashboard
    // the same shape, including Lifestyle and Legacy on an empty account.
-   const entries=Array.isArray(data.entities)?data.entities:[],notes=detail?.notes||[],links=data.links||[];
-   const instrument=panel({...data,entities:entries},detail,extra);
+   const entries=visiblePillarItems(data.entities),notes=visiblePillarItems(detail?.notes),links=data.links||[];
+   data={...data,entities:entries};
+   if(detail)detail={...detail,notes};
+   const instrument=panel(data,detail,extra);
    if(!preview&&n<8&&n!==3){
     // Brief index entries do not include measurement fields. Load a bounded set only while this view is active.
     const types=[['event','habit'],['assessment','role'],['metric'],[],['person'],['resource','skill'],['credential','role','chapter'],['content']][n];
@@ -289,7 +307,7 @@ export function signatureStudio(ctx){
     const planner=root.querySelector('.timePlanner') as HTMLElement|null;
     if(planner)mountTimePlanner(planner,ctx);
     const tool=root.querySelector('.paTool') as HTMLElement|null;
-    if(tool)mountTool(tool,n,ctx,folder,{...data,entities:entries},detail,extra)
+    if(tool)mountTool(tool,n,ctx,folder,data,detail,extra)
    });
    if(nav)queueMicrotask(select);
    const explore=preview?'<div class="psActions psBrowse">'+btn('guide-'+number,icon('star',16)+'<span>View goal</span>','psSecondary')+(nav&&!nav.many?btn('brief-all','All pillars','psPrimary'):btn('pillar-'+next,'<span>Next · '+names[next]+'</span>'+icon('next',16),'psPrimary'))+'</div>':'';
@@ -299,20 +317,21 @@ export function signatureStudio(ctx){
     preview?'<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+body+'</div>':
     '<div class="psFocus paStack"><section class="paTool" data-instrument="action" aria-label="'+names[n]+' activity"></section>'+
     '<div class="paRecords psFocus'+n+(instrument?' psInteractive':'')+'"'+(instrument||entries.length||notes.length||detail?.goals||[0,1,4,8].includes(n)?'':' hidden')+'>'+body+'</div></div>';
-   return panelBody+
+   return panelBody+(preview?'':'<div class="psAside">')+
     (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),true))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
     (!preview?'<div class="psGoal"'+(detail?.goals&&![0,1,6,10].includes(n)?'':' hidden')+'>'+caption('My goal')+line(detail?.goals||(detail?'Choose a goal for '+names[n].toLowerCase()+'.':'Goals unavailable. Reopen this pillar to retry.'))+'</div><div class="psActivity">':'')+
     (entries.length?head('Filed here · '+entries.length)+records:'')+
-    (!preview&&notes.length?head('Notes · '+notes.length)+notes.map(v=>item('rec-note-'+e(v.id),e(v.title),'','chev',icon('note',18))).join(''):'')+
+    (!preview?'<div class="psNotes"'+(notes.length?'':' hidden')+'>'+head('Notes · '+notes.length)+
+     notes.map(v=>item('rec-note-'+e(v.id),e(v.title),'','chev',icon('note',18))).join('')+'</div>':'')+
     (!entries.length&&!notes.length?'<div class="psEmpty">'+line(detail?'Your '+names[n].toLowerCase()+' notes and records will appear here.':'Pillar notes unavailable. Reopen this pillar to retry.')+'</div>':'')+
     (!preview?'</div>':'')+
     (links.length?head('Shared with')+links.filter(a=>names[+a.pillar-1]).map(a=>pRow(+a.pillar-1,howMany(a.via.length,'shared record'))).join(''):'')+
     (preview?'':'<details class="psAbout"><summary>About '+names[n]+icon('down',16)+'</summary>'+
      line(data.purpose||p.title||names[n])+'<div class="psTags">'+(data.domains||[]).map(a=>'<span>'+e(a.name)+'</span>').join('')+'</div>'+
      line(amount(data.numbers?.hours_this_week)+'h in the past 7 days · '+amount(p.answered)+' of '+amount(p.total)+' questions answered')+'</details>')+
-    small('guide-measures','See all measures','time')+hud('lifeos/'+number,'Original dashboard')
+    small('guide-measures','See all measures','time')+hud('lifeos/'+number,'Original dashboard')+(preview?'':'</div>')
   })
  }
  return {directory,pillar,artwork,focus,actions}

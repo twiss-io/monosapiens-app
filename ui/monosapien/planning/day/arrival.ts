@@ -32,7 +32,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  let launchTimer=0;
  const interrupted=new AbortController();
  function note(){touched=true;interrupted.abort()}
- for(const type of ['pointerdown','keydown','focusin','input'])document.addEventListener(type,note,{capture:true,signal:interrupted.signal});
+ // The sign-in sheet sits outside the workspace. Focusing it and entering a
+ // code must not count as choosing an activity instead of the welcome.
+ for(const type of ['pointerdown','keydown','focusin','input'])host.addEventListener(type,note,{capture:true,signal:interrupted.signal});
  const at=(s:string)=>root.querySelector<HTMLElement>(s)!;
  const dictation=makeDictation({
   api,level:n=>{fig.output(n);surface?.feed(n)},
@@ -63,7 +65,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  function rememberVisit(){
   if(!sample)try{localStorage.setItem(seenKey,'seen')}catch{}
  }
- function finish(skip=false){
+ function finish(skip=false,remember=true){
   if(!active)return;
   wake.cancel();dictation.cancel();stopOrbit();active=false;busy=false;
   surface?.stop();surface=undefined;
@@ -71,7 +73,8 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   root.remove();root.replaceChildren();
   phone.classList.remove('inArrival');delete phone.dataset.meeting;
   field.placeholder=sample?'Ask about your day…':'Ask Monosapiens…';
-  rememberVisit();
+  if(remember)rememberVisit();
+  else started=false;
   if(skip){
    const target=previous?.isConnected&&previous!==document.body?previous:document.getElementById('dcSpeak');
    target?.focus({preventScroll:true});
@@ -120,7 +123,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<label><input type="radio" name="voice" value="text" '+(!speak?'checked':'')+'>'+icon('note',17)+'Text only</label></fieldset>'+
     (plans()?setupPlan:'')+
     '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+' The reply preference stays on this device.'+(guided?.()?' Chat and relevant saved details may go to your AI provider.':'')+'</span></p>'+
-    '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">'+(guided?.()?'See my day':'Continue')+icon('next',18)+'</button></form>';
+    '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">Continue'+icon('next',18)+'</button></form>';
    const form=at('form') as HTMLFormElement;
    modelLabels();
    form.oninput=()=>{name=(at('#arrivalName') as HTMLInputElement).value;speak=(at('input:checked') as HTMLInputElement).value==='both'};
@@ -147,7 +150,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
        handle(voice?'tour-arrive':'tour-quiet')
       }
      }else page(3)
-    }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML=(guided?.()?'See my day':'Continue')+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
+    }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}
    }
   }else{
@@ -232,11 +235,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  window.addEventListener('pagehide',()=>{dictation.cancel();wake.quiet()});
  return {
   start(value:string,force=false){
-   if(started&&!force)return;first=value;started=true;interrupted.abort();
+   if(started&&!force)return;
    if(!force&&(touched||document.hidden||host.inert||field.value||!firstVisit()))return;
-   begin()
+   first=value;started=true;interrupted.abort();begin()
   },
   replay:(value='')=>{first=value;begin()},
-  question:firstDay.show,end:()=>{firstDay.stop();finish()},quiet:()=>{firstDay.stop();dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
+  soundEnabled:()=>wake.enabled(),question:firstDay.show,end:()=>{firstDay.stop();finish()},interrupt:()=>{firstDay.stop();finish(false,false)},quiet:()=>{firstDay.stop();dictation.cancel();wake.quiet()},active:()=>active,busy:()=>busy
  }
 }

@@ -2,70 +2,34 @@ import {guidedDashboard} from './signature';
 import {icon} from './craft';
 import styles from './pillarVisit.css?inline';
 
-export const visitSeconds=7.4;
+export const visitSeconds=6.6;
 const words=[
- [
-  "Let’s start with Faith.",
-  "Add a reflection here. What helped you feel grounded today?"
- ],
- [
-  "This is Identity.",
-  "Set your North Star here. Describe the person you want to become."
- ],
- [
-  "Come into Health.",
-  "Add a note about last night’s sleep and how you felt this morning."
- ],
- [
-  "Here’s Time.",
-  "Open your calendar here and find a quiet hour for your goal."
- ],
- [
-  "Just met someone?",
-  "In People, scan their business card. I’ll help you keep the details."
- ],
- [
-  "Here’s Learning.",
-  "Save one lesson here, and where you’d like to try it."
- ],
- [
-  "Now, your Career.",
-  "Record a milestone. Tell me what changed because of your work."
- ],
- [
-  "This is Brand.",
-  "Draft a story here. Start with a moment you want people to remember."
- ],
- [
-  "Let’s look at Work.",
-  "Open Projects to see what’s in progress and what’s left to do."
- ],
- [
-  "Here’s Finance.",
-  "Compare what comes in and what goes out each month, right here."
- ],
- [
-  "Come into Lifestyle.",
-  "Got a free weekend? Pick a date for that trip you keep talking about."
- ],
- [
-  "And finally, Legacy.",
-  "Write a letter here. What would you love someone to remember?"
- ]
+ ["Let’s start somewhere quieter.","In Faith, a thought before bed can become a reflection you revisit."],
+ ["Who do you want to be?","In Identity, turn being present into dinner with your phone away."],
+ ["How did you sleep?","In Health, check in again tomorrow and compare your energy."],
+ ["Back in Time, that proposal still needs a home.","See how it fits between meetings?"],
+ ["Here’s Maya.","In People, scan her card and keep the reason you wanted to follow up."],
+ ["What did Maya teach you?","Save the lesson in Learning and try it in your next pitch."],
+ ["Thinking about a promotion?","In Career, pick a milestone and build your year around it."],
+ ["Your first big win has a story.","In Brand, start a draft while it’s fresh."],
+ ["A whole proposal feels big.","In Work, start with one page and find time for it."],
+ ["Saving for a trip?","In Finance, change the date and see what you’d need each month."],
+ ["Let’s give that trip a weekend.","In Lifestyle, choose where you’ll go and when you’ll be back."],
+ ["And here’s Legacy.","What’s one story you’d love your family to hear in your own words?"]
 ];
 const targets=['note','guide-north-star','note','calendar','rec-scan','note','note','note','tools-projects','cash','calendar','note'];
 const caption=(label:string)=>'<span class="psCaption">'+label+'</span>';
 const note=(text:string)=>'<div class="glInk">'+text+'</div>';
 
-// Use the same rows on both sides of the dissolve. The proposed hour
+// Use the same rows on both sides of the dissolve. The proposed block
 // grows into its gap and both existing commitments stay in place.
 function dayPreview(proposed:boolean){
  return '<div class="glPlanner">'+caption('Thursday · Morning')+
-  '<div><time>08:00</time><span>Project review</span></div>'+
-  '<div><time>09:00</time>'+(proposed?
-   '<span class="glHour">An hour to write<small>Proposed</small></span>':
-   '<span class="glGap" data-point="calendar">'+icon('plus',14)+' 1 hour free</span>')+'</div>'+
-  '<div><time>10:00</time><span>Team meeting</span></div></div>'
+  '<div><time>09:00</time><span>Team meeting</span></div>'+
+  '<div><time>10:00</time>'+(proposed?
+   '<span class="glHour">Maya’s proposal<small>Proposed</small></span>':
+   '<span class="glGap" data-point="calendar">'+icon('plus',14)+' 45 min free</span>')+'</div>'+
+  '<div><time>11:00</time><span>Client call</span></div></div>'
 }
 
 function example(n:number){
@@ -75,29 +39,29 @@ function example(n:number){
     note('I left my phone in my pocket and walked home in the evening light.');
   case 1:
    return '<div class="glNorth">'+icon('star',38)+'</div>'+caption('My North Star')+
-    note('I want to be someone my family can count on.');
+    note('Dinner with my family. My phone stays in my pocket.');
   case 2:
    return '<div class="glRest">'+caption('Last night')+'<b>7 h</b></div>'+
     '<div class="glNight">'+icon('moon',17)+'11 pm<i></i>6 am'+icon('rise',19)+'</div>'+
     note('I woke up rested and ready for a walk.');
   case 3:return dayPreview(true);
   case 4:
-   return '<div class="glCard"><i>JL</i><div>'+caption('Name card')+'<b>Jamie Lee</b><small>Design director</small></div></div>';
+   return '<div class="glCard"><i>MT</i><div>'+caption('Name card')+'<b>Maya Tan</b><small>Send the proposal by Friday</small></div></div>';
   case 5:
-   return '<div class="glLesson"><div>'+caption('A lesson to keep')+note('Ask a question before giving advice.')+
-    '</div><small>'+icon('next',15)+' Try it at our next team meeting.</small></div>';
+   return '<div class="glLesson"><div>'+caption('A lesson to keep')+note('Maya asked what success looks like for the client.')+
+    '</div><small>'+icon('next',15)+' Open the pitch with that question.</small></div>';
   case 6:
-   return '<div class="glLaunch"><div>'+caption('First launch')+note('We shipped a week early.')+'</div>'+
-    '<div class="glAhead">7<span>days ahead</span></div></div>';
+   return '<div class="glLaunch"><div>'+caption('Next milestone')+note('Lead my first product launch.')+'</div>'+
+    '<div class="glAhead">Q2<span>this year</span></div></div>';
   case 7:
    return '<div class="glDraft">'+icon('pen',16)+caption('Story draft')+'</div>'+
     note('My first customer said yes. Here’s what changed that day…')+
     '<div class="glLines"></div>';
   case 8:
-   return caption('Launch a newsletter')+'<div class="glTasks"><span>'+icon('check',16)+' Choose a topic</span><span><i></i> Draft the first issue</span></div>';
+   return caption('Maya’s proposal')+'<div class="glTasks"><span>'+icon('check',16)+' Agree on scope</span><span><i></i> Draft page one · 45 min</span></div>';
   case 9:
-   return caption('Monthly balance')+'<div class="glMoney">4,500 <em>−</em> 3,050 <em>=</em> <b>1,450</b></div>'+
-    '<div class="glSplit"><i></i><i></i></div><div class="glLegend">Spent<span>Available</span></div>';
+   return caption('Trip fund · 6 months left')+'<div class="glMoney">2,400 <em>−</em> 900 <em>=</em> <b>1,500</b></div>'+
+    '<div class="glSplit"><i></i><i></i></div><div class="glLegend">Left to save<span>250 / month</span></div>';
   case 10:
    return '<div class="glTrip"><div>'+caption('Weekend away')+note('Two days by the sea')+'</div>'+
     '<div class="glPass">Sat<i></i>Sun</div></div>';
@@ -125,10 +89,38 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   if((ev.target as Element)?.matches('textarea,input:not([type]),input[type=text],[contenteditable=true]'))fig.typing()
  });
  let ink:HTMLElement[]=[];
+ // Match the selected plate to the panel across the camera move. Only the
+ // glass changes proportions, so lettering and signature art stay intact.
+ let folded=0,origin:{w:number,h:number,x:number,y:number,sx:number,sy:number}|undefined;
+ function unfold(amount:number){
+  if(!amount&&!folded)return;
+  folded=amount;
+  if(!amount){body.style.transform='none';body.style.removeProperty('--glass-x');body.style.removeProperty('--glass-y');return}
+  const w=screen.clientWidth,h=screen.clientHeight;
+  if(!origin||origin.w!==w||origin.h!==h){
+   const plate=document.querySelector<HTMLElement>('#briefRow.brCeremony .brNow[data-card="'+n+'"]');
+   if(!plate)return;
+   body.style.transform='none';
+   const card=plate.getBoundingClientRect(),box=body.getBoundingClientRect();
+   if(!box.width||!box.height)return;
+   // The gallery track itself zooms. Use its centre in screen space but
+   // start at the plate's natural size, including landscape panel zoom.
+   const unit=body.offsetWidth/box.width;
+   origin={w,h,x:(card.left+card.width/2-box.left-box.width/2)*unit,
+    y:(card.top+card.height/2-box.top-box.height/2)*unit,
+    sx:plate.offsetWidth/box.width,sy:plate.offsetHeight/box.height};
+  }
+  const arc=Math.sin(amount*Math.PI);
+  body.style.transform='perspective(1350px) translate3d('+origin.x*amount+'px,'+
+   (origin.y*amount-arc*9)+'px,0) rotateY('+(-6*arc)+'deg)';
+  body.style.setProperty('--glass-x',String(1+(origin.sx-1)*amount));
+  body.style.setProperty('--glass-y',String(1+(origin.sy-1)*amount))
+ }
  function guide(){
   // Centre the figure in the actual space between controls and dashboard.
   // This also handles compact phones and landscape rotation while paused.
   const w=screen.clientWidth,h=screen.clientHeight;
+  if(folded&&origin&&(origin.w!==w||origin.h!==h))unfold(folded);
   if(n<0||w>680||w>h){layout='';return}
   const key=[w,h,n,body.offsetHeight].join('/');
   if(key!==layout){
@@ -143,7 +135,7 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   return pose
  }
  function begin(index:number){
-  n=index;phase='';cue=0;
+  n=index;phase='';cue=0;folded=0;origin=undefined;
   panel.hidden=n<0;panel.style.opacity='0';
   if(n<0){panel.replaceChildren();delete panel.dataset.pillar;delete panel.dataset.phase;return}
   panel.dataset.pillar=String(n);
@@ -173,7 +165,7 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
  function frame(t:number,motion:boolean){
   if(n<0)return;
   const ease=(a:number,b:number)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x)};
-  const depth=motion?ease(.155,.304)*(1-ease(.892,.99)):Number(t>=.185&&t<.98);
+  const depth=motion?ease(.126,.235)*(1-ease(.918,.99)):Number(t>=.185&&t<.98);
   if(depth&&!screen.hasAttribute('data-space'))guide();
   panel.style.opacity=String(depth);
   body.style.pointerEvents=depth>.8?'auto':'none';
@@ -183,16 +175,19 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   // The transition to the example cues a nod in guideMovement. Calling
   // react('confirm') here would stop the ongoing narration envelope.
   if(!depth)return;
-  const turn=(1-depth)*(t>.89?5:-8);
-  body.style.transform=motion?'perspective(1160px) translate3d('+((1-depth)*38)+'px,0,0) rotateY('+turn+'deg) scale('+(.89+.11*depth)+')':'none';
+  unfold(motion?1-ease(.138,.303)*(1-ease(.89,.989)):0);
+  body.style.setProperty('--reveal',String(motion?ease(.195,.29)*(1-ease(.89,.95)):1));
   const point=motion?ease(.28,.455):1,press=motion?ease(.455,.505)*(1-ease(.505,.55)):0;
-  const show=motion?ease(.54,.62):Number(t>=.56);
+  const show=motion?ease(.515,.635):Number(t>=.56);
   panel.style.setProperty('--highlight',String((motion?ease(.38,.46):1)*(1-show)));
   cursor.style.opacity=String(motion?ease(.27,.34)*(1-ease(.51,.56)):0);
   cursor.style.transform='translate3d('+((point-1)*Math.min(170,innerWidth*.31))+'px,'+(66*(1-point)-18*Math.sin(point*Math.PI))+'px,0) scale('+(1-.22*press)+')';
-  sample.style.opacity=String(show);sample.style.transform=motion&&n!==3?'translateY('+((1-show)*10)+'px)':'none';
+  // Keep meeting rows fixed as an empty slot becomes a proposed block.
+  // Elsewhere the result slides over the tool, on the same clock as the tap.
+  sample.style.opacity=String(show);
   panel.style.setProperty('--base',String(1-show));
-  const written=motion?ease(.565,.75):1;
+  panel.style.setProperty('--slide',String(motion&&n!==3?show:0));
+  const written=motion?ease(.58,.76):1;
   sample.style.setProperty('--written',String(written));
   ink.forEach((word,i)=>word.style.opacity=String(Math.min(1,Math.max(0,written*ink.length-i))));
   if(n===4)panel.style.setProperty('--scan',String(Math.min(1,(1-written)*6)));

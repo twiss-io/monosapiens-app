@@ -1,27 +1,36 @@
 import {icon,mark} from './craft';
+import {preferences} from './voiceOptions';
 
 type Models={typing?:string,voice?:string};
 type Selection={provider:string,model:string};
-type Catalog={options: {provider:string,models:string[]}[],current:Selection|null,chatModels:Models,codexOffline?:boolean};
-type Access={api:(path:string,method?:string,data?:object)=>Promise<any>,local:()=>boolean,enabled:()=>boolean,changed:()=>void};
+type Catalog={options: {provider:string,models:string[],label?:string}[],current:Selection|null,chatModels:Models,codexOffline?:boolean,mac?:boolean,voiceFollows?:boolean};
+type Access={api:(path:string,method?:string,data?:object)=>Promise<any>,local:()=>boolean,mac?:()=>boolean,enabled:()=>boolean,changed:()=>void};
 const subscription='openai-codex',claude='hermes-anthropic',route='/api/chat/models',signin='/api/connections/subscription';
-let selected:Models={};
+let selected:Models={},readOnly=false;
 const pretty=(id:string)=>id==='qwen3.5-4b-instruct'?'Qwen 3.5 4B Instruct':id==='qwen2.5-1.5b-instruct'?'Qwen 2.5 1.5B Instruct':
  id.replace(/^gpt-/,'GPT-').replace(/-(codex|astra|sol|terra|luna)\b/g,(_,tier)=>' '+tier[0].toUpperCase()+tier.slice(1)).replace(/-900k$/,' · 900K');
 export const caption='<button type="button" class="chatModel" aria-haspopup="dialog" aria-controls="quickModels" aria-expanded="false" data-model-menu hidden><span></span>'+icon('down',12)+'</button>';
 export const setupPlan='<button type="button" id="arrivalPlan" data-plan aria-haspopup="dialog"><span>AI plan</span><b></b>'+icon('chev',16)+'</button>';
 
-export function modelLabels(models?:Models){
- if(models)selected=models;
+export function modelLabels(models?:Models,paired=false){
+ if(models){selected=models;readOnly=paired}
  for(const button of document.querySelectorAll<HTMLButtonElement>('.chatModel')){
   const voice=!!button.closest('.withCue .dcTalk,.mainComposer[data-speaking]');
   const name=voice?selected.voice:selected.typing;
-  button.hidden=!name;
-  const label=name?pretty(name):'';
+  button.hidden=!name&&(readOnly||selected.typing===undefined);
+  const label=name?pretty(name):'Choose model';
   const text=button.querySelector('span')!;
   if(text.textContent!==label)text.textContent=label;
-  button.title='Change model · '+label;
-  button.setAttribute('aria-label','Change model. Selected for '+(voice?'voice':'typing')+' · '+label);
+  const kind=voice?'voice':'typing';
+  button.title=readOnly?label+' · Change on your Mac':'Change model · '+label;
+  button.setAttribute('aria-label',readOnly?label+' for '+kind+'. Change on your Mac.':name?'Change model. Selected for '+kind+' · '+label:label);
+  if(readOnly){
+   button.setAttribute('aria-disabled','true');button.removeAttribute('aria-haspopup');
+   button.removeAttribute('aria-controls');button.removeAttribute('aria-expanded')
+  }else if(button.hasAttribute('aria-disabled')){
+   button.removeAttribute('aria-disabled');button.setAttribute('aria-haspopup','dialog');
+   button.setAttribute('aria-controls','quickModels');button.setAttribute('aria-expanded','false')
+  }
  }
  const hint=document.querySelector('#arrivalPlan b');
  if(hint)hint.textContent=selected.typing?pretty(selected.typing):'Choose a model'
@@ -41,9 +50,37 @@ async function selectModel(api:Access['api'],provider:string,model:string):Promi
  return result.chatModels
 }
 
+// Mac owners choose from Hermes's signed-in providers. A paired phone may see
+// the active name but has no access to the account or model settings routes.
+async function macCatalog(api:Access['api']):Promise<Catalog>{
+ const {models}=await api('/api/connections');
+ if(!Array.isArray(models?.subscriptions))throw Error();
+ const current:Selection|null=models.typing?.model&&models.typing.provider?models.typing:null;
+ const voiceFollows=!models.voice?.provider||preferences().follow;
+ const options:Catalog['options']=[];
+ for(const group of models.subscriptions){
+  if(typeof group?.provider!=='string'||!group.provider||!Array.isArray(group.models))continue;
+  const ids=new Set<string>(group.models.filter((id:unknown)=>typeof id==='string'&&id.trim()));
+  if(current?.provider===group.provider)ids.add(current.model);
+  if(ids.size)options.push({provider:group.provider,label:group.label||group.provider,models:[...ids]})
+ }
+ const typing=current?.model||'';
+ return {mac:true,voiceFollows,options,current,
+  chatModels:{typing,voice:voiceFollows?typing:models.voice.model||models.voice.provider}}
+}
+async function selectMac(api:Access['api'],provider:string,model:string):Promise<Models>{
+ // Preserve any independent voice pin. Changing the global voice preference is
+ // a separate choice in Connections. The write returns only {ok:true}.
+ const saved=await api('/api/connections/models','POST',{typing:{provider,model}});
+ if(!saved?.ok)throw Error();
+ const result=await api('/api/voice/options');
+ if(result.chatModel!==model)throw Error();
+ return {typing:model,voice:preferences().follow?model:result.voiceModel||model}
+}
+
 // A transparent backdrop gives the compact picker native focus and light
 // dismissal without closing Main Chat or sending a half-written message.
-function quickModels({api,enabled,changed}:Access,settings:()=>void){
+function quickModels({api,enabled,changed,mac}:Access,settings:()=>void){
  const menu=document.createElement('dialog');
  menu.id='quickModels';menu.setAttribute('aria-label','Choose a model for text and voice');
  document.body.append(menu);
@@ -108,9 +145,12 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
   const id=++revision;
   saving=true;status('Switching to '+pretty(model)+'…');
   try{
-   const result=await selectModel(api,provider,model);
+   const onMac=mac?.();
+   const result=await (onMac?selectMac:selectModel)(api,provider,model);
    if(revision!==id)return;
-   modelLabels(result);close();changed()
+   modelLabels(result);close();
+   // The Mac endpoint already triggers a refresh in connected.ts.
+   if(!onMac)changed()
   }catch{
    if(revision!==id)return;
    saving=false;status('Couldn’t confirm the change. Check the current model before trying again.',true)
@@ -119,7 +159,10 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
  function confirm(data:Catalog,provider:string,model:string){
   menu.innerHTML='<div class="quickConfirm"><strong></strong><p></p><div><button type="button">Back</button><button type="button">Use model</button></div></div>';
   menu.querySelector('strong')!.textContent=pretty(model);
-  menu.querySelector('p')!.textContent=privacy(provider)+' This applies to text and voice on all devices.';
+  const name=data.options.find(o=>o.provider===provider)?.label||provider;
+  menu.querySelector('p')!.textContent=data.mac?
+   name+' will receive your future messages and relevant context. '+(data.voiceFollows?'Voice follows chat on this device.':'Your separate voice choice stays in place.'):
+   privacy(provider)+' This applies to text and voice on all devices.';
   const [back,apply]=menu.querySelectorAll('button');
   back.onclick=()=>list(data);apply.onclick=()=>void save(provider,model);
   position();back.focus({preventScroll:true})
@@ -127,13 +170,17 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
  function list(data:Catalog){
   menu.innerHTML='<div class="quickRows" role="menu" aria-label="Available models"></div>'+
    '<div class="quickFooter"><span>Text &amp; voice</span><button type="button" class="quickSettings">AI plan settings'+icon('chev',13)+'</button></div>';
-  menu.querySelector<HTMLButtonElement>('.quickSettings')!.onclick=()=>{close();settings()};
+  const footer=menu.querySelector<HTMLElement>('.quickFooter')!;
+  if(data.mac){
+   footer.textContent=(data.voiceFollows?'Text & voice':'Typed replies')+' · Each model keeps its own context.';
+   footer.classList.add('macModelNote')
+  }else menu.querySelector<HTMLButtonElement>('.quickSettings')!.onclick=()=>{close();settings()};
   const rows=menu.firstElementChild!;
   const groups=[...data.options].sort((a,b)=>Number(b.provider===data.current?.provider)-Number(a.provider===data.current?.provider));
-  for(const {provider,models} of groups){
-   if(!models.length||!['local',subscription,claude].includes(provider))continue;
+  for(const {provider,models,label} of groups){
+   if(!models.length||!data.mac&&!['local',subscription,claude].includes(provider))continue;
    const group=document.createElement('div'),heading=document.createElement('div');
-   const name=provider===claude?'Claude':provider===subscription?'ChatGPT':'On this PC';
+   const name=data.mac?label||provider:provider===claude?'Claude':provider===subscription?'ChatGPT':'On this PC';
    group.setAttribute('role','group');group.setAttribute('aria-label',name);
    heading.className='modelGroup';
    heading.textContent=name+(provider===subscription&&data.codexOffline?' · Offline list':'');
@@ -145,16 +192,19 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
     row.innerHTML='<span></span>'+(current?icon('tick',16):'');
     row.firstElementChild!.textContent=pretty(model);
     row.onclick=()=>{
-     if(current&&data.chatModels.voice===model){close();return}
+     if(current&&(data.mac||data.chatModels.voice===model)){close();return}
      // The endpoint changes both modes. A new provider or an existing
      // separate voice choice needs an explicit explanation before saving.
-     if(provider!==data.current?.provider||data.chatModels.voice!==data.chatModels.typing)confirm(data,provider,model);
+     if(provider!==data.current?.provider||!data.mac&&data.chatModels.voice!==data.chatModels.typing)confirm(data,provider,model);
      else void save(provider,model)
     };
     group.append(row)
    }
   }
-  if(!rows.childElementCount)rows.innerHTML='<div class="modelMessage">No models available. Check your AI plan.</div>';
+  if(!rows.childElementCount){
+   if(data.mac){status('No models found. Connect an AI provider on your Mac, then check again.',true);return}
+   rows.innerHTML='<div class="modelMessage">No models available. Check your AI plan.</div>'
+  }
   position();
   const current=menu.querySelector<HTMLButtonElement>('[aria-checked="true"]')||menu.querySelector('button')!;
   current.tabIndex=0;current.focus({preventScroll:true});current.scrollIntoView({block:'nearest'})
@@ -163,7 +213,7 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
   const id=++revision;
   status('Checking available models…');
   try{
-   const data=await catalog(api);
+   const data=await (mac?.()?macCatalog:catalog)(api);
    if(id!==revision)return;
    modelLabels(data.chatModels);list(data)
   }catch{
@@ -172,7 +222,8 @@ function quickModels({api,enabled,changed}:Access,settings:()=>void){
  }
  document.addEventListener('click',e=>{
   const button=(e.target as Element).closest<HTMLButtonElement>('[data-model-menu]');
-  if(!button||button.disabled||e.defaultPrevented||!enabled()||menu.open)return;
+  if(!button||button.disabled||readOnly||e.defaultPrevented||!enabled()||menu.open)return;
+  menu.setAttribute('aria-label',mac?.()?'Choose a chat model':'Choose a model for text and voice');
   anchor=button;anchor.setAttribute('aria-expanded','true');
   menu.showModal();resize.observe(menu);resize.observe(button);
   if(button.form)resize.observe(button.form);
@@ -201,7 +252,7 @@ export function planPicker(access:Access){
  panel.addEventListener('click',e=>{if(e.target===panel&&!busy)close()});
  const el=<T extends HTMLElement=HTMLElement>(id:string)=>panel.querySelector<T>('#'+id)!;
  async function open(preferPlan=false){
-  if(!enabled()||panel.open)return;
+  if(!enabled()||panel.open||access.mac?.())return;
   const id=++generation;
   const live=()=>panel.open&&generation===id;
   panel.innerHTML='<section><header><span>'+mark+' AI PLAN</span><button type="button" id="cancelPlan" aria-label="Close AI plan">'+icon('close',18)+'</button></header>'+

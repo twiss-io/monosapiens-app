@@ -145,8 +145,6 @@ export function lifeWorld(root:HTMLElement){
  }
  const portrait=document.createElement('div'),shade=document.createElement('div');
  portrait.className='lifePortrait';shade.className='lifePortrait lifeShade';room.append(shade,portrait);
- const words=root.querySelectorAll<HTMLElement>('.memoryWords span');
- const start=[0,.155,.33],finish=[.16,.31,.49];
  let previous=-100,ambient=-100,glow=0,dead=false,lastScene=-1;
  function draw(n:number,t:number,sec:number,pose?:{size:number,y:number},refit=false){
   if(dead||(!refit&&n===lastScene&&sec-previous<.029))return;
@@ -175,22 +173,18 @@ export function lifeWorld(root:HTMLElement){
   // lower third open for answers while the guide waits for a choice.
   const side=interview==='intro'?0:leave*(1-home);
   const hero=Math.min(h*.61,w*1.035);
-  const beside=hero*.34;
+  const story=n===1||n===2;
+  const wing=story?ease(1,1.21,phase)*(1-ease(2.89,3,phase)):0;
+  const beside=upright?Math.min(h*.205,w*.45):Math.min(w*.385,h*.54);
   const guideSize=pose?.size??(upright?Math.min(w*.6,h*.23):Math.min(w*.44,h*.63));
-  const size=visiting?guideSize*mix(.84,1,atStop):mix(hero*mix(.94,1,ease(0,.56,phase)),beside,side);
-  const x=w*(visiting?upright ? .5 : mix(.178,w<=900 ? .208 : .238,atStop):.5);
-  const y=pose?.y??h*(visiting?(upright ? .19 : .414):mix(.357,upright ? .231 : .409,side));
-  const opacity=visiting?atStop:n===15?home:1-ease(1,1.35,phase);
-  portrait.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+size/650+')';
+  const size=visiting?guideSize*mix(.84,1,atStop):mix(hero*mix(.94,1,ease(0,.56,phase)),beside,story?wing:side);
+  const x=w*(visiting?upright ? .5 : mix(.178,w<=900 ? .208 : .238,atStop):mix(.5,upright?.5:.247,wing));
+  const y=pose?.y??h*(visiting?(upright ? .19 : .414):mix(.357,upright ? .188 : .419,story?wing:side));
+  const opacity=visiting?atStop:n===15?home:story?1-ease(2.86,2.995,phase):1;
+    portrait.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+size/650+')';
   shade.style.transform=portrait.style.transform;
   shade.style.opacity=portrait.style.opacity=String(opacity);
-  if(n===1){
-   words.forEach((p,i)=>{
-    const v=ease(start[i],finish[i],t);
-    p.style.opacity=String(v*(1-ease(.75,1,t)));
-    p.style.transform='translateY('+((1-v)*12)+'px)'
-   })
-  }
+
  }
  function dispose(){
   if(dead)return;

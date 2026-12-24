@@ -30,7 +30,12 @@
 .oaProgress i{height:90%}
 .oaInterval .oaOn,.oaProgress .oaOn{background:var(--metal);box-shadow:0 0 9px rgba(var(--shine),.15)}
 .oaBalance .oaReadout{font-size:16px;margin-bottom:9px}
-.oaAmounts,.oaDates,.oaPost{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.oaAmounts,.oaDates,.oaPost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.oaTool .oaAmounts{align-items:end}
+.oaTool .oaProjection:not([hidden]){margin:-3px 0 7px;font-variant-numeric:tabular-nums}
+@container (max-width:315px){
+ .oaAmounts label:nth-child(n+3){grid-column:1/-1}
+}
 .oaAmounts input{appearance:textfield;padding-inline:7px}
 .oaAmounts input::-webkit-inner-spin-button{display:none}
 .oaDates{grid-template-columns:minmax(0,1fr) minmax(68px,26%)}

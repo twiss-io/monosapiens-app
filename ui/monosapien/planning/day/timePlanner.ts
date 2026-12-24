@@ -98,7 +98,13 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
  }
  function mark(){
   const line=track.querySelector<HTMLElement>('.tpNow');
-  if(line){line.hidden=day!==today();line.style.top=at(now());line.textContent=hm(now())}
+  if(!line)return;
+  const minute=now();
+  line.hidden=day!==today();line.style.top=at(minute);line.textContent=hm(minute);
+  // Let the moving time tag replace the nearest hour when they would collide.
+  track.querySelectorAll<HTMLElement>('.tpHour span').forEach((label,h)=>{
+   label.hidden=!line.hidden&&Math.abs(h*60-minute)<16
+  })
  }
  const timer=window.setInterval(()=>{if(!active()){clearInterval(timer);return}mark()},30000);
  function draw(){

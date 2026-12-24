@@ -62,15 +62,8 @@
 @media (max-width:980px){.answerWrap button.answerRecent{align-self:center;margin-top:4px}}
 @keyframes findRecord{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:no-preference){.answerWrap button.answerRecent:not([hidden]){animation:findRecord .45s ease-out both}}
-.answerWrap .answerFoot .answerMore:not([hidden])+.answerChat{color:#c7c3bf}
 .answerWrap .answerFoot button svg{transition:transform .28s ease}
-.readingReply .answerMore svg{transform:rotate(180deg)}
 .answerWrap .answerNotice:not(:empty){position:absolute;top:6px;right:0;background:#161518;border:1px solid var(--line);border-radius:20px;padding:8px 14px;color:#efd6b6;font-size:13px;pointer-events:none}
-.linked #desktop.readingReply .answerWrap .answerReading{
- flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;
- scrollbar-width:thin;scrollbar-color:#d9b58c66 transparent;padding-right:7px;mask-image:none
-}
-.linked #desktop.readingReply .answerOrigin{max-height:20vh;overflow:auto;scrollbar-width:thin;margin-bottom:12px}
 @media(min-width:981px){
  .answerWrap{grid-area:1/3}
  .answerWrap:after{
@@ -122,8 +115,6 @@
  .answerOrigin .entryLink{display:inline-flex;margin-left:7px;min-height:32px}
  .answerFoot{justify-content:center;gap:22px;margin-top:3px;padding:0;border:0}
  .answerWrap .answerFoot button{min-height:40px}
- .linked #phone:not(.withCue) #desktop.readingReply #dcStage{display:none}
- .linked #desktop.readingReply .answerWrap{flex:1;max-height:none;min-height:0;margin-bottom:8px}
  .linked #phone.dcWriting:not(.dcFull,.withCue) #desktop.hasReply #dcStage{display:none}
  .linked #phone.dcWriting:not(.dcFull,.withCue) #desktop.hasReply .answerWrap{flex:1;min-height:0;max-height:none;margin-bottom:5px}
  .linked #phone.dcWriting #desktop.hasReply .answerReading{overflow:auto;max-height:none;mask-image:none}

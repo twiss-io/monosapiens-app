@@ -1,5 +1,6 @@
 // The opening travels through projected threads and lands on the same, live
 // portrait that stays with the person through setup and into conversation.
+import {guideVoice,hasGuideVoice,type GuidePlayer} from './guideVoice';
 import {motionAllowed} from './visualMotion';
 import {pulse,spokenReplies} from './feedback';
 
@@ -10,8 +11,8 @@ const peak=(v:number)=>exp(-v*v);
 const muteKey='ms.introduction.sound';
 const lines=[
  [5.31,8.19,'We’ve been talking all your life.'],
- [8.32,11.95,'In those quiet moments, when you talk to yourself.'],
- [13.7,15.86,'It’s good to finally meet you.']
+ [8.45,12.49,'In those quiet moments, when you talk to yourself.'],
+ [13.4,16.07,'It’s good to finally meet you.']
 ] as const;
 
 export function awakening(home:HTMLElement,output:(level:number)=>void){
@@ -22,7 +23,9 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
  let context:AudioContext|null=null,analyser:AnalyserNode|undefined;
  let sound=spokenReplies();
  try{if(localStorage.getItem(muteKey)==='off')sound=false}catch{}
+ let player:GuidePlayer|undefined,voiceTimer=0;
  function quiet(){
+  clearTimeout(voiceTimer);player?.cancel();player=undefined;
   const c=context;context=null;analyser=undefined;output(0);
   if(c)void c.close().catch(()=>{})
  }
@@ -39,7 +42,28 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
     const src=c.createBufferSource();
     src.buffer=buffer;analyser=c.createAnalyser();analyser.fftSize=256;
     src.connect(analyser);analyser.connect(c.destination);
-    src.onended=()=>{if(c===context)quiet()};src.start(0,delay);
+    // Preserve the opening score, then use the same installed voice as Chat.
+    // If the device has no usable speaker the full recorded track still works.
+    if(!hasGuideVoice()){
+     src.onended=()=>{if(c===context)quiet()};src.start(0,delay);return
+    }
+    if(delay<5.25)src.start(0,delay,5.25-delay);
+    const schedule=(n:number)=>{
+     if(context!==c||n>=lines.length)return;
+     const [from,,text]=lines[n];
+     const fallback=()=>{
+      if(context!==c||document.hidden)return;
+      const track=c.createBufferSource();track.buffer=buffer;track.connect(analyser!);
+      track.start(0,from)
+     };
+     voiceTimer=window.setTimeout(()=>{
+      if(context!==c||document.hidden)return;
+      player=guideVoice(text,{failed:fallback,end:()=>schedule(n+1)});
+      if(!player)fallback()
+     },Math.max(0,from*1000-(performance.now()-origin)))
+    };
+    const next=lines.findIndex(([,to])=>to>delay);
+    if(next>=0)schedule(next);
    }).catch(()=>{if(c===context)quiet()})
   }catch{quiet()}
  }

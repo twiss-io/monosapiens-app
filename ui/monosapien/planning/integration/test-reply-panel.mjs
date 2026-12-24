@@ -17,7 +17,7 @@ try{
 for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  const phone=width<500;
  const page=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,reducedMotion:'reduce',timezoneId:'Asia/Singapore',serviceWorkers:'block'});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);page.setDefaultNavigationTimeout(30000);
  const messages=[{role:'user',via:'hud',content:'Are we live?'},{role:'assistant',via:'hud',content:short}];
  const api={'/api/life':{person:{alias:'Jeremy',timezone:'Asia/Singapore'},chatModels:{typing:'gpt-6.3-astra',voice:'gpt-6.3-astra'},pillars:Array.from({length:12},(_,i)=>({id:String(i+1).padStart(2,'0'),title:'Pillar',pct:0})),activity:[]},'/api/vault/tasks':{tasks:[]},'/api/vault/people':{people:[]},'/api/calendar':{connected:false,events:[]},'/api/chat/approvals':{approvals:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages},'/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}};
  let sent=0,writes=0,day='',saved='A line I wrote earlier.\n',version='1';
@@ -101,7 +101,7 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await el('.answerWrap').screenshot({path:fileURLToPath(new URL('reply-detail-'+width+'.png',dir)),animations:'disabled'});
  const font=await el('#sentence p').evaluate(n=>parseFloat(getComputedStyle(n).fontSize));
  assert(font>=16&&font<=18,'Compact reading size at '+width);
- assert(await el('.answerMore').isHidden());
+ assert.equal(await el('.answerMore').count(),0);
  const stamp=await el('.answerCrest canvas').evaluate(n=>n.toDataURL());
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.waitForFunction(token=>document.querySelector('.answerCrest canvas').toDataURL()!==token,stamp);
@@ -109,19 +109,13 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await page.waitForFunction(token=>document.querySelector('.answerCrest canvas').toDataURL()!==token,second);
  await page.emulateMedia({reducedMotion:'reduce'});
  await send('Help me prepare for tomorrow.');
- await el('.answerMore').waitFor();
+ await el('.answerChat').waitFor();
  await snap('long');await fits();
  assert.equal(await el('#sentence img').count(),0);
  assert.equal(await el('#sentence strong').innerText(),'one conversation');
  assert.equal(await el('#sentence li').count(),4);
- await el('.answerMore').click();
- await snap('full');await fits();
- await el('#dcInput').focus();
- await fits();
- await el('#dcInput').press('Escape');
- await el('#sentence').evaluate(n=>{n.scrollTop=n.scrollHeight});
- assert(await el('#sentence').evaluate(n=>n.scrollTop>0&&n.innerText.endsWith('End of reply.')));
- await el('.answerMore').click();
+ assert.equal(await el('.answerFoot button').count(),1);
+ assert.equal(await el('.answerChat').innerText(),'Open chat');
  await el('.answerChat').click();
  const log=el('.wfLog');await log.waitFor();
  assert(await log.evaluate(n=>Math.abs(n.getBoundingClientRect().top-n.lastElementChild.getBoundingClientRect().top)<12),'Chat should start on the first line');
@@ -180,6 +174,6 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await snap('voice-journal');
  await page.goto(base+'?open=reply');await el('.answerReading#sentence').waitFor();
  assert.equal(writes,3);assert.deepEqual(errors,[]);
- await page.close();console.log('PASS reply, expand, history, chat and dismiss',width)
+ await page.close();console.log('PASS reply preview, history, open chat and dismiss',width)
 }
 }finally{await browser.close()}

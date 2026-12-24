@@ -1,3 +1,4 @@
+import {deviceReply,guideSpeaker} from './guideVoice';
 import {applyLight} from './assistantIdentity';
 import {voiceSpeed} from './replySpeed';
 import {preferences,stopOptions,streamListening} from './voiceOptions';
@@ -8,17 +9,6 @@ export function openVoiceSocket(){
  const url=new URL('/ws',location.href);
  url.protocol=location.protocol==='https:'?'wss:':'ws:';
  return new WebSocket(url.href)
-}
-// Guided follow-ups and chat use the same installed voice and speaking rate.
-// The caller owns playback, cancellation and any follow-up recording.
-export function deviceReply(text:string,output=preferences().output){
- const synth=window.speechSynthesis;
- const voices=synth?.getVoices().filter(v=>v.localService);
- const voice=voices?.find(v=>'device:'+v.voiceURI===output)||voices?.find(v=>/^en(?:[-_]|$)/i.test(v.lang))||voices?.find(v=>v.default)||voices?.[0];
- if(!voice||synth.speaking||synth.pending)return;
- const line=new SpeechSynthesisUtterance(text.replace(/[*_#`]/g,''));
- line.voice=voice;line.lang=voice.lang;line.rate=cadenceState().rate;
- return {synth,line}
 }
 type VoiceHooks = {
   phase:(state:'listen'|'think'|'speak'|'idle')=>void
@@ -124,6 +114,9 @@ export function makeLiveVoice(ui:VoiceHooks){
     // Some browsers populate the installed voice list asynchronously.
     try{window.speechSynthesis?.getVoices()}catch{}
     const pref=preferences();
+    // Resolve the same local voice the guide used before requesting audio.
+    // Leave streamed service replies alone when no local choice is available.
+    let speaker:SpeechSynthesisVoice|undefined;
     const lifetime=new AbortController();
     const {signal}=lifetime;
     let socket:WebSocket|undefined, stream:MediaStream|undefined=device?.mic;
@@ -248,7 +241,9 @@ export function makeLiveVoice(ui:VoiceHooks){
       update(relay?'Sending voice message':'Transcribing');
       progressTimer=window.setInterval(heartbeat,1000);
       timeout(replyWait,timedOut);
-      send('trialFetch' in window?{type:'stop'}:{type:'stop',speak:!skipAudio,...stopOptions(pref)});
+      if(!relay&&!skipAudio)speaker=guideSpeaker(pref.output);
+      const output=speaker?'device:'+speaker.voiceURI:pref.output;
+      send(relay?{type:'stop'}:{type:'stop',speak:!skipAudio,...stopOptions({...pref,output})});
     }
     function hold(){
       // At the relay's exact byte limit, retire the microphone but keep the
@@ -358,7 +353,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     function localReply(text:string){
       if(skipAudio||document.hidden||!text)return false;
       try{
-        const local=deviceReply(text,pref.output);
+        const local=deviceReply(text,pref.output,speaker);
         if(!local)return false;
         const {synth,line}=local;fallback=line;
         line.onstart=()=>{if(!signal.aborted&&fallback===line){

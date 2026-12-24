@@ -2,7 +2,14 @@ import styles from './outerActions.css?inline';
 import {localDates} from './dailyInsight';
 import {dayText,shiftDay} from './dayPicker';
 
-const two=(value:number)=>value.toLocaleString('en-GB',{maximumFractionDigits:2});
+const money=(cents:number)=>(cents/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+// One deposit today, then on each monthly anniversary before the deadline.
+// Calendar fields avoid DST and a short February counting as two months.
+function depositCount(today:string,deadline:string){
+ const [year,month,day]=today.split('-').map(Number);
+ const [y,m,d]=deadline.split('-').map(Number);
+ return Math.max(1,(y-year)*12+m-month+Number(d>day))
+}
 const dateLabel=(date:string)=>dayText(date,{day:'numeric',month:'short',year:'numeric'});
 const field=(label:string,name:string,props:string)=>'<label>'+label+'<input name="'+name+'" '+props+'></label>';
 const dateField=(label:string,name:string,min:string,required=false)=>
@@ -67,23 +74,46 @@ export function outerActions(n:number,el:HTMLElement,kit:any):void{
   const amount=(label:string,name:string,optional=false)=>field(label,name,
    'type="number" inputmode="decimal" step=".01" max="999999999999" '+(optional?'min="0" placeholder="0"':'min=".01" required placeholder="Amount"'));
   paint('<div class="oaBalance">'+output+'<span class="oaProgress" aria-hidden="true">'+ticks(40)+'</span></div>'+
-   '<div class="oaAmounts">'+amount('Target','target')+amount('Saved','saved',true)+amount('Per month','monthly')+'</div>'+
-   '<small>Use one currency. Assumes steady deposits and no interest.</small>');
+   '<div class="oaAmounts">'+amount('Target','target')+amount('Saved','saved',true)+
+   amount('Per month','monthly')+dateField('Target date (optional)','targetDate',today)+'</div>'+
+   '<small>Enter a monthly amount or a date. Use one currency. No interest included.</small>');
+  const info=document.createElement('small');info.className='oaProjection';
+  readout().after(info);
   const cents=(name:string)=>Math.round(100*input(name).valueAsNumber);
   update=()=>{
    const goal=cents('target'),saved=cents('saved')||0,monthly=cents('monthly');
    const valid=input('target').validity.valid&&input('saved').validity.valid;
+   const date=val('targetDate'),per=input('monthly');
+   per.required=!date&&!(valid&&saved>=goal);
+   per.placeholder=per.required?'Amount':'Optional';
+   info.textContent='';info.hidden=true;
    const count=valid?Math.min(40,Math.floor(saved/goal*40)):0;
    form.querySelectorAll('.oaProgress i').forEach((tick,i)=>tick.classList.toggle('oaOn',i<count));
    if(!valid){readout().textContent='Set a savings target';return}
    const remaining=Math.max(0,goal-saved);
+   if(!input('targetDate').validity.valid){readout().textContent='Choose today or a future date';return}
+   if(!remaining){readout().textContent='Target reached';return}
+   if(date){
+    const slots=depositCount(today,date);
+    const needed=Math.ceil(remaining/slots),count=Math.ceil(remaining/needed);
+    const last=remaining-needed*(count-1);
+    readout().textContent=money(needed)+(count===1?' needed today':' needed per month');
+    const plan=[count===1?'One deposit today.':count.toLocaleString('en-GB')+' monthly deposits starting today.'];
+    if(last!==needed)plan.push('Final deposit of '+money(last)+'.');
+    if(per.validity.valid&&monthly>0)plan.push(monthly>=needed?'Your amount covers it.':
+     'Increase your '+(count===1?'deposit':'monthly amount')+' by '+money(needed-monthly)+'.');
+    info.textContent=plan.join(' ');info.hidden=false;
+    return
+   }
    const months=Math.ceil(remaining/monthly);
-   readout().textContent=!remaining?'Target reached':input('monthly').validity.valid?
-    two(months)+(months===1?' month':' months')+' to go · '+two(remaining/100)+' left':two(remaining/100)+' left to save'
+   readout().textContent=per.validity.valid?
+    months.toLocaleString('en-GB')+(months===1?' month':' months')+' to go · '+money(remaining)+' left':money(remaining)+' left to save'
   };
-  note=()=>['Savings plan · '+two(cents('target')/100),
-   ['Target · '+val('target'),'Already saved · '+(val('saved')||'0'),'Per month · '+val('monthly'),readout().textContent,
-    'Assumes steady deposits and no interest.'].join('\n')]
+  note=()=>['Savings plan · '+money(cents('target')),
+   ['As of '+dateLabel(today),'Target · '+money(cents('target')),'Already saved · '+money(cents('saved')||0),
+    val('monthly')&&'Planned per month · '+money(cents('monthly')),
+    val('targetDate')&&'Target date · '+dateLabel(val('targetDate')),readout().textContent,info.textContent,
+    'Assumes steady deposits and no interest.'].filter(Boolean).join('\n')]
  }else if(n===10){
   paint('<div class="oaRoute" aria-hidden="true"><svg viewBox="0 0 320 46" fill="none">'+
    '<path stroke="currentColor" stroke-opacity=".32" stroke-dasharray="2 4" d="M9 35Q154 -26 311 35"/>'+
@@ -96,7 +126,7 @@ export function outerActions(n:number,el:HTMLElement,kit:any):void{
   const back=()=>shiftDay(val('departure'),Number(val('nights')));
   update=()=>{
    const start=input('departure'),length=input('nights');start.setCustomValidity('');
-   if(start.validity.valid&&length.validity.valid&&back().length!==10)start.setCustomValidity('Choose an earlier departure date.');
+   if(start.validity.valid&&length.validity.valid&&!/^\d{4}-\d\d-\d\d$/.test(back()))start.setCustomValidity('Choose an earlier departure date.');
    readout().textContent=start.validity.valid&&length.validity.valid?'Return · '+dateLabel(back()):'Choose your dates to see when you’ll return.'
   };
   note=()=>['Trip to '+val('destination'),[val('destination'),'Leave · '+dateLabel(val('departure')),

@@ -1,4 +1,4 @@
-import {northStarText,signatureStudio} from './signature';
+import {northStarText,signatureStudio,visiblePillarItems} from './signature';
 import {icon,gem,names} from './craft';
 import {localDates} from './dailyInsight';
 import {bindDayPicker,dayText,shiftDay} from './dayPicker';
@@ -144,7 +144,7 @@ export function makeLifeStudio(ctx){
    if(!folder)throw Error('This pillar is unavailable.');
    return api('/api/vault/pillars/'+encodeURIComponent(folder))
   },d=>{
-   const qs=d.onboarding||[],done=qs.filter(q=>q.a).length;
+   const qs=d.onboarding||[],done=qs.filter(q=>q.a).length,notes=visiblePillarItems(d.notes);
    const save=key(()=>void write(root,async()=>{
     const get=(k:string)=>root.querySelector<HTMLInputElement>('[name="'+k+'"]')!.value.trim();
     const data:any={version:d.version,why:get('why'),goals:get('goals'),current_state:get('current_state')};
@@ -164,7 +164,7 @@ export function makeLifeStudio(ctx){
      (q.options?.length?'<div class="lsOptions">'+q.options.map(x=>btn(key(()=>{root.querySelector<HTMLInputElement>('[name="q'+i+'"]')!.value=x}),e(x),'lsOption')).join('')+'</div>':'')).join(''):'')+
     title('Your direction')+field('goals','What do you want to achieve?',d.goals)+field('why','Why does it matter?',d.why)+field('current_state','Where are you today?',d.current_state)+
     error+main(save,'Save to '+names[n],'check')+
-    (d.notes?.length?title('Pillar notes')+d.notes.map(note=>item('rec-note-'+e(note.id),e(note.title))).join(''):'')
+    (notes.length?title('Pillar notes')+notes.map(note=>item('rec-note-'+e(note.id),e(note.title))).join(''):'')
   })
  }
 
@@ -204,7 +204,7 @@ export function makeLifeStudio(ctx){
    type Range='Day'|'Recent'|'Check-ins';
    const timeline=(mode:Range)=>{
     const list=items.filter(({day,a})=>mode==='Day'?day===selected:mode==='Recent'||a.kind==='checkin');
-    const message=mode==='Day'?'This date isn’t in your recent activity. Check the journal for that day.':
+    const message=mode==='Day'?'No recent activity for this date.':
      mode==='Check-ins'?'No check-ins appear in your recent activity.':'Recent activity will appear here.';
     return list.map(({a,stamp})=>{
      const p=(a.pillars||[]).filter(id=>names[+id-1]);
@@ -212,7 +212,7 @@ export function makeLifeStudio(ctx){
       (p.map(id=>pRow(+id-1,'Open pillar')).join('')||tone('No pillar linked.'))+'</details>'
     }).join('')||tone(message)
    };
-   const journal=()=>small('rec-day-'+selected,'Open journal · '+e(label(selected)),'pen');
+   const journal=()=>small('rec-day-'+selected,'Reflect on '+e(label(selected)),'pen');
    function display(mode:Range){
     root.querySelector('.lsTimeline')!.innerHTML=timeline(mode);
     root.querySelector('.chronJournal')!.innerHTML=journal();
@@ -235,7 +235,7 @@ export function makeLifeStudio(ctx){
     title('Timeline')+'<div class="chronPicker"></div>'+
     '<div class="lsOptions chronRange" role="group" aria-label="Show activity">'+swap('Day')+swap('Recent')+swap('Check-ins')+'</div>'+
     '<small>Only your latest 30 activities appear here. Older days may be incomplete.</small>'+
-    '<div class="chronJournal">'+journal()+'</div><div class="lsTimeline">'+timeline('Day')+'</div>'
+    '<div class="lsTimeline">'+timeline('Day')+'</div><div class="chronJournal">'+journal()+'</div>'
   })
  }
  function action(k:string){

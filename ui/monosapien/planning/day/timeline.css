@@ -33,3 +33,12 @@
 @media(hover:hover){.dayPicker button:hover,.tmStep:hover{background:#ffffff18;border-radius:12px;color:#fff}.dpDays [aria-pressed=true]:hover{background:#f7e5c8;color:#151213}.tmOpen:hover,.tmRow:hover{color:var(--accent)}}
 @media(max-width:380px){.dayPicker{padding-inline:4px}.dpBar{grid-template-columns:32px 1fr 32px auto}.dpBar button{font-size:13px}.dpBar [data-pick=today]{padding:4px 8px;margin-left:0}.dpDays button{font-size:14px}.tmLinks .link{font-size:13px}}
 @media(prefers-reduced-motion:no-preference){.tmRow,.dpDays{animation:tmEnter .24s ease-out both}@keyframes tmEnter{from{opacity:0;transform:translateY(4px)}}}
+
+#timelineEntries .tmRow{--tint:#9ecce9;margin:8px 0;border:1px solid color-mix(in srgb,var(--tint) 21%,transparent);border-left:3px solid var(--tint);border-radius:13px;padding:13px 12px;background:color-mix(in srgb,var(--tint) 6%,transparent)}
+#timelineEntries .tmTask{--tint:#9ed8bf}
+#timelineEntries .tmActivity{--tint:#eec492}
+#timelineEntries .tmRow time,#timelineEntries .tmRow small{color:var(--tint)}
+#timelineEntries .tmRow:hover{background:color-mix(in srgb,var(--tint) 11%,transparent)}
+#timelineEntries .tmLinks{flex-wrap:wrap;gap:8px;padding:14px 0}
+#timelineEntries .tmLinks .link{font-size:13px;flex:1 1 140px;border-radius:12px;min-height:46px;gap:7px;border:1px solid #ffffff24;background:#ffffff08;display:flex;align-items:center;justify-content:center}
+#timelineEntries .tmLinks .link:first-child{color:#b8dafa}

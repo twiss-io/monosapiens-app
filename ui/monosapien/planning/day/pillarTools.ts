@@ -114,7 +114,13 @@ export function mountTool(el:HTMLElement,n:number,ctx:any,folder:string,data:any
    const list=el.closest('.psView')?.querySelector('.psActivity');
    if(list&&ctx.item){
     list.querySelector('.psEmpty')?.remove();
-    list.insertAdjacentHTML('afterbegin',ctx.item(open,e(clean),'Saved just now','chev',icon('note',18)))
+    const notes=list.querySelector<HTMLElement>('.psNotes');
+    const heading=notes?.querySelector('h3');
+    if(notes&&heading){
+     notes.hidden=false;
+     heading.insertAdjacentHTML('afterend',ctx.item(open,e(clean),'Saved just now','chev',icon('note',18)));
+     heading.textContent='Notes · '+String(notes.children.length-1)
+    }
    }
    el.scrollIntoView({block:'nearest'});
    void ctx.refresh?.()

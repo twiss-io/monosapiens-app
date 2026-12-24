@@ -50,6 +50,7 @@ import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
 import {timeInstruction,timeView,prefillTime,type TimeDraft} from './timePlanner';
 import {makeWorkflows} from './workflows';
+import {setGuideProvider} from './guideVoice';
 import {makeMainChat} from './mainChat';
 import {typedSpeed,clearSpeed} from './replySpeed';
 import {streamType,typedReply} from './typedReply';
@@ -159,8 +160,8 @@ let launched=false,via:'hud'|'voice'='hud';
 const isRemote=()=>!!(window as any).trialFetch;
 const nativeRemote=()=>native&&isRemote();
 const windowsSettings=()=>native&&localSettings&&!isRemote()&&!localTrial&&!fixture&&!preview;
-const plan=planPicker({api,local:windowsSettings,
- enabled:()=>!!life&&native&&!locked&&!typed&&!voiceActive&&!composer.active()&&!preview&&!fixture&&!localTrial&&!guide.busy(),
+const plan=planPicker({api,local:windowsSettings,mac:()=>macDesktop,
+ enabled:()=>!!life&&(native||macDesktop)&&!locked&&!typed&&!voiceActive&&!composer.active()&&!preview&&!fixture&&!localTrial&&!guide.busy(),
  changed:()=>{if(dialog.querySelector('.ccPlan'))handle('cc-connections');void refresh()}
 });
 let approveSpeech:((allow:boolean)=>void)|null=null;
@@ -186,7 +187,62 @@ function guidePortrait(){
  media.addEventListener('change',place);place();
  restoreGuide=()=>{media.removeEventListener('change',place);marker.replaceWith(silk);portrait.remove()}
 }
+// Keep the real header in the modal focus order while the rest of Overview
+// stays inert. A non-interactive spacer follows the responsive header grid.
+const tabs=host.querySelector<HTMLElement>('.dcHeader nav')!;
+let releaseTabs:(()=>void)|undefined;
+let backTo:string[]=[];
+function drawerTabs(){
+ if(!release||locked)return;
+ const spacer=tabs.cloneNode(true) as HTMLElement;
+ spacer.setAttribute('aria-hidden','true');spacer.style.visibility='hidden';
+ spacer.querySelectorAll('button').forEach(el=>{el.removeAttribute('data-act');el.removeAttribute('aria-current')});
+ tabs.replaceWith(spacer);tabs.classList.add('workspaceJump');dialog.append(tabs);
+ const position=()=>{
+  const r=spacer.getBoundingClientRect(),d=dialog.getBoundingClientRect();
+  const s=dialog.querySelector('.sheet')?.getBoundingClientRect();
+  tabs.hidden=!r.width||!r.height||phone.classList.contains('inBrief')||!matchMedia('(min-width:981px)').matches||!!s&&s.width>=d.width*.8;
+  Object.assign(tabs.style,{left:r.left-d.left+'px',top:r.top-d.top+'px',width:r.width+'px',height:r.height+'px'});
+ };
+ const current=()=>{
+  const page=dialog.querySelector('.mainComposer,.wfLog,[data-chat-list]')?'chat-main':
+   dialog.querySelector('.psSheet,.careerPanel,.pillarDraft')?'pillars':backTo.at(-1)==='chat-main'?'chat-main':'';
+  tabs.querySelectorAll('button').forEach(el=>{
+   if(el.dataset.act===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')
+  })
+ };
+ const size=new ResizeObserver(position);[spacer,host,dialog].forEach(n=>size.observe(n));
+ const changes=new MutationObserver(current);changes.observe(dialog,{childList:true,subtree:true});
+ window.addEventListener('resize',position);position();current();
+ releaseTabs=()=>{
+  releaseTabs=undefined;size.disconnect();changes.disconnect();window.removeEventListener('resize',position);
+  tabs.classList.remove('workspaceJump');tabs.removeAttribute('style');tabs.hidden=false;
+  tabs.querySelectorAll('button').forEach(el=>{
+   if(el.dataset.act==='home')el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')
+  });
+  spacer.replaceWith(tabs)
+ }
+}
+// Only keep read destinations. Replaying an arbitrary action could repeat a save.
+function sourcePage(){
+ const p=dialog.querySelector<HTMLElement>('.psSheet')?.dataset.pillar;
+ if(p&&/^([0-9]|1[01])$/.test(p))return 'pillar-'+p;
+ if(dialog.querySelector('.mainComposer'))return 'chat-main';
+ if(dialog.querySelector('#changeList'))return 'changes';
+ if(dialog.querySelector('#timelinePanel'))return 'timeline';
+ if(dialog.querySelector('.personalSpace'))return 'personal';
+ if(dialog.querySelector('.liveTools'))return 'tools-all';
+ return ''
+}
+function goBack(){
+ if(locked||!canLeave())return;
+ const destination=backTo.pop();
+ if(!destination){if(!brief.leavePanel(true))close();return}
+ const prior=backTo;
+ close();backTo=prior;handle(destination)
+}
 function close(){
+ releaseTabs?.();backTo=[];
  if(dialog.querySelector('.chatPortrait'))chat.detach();
  stopPlanning();journey.dispose();
  walkthrough?.silence();
@@ -208,15 +264,23 @@ function clearSettingKeys(){
 function show(title:string,html:string,tag='Monosapiens',cls=''){
  if(dialog.querySelector('.chatPortrait'))chat.detach();
  stopPlanning();clearSettingKeys();
+ releaseTabs?.();
+ const source=sourcePage();
  if(dialog.hidden)focus=document.activeElement as HTMLElement;
+ else if(source&&source!==backTo.at(-1)&&!(source==='changes'&&html.includes('id="changeList"'))&&
+  !(source==='timeline'&&html.includes('id="timelinePanel"'))&&!source.startsWith('pillar-')&&!locked){
+  if(source==='changes'&&backTo.at(-1)==='chat-main'&&cls==='wfSheet')backTo.pop();
+  else backTo=[...backTo.slice(-7),source]
+ }
+ const back=backTo.length&&!locked?btn('sheet-back',i('left',16)+'Back','sheetBack','Back'):'';
  host.inert=true;dialog.hidden=false;
- dialog.innerHTML='<div class="scrim" data-act="close"></div><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" class="sheet '+cls+'"><div class="grip"></div><div class="sheetTop"><div class="eyebrow">'+tag+'</div>'+btn('close','Done '+i('close',17),'disc','Close')+'</div><h2 id="sheetTitle">'+title+'</h2>'+html+'</section>';
- guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
+ dialog.innerHTML='<div class="scrim" data-act="close"></div><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" class="sheet '+cls+'"><div class="grip"></div><div class="sheetTop">'+back+'<div class="eyebrow">'+tag+'</div>'+btn('close','Done '+i('close',17),'disc','Close')+'</div><h2 id="sheetTitle">'+title+'</h2>'+html+'</section>';
+ drawerTabs();guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
  clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
  if(macPhone){leaveMacPhone();return}
- macDesktop=false;
+ macDesktop=false;setGuideProvider(undefined,false);
  document.querySelector<HTMLDialogElement>('dialog.macConfirm')?.close();
  document.getElementById('closeDevices')?.click();
  answer.clear();
@@ -225,7 +289,7 @@ function login(signingOut=false){
  session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
  sessionEpoch++;identityVersion++;applyName('');
  if(locked&&session){session.gate();return}
- ready();guide.end();composer.stop();speech.clear();
+ ready();guide.interrupt();composer.stop();speech.clear();
  intake.close();
  brief.reset();voiceViews=[];voiceReady=false;
  stopChecking();savedAction='';savedUntil=0;voicePrior=null;tourAcknowledgement=false;
@@ -564,13 +628,17 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const draft=pillarIntent(text);
  const direct=text.match(/^(?:please )?(?:show(?: me)?|open|go to|take me to|bring up) (?:(?:the|my) )?([a-z]+)(?: pillar)?[.!?]*$/i);
  const index=direct?names.findIndex(name=>name.toLowerCase()===direct[1].toLowerCase()):-1;
- const target=layout?.index??(timeView(text)?3:fromTour||current!==undefined?index:-1);
+ const target=layout?.index??(timeView(text)?3:index);
  if(!plan&&!draft&&target<0)return false;
  if(spoken&&dialog.querySelector('.careerPanel[data-unsaved]'))return false;
  if(!dialog.hidden&&!canLeave())return true;
  if(spoken)handsFree=false;
  field.value='';inputState();clearForGuide();
- if(!dialog.hidden)close();
+ if(!dialog.hidden){
+  const origin=sourcePage(),prior=backTo;
+  close();
+  if(origin==='chat-main')backTo=[...prior,'chat-main']
+ }
  guide.quiet();
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
@@ -600,10 +668,9 @@ const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:f
   field.value=text;inputState();void submit()
  },
  valid:()=>!!life&&!locked&&!typed&&!voiceActive&&!field.value.trim(),
- day:()=>{
-  const today=dailyInsight({life,events,open:tasks.filter(t=>!t.done),people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()});
-  const empty=['rec-addTask','rec-journal','refresh'].includes(today.action);
-  return empty?{label:'An idea for today',detail:'A walk after lunch?'}:{label:dateText(sceneTime()),detail:today.detail}
+ tryTime(){
+  resumeStop=3;clearForGuide();
+  openGuidedPillar(3,false,true,false,{title:'Focus time',minutes:45})
  },
  land(automatic:boolean,aloud:boolean,listen:boolean){
   trail.start(automatic);
@@ -693,6 +760,19 @@ function paint(){
   else say(localTrial?'Tell me who you met today.':'','compose')
  }
 }
+// Setup can open a background tab. A profile save can also finish while
+// hidden. Wait for the same authenticated session to become visible, and
+// never take over from another activity or a draft.
+function whenVisibleForIntro(run:()=>void){
+ const sessionAtStart=sessionEpoch;
+ const enter=()=>{
+  if(sessionAtStart!==sessionEpoch||locked||!life||typed||voiceActive||!dialog.hidden||
+     field.value.trim()||composer.active()||brief.active()||guide.active()||glide.active())return;
+  run()
+ };
+ if(!document.hidden)enter();
+ else document.addEventListener('visibilitychange',()=>{if(!document.hidden)enter()},{once:true})
+}
 async function refresh(){
  if(!authorized)return;
  const n=++epoch;
@@ -716,7 +796,8 @@ async function refresh(){
   applyName(snap.assistantName||'');
   locked=false;
   if(!Array.isArray(snap.pillars))throw Error('Waiting for your vault.');
-  modelLabels(snap.chatModels||{});
+  modelLabels(snap.chatModels||{},!native&&!macDesktop);
+  setGuideProvider(snap.voice?.eleven,macDesktop);
   zone=snap.person?.timezone||undefined;configurePillarLayouts(snap.person);
   try{clock(new Date())}catch{zone=undefined}
   // Start the welcome as soon as we know the person, without waiting for the
@@ -727,26 +808,22 @@ async function refresh(){
   const galleryRequested=!tourRequested&&!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
   if(!life){
    life=snap;activity=snap.activity||[];updateClock();ready();
-   if(!tourRequested&&!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars')handle('pillar-directory');
+   const directoryRequested=!tourRequested&&!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars';
+   if(directoryRequested)handle('pillar-directory');
    if(tourRequested){
-    // The updater may open a background tab. Wait for the user to see it,
-    // and never displace a draft, a sign-in prompt or another activity.
     launched=true;
-    const enter=()=>{
-     if(locked||!life||typed||voiceActive||!dialog.hidden||field.value.trim()||brief.active()||glide.active())return;
-     guide.quiet();glide.start(false,false,true);
+    whenVisibleForIntro(()=>{
+     guide.quiet();glide.start(false,spokenReplies()&&guide.soundEnabled(),true);
      if(glide.active()){
       rememberTour();
       const url=new URL(location.href);url.searchParams.delete('tour');
       try{history.replaceState(history.state,'',url)}catch{}
      }
-    };
-    if(!document.hidden)enter();
-    else document.addEventListener('visibilitychange',()=>{if(!document.hidden&&version===identityVersion)enter()},{once:true})
+    })
    }
    else if(recovering)launched=true;
-   else if(!companion&&!macPhone&&!galleryRequested&&!fixture&&!wanted)guide.start(firstName());
-   else if(wanted==='welcome'){launched=true;guide.start(firstName(),true)}
+   else if(!companion&&!macPhone&&!galleryRequested&&!directoryRequested&&!fixture&&!wanted&&firstVisit())whenVisibleForIntro(()=>guide.start(firstName()));
+   else if(wanted==='welcome'){launched=true;whenVisibleForIntro(()=>guide.start(firstName(),true))}
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
   }
   const {start,end}=calendarBounds(today,zone);
@@ -855,9 +932,9 @@ async function checkChanges(){
   if(kind==='notes')return item('rec-note-'+escape(v.id),escape(v.title),label+' · '+escape(v.folder==='inbox'?'Inbox':v.folder));
   return item('rec-tasks',escape(v.text),label+' · Tasks')
  }).join('');
- target.innerHTML=(items||tone(missing.length===4?'No comparison available for this turn.':'No changes visible yet. Filing can continue after a reply.'))+
-  (missing.length?tone('Couldn’t compare '+missing.join(', ')+'.'):'')+
-  main('changes','Check again','reset')+small('thread','Conversation','note')+
+ target.innerHTML=(items||tone(missing.length===4?'There’s no saved comparison for this message. Ask me to file something in Chat, then see what changed here.':'No changes visible yet. Filing can continue after a reply.'))+
+  (missing.length&&missing.length!==4?tone('Couldn’t compare '+missing.join(', ')+'.'):'')+
+  '<div class="changeActions">'+small('changes','Check again','reset')+small('chat-main','Open chat','chat')+'</div>'+
   tone('This checks record summaries. Edits inside a record can be missed, and changes from other devices can appear here.')
 }
 const recall=makeRecall({...components,icon:i,mark,getDraft:()=>field.value,
@@ -1213,6 +1290,7 @@ function showRequest(text:string,voice:boolean,follow=false){
 function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
+ if(k==='sheet-back'){goBack();return}
  if(dialog.querySelector(':is(.timePlanner,.paTool)[data-draft]')&&k!=='close'&&!studio.canLeave())return;
  if(k==='plan-career-year'){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
@@ -1228,7 +1306,9 @@ function handle(k:string){
   close();guide.quiet();clearForGuide();glide.start(false,spokenReplies(),false,resumeStop);return
  }
  if(k==='tour-prepare'){glide.prepare();return}
- if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){glide.start(true,k==='tour-arrive');if(glide.active())rememberTour();return}
+ if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){
+  whenVisibleForIntro(()=>{glide.start(true,k==='tour-arrive');if(glide.active())rememberTour()});return
+ }
  if(k==='tour-replay'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&dialog.hidden&&!brief.active()){
   if(field.value.trim()){field.focus();return}
   guide.quiet();glide.start(false,spokenReplies(),true);if(glide.active())rememberTour();return
@@ -1425,7 +1505,18 @@ document.addEventListener('click',ev=>{
  const trigger=(ev.target as Element).closest<HTMLButtonElement>('[data-plan]');
  if(trigger&&!trigger.disabled&&!ev.defaultPrevented){void plan.open(trigger.dataset.plan==='subscription');return}
  const b=(ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
- if(b&&!ev.defaultPrevented)handle(b.dataset.act!)
+ if(!b||ev.defaultPrevented)return;
+ const key=b.dataset.act!;
+ if(b.closest('.workspaceJump')){
+  if(locked||!life||voiceActive||meeting?.busy||approveSpeech)return;
+  if(key==='chat-main'&&dialog.querySelector('.mainComposer')){dialog.querySelector<HTMLElement>('.mainComposer textarea')?.focus();return}
+  if(!canLeave())return;
+  close();
+  // Opening a gallery never sends or clears a pending chat draft.
+  if(key==='pillars'&&!typed&&!field.value.trim()){handle('brief-gallery');return}
+  if(key==='home'&&typed)return
+ }
+ handle(key)
 });
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||plan.active())return;
@@ -1436,11 +1527,8 @@ document.addEventListener('keydown',e=>{
   if(shortcut&&!shortcut.disabled&&shortcut.getClientRects().length){e.preventDefault();shortcut.click()}
   return
  }
- if(e.key==='Escape'&&dialog.hidden&&host.classList.contains('readingReply')&&!voiceActive&&!guide.active()){
-  e.preventDefault();answer.collapse();return
- }
  if(session&&locked&&e.key==='Escape'){e.preventDefault();return}
- if(e.key==='Escape'){e.preventDefault();if(!canLeave())return;if(!dialog.hidden&&brief.inPanel()&&dialog.querySelector('.psSheet:not(.psEdit)'))handle('brief-back');else if(!dialog.hidden)close();else if(voiceActive)handle('cancel')}
+ if(e.key==='Escape'){e.preventDefault();if(!dialog.hidden&&backTo.length&&!brief.inPanel()){goBack();return}if(!canLeave())return;if(!dialog.hidden&&brief.inPanel()&&dialog.querySelector('.psSheet:not(.psEdit)'))handle('brief-back');else if(!dialog.hidden)close();else if(voiceActive)handle('cancel')}
  if(e.key==='Tab'&&!dialog.hidden){
   const items=Array.from(dialog.querySelectorAll<HTMLElement>('button,input,textarea,select,a[href],summary,[tabindex]'))
    .filter(v=>v.offsetWidth&&!v.matches(':disabled,[tabindex="-1"],[inert] *')&&

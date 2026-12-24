@@ -1,0 +1,70 @@
+#glide .fsStory{position:absolute;left:68%;top:42%;transform:translate(-50%,-50%);width:min(46vw,535px);text-align:left;color:#f6f0e6;pointer-events:none;filter:drop-shadow(0 12px 32px #000b);font:500 15px/1.4 Manrope,sans-serif;letter-spacing:-.025em}
+#glide .fsStory[hidden]{display:none}
+.fsRoute,.fsRoute span,.fsProof,.fsStep,.fsLine,.fsLine span{display:flex;align-items:center;gap:10px}
+.fsRoute{justify-content:center;gap:2%;margin:0 auto 12px}
+.fsRoute span{gap:5px;font-size:14px;color:#b9b5ae;opacity:.65}
+.fsRoute span.lit{color:#fce2b6;opacity:1}.fsRoute span.done{opacity:1}
+.fsRoute i{width:7%;height:1px;background:linear-gradient(to right,#eed7b5aa,#ffffff30)}
+.fsRoute img{width:41px;height:36px;object-fit:contain}
+.fsStage{display:grid;align-items:center}
+.fsStage>div{grid-area:1 / 1;min-width:0}
+.fsStory small{display:block;font:600 11px/1.5 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:#e3c899}
+.fsThought{text-align:center;text-shadow:0 3px 20px #000;line-height:1.18}
+.fsThought q{display:block;margin:auto;max-width:16em;font:400 clamp(28px,3.2vw,49px)/1.13 Georgia,serif;letter-spacing:-.047em;text-wrap:balance}
+.fsThought small{margin-bottom:16px}
+.fsThought em{font:inherit}.fsThought em.lit{color:#ffdcaa;text-shadow:0 0 25px #edc98b80}
+.fsPage{border:1px solid transparent;padding:clamp(18px,2.1vw,30px);border-radius:26px;background:radial-gradient(ellipse at 10% -20%,#99775535,transparent 68%) padding-box,linear-gradient(150deg,#201f20,#111113) padding-box,linear-gradient(131deg,#e8cc9e94,#fff2,#c2b9a351) border-box;box-shadow:inset 0 1px 9px #fff1,0 15px 42px #0005}
+.fsWork strong{display:block;margin:7px 0 16px;font:500 clamp(22px,2.25vw,34px)/1.18 Manrope,sans-serif;letter-spacing:-.045em}
+.fsLine i{display:grid;place-items:center;font:500 14px Manrope,sans-serif;background:linear-gradient(140deg,#f8f3ef,#b9a58b);color:#171311;border-radius:50%;width:33px;height:33px}
+.fsLine span,.fsStep b{margin-left:auto;color:#dfc69e;font-size:13px;font-weight:500}
+.fsStep{margin-top:18px;padding-top:16px;border-top:1px solid #fff2}
+.fsSlot{display:grid;grid-template-columns:60px 1fr;align-items:baseline;margin-top:7px}
+.fsSlot time{font-size:12px;font-variant-numeric:tabular-nums;color:#c4bdb3}
+.fsSlot>span,.fsOpen div>*{background:#ffffff0a;border-left:2px solid #bbb6b288;padding:9px 14px;border-radius:8px;font-size:14px}
+.fsSlot>span{color:#d2cfc9}
+.fsOpen div{display:grid;align-items:center}
+.fsOpen div>*{grid-area:1 / 1;background:#d8b17510;color:#e7ceaa;border:1px dashed #e8c6957a}
+.fsOpen div>b{background:linear-gradient(115deg,#534636,#322c24);color:#fff4df;border:1px solid #c5a77a73;border-left:3px solid #f3d39f}
+.fsOpen div small{letter-spacing:0;font-size:12px;font-variant-numeric:tabular-nums;text-transform:none;margin-top:3px}
+.fsProof{justify-content:center;gap:5px;color:#c9c2b7;font-size:12px;margin:15px auto 0}
+#glide.inStory .glNarration p{font:400 clamp(16px,1.62vw,24px)/1.3 Manrope,sans-serif;letter-spacing:-.03em}
+#glide.inStory .glNarration{max-width:min(92vw,620px)}
+#glide.inStory .glAisle{filter:brightness(.47)}
+#glide.inStory #glideOpen{color:#211b15;background:linear-gradient(140deg,#fff8ed,#dbc39d)}
+#glide.inStory #glTry{border-color:#ffffff36;background:#171515;color:#f5ede1}
+#glide.inStory .glStill{left:25%;top:42%;width:min(37vw,50svh);transform:translate(-50%,-50%);height:auto}
+#glide[data-interview=intro] #glExplore{position:relative;overflow:hidden}
+#glide[data-interview=intro] #glExplore:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ecd2a414,#f4d6993d);transform-origin:left;transform:scaleX(var(--intro,0))}
+#glide #glideSound:has(span){padding:0 13px;position:relative}
+#glide #glideSound.isQuiet:has(span):before{left:12px}
+#glide #glideSound.isQuiet span{display:inline;color:#e7cca2}
+@media(max-width:820px),(max-height:665px){
+ .fsPage{padding:15px 17px;border-radius:18px}.fsStory small{font-size:10px}
+ .fsSlot{grid-template-columns:45px 1fr}.fsSlot>span,.fsOpen div>*{padding:7px 10px;font-size:13px}
+ .fsRoute span,.fsStep,.fsLine span,.fsLine b{font-size:12px}
+ .fsProof{margin-top:8px;font-size:11px}.fsRoute img{width:29px;height:25px}
+ .fsWork strong{margin-bottom:9px}.fsStep{padding-top:10px;margin-top:11px}
+ #glide.inStory .glRoute{gap:5px}
+ #glide.inStory #glideOpen,#glide.inStory #glTry{min-width:0;padding:0 12px;font-size:12px}
+}
+@media(max-width:680px) and (orientation:portrait){
+ #glide .fsStory{width:min(90vw,418px);left:50%;top:47%}
+ #glide.inStory .glStill{left:50%;top:19%;width:min(42vw,20svh)}
+ #glide.inStory .glNarration p{font-size:16px}
+}
+@media(max-width:419px){
+ #glide.inStory .glRoute button{min-width:36px}
+ #glide.inStory #glideOpen,#glide.inStory #glTry{padding:0 9px}
+}
+@media(max-width:359px),(max-height:610px){
+ #glide.inStory .glProgress{display:none}
+ #glide.inStory .glNarration p{font-size:14px}
+ #glide.inStory .glRoute button{min-width:34px}
+ #glide.inStory #glideOpen,#glide.inStory #glTry{padding:0 7px;font-size:11px}
+ #glide .fsStory{top:44%}.fsRoute{margin-bottom:6px}
+}
+@media(orientation:landscape) and (max-height:530px){
+ #glide .fsStory{top:42%;width:52vw}.fsRoute,.fsProof{display:none}
+ .fsPage{padding:11px 15px}.fsSlot{margin-top:3px}.fsSlot>span,.fsOpen div>*{padding:4px 9px}.fsThought q{font-size:24px}
+ #glide.inStory .glNarration{gap:4px}
+}

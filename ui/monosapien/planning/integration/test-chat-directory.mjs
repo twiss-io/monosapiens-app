@@ -84,6 +84,14 @@ try{
   assert.deepEqual(names,topics.map(t=>t.title).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true})));
   assert(!reads.includes('/api/chats/12/messages'));
   await item('Kyoto').click();await el('.wfLog').getByText('Show me the trip plan.').waitFor();
+  const topic=el('.wfInline textarea');
+  assert.equal(await topic.evaluate(n=>document.activeElement===n),!mobile);
+  if(!mobile){
+   await el('.wfLog').focus();await page.keyboard.type('I can type here');
+   assert.equal(await topic.inputValue(),'I can type here');
+   assert.equal(await el('#dcInput').inputValue(),'Keep this draft');
+   await topic.fill('')
+  }
   const mainReads=()=>reads.filter(path=>path==='/api/chats/main/messages').length;
   const previous=mainReads();
   await click('All chats');await item('Kyoto').waitFor();

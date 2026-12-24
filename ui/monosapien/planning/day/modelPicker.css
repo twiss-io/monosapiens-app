@@ -72,6 +72,8 @@
 /* The model list floats next to its own composer in both workspaces. */
 #phone .chatModel[aria-expanded=true]{background:#f7d6a812;color:#ffebcf}
 #phone .chatModel[aria-expanded=true] svg{transform:rotate(180deg)}
+#phone .chatModel[aria-disabled=true]{cursor:default;background:none;color:#cebfa9}
+#phone .chatModel[aria-disabled=true] svg{display:none}
 #quickModels{
  position:fixed;inset:auto;margin:0;max-width:none;overflow:auto;overscroll-behavior:contain;
  padding:5px;border-radius:19px;border:1px solid transparent;color:#edece9;
@@ -90,6 +92,7 @@
 #quickModels [role=menuitemradio] svg{flex:none}
 #quickModels [aria-checked=true]{background:linear-gradient(110deg,#ebca9324,#ebca930e);color:#f4d9b3}
 #quickModels .quickFooter{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px;margin-top:5px;padding:0 0 0 10px;border-top:1px solid #ffffff1a;color:#b9b6b1}
+#quickModels .quickFooter.macModelNote{padding:9px 11px 5px;font-size:12px;line-height:1.45}
 #quickModels .quickSettings{gap:4px;color:#e4c7a2;padding:0 10px}
 #quickModels .modelMessage{padding:14px 11px;color:#d8d3cc;font-size:13px;overflow-wrap:anywhere}
 #quickModels .quickRetry{color:#e9c89d;background:#ffffff0a}

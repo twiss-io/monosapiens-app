@@ -4,7 +4,7 @@ import {replyText} from './replyText';
 import {historyText} from './historyText';
 import {calendarBounds} from './dayContext';
 import {localDates} from './dailyInsight';
-import {mainComposer, type MainChat, type Message} from './mainChat';
+import {focusChat,mainComposer, type MainChat, type Message} from './mainChat';
 
 type Context = {
   api:(path:string,method?:string,body?:object)=>Promise<any>
@@ -538,8 +538,13 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
             try{return await api(path(CHATS,t.id)+'/send','POST',{input:fields.input})}
             catch{throw Error('No reply received. Reopen this chat before resending.')}
           },result=>thread(t,result.filed),'Waiting for a reply…','Sent'));
+          // Existing topic sessions stay pinned to their original model.
+          const keys=new AbortController();
+          const watch=new MutationObserver(()=>{if(!root.isConnected){watch.disconnect();keys.abort()}});
+          watch.observe(root.closest('#dialog')!,{childList:true,subtree:true});
+          focusChat(form.querySelector('textarea')!,keys.signal);
           form.onkeydown=ev=>{
-            if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing&&matchMedia('(pointer:fine)').matches){ev.preventDefault();form.requestSubmit()}
+            if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing&&ev.keyCode!==229&&matchMedia('(pointer:fine)').matches){ev.preventDefault();form.requestSubmit()}
           };
         },list);
       }

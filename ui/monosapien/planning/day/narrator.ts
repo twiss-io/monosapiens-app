@@ -2,31 +2,32 @@ import {cadenceState,enableCadence,resetCadence} from './cadence';
 import {icon} from './craft';
 import {motionAllowed} from './visualMotion';
 import {pulse} from './feedback';
+import {guideVoice,type GuidePlayer} from './guideVoice';
 
 // A greeting is a playback request. It never enters chat or the recorder.
 export function narrator({api,fig,show,btn,escape:e,first}){
+ let local:GuidePlayer|undefined;
  let active:AudioContext|undefined,restore:(()=>void)|undefined,frame=0;
  // Keep just one generated line in this view for instant A/B playback.
  // Never persist it or reuse it once the page is in the background.
  let recent:{prompt:string,buffer:AudioBuffer}|undefined;
  function clear(){recent=undefined;stop()}
  function stop(){
-  if(!active)return;
+  if(!active&&!local)return;
+  if(local){local.cancel();local=undefined;fig.stop()}
   const c=active;active=undefined;
   cancelAnimationFrame(frame);fig.output(0);
-  void c.close().catch(()=>{});
+  if(c)void c.close().catch(()=>{});
   restore?.();restore=undefined
  }
  async function read(button:HTMLElement,line:string,rate=cadenceState().rate,finished?:()=>void){
   const notice=button.closest('.jr')?.querySelector<HTMLElement>('.jrAlert')||button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
-  if(active){stop();return}
+  if(active||local){stop();return}
   const saved=button.innerHTML,original=button.getAttribute('aria-label');
   const set=(s:string)=>{if(notice)notice.textContent=s};
   const wave=button.closest('.voiceTuning')?.querySelector<HTMLElement>('.voiceTrace');
-  if(!window.AudioContext){set('Audio is unavailable in this browser.');return}
-  let c:AudioContext;
+  let c:AudioContext|undefined;
   try{
-   c=active=new AudioContext();
    const hasText=button.classList.contains('tunePlay');
    restore=()=>{
     button.innerHTML=saved;button.classList.remove('isReading');
@@ -37,6 +38,23 @@ export function narrator({api,fig,show,btn,escape:e,first}){
    button.setAttribute('aria-label','Stop playback');button.classList.add('isReading');
    set('Preparing voice…');
    const prompt=line.replace(/\s+/g,' ').trim().slice(0,180);
+   local=guideVoice(prompt,{
+    start(){
+     if(!button.isConnected||document.hidden){stop();return}
+     set('');wave?.classList.add('lit');fig.speak(Math.max(2,prompt.length/14),prompt)
+    },
+    end(){stop();if(button.isConnected&&!document.hidden)finished?.()},
+    failed(){stop();set('The selected voice is unavailable. Try a different voice.')}
+   },rate);
+   if(local){
+    const check=()=>{
+     if(!button.isConnected||document.hidden){stop();return}
+     frame=requestAnimationFrame(check)
+    };
+    check();return
+   }
+   if(!window.AudioContext){stop();set('Audio is unavailable in this browser.');return}
+   c=active=new AudioContext();
    let buffer=recent?.prompt===prompt?recent.buffer:undefined;
    if(!buffer){
     const [,result]=await Promise.all([c.resume(),api('/api/native/narrate','POST',{text:prompt})]);
@@ -105,7 +123,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
   if(!node)return true;
   if(k==='tune-original'||k==='tune-personal'){
    const line=document.querySelector('.voiceTuning .tuneLine')!.textContent!.slice(1,-1);
-   if(active&&!node.classList.contains('isReading'))stop();
+   if((active||local)&&!node.classList.contains('isReading'))stop();
    void read(node,line,k==='tune-original'?1:cadenceState().rate);return true
   }
   stop();
@@ -116,5 +134,5 @@ export function narrator({api,fig,show,btn,escape:e,first}){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
  window.addEventListener('pagehide',clear);
- return {action,stop,clear,read,playing:()=>!!active}
+ return {action,stop,clear,read,playing:()=>!!active||!!local}
 }

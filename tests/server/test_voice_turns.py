@@ -140,7 +140,16 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.server, "CFG", config), patch.object(self.server, "speech_key", return_value="test-secret"), \
              patch.object(self.server, "_typing_pin", return_value={"model":"typed"}):
             result = await self.server.voice_options()
+            with patch.object(self.server, "_MAC_HOST", True), \
+                    patch.object(self.server, "_vault", return_value="fixture"), \
+                    patch.object(self.server.life, "snapshot", return_value={"pillars": []}), \
+                    patch.object(self.server, "_assistant_name", return_value=""):
+                snapshot = json.loads((await self.server.life_snapshot()).body)
         data = json.loads(result.body)
+        self.assertEqual(snapshot["chatModels"], {"typing": "typed", "voice": "spoken"})
+        self.assertEqual(snapshot["voice"], {"eleven": data["eleven"]})
+        for secret in ("private/path", "test-secret", "exampleid1234"):
+            self.assertNotIn(secret, json.dumps(snapshot))
         self.assertEqual((data["chatModel"], data["voiceModel"]), ("typed", "spoken"))
         self.assertTrue(data["hasKey"])
         for secret in ("private/path", "test-secret", "exampleid1234"):
@@ -366,7 +375,9 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         recognize = self.server._career_opener
         for prompt in ("Okay 2027 I have a career plan", "Please plan my career for 2027.",
                        "I’ve got a 2027 career plan", "Can you help me plan my career in 2027?",
-                       "In 2027, let’s plan my career.", "I have a plan for my career in 2027."):
+                       "In 2027, let’s plan my career.", "I have a plan for my career in 2027.",
+                       "Why isn’t u opening the 2027 career plan pillar for me or?",
+                       "Show me my 2027 career plan pillar"):
             year, opener, goal = recognize(prompt)
             self.assertIsNone(goal)
             self.assertEqual(year, 2027, prompt)

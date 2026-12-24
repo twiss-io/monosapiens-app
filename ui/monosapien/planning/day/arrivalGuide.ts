@@ -1,3 +1,4 @@
+import {guideVoice,hasGuideVoice,type GuidePlayer} from './guideVoice';
 // One short, local introduction when a new profile lands on Overview.
 // Reuse the existing choice card. Never cover the composer or open a mic.
 export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string,w:number)=>string,output:(level:number)=>void,asset='firstDay'){
@@ -5,14 +6,10 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
  let button:HTMLButtonElement|undefined;
  let offset=0;
  let finished:(()=>void)|undefined;
- let words:HTMLSpanElement|undefined;
  let prepared:Promise<AudioBuffer|null>|undefined;
  let start:((clip:AudioBuffer)=>void)|undefined;
  const stop=()=>stopAudio?.();
  const source=()=>(window as any).pictures?.[asset];
- function caption(line=''){
-  if(words&&words.textContent!==line)words.textContent=line
- }
  function label(active:boolean,retry=false){
   if(!button)return;
   button.title=asset==='firstDay'?(active?'Stop welcome':retry?'Tap to hear the welcome':'Replay welcome'):(active?'Stop guidance':'Hear this question');
@@ -33,14 +30,15 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
   let ctx:AudioContext;
   try{ctx=new AudioContext()}catch{return}
   const lifetime=new AbortController(),{signal}=lifetime;
+  let player:GuidePlayer|undefined;
   let frame=0,node:AudioBufferSourceNode|undefined;
   let timeout=window.setTimeout(()=>close(true),10000);
   function close(retry=false){
    if(signal.aborted)return;
-   lifetime.abort();clearTimeout(timeout);cancelAnimationFrame(frame);
+   lifetime.abort();player?.cancel();clearTimeout(timeout);cancelAnimationFrame(frame);
    stopAudio=start=prepared=undefined;finished=undefined;
    if(node){node.onended=null;try{node.stop()}catch{}}
-   void ctx.close().catch(()=>{});output(0);caption();label(false,retry)
+   void ctx.close().catch(()=>{});output(0);label(false,retry)
   }
   stopAudio=()=>close();
   function interrupt(e:Event){
@@ -55,20 +53,32 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
    prepared=Promise.all([ctx.resume(),ctx.decodeAudioData(bytes.buffer)]).then(([,clip])=>clip).catch(()=>null)
   }catch{close(true);return}
   start=clip=>{
+   if(!ready()){close(true);return}
+   const spoken=asset==='tourName'?'What would you like to call me? Say, I’ll call you, or type a name.':
+    asset==='tourMac'?'Try saying, open Calculator. You’ll see what happens before you approve.':
+    asset==='tourAsk'?'What shall we open? Say, show my day, or choose a place to start.':
+    'What would you like to make room for this week?';
+   if(hasGuideVoice()){
+    player=guideVoice(spoken,{
+     failed:()=>{if(!signal.aborted)recording(clip)},
+     start:()=>{label(true);clearTimeout(timeout);timeout=window.setTimeout(()=>close(),24000)},
+     boundary:()=>output(.35),end:()=>{const next=finished;close();next?.()}
+    });
+    if(player)return
+   }
+   recording(clip)
+  };
+  function recording(clip:AudioBuffer){
    if(!ready()||ctx.state!=='running'){close(true);return}
    clearTimeout(timeout);
    timeout=window.setTimeout(()=>close(),(clip.duration+1)*1000);
    const meter=ctx.createAnalyser();meter.fftSize=256;
    node=ctx.createBufferSource();node.buffer=clip;node.connect(meter);meter.connect(ctx.destination);
    node.onended=()=>{const next=finished;finished=undefined;close();next?.()};node.start(0,offset);label(true);
-   const began=ctx.currentTime,samples=new Float32Array(256);
+   const samples=new Float32Array(256);
    function follow(){
     if(signal.aborted)return;
     if(!ready()||ctx.state!=='running'){close();return}
-    // Match the two opening lines to the bundled recording. The final
-    // question and its actions stay in the same place when audio stops.
-    const elapsed=ctx.currentTime-began+offset;
-    caption(elapsed<2.64?'Hey, welcome to your first day.':elapsed<5.85?'I’ll help you find time for what matters.':'');
     meter.getFloatTimeDomainData(samples);
     let power=0;for(const x of samples)power+=x*x;
     output(Math.min(1,Math.sqrt(power/samples.length)*5.8));
@@ -91,13 +101,10 @@ export function firstDayGuide(host:HTMLElement,phone:HTMLElement,icon:(id:string
   if(!card){stop();return}
   const title=card.querySelector('strong'),meta=card.querySelector('.snMeta'),hint=card.querySelector('.snHint');
   if(!title||!meta||!hint){stop();return}
-  meta.textContent='Your first day';offset=5.85;
+  meta.textContent='Your first day';offset=0;
   title.textContent='What would you like to make room for this week?';
   hint.textContent='Say it, type it or choose below.';
   if(!voice||!source()||!window.AudioContext){stop();return}
-  const question=document.createElement('span');question.textContent=title.textContent;
-  words=document.createElement('span');words.setAttribute('aria-hidden','true');
-  title.classList.add('firstDayCaption');title.replaceChildren(words,question);
   button=document.createElement('button');
   button.type='button';button.id='firstDayVoice';card.classList.add('withFirstDayVoice');card.append(button);
   button.onclick=()=>{

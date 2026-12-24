@@ -52,11 +52,11 @@ export function createTimeline({api,show,btn,small,tone,escape:e,redraw}){
   box.setAttribute('aria-busy',String(active));
   const caption=day===today?'Today':day===shiftDay(today,1)?'Tomorrow':day===shiftDay(today,-1)?'Yesterday':dayText(day,{weekday:'long'});
   box.innerHTML='<div class="tmDate">'+e(caption)+' <span>'+dayText(day,{day:'numeric',month:'short',year:'numeric'})+'</span></div>'+
-   (rows.map(v=>btn(v.action,'<time>'+e(v.when)+'</time><span><b>'+e(v.label)+'</b><small>'+e(v.caption)+'</small></span>'+icon('chev',14),'tmRow')).join('')||
+   (rows.map(v=>btn(v.action,'<time>'+e(v.when)+'</time><span><b>'+e(v.label)+'</b><small>'+e(v.caption)+'</small></span>'+icon('chev',14),'tmRow '+(v.action.startsWith('rec-task-')?'tmTask':v.action.startsWith('activity-')?'tmActivity':'tmEvent'))).join('')||
      (active?'':'<p class="tmQuiet">No entries to show for this date.</p>'))+
    (state||taskState?'<div class="tmStatus">'+e([state,taskState].filter(Boolean).join(' · '))+(state==='Calendar unavailable'?btn('timeline-retry','Retry','tmToday'):'')+'</div>':'')+
    '<p class="tmHint">Activity includes your latest 30 entries.</p>'+
-   '<div class="tmLinks">'+small('rec-day-'+day,'Open journal','pen')+small('calendar-'+day,'Calendar','calendar')+'</div>'
+   '<div class="tmLinks">'+small('calendar-'+day,'Open calendar','calendar')+small('rec-day-'+day,'Reflect on this day','pen')+'</div>'
  }
  async function select(next:string,draw=true){
   const ticket=++request;day=next;

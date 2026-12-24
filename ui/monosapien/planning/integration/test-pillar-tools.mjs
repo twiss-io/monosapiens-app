@@ -60,7 +60,12 @@ async function edit(n,root,tap){
    await fill('step','Sketch the opening slide');
    return ['Sketch the opening slide','30 min'];
   case 9:
-   await fill('target','1800');await fill('saved','600');await fill('monthly','200');
+   await fill('target','1800');await fill('saved','600');
+   await fill('targetDate','2027-06-23');
+   await root.locator('.oaReadout').filter({hasText:/200.00 needed/}).waitFor();
+   await fill('targetDate','2027-03-23');
+   await root.locator('.oaReadout').filter({hasText:/400.00 needed/}).waitFor();
+   await fill('monthly','200');await fill('targetDate','');
    await root.locator('.oaReadout').filter({hasText:/6 months/}).waitFor();
    return ['600','200','6 months'];
   case 10:
@@ -211,7 +216,15 @@ async function check(browser,phone){
   // Leave the automatic walkthrough, do something real, then resume in place.
   await tap(page.locator('.psSheet [data-act=brief-back]'));await focus(2);
   await tap(gallery.locator('.galleryTour'));await tap(page.locator('#glExplore'));
-  for(let i=0;i<5;i++)await tap(page.locator('#glideNext'));
+  await tap(page.locator('#glideNext'));
+  await tap(page.locator('#glideOpen').filter({hasText:'Find 45 min'}));
+  const proposed=page.locator('.timePlanner .tpForm');
+  await proposed.waitFor();
+  assert.equal(await proposed.locator('[name=title]').inputValue(),'Focus time');
+  assert.equal(await proposed.locator('select').inputValue(),'45');
+  await tap(proposed.locator('[data-tp=cancel]'));await tap(page.locator('.psContinue'));
+  await page.locator('#phone[data-glide=faith]').waitFor();
+  for(let i=0;i<3;i++)await tap(page.locator('#glideNext'));
   await tap(page.locator('#glideOpen').filter({hasText:'Time'}));
   await page.locator('.timePlanner').waitFor();await tap(page.locator('.psContinue'));
   await page.locator('#phone[data-glide="people"]').waitFor();

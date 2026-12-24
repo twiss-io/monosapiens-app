@@ -73,7 +73,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   '<div class="answerBy"><span>Monosapiens</span><div class="answerCrest" aria-hidden="true"><canvas width="384" height="72"></canvas></div></div>'+
   '<div class="answerReading replyProse" aria-live="polite" aria-atomic="true" role="region" aria-label="Reply"></div>'+
   '<button type="button" class="answerRecent" hidden></button>'+
-  '<div class="answerFoot"><button type="button" class="answerMore" hidden></button>'+
+  '<div class="answerFoot">'+
   '<button type="button" class="answerChat" data-act="chat-main">Open chat'+icon('next',16)+'</button></div>'+
   '<span class="answerNotice" role="status"></span>';
  const compact=matchMedia('(max-width:980px)');
@@ -83,32 +83,19 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
  const head=at('.answerHead'),body=at('.answerReading');
  const origin=at('.answerOrigin'),question=at('.answerQuestion'),tag=at('.answerTag');
  const state=at('.entryState'),link=at<HTMLButtonElement>('.entryLink');
- const more=at<HTMLButtonElement>('.answerMore'),copy=at<HTMLButtonElement>('.answerCopy');
+ const copy=at<HTMLButtonElement>('.answerCopy');
  const notice=at('.answerNotice'),copyIcon=copy.innerHTML;
  const updateCrest=wovenSignature(at<HTMLCanvasElement>('canvas'));
  const observer=new MutationObserver(updateCrest);
  observer.observe(host,{attributes:true,attributeFilter:['inert']});
  observer.observe(host.parentElement!,{attributes:true,attributeFilter:['class']});
- let text='',expanded=false,reset=0,generation=0,waiting=false;
+ let text='',reset=0,generation=0,waiting=false;
  const measure=()=>{
   if(wrap.hidden||!body.clientHeight)return;
   const overflow=body.scrollHeight>body.clientHeight+2;
-  more.hidden=waiting||(!expanded&&!overflow);
-  wrap.classList.toggle('hasMore',overflow&&!expanded);
-  body.tabIndex=expanded&&overflow?0:-1
+  wrap.classList.toggle('hasMore',overflow)
  };
  const resize=new ResizeObserver(measure);resize.observe(body);
- function expand(value:boolean){
-  expanded=value;host.classList.toggle('readingReply',value);
-  more.setAttribute('aria-expanded',String(value));
-  more.innerHTML=(value?'Show less':'Read full reply')+icon('down',13);
-  body.scrollTop=0;measure()
- }
- more.onclick=()=>{
-  pulse('open');expand(!expanded);
-  if(expanded)body.focus({preventScroll:true});
-  else (more.hidden?close:more).focus({preventScroll:true})
- };
  function resetCopy(){
   clearTimeout(reset);notice.textContent='';copy.innerHTML=copyIcon
  }
@@ -139,7 +126,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   state.textContent=question.textContent=tag.textContent='';
   panel.append(changes,close);close.hidden=false;body.replaceChildren();body.removeAttribute('id');
   shortcut.id='sentence';line.hidden=false;close.disabled=false;
-  expanded=false;host.classList.remove('readingReply','hasReply');updateCrest()
+  host.classList.remove('hasReply');updateCrest()
  }
  function entryUI(entry:Entry){
   const id=generation;
@@ -192,7 +179,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
  }
  function begin(prompt:string,entry?:Entry){
   open(prompt,entry);waiting=true;
-  wrap.classList.add('isThinking');copy.hidden=close.hidden=more.hidden=true;
+  wrap.classList.add('isThinking');copy.hidden=close.hidden=true;
   body.textContent='Thinking…'
  }
  function show(value:string,prompt=''){
@@ -202,7 +189,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   text=value;wrap.classList.remove('isThinking');
   body.innerHTML=replyText(value);
   wrap.classList.toggle('compactAnswer',value.length<=110&&body.childElementCount===1&&body.firstElementChild?.tagName==='P');
-  expand(false);updateCrest();document.fonts.ready.then(measure)
+  body.scrollTop=0;measure();updateCrest();document.fonts.ready.then(measure)
  }
  function status(message:string,key:string,pending=false){
   if(waiting&&pending){
@@ -220,5 +207,5 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   if(preview||wrap.classList.contains('isThinking'))body.textContent=message
  }
  return {show,clear,status,begin,recent,progress,journaling:()=>!wrap.hidden&&wrap.classList.contains('withJournal'),
-  collapse(){if(expanded){expand(false);(more.hidden?close:more).focus({preventScroll:true})}}}
+}
 }

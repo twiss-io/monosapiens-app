@@ -2632,6 +2632,15 @@ async def life_snapshot() -> JSONResponse:
         _VOICE_STATE = (vault, snapshot["today"], time.monotonic(), _voice_state(snapshot))
     except (KeyError, TypeError, AttributeError):
         _VOICE_STATE = None  # An incomplete summary must not break the dashboard.
+    if _MAC_HOST:
+        # Same public labels as /api/voice/options. Never include pins, keys or endpoints.
+        llm = CFG.get("llm") or {}
+        hermes = llm.get("provider") == "hermes"
+        typing = (_typing_pin() or {}).get("model") if hermes else llm.get("model")
+        pin = _voice_pin(CFG.get("hermes") or {}) if hermes else {}
+        snapshot["chatModels"] = {"typing": typing or "", "voice": pin.get("model") or pin.get("provider") or typing or llm.get("model") or ""}
+        voice = CFG.get("voice") or {}
+        snapshot["voice"] = {"eleven": connections.speech_ready(str(voice.get("voice_id") or ""), bool(speech_key(voice)))}
     return JSONResponse({**snapshot, "assistantName": _assistant_name(), "macControl": _MAC_HOST})
 
 
@@ -2943,6 +2952,11 @@ def _career_opener(text: str) -> tuple[int | None, str, str | None] | None:
         return None
     if dates:
         line = " ".join(re.sub(r"\b(?:(?:for|in|by) )?(?:20[0-9]{2}|next year|this year)\b", "", line).split())
+    # A direct request to bring the plan back up is a view, never a goal.
+    if re.fullmatch(r"(?:why (?:aren'?t|isn'?t|didn'?t|won'?t) (?:you|u) (?:opening|open|showing|show)|"
+                    r"open|show(?: me)?|pull up|go to|take me to) (?:(?:my|the) )?career plan"
+                    r"(?: pillar)?(?: for me)?(?: or)?", line):
+        line = "open my career plan"
     match = _CAREER_INTENT.fullmatch(line)
     if not match:
         return None

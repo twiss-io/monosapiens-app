@@ -5,8 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {stripTypeScriptTypes} from 'node:module';
 import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 const js=async name=>stripTypeScriptTypes(await readFile(new URL('../day/'+name+'.ts',import.meta.url),'utf8'));
-const src=[await js('assistantIdentity'),await js('cadence'),await js('voiceOptions'),(await js('liveVoice')).replace(/^import .*;$/gm,''),
- 'window.makeVoice=makeLiveVoice;'].join('\n');
+const inline=async name=>(await js(name)).replace(/^import .*;$/gm,'').replace(/^export \{.*\};$/gm,'');
+const src=[await js('assistantIdentity'),await js('cadence'),await inline('voiceOptions'),await inline('guideVoice'),await inline('liveVoice'),
+ 'const voiceSpeed=()=>{};window.makeVoice=makeLiveVoice;window.checkVoice={guideVoice,guideSpeaker,setGuideProvider,stopOptions};'].join('\n');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio']});
 try{
  const page=await browser.newPage({serviceWorkers:'block'});
@@ -94,4 +95,65 @@ try{
  assert.equal(result.manual,1600);
  assert.deepEqual(result.names,['Alfred Pennyworth','']);
  console.log('PASS 520 ms for complete questions, 1080 ms for uncertain endings, manual send and assistant identity');
+ const local=await page.evaluate(async()=>{
+  const voices=[
+   {name:'Web',lang:'en-US',localService:false,voiceURI:'online',default:true},
+   {name:'Local',lang:'en-US',localService:true,voiceURI:'a',default:false},
+   {name:'System',lang:'en-SG',localService:true,voiceURI:'b',default:true}
+  ];
+  const log=[],speech={getVoices:()=>voices,speak(u){log.push(u);u.onstart?.()},pause(){this.paused=true},resume(){this.paused=false},cancel(){this.stopped=true}};
+  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+  Object.defineProperty(window,'speechSynthesis',{value:speech});
+  const {guideVoice,guideSpeaker,setGuideProvider,stopOptions}=window.checkVoice;
+  const events=[];
+  const callbacks={start(){events.push('start')},end(){events.push('end')},failed(){events.push('fail')}};
+  setGuideProvider(false,true);
+  const player=guideVoice('Come with me.',callbacks);
+  await Promise.resolve();
+  player.pause();if(!speech.paused)throw Error('Speech kept going');
+  player.resume();if(speech.paused)throw Error('Speech did not resume');
+  log[0].onend();
+  const skip=guideVoice('Skip',callbacks);skip.cancel();await Promise.resolve();
+  const next=guideVoice('Next stop',callbacks);await Promise.resolve();
+  next.pause();next.cancel();
+  if(!speech.stopped||speech.paused||log.length!==2)throw Error('Leaked guide speech');
+  // Exercise the actual WebSocket turn and the device fallback callback.
+  let ws,port,packet;
+  const noop=()=>{};
+  window.WebSocket=class {
+   static OPEN=1;readyState=1;bufferedAmount=0;
+   constructor(){ws=this}
+   send(value){if(typeof value==='string')packet=JSON.parse(value)}
+   close(){}
+  };
+  window.AudioWorkletNode=class {
+   constructor(){this.port=port={close:noop,postMessage:x=>{if(x==='flush')port.onmessage({data:null})}}}
+   disconnect(){}
+  };
+  const live=window.makeVoice({phase:noop,level:noop,output:noop,transcript:noop,reply:noop,error:msg=>{throw Error(msg)},refresh:noop});
+  await live.start(false);
+  port.onmessage({data:{level:.5,audio:new ArrayBuffer(1280)}});live.finish();
+  if(packet?.output!=='device')throw Error('Duplicate server speech requested');
+  ws.onmessage({data:JSON.stringify({type:'done',timing:{response_text:'Hi.'}})});
+  log[2].onend();
+  const route=output=>guideSpeaker(output)?.voiceURI||stopOptions({output}).output||'server';
+  const routes=[route('auto'),route('mac'),route('device:a')];
+  setGuideProvider(true,true);routes.push(route('auto'),route('device:a'),route('mac'));
+  setGuideProvider(false,false);routes.push(route('auto'),route('device:a'),route('mac'));
+  setGuideProvider(undefined,true);routes.push(route('auto'));
+  setGuideProvider(false,true);
+  speech.speak=()=>{}; // An installed voice can still stall before onstart.
+  const start=performance.now();
+  await new Promise((resolve,reject)=>{
+   const limit=setTimeout(()=>reject(Error('Stalled speech never released')),3500);
+   guideVoice('Waiting',{failed(){clearTimeout(limit);resolve()}})
+  });
+  return {routes,events,uris:log.map(u=>u.voice.voiceURI),wait:Math.round(performance.now()-start)}
+ });
+ assert.deepEqual(errors,[]);
+ assert.deepEqual(local.routes,['b','b','a','server','a','b','server','a','mac','server']);
+ assert.deepEqual(local.events,['start','end','start']);
+ assert.deepEqual(local.uris,['b','b','b']);
+ assert(local.wait>=1550&&local.wait<3500);
+ console.log('PASS shared guide and live voice, explicit preferences, service and paired routing, pause, cancel and '+local.wait+' ms simulated stall fallback');
 }finally{await browser.close()}

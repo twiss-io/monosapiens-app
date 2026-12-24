@@ -17,6 +17,8 @@ export function careerIntent(text:string,today:string){
  if(dates.length>1)return null;
  const now=Number(today.slice(0,4)),year=Number(dates[0])||now+Number(/^next/i.test(dates[0]||''));
  line=tidy(line.replace(/\b(?:(?:for|in|by)\s+)?(?:20\d\d|next year|this year)\b/ig,' ')).replace(/^(?:(?:ok(?:ay)?|hi|hello|hey|please|so|monosapiens?) )*(?:(?:can|could|would) (?:you|we) (?:please )?)?/i,'').replace(/ please$/i,'');
+ // Direct requests and repair phrases open the draft, without creating a goal.
+ if(/^(?:(?:why (?:aren'?t|isn'?t|didn'?t|won'?t) (?:you|u) (?:opening|open|showing|show)|open|show(?: me)?|pull up|go to|take me to) (?:(?:my|the) )?career plan(?: pillar)?(?: for me)?(?: or)?)$/i.test(line))return {year,goal:''};
  const match=line.match(/^(?:(?:(?:i (?:have|want|need|have got|would like)|i've got|i'd like|open|show me) )?(?:(?:a |my |the )?career (?:plan|planning|goals?)|a plan for my career)|(?:(?:i (?:want|need) to|i'd like to|let's|lets|let us) )?(?:help me )?(?:plan (?:out |for )?my career|(?:make|create|start|build|set|work on|map out|discuss|talk about|go through) (?:a |my )?career (?:plan|goals?)))(?: (?:and |is |is to |to |so i can |my goal is to |i want to )?(.+))?$/i);
  if(!match||/\b(?:don.t|never|not|cancel|forget|delete|discard|instead|except|journal|private|diary|send|email|message|book|schedule)\b/i.test(line)||/[•\u0000-\u001f\u007f-\u009f]|Season \(/i.test(text))return null;
  const goal=(match[1]||'').replace(/^to /i,'');

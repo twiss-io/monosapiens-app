@@ -12,14 +12,26 @@ const origin='https://welcome.invalid',entry='/hud/cockpit/';
 const names=['Faith','Identity','Health','Time','People','Learning','Career','Brand','Work','Finance','Lifestyle','Legacy'];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
- for(const [width,height,mode] of [[1360,860,'spoken'],[390,844,'spoken'],[320,640,'text'],[1024,700,'muted'],[390,844,'blocked'],[1280,800,'interrupted']]){
-  const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce',serviceWorkers:'block'});
+ const device=[1250,780,'device'];
+ for(const [width,height,mode] of (process.env.MS_WELCOME_DEVICE_ONLY?[device]:[device,[1360,860,'spoken'],[390,844,'spoken'],[320,640,'text'],[1024,700,'muted'],[390,844,'blocked'],[1280,800,'interrupted']])){
+  const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,reducedMotion:mode==='device'?'no-preference':'reduce',serviceWorkers:'block'});
   const issues=[],reads=[];
   page.setDefaultTimeout(11000);
   page.setDefaultNavigationTimeout(40000);
   page.on('pageerror',err=>issues.push(err.message));
   await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected voice connection');return ws.close()});
   await page.addInitScript((mode)=>{
+   if(mode==='device'){
+    const local={name:'Fixture voice',voiceURI:'fixture',lang:'en-SG',localService:true,default:true};
+    window.lines=[];
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}});
+    Object.defineProperty(window,'speechSynthesis',{value:{
+     addEventListener(){},removeEventListener(){},getVoices:()=>[local],speak:u=>{
+      window.lines.push([u.text,u.voice===local]);u.onstart?.();
+      setTimeout(()=>u.onend?.(),350)
+     },cancel(){},pause(){},resume(){}
+    }})
+   }
    if(mode==='muted')localStorage.setItem('ms.introduction.sound','off');
    window.welcomeTest={started:0,stopped:0,mic:0};
    navigator.mediaDevices.getUserMedia=async()=>{window.welcomeTest.mic++;throw Error('No microphone allowed')};
@@ -40,11 +52,14 @@ try{
    '/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages:[]},
    '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]}
   };
+  let signIn=width===1360||mode==='text';
   await page.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname;
-   const ok=data=>r.fulfill({json:{ok:true,...data}});
+   const ok=data=>r.fulfill({json:{ok:true,...data,...(mode==='device'&&path==='/api/life'?{voice:{eleven:false}}:{})},
+    headers:mode==='device'&&path==='/api/life'?{'X-Monosapiens-Pairing':'desktop'}:{}});
    if(url.origin===origin){
     if(path===entry)return r.fulfill({contentType:'text/html;charset=utf-8',body:html});
+    if(path==='/api/life'&&signIn){signIn=false;return r.fulfill({status:401,json:{ok:false}})}
     if(path==='/favicon.ico')return r.fulfill({status:204});
     if(path==='/api/vault/doc/profile'&&req.method()==='PUT'){Object.assign(person,req.postDataJSON().meta);return ok({version:'p2'})}
     if(api[path]&&req.method()==='GET'){reads.push(path);return ok(api[path])}
@@ -54,10 +69,15 @@ try{
   const welcome=page.locator('#firstDayVoice');
   const stats=()=>page.evaluate(()=>window.welcomeTest);
   await page.goto(origin+entry);
-  await page.locator('#arrivalNext').click();
+  if(width===1360||mode==='text'){
+   await page.locator('#sessionCode').fill('isolated-access');
+   await page.locator('#sessionForm button[type=submit]').click()
+  }
+  assert.deepEqual(issues,[]);await page.locator('#arrivalNext').click();
+  if(mode==='device')await page.waitForFunction(()=>window.lines.length===3,null,{timeout:25000});
   await page.locator('#arrivalName').fill('Sam');
   if(mode==='text')await page.locator('label:has(input[value=text])').click();
-  assert.equal((await stats()).started,0);
+  assert.equal((await stats()).started,mode==='device'?1:0);
   if(width===1360)await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('#arrivalSave').click();
   await page.locator('#firstMeeting').waitFor({state:'detached'});
@@ -66,7 +86,7 @@ try{
   const intro=page.locator('#glide[data-interview=intro]');
   await intro.locator('#glExplore').waitFor();
   assert.equal(await intro.locator('.glInput input').isVisible(),true);
-  assert.equal(await intro.locator('#glidePause').isVisible(),false);
+  assert.equal(await intro.locator('#glidePause').isVisible(),true);
   const capture=async name=>{
    if(!process.env.MS_MAC_SHOTS)return;
    await page.screenshot({path:join(process.env.MS_MAC_SHOTS,width+'-glide-'+name+'.png'),timeout:18000})
@@ -82,7 +102,7 @@ try{
   };
   if(mode==='spoken'){
    await scene('hello');
-   await intro.locator('#glExplore').click();
+   // Nothing to press after finishing the profile. Watch the guide move.
    await page.locator('#phone[data-glide=memory]').waitFor();
    await page.locator('#glidePause').click();
    await page.getByRole('button',{name:'Resume tour'}).click();
@@ -92,6 +112,9 @@ try{
     await scene('memory')
    }
    await scene('day');
+   await page.locator('.fsOpen b').evaluate(el=>new Promise(resolve=>{
+    const poll=()=>Number(el.style.opacity)>.96?resolve():requestAnimationFrame(poll);poll()
+   }));await capture('proposal');
    const before=reads.length;
    for(const [index,name] of names.entries()){
     const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
@@ -109,6 +132,12 @@ try{
    }
    assert.deepEqual(reads.slice(before).filter(p=>/^\/api\/(pillars\/|entities\/|vault\/)/.test(p)),[],'Guided interiors fetched private records');
    await scene('return');
+  }else if(mode==='device'){
+   await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('Come with me')));
+   await page.locator('#phone[data-glide=memory]').waitFor();
+   await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('Maya')));
+   // Finish normally. End tour also requests silence for the handoff.
+   for(let n=0;n<15&&await glide.isVisible();n++)await page.locator('#glideNext').click();
   }else if(mode==='interrupted'){
    await page.waitForFunction(()=>window.welcomeTest.started===1);
    await page.keyboard.press('Escape');
@@ -119,6 +148,10 @@ try{
   }else{
    await intro.locator('.glInput input').fill('I’m thinking about my week');
    await intro.locator('.glInput button[type=submit]').waitFor();
+   if(mode==='text'){
+    await page.waitForTimeout(7280);
+    assert.equal(await intro.locator('.glInput input').inputValue(),'I’m thinking about my week')
+   }
    await page.locator('#glideSkip').click()
   }
   const card=page.locator('#setupNudge.firstChoice');
@@ -137,6 +170,10 @@ try{
    await welcome.click();await page.waitForFunction(n=>window.welcomeTest.started===n,count+1);
    await page.locator('#dcInput').fill('My first idea');
    await page.waitForFunction(n=>window.welcomeTest.stopped===n,count+1)
+  }else if(mode==='device'){
+   await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('make room for this week')));
+   assert(await page.evaluate(()=>window.lines.every(([,same])=>same)));
+   assert.equal((await stats()).started,1,'Only the opening score uses recorded audio');
   }else{
    assert.equal(await welcome.count(),0);
    assert.equal((await stats()).started,mode==='interrupted'?1:0)

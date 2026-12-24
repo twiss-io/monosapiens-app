@@ -1,6 +1,7 @@
 .psView .psFocus.psDay{padding:0;border:0;background:none;overflow:visible;box-shadow:none}
 .psDay .tpBudget{margin:16px 0 0}
 .psDay .tpBudget:has(.ipPanel){padding:0}
+/* Keep a constant scroll scale when the window changes size. */
 .timePlanner{--hour:74px;--rule:#efe8df20;border-radius:22px;border:1px solid #efe6d32b;background:linear-gradient(145deg,#f1d4aa0a,transparent 36%),linear-gradient(180deg,#1c1c1f,#121214 50%,#161618);box-shadow:0 12px 24px #0003,inset 0 1px #ffffff06;padding:8px 15px 0;scroll-margin-top:64px;text-align:left;font-variant-numeric:tabular-nums;isolation:isolate}
 .timePlanner [hidden]{display:none!important}
 .timePlanner .dayPicker{border:0;background:transparent;margin:0;padding:0 0 10px;border-bottom:1px solid var(--rule)}
@@ -41,7 +42,7 @@
 .timePlanner [data-tp=save]{border-radius:28px;width:100%;color:#221b15;min-height:42px;font-size:14px;font-weight:600}
 .tpPreview{width:100%;background:#d9bf99;color:#211608;box-shadow:inset 3px 0 #fff2db}
 .tpNow{z-index:2;font-size:10.5px;background:#ecc995;font-weight:650;border-radius:16px;line-height:19px;width:44px;transform:translateY(-50%);text-align:center;color:#21190e;pointer-events:none}
-.tpNow:after{content:"";position:absolute;left:100%;top:50%;width:70px;height:1px;background:linear-gradient(90deg,#f1ce99,transparent);opacity:.85}
+.tpNow:after{content:"";position:absolute;left:100%;top:50%;width:9px;height:1px;background:linear-gradient(90deg,#f1ce99,transparent);opacity:.85}
 
 .timePlanner .tpFoot{min-height:42px}
 .timePlanner .tpFoot button{font-size:12px}
@@ -55,7 +56,7 @@
 .tpCheck{padding:10px 0;overflow-wrap:anywhere}
 @media(hover:hover){.timePlanner :is(.tpTrack button,[data-tp=new]):not(:disabled):hover{filter:brightness(1.23);border-color:#f3d7aeaa}}
 @media(max-width:460px){
- .timePlanner{padding:6px 10px 0;--hour:68px}
+ .timePlanner{padding:6px 10px 0}
  .tpTrack{margin-left:46px}
  .tpHour span,.tpNow{left:-46px}
  .tpNow{width:40px}

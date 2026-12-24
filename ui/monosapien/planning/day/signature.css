@@ -197,3 +197,120 @@ body:not(.artMotion) ms-art>canvas{display:none}
  .linked #phone #dialog .psSheet:not(.psEdit,.psPreview) .psHeading h2{font-size:clamp(32px,9vw,40px)}
 }
 @media(max-height:670px){.psSheet:not(.psEdit,.psPreview) .psHeading{gap:2px}}
+
+/* Keep a single live DOM for voice reordering, mobile sheets and desktop.
+   Colour distinguishes personal notes, linked records and the current goal. */
+.psRail{display:contents}
+.psView>.psAside{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.psView .psActions .psSecondary{font-size:13px;min-height:42px;color:#e8e6e2;background:#ffffff07;border-color:#ffffff21}
+.psView .psActivity{min-width:0}
+.psView .psActivity h3{margin:18px 0 8px;color:#c7ded7;font-size:10.5px}
+.psView .psNotes h3{color:#c8d8ee}
+.psSheet .psActivity .item{
+ --card-ink:167,211,196;min-width:0;min-height:58px;padding:12px 14px;gap:10px;border-radius:15px;
+ background:linear-gradient(115deg,rgba(var(--card-ink),.085),rgba(var(--card-ink),.025));
+ border:1px solid rgba(var(--card-ink),.16);box-shadow:inset 0 1px #ffffff04;margin-bottom:7px
+}
+.psSheet .psActivity .psNotes .item{--card-ink:168,196,232}
+.psSheet .psActivity .item:hover,.psSheet .psActivity .item:focus-visible{border-color:rgba(var(--card-ink),.4);background:rgba(var(--card-ink),.125)}
+.psSheet .psActivity .item b{font-size:14px;font-weight:500;line-height:1.38;overflow-wrap:anywhere}
+.psSheet .psActivity .item small{color:rgb(var(--card-ink));font-size:11.5px;margin-top:3px}
+.psSheet .psActivity .item small:empty{display:none}
+.psSheet .psActivity .item>svg{flex:none;color:rgb(var(--card-ink))}
+.psSheet .psActivity .item>svg:last-child{opacity:.73}
+.psSheet .psGoal{padding:16px;margin:12px 0 0;border-radius:16px;border:1px solid #eac48e33;background:linear-gradient(120deg,#e3c18e12,#edc08905)}
+.psSheet .psGoal .psLine{margin:6px 0 0;overflow-wrap:anywhere}
+.psSheet .psAside .psEmpty{margin:14px 0 8px;padding:13px 15px;border-radius:15px;border:1px dashed #ffffff21}
+.psSheet .psAside .psEmpty .psLine{margin:0}
+.psSheet .psAside>.link{justify-self:start;font-size:13px;min-height:42px}
+.psSheet .psAside .psAbout{margin-top:17px}
+
+/* In the room the artwork has its own stage. It must never inherit the
+   offset or negative margins of the compact, in-panel banner. */
+#phone #dialog .psSheet .psRail .psScene{mix-blend-mode:screen}
+#phone #dialog .roomSheet .psRail .psScene :is(ms-art,svg){
+ position:absolute;inset:0;width:100%;height:100%;transform:none;mask-image:none
+}
+@media(max-width:980px){
+ #phone #dialog .roomSheet .psRail .psHeading{margin:16px 0;min-height:auto;flex-direction:row;align-items:center;justify-content:space-between}
+ #phone #dialog .roomSheet .psRail .psHeading h2{font-size:32px}
+}
+
+/* The art, task and supporting records share the viewport. The task stays
+   first in the DOM and the original glass gallery retains its own layout. */
+@media(min-width:981px){
+ #phone:has(#dialog .psRail) #desktop.commandDeck #dcStage #visual{opacity:0}
+ #phone #dialog:has(.psRail){position:fixed;inset:0}
+ #phone #dialog .sheet.psSheet:has(.psRail){
+  --rail:clamp(234px,23vw,430px);--gutter:clamp(22px,2.4vw,52px);
+  width:100%;max-width:none;height:100%;max-height:none;inset:0;padding:0 var(--gutter) 24px calc(var(--rail) + var(--gutter));
+  border:0;border-radius:0;box-shadow:none;animation:none;
+  background:linear-gradient(to right,transparent var(--rail),#111114 var(--rail),#0c0c0f 100%)
+ }
+ #phone #dialog .psSheet .psRail{
+  position:fixed;inset:0 auto 0 0;width:var(--rail);overflow:auto;scrollbar-width:thin;
+  display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  padding:34px 0 max(40px,8vh);text-align:center;isolation:isolate;border-right:1px solid #ffffff1a;
+  background:radial-gradient(ellipse 100% 47% at 50% 42%,rgba(var(--shine),.102),transparent),
+   linear-gradient(180deg,#0c0c0ee6,#09090cb8 75%,#101012e3)
+ }
+ #phone #dialog .psSheet .psRail .psScene{
+  position:relative;inset:auto;margin:0 0 20px;flex:none;width:100%;height:auto;max-height:none;aspect-ratio:15/8;
+  transform:none;background:none;border:0;mask-image:radial-gradient(ellipse 56% 65%,#000 52%,transparent 93%)
+ }
+ #phone #dialog .psSheet .psRail .psScene:after{content:none}
+ #phone #dialog .psSheet .psRail .psScene :is(ms-art,svg){
+  position:absolute;inset:50% auto auto 50%;width:114%;height:auto;aspect-ratio:15/7;
+  transform:translate(-50%,-50%);mask-image:none
+ }
+ #phone #dialog .psSheet .psRail .psHeading{
+  min-height:auto;align-items:center;text-align:center;margin:0;padding:0 16px;gap:16px
+ }
+ #phone #dialog .psSheet .psRail .psHeading .psCaption{margin-bottom:8px;letter-spacing:1.6px;font-size:10px;text-wrap:balance}
+ #phone #dialog .psSheet .psRail .psHeading h2{font-size:clamp(36px,3.2vw,60px);letter-spacing:-.055em}
+ #phone #dialog .psSheet .psRail .psRing{
+  border:1px solid rgba(var(--shine),.25);background:rgba(var(--shine),.055);border-radius:24px;min-height:40px;padding:0 16px
+ }
+ #phone #dialog .psSheet .psRail .psRing span{font-size:13px}
+ #phone #dialog .psSheet .psRail .psRing:hover{background:rgba(var(--shine),.14)}
+ #phone #dialog .psSheet .psRail .psAnswer{
+  margin:24px 0 0;padding:22px 18px 0;max-width:min(90%,30ch);position:relative;
+  font:400 clamp(14px,1.02vw,18px)/1.55 Manrope,sans-serif;color:#d5cdc1;text-align:center;text-wrap:balance;
+  display:block;overflow:visible
+ }
+ .psRail .psAnswer:before{content:'';position:absolute;top:0;left:calc(50% - 25px);width:50px;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--shine),.61),transparent)}
+ #phone #dialog .sheet.psSheet:has(.psRail) .sheetTop{min-height:66px;margin:0 0 clamp(18px,2.7vh,34px)}
+ #phone #dialog .sheet.psSheet:has(.psRail) .sheetTop:before{background:#111114;border-bottom:1px solid var(--thin)}
+ #phone #dialog .sheet.psSheet:has(.psRail) .lsBody{width:100%;max-width:1480px;margin-inline:auto}
+ #phone #dialog .sheet.psSheet:has(.psRail) .psAsk{max-width:880px;align-self:center;margin-top:auto}
+ #phone #dialog .sheet.psSheet:has(.psRail):has(.psAsk){padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ .psView[data-layout]>.psLayouts{justify-self:start;width:min(100%,470px);margin:0 0 18px}
+ .psView[data-layout]>.psLayouts button{font-size:13px}
+ .psView[data-layout]>.psFocus .paTool{padding:clamp(20px,1.75vw,32px)}
+ .psView[data-layout]>.psFocus .timePlanner{padding:12px clamp(16px,1.5vw,27px) 4px}
+ .psView[data-layout]>.psFocus .tpGrid{height:clamp(260px,calc(100dvh - 495px),700px)}
+ .psView[data-layout]>.psFocus .tpTrack .tpEvent strong{font-size:15px}
+}
+@media(min-width:1100px){
+ .psView[data-layout]{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);column-gap:clamp(16px,1.6vw,32px);align-items:start}
+ .psView[data-layout]>.psLayouts{grid-column:1/-1}
+ .psView[data-layout]>.psFocus,.psView[data-layout]>.psGoal,.psView[data-layout]>.psActivity{grid-column:1;min-width:0}
+ .psView[data-layout]>.psAside,.psView[data-layout]>.psActions{grid-column:2;min-width:0}
+ .psView[data-layout]>.psAside>.psActions,.psView[data-layout]>.psActions{margin:0 0 8px}
+ /* Keep actions and supporting details together when activity moves first. */
+ .psView[data-layout]:has(>.psActions){grid-template-rows:auto 54px auto auto}
+ .psView[data-layout]>.psActions{grid-row:2}
+ .psView[data-layout]:has(>.psActions)>.psAside{grid-row:3 / span 2}
+ .psView[data-layout]>.psGoal,.psView[data-layout]>.psActivity{grid-row:2 / span 2}
+ .psView[data-layout]:has(>.psActions)>.psFocus{grid-row:4}
+ .psView[data-layout]>.psGoal,.psView[data-layout]>.psActivity{margin:0 0 18px}
+ .psView[data-layout]>.psFocus .paRecords{margin-top:20px}
+ .psView[data-layout] .psActivity:not(:has(.psEmpty)){max-height:68dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ceba9e51 transparent;padding-right:5px}
+ .psView .psActivity h3{position:sticky;top:0;z-index:1;background:#111114;padding:6px 0}
+ .psView[data-layout=activity] .psActivity h3{background:#1a1918}
+}
+@media(min-width:1480px){
+ .psView[data-layout] .tpToolbar{padding:16px 0}
+ .psView[data-layout] .tpToolbar strong{font-size:19px}
+ .psView .psActivity .item{padding:15px 18px;min-height:66px}
+}

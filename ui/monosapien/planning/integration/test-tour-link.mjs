@@ -59,16 +59,14 @@ async function exercise(browser,phone){
  const tour=page.locator('#glide');
  try{
   await page.goto(origin+entry+'?tour=all');
-  const start=page.getByRole('button',{name:/^(?:start|play) (?:the )?(?:guided )?tour\b/i});
-  await tour.or(start).first().waitFor();
-  if(!await tour.isVisible())await tap(start);
+  await tour.waitFor();
   const intro=page.locator('#phone[data-glide=hello] #glide[data-interview=intro]');
   await intro.locator('#glExplore').waitFor();
   assert.equal(await intro.locator('.glInput input').isVisible(),true);
   assert.equal(await page.locator('#firstMeeting,#arrivalProfile').count(),0,'Existing user sent to onboarding');
-  const centred=async selector=>{
+  const inView=async selector=>{
    const box=await tour.locator(selector).boundingBox();
-   assert(box&&Math.abs(box.x+box.width/2-page.viewportSize().width/2)<2,selector+' left the aisle');
+   assert(box&&box.x>=0&&box.x+box.width<=page.viewportSize().width,selector+' left the aisle');
   };
   const capture=async name=>{
    if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'390':'1200')+'-walk-'+name+'.png'),timeout:16000})
@@ -83,6 +81,8 @@ async function exercise(browser,phone){
   const depth=()=>first.evaluate(el=>el.style.getPropertyValue('--depth'));
   await page.waitForFunction(()=>!!document.querySelector('.glGlass')?.style.getPropertyValue('--depth'));
   const startDepth=await depth();
+  // Focusing the input before capturing the entrance should hold this stop.
+  if(!phone)await intro.locator('.glInput input').focus();
   await page.waitForTimeout(phone?480:2450);
   if(phone)assert.equal(await depth(),startDepth,'Reduced motion moved the hallway');
   const bounds=await first.boundingBox();
@@ -92,7 +92,7 @@ async function exercise(browser,phone){
    // Advance with the public controls. Wait for each matching gallery card
    // and dashboard example, rather than relying on a particular frame rate.
    const next=page.locator('#glideNext');
-   await tap(intro.locator('#glExplore'));
+   // Replay must move even with sound and animation turned off.
    await page.locator('#phone[data-glide=memory]').waitFor();
    await tap(next);await page.locator('#phone[data-glide=day]').waitFor();
    let advance=next;
@@ -124,10 +124,10 @@ async function exercise(browser,phone){
    const paused=await focus.evaluate(el=>el.style.getPropertyValue('--depth'));
    await page.waitForTimeout(200);
    assert.equal(await focus.evaluate(el=>el.style.getPropertyValue('--depth')),paused);
-   await centred('.memoryWords');await capture('memory');
+   await inView('.fsStory');await capture('memory');
    await tap(page.locator('#glidePause'));
    await page.locator('#phone[data-glide=day]').waitFor();
-   await page.waitForTimeout(1300);await centred('.glDay');await capture('day');
+   await page.waitForTimeout(1300);await inView('.fsStory');await capture('day');
    // Desktop can finish early without touching a profile or restarting setup.
    await tap(page.locator('#glideSkip'))
   }

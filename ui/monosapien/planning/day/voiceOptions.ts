@@ -14,6 +14,33 @@ export function preferences(){
   }
  }catch{return {output:'auto',words:'',follow:false}}
 }
+// A signed-in Mac reports only its output capability. Never send guide scripts
+// to a speech service or write a new preference on someone's behalf.
+let macDesktop=false,eleven:boolean|undefined;
+export function setGuideProvider(configured?:boolean,desktop=macDesktop){
+ macDesktop=desktop;
+ eleven=typeof configured==='boolean'?configured:undefined;
+ try{window.speechSynthesis?.getVoices()}catch{}
+}
+
+export function installed(output:string){
+ try{
+  if(!window.SpeechSynthesisUtterance)return;
+  const all=window.speechSynthesis?.getVoices().filter(v=>v.localService);
+  if(!all?.length)return;
+  const english=all.filter(v=>/^en(?:[-_]|$)/i.test(v.lang));
+  return all.find(v=>'device:'+v.voiceURI===output)
+   ||english.find(v=>v.default)||english[0]
+ }catch{return}
+}
+// Device choices are explicit. Automatic uses the Mac's streamed voice on
+// paired devices or older hosts, and keeps existing ElevenLabs routing intact.
+export function guideSpeaker(output=preferences().output){
+ if(!output.startsWith('device:')&&!(macDesktop&&(output==='mac'||output==='auto'&&eleven===false)))return;
+ return installed(output)
+}
+export function hasGuideVoice(){return !!guideSpeaker()}
+
 export function stopOptions(p:ReturnType<typeof preferences>){
  return {
   ...(p.output==='mac'?{output:'mac'}:p.output.startsWith('device:')?{output:'device'}:{}),
@@ -64,7 +91,10 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
   follow.checked=pref.follow;
   follow.parentElement!.hidden=!settings.chatModel||settings.voiceModel===settings.chatModel;
   function describe(){
-   content.querySelector('[data-routing]')!.textContent=pref.output==='auto'&&settings.eleven?
+   const speaker=guideSpeaker(pref.output);
+   content.querySelector('[data-routing]')!.textContent=speaker?
+    speaker.name+' reads your welcome, tour and completed replies on this device.':
+    pref.output==='auto'&&settings.eleven?
     'Uses ElevenLabs for reply text, with Mac speech as a fallback. Provider charges may apply.':
     pref.output.startsWith('device:')?'This device reads the completed reply. If the voice is missing, another local voice may be used.':
     'Your Mac reads replies aloud as sentences arrive.';
@@ -74,7 +104,9 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
     'Replies with '+voiceModel;
   }
   function populate(){
-   output.replaceChildren(new Option('Automatic · '+(settings.eleven?'ElevenLabs first':'Mac voice'),'auto'),new Option('Mac system voice','mac'));
+   setGuideProvider(settings.eleven);
+   const automatic=guideSpeaker('auto');
+   output.replaceChildren(new Option('Automatic · '+(settings.eleven?'ElevenLabs first':automatic?.name||'Mac voice'),'auto'),new Option('Mac system voice','mac'));
    const voices=(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&/^en([_-]|$)/i.test(v.lang));
    voices.sort((a,b)=>Number(/^en[-_]SG/i.test(b.lang))-Number(/^en[-_]SG/i.test(a.lang))||a.name.localeCompare(b.name));
    if(voices.length){
@@ -146,7 +178,7 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
     key.placeholder=settings.hasKey?'Already saved · leave blank to keep':'Paste your key';
     populate();id.value='';
     result.textContent=settings.eleven?'Settings saved. Choose Automatic to try the voice on your next turn.':'No voice selected yet. Enter a voice ID and try again.'
-   }catch{result.textContent='Couldn’t confirm the change. Reopen Voice & listening to check your settings.'}
+   }catch{setGuideProvider(undefined);result.textContent='Couldn’t confirm the change. Reopen Voice & listening to check your settings.'}
    finally{connect.disabled=false}
   }
  }
