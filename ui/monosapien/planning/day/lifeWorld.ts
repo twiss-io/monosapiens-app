@@ -80,6 +80,58 @@ export function threadWorld(root:HTMLElement,maxPixels=1050000){
  return {draw,dispose,room,canvas,lost:()=>gl.isContextLost()}
 }
 
+// Two banks of glass cards on one perspective plane. Travel is measured in
+// pairs, so the six passing landmarks stay in sync with the guide and pause.
+// Static signature art avoids twelve extra canvases during the camera move.
+export function galleryWalk(root:HTMLElement,names:readonly string[]){
+ const aisle=document.createElement('div');
+ aisle.className='glAisle';aisle.setAttribute('aria-hidden','true');
+ const track=document.createElement('div');track.className='glTrack';
+ aisle.append(track);
+ const cards=names.map((name,n)=>{
+  const plate=document.createElement('div');
+  plate.className='glGlass';
+  plate.style.setProperty('--bank',n%2?'1':'-1');
+  // Paint the distant cards first, leaving the near edges in front.
+  plate.innerHTML='<span>'+String(n+1).padStart(2,'0')+'</span><img alt="" draggable="false"><b></b><i></i>';
+  plate.querySelector('img')!.src=(window as any).pictures.signatures[n];
+  plate.querySelector('b')!.textContent=name;
+  track.prepend(plate);
+  return plate
+ });
+ function mount(){
+  const shade=root.querySelector('.lifeShade');
+  if(shade)shade.before(aisle);else root.prepend(aisle)
+ }
+ mount();
+ let last=-1,previous=-1,arrived=false;
+ function draw(scene:number,t:number,seconds:number,motion:boolean){
+  if(scene===last&&(!motion||arrived||seconds-previous<.032))return;
+  last=scene;previous=seconds;
+  arrived=scene===0&&seconds>=2.35;
+  if(aisle.hidden!==(scene>2))aisle.hidden=scene>2;
+  if(aisle.hidden)return;
+  const move=scene===0?-.64*(1-ease(0,2.35,seconds)):
+   // Ease in from rest and continue moving at the seam between both scenes.
+   scene===1?2.85*t*t*(2-t):2.85+2.35*t;
+  const travel=motion?move:[0,2,4][scene];
+  for(const [n,card] of cards.entries()){
+   const distance=Math.floor(n/2)-travel;
+   const alpha=(1-ease(-.03,.68,-distance))*(1-ease(0,3.65,distance)*.94);
+   card.style.opacity=String(alpha);
+   // Cull a card as soon as it passes, before it crosses the camera plane.
+   if(alpha>0){
+    card.style.setProperty('--depth',(-distance*475).toFixed(1)+'px');
+    // Distant engravings stay visible, but their titles overlap the next pair.
+    card.style.setProperty('--legend',String(1-ease(1.07,1.27,distance)));
+    card.style.setProperty('--near',String(1-ease(.32,.58,distance)))
+   }
+  }
+  aisle.style.opacity=String(scene===2&&motion?1-ease(.67,1,t):1)
+ }
+ return {draw,mount}
+}
+
 export function lifeWorld(root:HTMLElement){
  // Keep the same framing when the original figure falls back to its CPU
  // renderer. Never allocate a second GPU context just to show a still image.
@@ -119,16 +171,16 @@ export function lifeWorld(root:HTMLElement){
   const upright=w<=680&&w<=h;
   const interview=root.dataset.interview;
   const atStop=visiting&&interview==='pillar'?1:inside;
-  // Step beside the words, turn towards the collection, then come back
-  // to centre. Reserve the lower third for live answers on first arrival.
+  // Recede into the central aisle before the first stop, keeping the
+  // lower third open for answers while the guide waits for a choice.
   const side=interview==='intro'?0:leave*(1-home);
   const hero=Math.min(h*.61,w*1.035);
-  const beside=upright?Math.min(w*.55,h*.29):Math.min(w*.39,h*.61);
+  const beside=hero*.34;
   const guideSize=pose?.size??(upright?Math.min(w*.6,h*.23):Math.min(w*.44,h*.63));
   const size=visiting?guideSize*mix(.84,1,atStop):mix(hero*mix(.94,1,ease(0,.56,phase)),beside,side);
-  const x=w*(visiting?upright ? .5 : mix(.178,w<=900 ? .208 : .238,atStop):mix(.5,upright ? .50 : .769,side));
+  const x=w*(visiting?upright ? .5 : mix(.178,w<=900 ? .208 : .238,atStop):.5);
   const y=pose?.y??h*(visiting?(upright ? .19 : .414):mix(.357,upright ? .231 : .409,side));
-  const opacity=visiting?atStop:n===15?home:1-ease(2.7,3,phase);
+  const opacity=visiting?atStop:n===15?home:1-ease(1,1.35,phase);
   portrait.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+size/650+')';
   shade.style.transform=portrait.style.transform;
   shade.style.opacity=portrait.style.opacity=String(opacity);

@@ -5,6 +5,8 @@ import {makePillarNotes,noteLabels} from './pillarNotes';
 import {pulse} from './feedback';
 import {release} from './release';
 import {mountPillarLayout} from './pillarLayout';
+import {mountTimePlanner} from './timePlanner';
+import {mountTool} from './pillarTools';
 
 const id=(n:number)=>String(n+1).padStart(2,'0');
 const amount=(v:number)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:2});
@@ -229,8 +231,8 @@ export function signatureStudio(ctx){
    }
   }
  }
- function actions(n:number,note:string){
-  return '<div class="psActions">'+btn(note,icon('pen',16)+'<span>'+e(noteLabels[n])+'</span>','psPrimary')+
+ function actions(n:number,note:string,live=false){
+  return '<div class="psActions">'+btn(note,icon('pen',16)+'<span>'+e(live?'Write a note':noteLabels[n])+'</span>',live?'psSecondary':'psPrimary')+
       btn('guide-'+id(n),icon('edit',16)+'<span>Goals & answers</span>','psSecondary')+'</div>'
  }
  function pillar(n:number){
@@ -275,18 +277,30 @@ export function signatureStudio(ctx){
        }catch{/* The list and starter actions remain available. */}
       }))
      }
-     const slot=root.querySelector('.psFocus') as HTMLElement|null;
+     const slot=root.querySelector('.paRecords') as HTMLElement|null;
      if(!root.isConnected||!slot||!full.size||slot.contains(document.activeElement))return;
      const html=panel({...data,entities:entries.map(v=>full.get(v)||v)},detail,extra);
-     if(html){slot.classList.add('psInteractive');slot.innerHTML=html;select()}
+     if(html){slot.hidden=false;slot.classList.add('psInteractive');slot.innerHTML=html;select()}
     })()
    }
-   if(!preview)queueMicrotask(()=>{if(root.isConnected)mountPillarLayout(root,n)});
+   if(!preview)queueMicrotask(()=>{
+    if(!root.isConnected)return;
+    mountPillarLayout(root,n);
+    const planner=root.querySelector('.timePlanner') as HTMLElement|null;
+    if(planner)mountTimePlanner(planner,ctx);
+    const tool=root.querySelector('.paTool') as HTMLElement|null;
+    if(tool)mountTool(tool,n,ctx,folder,{...data,entities:entries},detail,extra)
+   });
    if(nav)queueMicrotask(select);
    const explore=preview?'<div class="psActions psBrowse">'+btn('guide-'+number,icon('star',16)+'<span>View goal</span>','psSecondary')+(nav&&!nav.many?btn('brief-all','All pillars','psPrimary'):btn('pillar-'+next,'<span>Next · '+names[next]+'</span>'+icon('next',16),'psPrimary'))+'</div>':'';
    const records=preview?entries.map(v=>item(key(()=>ctx.tour.detail(n,v)),e(v.name),e(String(v.type).replaceAll('_',' ')))).join(''):entries.map(v=>recLink(v)).join('');
-   return '<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+(instrument||focus(n,data,detail,extra))+'</div>'+
-    (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)})))+
+   const body=instrument||focus(n,data,detail,extra);
+   const panelBody=n===3&&!preview?'<div class="psFocus psDay"><section class="timePlanner" aria-label="Day planner" data-instrument="time"></section><div class="psFocus3 tpBudget paRecords'+(instrument?' psInteractive':'')+'">'+body+'</div></div>':
+    preview?'<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+body+'</div>':
+    '<div class="psFocus paStack"><section class="paTool" data-instrument="action" aria-label="'+names[n]+' activity"></section>'+
+    '<div class="paRecords psFocus'+n+(instrument?' psInteractive':'')+'"'+(instrument||entries.length||notes.length||detail?.goals||[0,1,4,8].includes(n)?'':' hidden')+'>'+body+'</div></div>';
+   return panelBody+
+    (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),true))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
     (!preview?'<div class="psGoal"'+(detail?.goals&&![0,1,6,10].includes(n)?'':' hidden')+'>'+caption('My goal')+line(detail?.goals||(detail?'Choose a goal for '+names[n].toLowerCase()+'.':'Goals unavailable. Reopen this pillar to retry.'))+'</div><div class="psActivity">':'')+

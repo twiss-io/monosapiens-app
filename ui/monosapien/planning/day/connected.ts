@@ -48,6 +48,7 @@ import {narrator} from './narrator';
 import {macSetup,reviewMac} from './macControl';
 import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
+import {timeInstruction,timeView,prefillTime,type TimeDraft} from './timePlanner';
 import {makeWorkflows} from './workflows';
 import {makeMainChat} from './mainChat';
 import {typedSpeed,clearSpeed} from './replySpeed';
@@ -323,7 +324,9 @@ const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
 });
 const tour=preview?makeTour({...components,close,field,life:()=>life,fig}):null;
 const walkthrough=guided?makeWalkthrough({...components,close,field,fig,host,assets}):null;
-const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief});
+const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
+ findTime:(request:TimeDraft)=>{if(!locked&&!typed&&!voiceActive&&canLeave())openGuidedPillar(3,false,false,false,request)}
+});
 const chat=makeMainChat({
  api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
  busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
@@ -500,7 +503,8 @@ function connectInput(root:HTMLElement,receive:(text:string,voice:boolean)=>void
 }
 // Typed and spoken answers share the same destinations and review steps.
 // No dashboard action follows from arbitrary model output.
-function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false){
+let resumeStop=3;
+function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft){
  // Let the existing camera enter the real dashboard first. Mount the
  // conversation outside the asynchronous data view so a refresh keeps it.
  const run=sessionEpoch;
@@ -512,6 +516,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
   const sheet=dialog.querySelector<HTMLElement>('.psSheet[data-pillar="'+target+'"]');
   if(!sheet){if(!dialog.hidden)stop();return}
   stop();
+  if(request)prefillTime(sheet,request);
   if(sheet.querySelector('.psAsk'))return;
   const box=document.createElement('div');box.className='psAsk';
   const notice=document.createElement('div');notice.className='psSpeakHint';notice.role='status';
@@ -520,6 +525,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    const text=addressed(line).replace(/[.!?]+$/,'');
    if(/^(?:go back|back|exit|close|go to overview|done)$/i.test(text)){handle('close');return}
    if(/^(?:continue|resume)(?: the)? tour$/i.test(text)){handle('tour-continue');return}
+   if(target===3&&timeInstruction(sheet,text,say,said))return;
    const layout=layoutIntent(text,target);
    if(layout?.index===target){
     setPillarLayout(target,layout.mode);fig.react('confirm');
@@ -530,12 +536,20 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    if(!canLeave())return;
    close();field.value=line;inputState();void submit()
   });
-  function say(line:string,aloud:boolean){notice.textContent=line;if(aloud)chat.read(line)}
+  function say(line:string,aloud:boolean){
+   notice.textContent=line;
+   if(fromTour){
+    const next=document.createElement('button');next.type='button';next.className='psContinue';
+    next.textContent=resumeStop>=15?'Finish tour':'Continue tour';
+    next.onclick=()=>handle('tour-continue');notice.append(next)
+   }
+   if(aloud)chat.read(line)
+  }
   endPlanning=()=>chat.stop();
-  say('Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
+  say(fromTour?(resumeStop>=15?'Last stop.':'Up next · '+names[resumeStop-3]):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
   if(voice&&spokenReplies()){
    if(alreadySpoken)chat.listen();
-   else chat.read('Here’s '+names[target]+'. What would you like to see next?')
+   else chat.read(target===3?'Here’s your day. What would you like to make time for?':'Here’s '+names[target]+'. What would you like to see next?')
   }
  }
  observer.observe(dialog,{childList:true,subtree:true});
@@ -550,7 +564,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const draft=pillarIntent(text);
  const direct=text.match(/^(?:please )?(?:show(?: me)?|open|go to|take me to|bring up) (?:(?:the|my) )?([a-z]+)(?: pillar)?[.!?]*$/i);
  const index=direct?names.findIndex(name=>name.toLowerCase()===direct[1].toLowerCase()):-1;
- const target=layout?.index??(fromTour||current!==undefined?index:-1);
+ const target=layout?.index??(timeView(text)?3:fromTour||current!==undefined?index:-1);
  if(!plan&&!draft&&target<0)return false;
  if(spoken&&dialog.querySelector('.careerPanel[data-unsaved]'))return false;
  if(!dialog.hidden&&!canLeave())return true;
@@ -578,6 +592,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
 const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:firstName,
  year:()=>{const day=localDates(zone)(new Date());return Number(day.slice(0,4))+Number(day.slice(5,7)>='10')},
  respond(text:string,voice:boolean,n:number){
+  resumeStop=n<0?3:4+n;
   if(planRequest(text,voice,n,true))return;
   if(n>=0&&/^(?:i (?:want|hope|plan|aim|would like) to|i[’']d like to|a morning|learn|call|study|start|walk|make time|save|run|finish|practice|lead|become|take|build|read|create|meet|spend|go |develop|grow|earn|cook|pray|exercise|improve)\b/i.test(text)&&!journalIntent(text)&&!healthIntent(text)&&!tourRoute(text)&&!/^(?:show|open|what|when|where|can you|tell me|how|why|help|do |no\b|skip\b|stop\b)/i.test(text)){
    if(planRequest('My '+names[n]+' goal is '+text,voice,n,true))return
@@ -1198,9 +1213,19 @@ function showRequest(text:string,voice:boolean,follow=false){
 function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
+ if(dialog.querySelector(':is(.timePlanner,.paTool)[data-draft]')&&k!=='close'&&!studio.canLeave())return;
+ if(k==='plan-career-year'){
+  if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
+   if(brief.inPanel())brief.end();
+   const date=localDates(zone)(new Date());
+   const year=Number(date.slice(0,4))+Number(date.slice(5,7)>='10');
+   planRequest('Plan my career for '+year)
+  }
+  return
+ }
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
  if(k==='tour-continue'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){
-  close();guide.quiet();clearForGuide();glide.start(false,spokenReplies(),false,3);return
+  close();guide.quiet();clearForGuide();glide.start(false,spokenReplies(),false,resumeStop);return
  }
  if(k==='tour-prepare'){glide.prepare();return}
  if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){glide.start(true,k==='tour-arrive');if(glide.active())rememberTour();return}

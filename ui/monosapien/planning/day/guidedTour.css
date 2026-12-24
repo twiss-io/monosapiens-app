@@ -20,10 +20,10 @@
 #glide .glProgress{display:flex;justify-content:center;gap:6px;margin-top:clamp(14px,2.7svh,29px)}
 #glide .glProgress i{display:block;width:26px;height:2px;border-radius:4px;background:#ffffff30;transition:background .6s}
 #glide .glProgress .glSeen{background:#e5c697;box-shadow:0 0 11px #d6bc8880}
-#glide .glDay{position:absolute;left:54%;top:42%;width:min(38vw,515px);opacity:0;transform:translate(9%,-44%);transition:transform 1.6s cubic-bezier(.16,.65,.15,1),opacity .7s}
-#phone[data-glide=day] .glDay{opacity:1;transform:translate(0,-50%)}
+#glide .glDay{position:absolute;left:50%;top:37%;width:min(83vw,650px);text-align:center;opacity:0;transform:translate(-50%,-50%) scale(.86);transition:transform 1.6s cubic-bezier(.16,.65,.15,1),opacity .7s}
+#phone[data-glide=day] .glDay{opacity:1;transform:translate(-50%,-50%)}
 #glide .glDay span{display:block;text-transform:uppercase;font:600 12px/1.5 Manrope,sans-serif;letter-spacing:2.2px;color:#e5c393;margin:22px auto 12px}
-#glide .glDay strong{display:block;overflow-wrap:anywhere}
+#glide .glDay strong{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #glide .glDay div{width:85%;height:25px;position:relative;background:repeating-linear-gradient(90deg,#ddd5c264 0 1px,transparent 1px 15px) center/100% 9px no-repeat;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 65%,transparent)}
 #glide .glDay div:after{content:'';position:absolute;inset:0 auto 0 34%;width:2px;background:#ffe3ab;box-shadow:0 0 10px 2px #cfa26d90}
 #phone[data-glide] #desktop :is(.dcHeader,.dcLeft,.dcRight,.dcIntro,.dcTalk,.liveDock,#cmPeek,#dcActivity,#setupNudge,#orbit,#cmLabel){opacity:0!important;pointer-events:none}
@@ -57,7 +57,6 @@
 #phone #desktop[data-tour-step="1"] #setupNudge .snChoices{max-width:360px;margin:10px auto 2px}
 #phone #desktop[data-tour-step="1"] #setupNudge :is([data-act=first-help],[data-tour=pass],[data-setup=later]){font-size:12px}
 @media(max-width:980px){
- #glide .glDay{left:7%;width:86%;text-align:center;top:57%}
  #glide .glDay div{margin:auto;width:55%;height:14px}
  #glide .glDay span{margin:8px 0 6px;font-size:10px}
  #glide .glDay strong{font-size:clamp(22px,6vw,36px)}
@@ -69,7 +68,7 @@
 @media(max-height:530px){
  #glide p{font-size:22px}#glide .glProgress{display:none}#glide{gap:8px;padding-bottom:8px}
  #phone[data-glide] #briefRow{--plate:30svh}
- #glide .glDay{top:38%;left:51%;width:47%}#glide .glDay div{display:none}
+ #glide .glDay div{display:none}
  #phone[data-glide=day] #dcStage{transform:translate(-21vw,-5svh) scale(.9)}
 }
 @media(prefers-reduced-motion:reduce){
@@ -85,22 +84,27 @@
 #glide .lifePortrait.lifeShade{mix-blend-mode:normal}
 #glide .lifeShade:before{content:"";position:absolute;inset:-350px;background:radial-gradient(ellipse 29% 41% at 50% 36%,#050507f2 18%,#06060700 95%),radial-gradient(ellipse 53% 35% at 50% 64%,#060607e8 25%,#06060700 99%)}
 #glide .lifePortrait #silk{mask-image:radial-gradient(ellipse 59% 65% at 50% 51%,black 64%,transparent 99%)}
-#glide .memoryWords{position:absolute;top:28%;left:10%;display:none;flex-direction:column;font:italic 400 clamp(33px,5.6vw,92px)/1.02 Script,Georgia,serif;color:#ebd4af;letter-spacing:-.02em;text-shadow:0 2px 15px #000}
+#glide .memoryWords{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;text-align:center;width:max-content;max-width:84vw;font:italic 400 clamp(34px,min(5vw,7.8svh),78px)/1.13 Script,Georgia,serif;color:#ebd4af;letter-spacing:-.02em;text-shadow:0 2px 15px #000}
 #phone[data-glide=memory] #glide .memoryWords{display:flex}
 #glide .memoryWords span{opacity:0}
-#glide .memoryWords span:nth-child(2){margin-left:8vw;color:#fff9ed}
-#glide .memoryWords span:last-child{margin-left:15vw}
+#glide .memoryWords span:nth-child(2){color:#fff9ed}
 #glide[data-space] .glNarration p{font:300 clamp(24px,2.9vw,46px)/1.1 Georgia,serif;letter-spacing:-.04em}
 #glide[data-space] .glNarration{max-width:min(92vw,800px)}
-#glide[data-space] .glDay{left:50%;top:37%;width:min(88vw,650px);text-align:center;transform:translate(-50%,-50%) scale(.86);filter:drop-shadow(0 4px 12px #000)}
-#glide[data-space] .glDay div{margin:auto}
-#glide[data-space] .glDay strong{font:italic 400 clamp(37px,5.8vw,82px)/1.01 Script,Georgia,serif;color:#fff3dd}
+#glide .glDay{filter:drop-shadow(0 4px 12px #000)}
+#glide .glDay div{margin:auto}
+#glide[data-space] .glDay strong{font:italic 400 clamp(26px,min(4.6vw,7.5svh),76px)/1.12 Script,Georgia,serif;color:#fff3dd}
 #phone[data-glide=day] #glide[data-space] .glDay{transform:translate(-50%,-50%) scale(1)}
 #glide[data-space] .glTools button,#glide[data-space] #glideVoice{background:#08080b5e;backdrop-filter:blur(15px)}
 #glide[data-space] #glideVoice[aria-pressed=true]{color:#ffddab;border-color:#ebbb80}
 
 @keyframes enterHall{from{opacity:0}to{opacity:1}}
-@media(max-width:640px){#glide .memoryWords{left:11%;top:26%;font-size:clamp(42px,12vw,72px)}#glide[data-space] .glDay strong{font-size:40px}}
+@media(max-width:680px){
+ #glide .memoryWords{font-size:clamp(30px,min(11vw,6.5svh),54px)}
+ #glide[data-space] .glDay strong{font-size:min(9vw,5.3svh);-webkit-line-clamp:3}
+}
+@media(max-height:540px){
+ #glide .glDay strong,#glide[data-space] .glDay strong{-webkit-line-clamp:2}
+}
 
 /* The same glass and perspective as daily browsing. Stage the collection
    between the silk and narration without exposing saved details. */
@@ -210,4 +214,43 @@
 
 #phone #dialog .psSheet:has(.psAsk){padding-bottom:max(10px,env(safe-area-inset-bottom));scroll-padding-bottom:125px}
 #phone #dialog .psAsk{position:sticky;bottom:-10px;z-index:4;flex:none;width:100%;margin-top:18px;padding:16px 1px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#101010 12%);box-shadow:0 14px 0 #101010}
+#phone #dialog .psSpeakHint .psContinue{color:#fff5df;border:1px solid #e3ca9a55;padding:6px 12px;border-radius:20px;margin-left:12px}
 #phone #dialog .psSpeakHint{color:#e5c8a3;font-size:13px;line-height:1.5;margin-bottom:9px;text-align:center}
+
+/* The glass gallery begins behind the guide. Optical depth comes from
+   passing whole cards, not from scaling the user's sculpture or artwork. */
+#glide .glAisle{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#glide .glAisle[hidden]{display:none}
+#glide>.glAisle{z-index:-1}
+#glide .glTrack{position:absolute;inset:0 0 27%;display:grid;place-items:center;perspective:850px}
+#glide .glGlass{
+ --w:min(17.5vw,31svh,288px);
+ position:absolute;width:var(--w);aspect-ratio:1/1.39;border:1px solid transparent;border-radius:calc(var(--w)*.085);
+ background:radial-gradient(ellipse at 48% 100%,#39332d67,transparent 71%) padding-box,linear-gradient(128deg,#242326,#0f0f13 31%,#141416 78%,#24211e) padding-box,linear-gradient(150deg,#f7edddbb,#9f918176 30%,#343332 69%,#e6dacaaf) border-box;
+ box-shadow:inset 1px 1px 4px #fff1,inset -1px -1px 9px #ebddd215,0 14px 34px #0006;
+ transform:translate3d(calc(var(--bank)*39vw),0,var(--depth,0px)) rotateY(calc(var(--bank)*-39deg));
+ transform-origin:center;backface-visibility:hidden;opacity:0;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;text-align:center;
+}
+#glide .glGlass:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(123deg,transparent 12%,#ffffff0b 35%,transparent 64%)}
+#glide .glGlass:after{content:"";position:absolute;top:101%;left:2%;right:2%;height:28%;background:radial-gradient(ellipse 58% 4% at 50% 3%,#ffdfab80,transparent),radial-gradient(ellipse at 50% 1%,#eec08831,transparent 70%)}
+#glide .glGlass img{width:100%;height:45%;object-fit:cover;mix-blend-mode:screen;mask-image:radial-gradient(ellipse 54% 62%,black 44%,transparent)}
+#glide .glGlass :is(b,span,i){opacity:var(--legend)}
+#glide .glGlass b{font:300 calc(var(--w)*.147)/1.1 var(--display);letter-spacing:-.048em;color:#ede6da}
+#glide .glGlass i{width:26%;height:1px;background:linear-gradient(90deg,transparent,#ccb899,transparent)}
+#glide .glGlass span{position:absolute;top:7%;right:11%;font:500 calc(var(--w)*.062)/1.15 Manrope,sans-serif;letter-spacing:.13em;color:#d3bfa2}
+#glide .glAisle:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,transparent 24%,#08070918 62%,#080709c5 94%)}
+#glide .glAisle:before{content:"";position:absolute;inset:36% -15% auto;height:44%;background:repeating-conic-gradient(from 144deg at 50% 0,#f2d7ae26 0deg,#eddabc05 .16deg,transparent .3deg,transparent 9deg);mask-image:radial-gradient(ellipse at 50% 0,transparent 15%,#000 55%,transparent 74%)}
+#phone:is([data-glide=memory],[data-glide=day]) #glide .glTrack{mask-image:linear-gradient(90deg,#000 6%,#0002 39%,#0002 61%,#000 94%)}
+#glide #glExplore{border-color:#dfc39761;background:linear-gradient(130deg,#ebcd9324,#eed1a10c);color:#f1d6b0}
+#glide #glExplore:hover,#glide #glExplore:focus-visible{border-color:#ebcc97;color:#fff7e6}
+#glide #glCareer{background:transparent;border-color:transparent}
+@media(max-width:840px){
+ #glide .glGlass :is(b,span,i){opacity:var(--near)}
+ #glide .glGlass{--w:min(25vw,32svh);transform:translate3d(calc(var(--bank)*41vw),0,var(--depth,0px)) rotateY(calc(var(--bank)*-32deg))}
+}
+@media(max-width:680px) and (orientation:portrait){
+ #glide .glTrack{inset:0 0 30%}
+ #glide .glGlass{--w:29vw}
+ #glide .glAisle:after{background:linear-gradient(transparent 44%,#060607ae 67%,#060607e0)}
+}

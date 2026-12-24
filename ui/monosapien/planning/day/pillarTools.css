@@ -1,0 +1,40 @@
+.psSheet .psView>.psFocus.paStack{padding:0;border:0;box-shadow:none;overflow:visible;background:none}
+.paStack .paTool{min-width:0;border-radius:19px;padding:18px;background:radial-gradient(ellipse at 6% -10%,rgba(var(--shine),.115),transparent 66%),linear-gradient(142deg,#1c1c1f,#141416 83%);box-shadow:inset 0 1px #ffffff0a,0 9px 23px #0002;border:1px solid rgba(var(--shine),.22);text-align:left;scroll-margin:80px 0 90px}
+.paTool [hidden],.paStack .paRecords[hidden]{display:none!important}
+.paRecords{margin-top:14px}
+.paRecords:not(.psInteractive){padding:14px 16px;border-radius:16px;background:#ffffff05;border:1px solid #ffffff16}
+.paReceipt .paSchedule{background:#ebcca81a;padding:10px 15px;border-radius:24px;margin-top:9px}
+.psView>.psActions button.psSecondary{font-size:13px;min-height:42px;color:#d8d4cf;border-color:#ffffff19;background:#ffffff03}
+.paError,.paReceipt span,.paReceipt div,.paReceipt button,.gaHead,.gaHead button,.gaActions,.gaActions button,.gaPick{display:flex;align-items:center;gap:7px}
+.paError,.paReceipt span{font-size:13px;line-height:1.55;color:var(--pearl)}
+.paError{margin-top:10px}
+.paReceipt strong{display:block;margin:9px 0;font-weight:500;font-size:18px;overflow-wrap:anywhere}
+.paReceipt div,.gaHead{justify-content:space-between}
+.paReceipt button,.gaTool button{min-height:38px;color:var(--pearl);font-size:13px;padding:0}
+.paReceipt button:hover,.gaTool button:hover{color:#fff}
+.gaTool{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;text-align:left;container-type:inline-size}
+.gaHead b{font-size:17px;letter-spacing:-.03em;font-weight:500}
+.gaHead button{flex:none}
+.gaHead .gaBook{color:#efd5ad;background:linear-gradient(105deg,#8d755924,#f1e0c324);display:grid;place-items:center;width:32px;height:36px;border-radius:3px 8px 8px 3px;border:1px solid #dab88452;box-shadow:inset 3px 0 #efd0a33d;transform:rotate(9deg)}
+.gaHead .gaSignal{display:flex;gap:2px;align-items:center;height:27px}
+.gaSignal i{width:2px;background:linear-gradient(#cfab7b,#ffebd4);border-radius:2px}
+.gaGoal,.gaTool label,.gaActions small{font-weight:400;font-size:13px;line-height:1.4;color:#cbc9c6}
+.gaGoal{overflow-wrap:anywhere;color:#ebdabe}
+.gaTool label{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+#dialog .paTool .gaTool :is(input,textarea){width:100%;min-width:0;border:1px solid #fff2;background:#0d0d10a6;font:400 16px/1.4 Manrope;color:#f3f1eb;border-radius:12px;padding:10px 12px;resize:vertical;margin:0}
+.gaTool :is(input,textarea)::placeholder{color:#a9a6a4}
+.gaOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gaPick{flex-wrap:wrap}
+.gaPick button{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;min-height:32px}
+.gaOptions button{background:#fff1;border-radius:10px;border:1px solid #ffffff10;color:#e1ded9;font-size:13px}
+.gaOptions [aria-pressed=true]{background:#e7bc7d20;color:#ffe6bf;border-color:#ebcf9d77}
+.gaActions{justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.gaActions [data-ga=save]{padding:0 15px;border-radius:24px;color:#241b11;background:linear-gradient(117deg,#d5b78f,#ffedd3 63%,#d8ba8f);min-height:42px;font-weight:600}
+.gaActions [data-ga=save]:disabled{cursor:default;background:#fff1;color:#bcbab8}
+@container(max-width:305px){.gaHead b{font-size:16px}.gaOptions button{font-size:12px}.gaActions{gap:6px}.gaActions [data-ga=save]{padding:0 11px}}
+@media(max-width:420px){.paStack .paTool{padding:14px}}
+@media(prefers-reduced-motion:no-preference){
+ .paReceipt,.paTool>div:not(.paError){animation:paSettle .48s cubic-bezier(.24,.67,.23,1) backwards}
+ @keyframes paSettle{from{opacity:0;translate:0 8px}}
+ .gaTool button{transition:background .2s,color .2s}
+}

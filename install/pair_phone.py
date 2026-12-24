@@ -39,6 +39,7 @@ SUPPORTED = {
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     PAGE: {
+        "be5d114a2eef7c022344509966e3cdc3efa96ecb517f497be880c98598830cc5",  # 27181af
         "20f2898d8610482104c4e299101cd5705180131ebb309f1ced5ac835d2e47b2e",  # 58e9588
         None,
         "33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a",  # 38a0490

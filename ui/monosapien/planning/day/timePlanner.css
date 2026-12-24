@@ -1,0 +1,79 @@
+.psView .psFocus.psDay{padding:0;border:0;background:none;overflow:visible;box-shadow:none}
+.psDay .tpBudget{margin:16px 0 0}
+.psDay .tpBudget:has(.ipPanel){padding:0}
+.timePlanner{--hour:74px;--rule:#efe8df20;border-radius:22px;border:1px solid #efe6d32b;background:linear-gradient(145deg,#f1d4aa0a,transparent 36%),linear-gradient(180deg,#1c1c1f,#121214 50%,#161618);box-shadow:0 12px 24px #0003,inset 0 1px #ffffff06;padding:8px 15px 0;scroll-margin-top:64px;text-align:left;font-variant-numeric:tabular-nums;isolation:isolate}
+.timePlanner [hidden]{display:none!important}
+.timePlanner .dayPicker{border:0;background:transparent;margin:0;padding:0 0 10px;border-bottom:1px solid var(--rule)}
+.timePlanner .dpBar{margin-bottom:4px}
+.timePlanner .dpBar [data-pick=month]{font-weight:500;letter-spacing:-.02em}
+.timePlanner .dpWeek{margin-bottom:4px;color:#c4c0bc}
+.timePlanner .dpDays button{border-radius:24px;width:38px;max-width:100%;justify-self:center;font-size:14px}
+.timePlanner .dpDays [aria-pressed=true],.timePlanner [data-tp=save]{background:linear-gradient(124deg,#dfbf95,#f6e6cf 69%,#dac5ab);color:#181411}
+.timePlanner :is(.tpToolbar,.tpFoot,.tpTop,.tpInspect){display:flex;align-items:center;justify-content:space-between;gap:9px}
+.tpToolbar{padding:12px 0}
+.tpSummary{display:grid;gap:3px;min-width:0}
+.tpSummary strong,.tpTop strong,.tpInspect strong{font:500 16px/1.3 var(--display);letter-spacing:-.025em;overflow-wrap:anywhere}
+.tpSummary small,.tpFoot,.tpInspect p{font:400 12px/1.45 Manrope;color:#c0bfbd}
+.timePlanner button[data-tp]{min-height:36px;gap:5px;color:var(--pearl);font-size:13px;flex:none}
+.timePlanner button[data-tp=new]{border:1px solid #dfc4964d;background:#fbd4a40f;min-height:39px;padding:5px 13px;border-radius:24px}
+.timePlanner button:disabled{opacity:.5;cursor:default}
+.tpGrid{position:relative;isolation:isolate;overflow:auto;height:clamp(246px,39dvh,480px);scrollbar-width:thin;scrollbar-color:#d6c3a73b transparent;box-shadow:inset 0 1px var(--rule),inset 0 -1px var(--rule);border-radius:3px;overscroll-behavior-x:none}
+.tpGrid[aria-busy=true]{background:repeating-linear-gradient(0deg,#ffffff08,transparent 1px,transparent var(--hour))}
+.tpGrid:focus-visible{outline:1px solid var(--pearl)}
+.tpTrack{position:relative;height:calc(24 * var(--hour));margin-left:52px;cursor:crosshair}
+.tpHour,.tpEvent,.tpPreview,.tpNow,.tpTrack [data-tp=suggest]{position:absolute}
+.tpHour{inset-inline:0;height:var(--hour);border-top:1px solid var(--rule);pointer-events:none;display:flex}
+.tpHour:after{content:"";position:absolute;inset:50% 0 auto;border-top:1px dashed #fff1}
+.tpHour span,.tpNow{position:absolute;left:-52px;font:500 11px/1.4 Manrope;letter-spacing:.015em;color:#bebcbb;font-variant-numeric:tabular-nums}
+.tpHour span{top:-8px}
+.tpHour:first-child span{top:1px}
+.tpTrack .tpEvent,.tpTrack [data-tp=suggest],.tpPreview{box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:0 12px;border-radius:11px;justify-content:center;align-items:stretch;overflow:hidden;background:linear-gradient(110deg,#323438,#222327);color:#efefed;border:1px solid #dfeaff30;box-shadow:inset 2.5px 0 #b2bcc9;text-align:left}
+.tpTrack .tpEvent>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;min-width:0}
+.tpTrack .tpEvent strong,.tpTrack [data-tp=suggest] span,.tpPreview{font-size:14px;font-weight:500;letter-spacing:-.012em;line-height:1.35}
+.tpTrack .tpEvent small,.tpTrack [data-tp=suggest] small{font:400 12px/1.4 Manrope;letter-spacing:.015em;color:#d1d3d9}
+.tpTrack .tpEvent.brief small{display:none}
+.tpTrack .tpEvent.past{background:#232325;color:#c7c7c7;box-shadow:inset 2px 0 #898887}
+.tpTrack .tpEvent.current{background:linear-gradient(110deg,#504333,#322c24);box-shadow:inset 3px 0 #f2cea0;color:#fff5e4;border-color:#f6d29e3b}
+.tpTrack .tpEvent.current small,.tpTrack [data-tp=suggest] small{color:#e3ccb0}
+.tpTrack [data-tp=suggest]{width:calc(100% - 3px);height:var(--hour);padding-left:38px;box-shadow:none;border:1px dashed #e7c28e83;color:#efd3af;background:linear-gradient(100deg,#f9cb9412,#ffd18d05);gap:2px}
+.tpTrack [data-tp=suggest] svg{position:absolute;left:13px}
+.timePlanner[data-draft] [data-tp=suggest]{display:none}
+.timePlanner [data-tp=save]{border-radius:28px;width:100%;color:#221b15;min-height:42px;font-size:14px;font-weight:600}
+.tpPreview{width:100%;background:#d9bf99;color:#211608;box-shadow:inset 3px 0 #fff2db}
+.tpNow{z-index:2;font-size:10.5px;background:#ecc995;font-weight:650;border-radius:16px;line-height:19px;width:44px;transform:translateY(-50%);text-align:center;color:#21190e;pointer-events:none}
+.tpNow:after{content:"";position:absolute;left:100%;top:50%;width:70px;height:1px;background:linear-gradient(90deg,#f1ce99,transparent);opacity:.85}
+
+.timePlanner .tpFoot{min-height:42px}
+.timePlanner .tpFoot button{font-size:12px}
+.tpInspect,.tpNotice:not(:empty),.tpAll span,.tpForm{color:var(--pearl);padding:10px 12px;background:#f1d09e0a;display:block;margin:0 0 10px;font-size:13px;line-height:1.45;border-radius:12px}
+.tpInspect{color:#f4f0e9}
+.tpInspect p{margin:6px 0}
+.tpTop{margin-bottom:6px}
+.tpFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:9px}
+.tpForm label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;color:#dad3c9;font:500 12px/1.4 Manrope}
+#dialog .tpForm :is(input,select){margin:0;box-sizing:border-box;min-width:0;width:100%;max-width:100%;border-radius:10px;border:1px solid #ffffff30;background:#121215;color:white;font:400 16px/1.3 Manrope;min-height:42px;padding:7px 10px;color-scheme:dark}
+.tpCheck{padding:10px 0;overflow-wrap:anywhere}
+@media(hover:hover){.timePlanner :is(.tpTrack button,[data-tp=new]):not(:disabled):hover{filter:brightness(1.23);border-color:#f3d7aeaa}}
+@media(max-width:460px){
+ .timePlanner{padding:6px 10px 0;--hour:68px}
+ .tpTrack{margin-left:46px}
+ .tpHour span,.tpNow{left:-46px}
+ .tpNow{width:40px}
+ .tpTrack .tpEvent{padding:0 8px}
+ .tpTrack .tpEvent strong{font-size:13px}
+ .tpTrack .tpEvent small{font-size:11px}
+ .tpSummary strong{font-size:15px}
+ .timePlanner button[data-tp=new]{font-size:12px;padding-inline:10px}
+ .timePlanner .dpBar button{font-size:14px}
+}
+@media(max-width:360px){
+ .timePlanner .dpBar button{font-size:12px}
+ .timePlanner .dpDays button{min-height:35px}
+ .tpTrack [data-tp=suggest]{padding-left:28px}
+ .tpTrack [data-tp=suggest] svg{left:7px}
+ .tpSummary small{font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .tpTrack button,.tpPreview,.tpForm,.tpInspect{animation:tpReveal .42s cubic-bezier(.23,.68,.24,1) backwards}
+ @keyframes tpReveal{from{opacity:0;translate:0 7px}}
+}

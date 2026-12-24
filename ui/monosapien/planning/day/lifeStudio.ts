@@ -16,14 +16,26 @@ export function makeLifeStudio(ctx){
  // The browser owns the initial values, including time zone defaults and
  // checked interests. Nothing from the form is persisted until Save.
  const editor=()=>document.querySelector<HTMLElement>('#dialog .lifeStudio .lsView:has(.lsField):not([data-saved])');
- const saving=()=>editor()?.getAttribute('aria-busy')==='true';
+ const saving=()=>editor()?.getAttribute('aria-busy')==='true'||!!document.querySelector('#dialog :is(.timePlanner,.paTool)[aria-busy=true]');
  function dirty(){
+  if(document.querySelector('#dialog :is(.timePlanner,.paTool)[data-draft]'))return true;
   const root=editor();
   return !!root&&Array.from(root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea')).some(el=>
    el instanceof HTMLInputElement&&el.type==='checkbox'?el.checked!==el.defaultChecked:el.value!==el.defaultValue)
  }
  const unsaved=()=>saving()||dirty();
- const canLeave=()=>!saving()&&(!dirty()||window.confirm('Discard your unsaved changes? Choose Cancel to keep editing.'));
+ function canLeave(){
+  if(saving())return false;
+  if(!dirty())return true;
+  if(!window.confirm('Discard your unsaved changes? Choose Cancel to keep editing.'))return false;
+  // Multiple guards can run during the same navigation. Ask just once.
+  const draft=document.querySelector('#dialog :is(.timePlanner,.paTool)[data-draft]');
+  if(draft){
+   draft.removeAttribute('data-draft');
+   queueMicrotask(()=>{if(draft.isConnected)draft.setAttribute('data-draft','true')})
+  }
+  return true
+ }
  function key(fn:()=>void){const k='ls-'+(++seq);keys.set(k,fn);return k}
  function open(name:string,caption:string,back:string,backLabel:string){
   keys.clear();

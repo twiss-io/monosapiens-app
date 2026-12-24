@@ -78,6 +78,9 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_fcf1179_and_repeat(self):
         self.check_voice_upgrade("fcf1179", {"server.py", phone.PAGE}, has_actions=True)
 
+    def test_dashboard_upgrade_from_27181af_and_repeat(self):
+        self.check_voice_upgrade("27181af", {phone.PAGE}, has_actions=True)
+
     def test_voice_upgrade_from_58e9588_and_repeat(self):
         self.check_voice_upgrade("58e9588", {"server.py", phone.PAGE}, has_actions=True)
 
@@ -104,7 +107,10 @@ class PhoneUpdate(unittest.TestCase):
             self.assertEqual(phone.main("--voice"), 0)
             self.assertEqual(phone.main("--voice"), 0)
             confirmation.assert_called_once()
-        self.restart.assert_called_once_with(True)
+        if changed == {phone.PAGE}:
+            self.restart.assert_not_called()
+        else:
+            self.restart.assert_called_once_with(True)
         self.qr.assert_called_once_with(self.base)
         self.assertEqual(phone.main("--check"), 0)
 
@@ -234,7 +240,7 @@ class MacEntry(unittest.TestCase):
 
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
-                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca"]),
+                               *((phone.PAGE, ref) for ref in ["38a0490", "6adccb5", "c5a29ca", "27181af"]),
                                *((name, ref) for ref in ["fe11a2c", "fcf1179", "58e9588"] for name in ["server.py", phone.PAGE]),
                                *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
                                  for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:

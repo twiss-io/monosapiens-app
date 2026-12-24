@@ -1,6 +1,5 @@
 import {guidedDashboard} from './signature';
 import {icon} from './craft';
-import {noteLabels} from './pillarNotes';
 import styles from './pillarVisit.css?inline';
 
 export const visitSeconds=7.4;
@@ -55,36 +54,58 @@ const words=[
  ]
 ];
 const targets=['note','guide-north-star','note','calendar','rec-scan','note','note','note','tools-projects','cash','calendar','note'];
-const illustrations=[
- 'I felt grounded on the walk home. I left my phone in my pocket.',
- 'I want to be someone my family can count on.',
- 'Seven hours of sleep. I woke up rested and had energy for a walk.',
- 'An hour to write',
- 'A new contact',
- 'Ask one question before giving advice. Try it at our next team meeting.',
- 'Led my first launch. The team shipped a week early.',
- 'The first customer who said yes changed how I saw my work.',
- 'Launch a newsletter',
- 'Monthly balance',
- 'A weekend by the sea',
- 'Dear family, here’s the story behind our Sunday dinners…'
-];
+const caption=(label:string)=>'<span class="psCaption">'+label+'</span>';
+const note=(text:string)=>'<div class="glInk">'+text+'</div>';
+
+// Use the same rows on both sides of the dissolve. The proposed hour
+// grows into its gap and both existing commitments stay in place.
+function dayPreview(proposed:boolean){
+ return '<div class="glPlanner">'+caption('Thursday · Morning')+
+  '<div><time>08:00</time><span>Project review</span></div>'+
+  '<div><time>09:00</time>'+(proposed?
+   '<span class="glHour">An hour to write<small>Proposed</small></span>':
+   '<span class="glGap" data-point="calendar">'+icon('plus',14)+' 1 hour free</span>')+'</div>'+
+  '<div><time>10:00</time><span>Team meeting</span></div></div>'
+}
 
 function example(n:number){
- const words=illustrations[n];
- const title=(label:string)=>'<span class="psCaption">'+label+'</span>';
- const note=(text:string)=>'<div class="glInk">'+text+'</div>';
  switch(n){
-  case 3:case 10:
-   return title(n===3?'Thursday · 9–10 am':'Saturday · All day')+'<div class="glSlot">'+icon('time',21)+note(words)+'</div>';
+  case 0:
+   return '<div class="glSunset">'+icon('dusk',30)+'</div>'+caption('Evening reflection')+
+    note('I left my phone in my pocket and walked home in the evening light.');
+  case 1:
+   return '<div class="glNorth">'+icon('star',38)+'</div>'+caption('My North Star')+
+    note('I want to be someone my family can count on.');
+  case 2:
+   return '<div class="glRest">'+caption('Last night')+'<b>7 h</b></div>'+
+    '<div class="glNight">'+icon('moon',17)+'11 pm<i></i>6 am'+icon('rise',19)+'</div>'+
+    note('I woke up rested and ready for a walk.');
+  case 3:return dayPreview(true);
   case 4:
-   return '<div class="glCard"><i>JL</i><div>'+title('Name card')+'<b>Jamie Lee</b><small>Design director</small></div></div>';
+   return '<div class="glCard"><i>JL</i><div>'+caption('Name card')+'<b>Jamie Lee</b><small>Design director</small></div></div>';
+  case 5:
+   return '<div class="glLesson"><div>'+caption('A lesson to keep')+note('Ask a question before giving advice.')+
+    '</div><small>'+icon('next',15)+' Try it at our next team meeting.</small></div>';
+  case 6:
+   return '<div class="glLaunch"><div>'+caption('First launch')+note('We shipped a week early.')+'</div>'+
+    '<div class="glAhead">7<span>days ahead</span></div></div>';
+  case 7:
+   return '<div class="glDraft">'+icon('pen',16)+caption('Story draft')+'</div>'+
+    note('My first customer said yes. Here’s what changed that day…')+
+    '<div class="glLines"></div>';
   case 8:
-   return title(words)+'<div class="glTasks"><span>'+icon('check',16)+' Choose a topic</span><span><i></i> Draft the first issue</span></div>';
+   return caption('Launch a newsletter')+'<div class="glTasks"><span>'+icon('check',16)+' Choose a topic</span><span><i></i> Draft the first issue</span></div>';
   case 9:
-   return title(words)+'<div class="glMoney">4,500 <em>−</em> 3,050 <em>=</em> <b>1,450</b></div>';
-  default:return title(n===1?'My North Star':noteLabels[n])+note(words)
+   return caption('Monthly balance')+'<div class="glMoney">4,500 <em>−</em> 3,050 <em>=</em> <b>1,450</b></div>'+
+    '<div class="glSplit"><i></i><i></i></div><div class="glLegend">Spent<span>Available</span></div>';
+  case 10:
+   return '<div class="glTrip"><div>'+caption('Weekend away')+note('Two days by the sea')+'</div>'+
+    '<div class="glPass">Sat<i></i>Sun</div></div>';
+  case 11:
+   return '<div class="glLetter"><span class="psStamp">'+icon('mail',24)+'</span><div>'+
+    caption('A letter for the future')+note('Dear family, here’s the story behind our Sunday dinners…')+'</div></div>'
  }
+ return ''
 }
 
 export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=>void){
@@ -131,6 +152,7 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   body=panel.querySelector('.glPanel')!;
   const stage=panel.querySelector<HTMLElement>('.glLive')!;
   const focus=stage.querySelector<HTMLElement>('.psFocus')!;
+  if(n===3)focus.innerHTML=dayPreview(false);
   const demo=document.createElement('div');demo.className='glExample';demo.innerHTML=example(n);
   focus.before(demo);sample=demo;
   const phrase=demo.querySelector<HTMLElement>('.glInk');
@@ -161,15 +183,17 @@ export function pillarVisit(screen:HTMLElement,line:HTMLElement,fig:any,open:()=
   // The transition to the example cues a nod in guideMovement. Calling
   // react('confirm') here would stop the ongoing narration envelope.
   if(!depth)return;
-  body.style.transform=motion?'translate3d('+((1-depth)*38)+'px,0,0) scale('+(.89+.11*depth)+')':'none';
+  const turn=(1-depth)*(t>.89?5:-8);
+  body.style.transform=motion?'perspective(1160px) translate3d('+((1-depth)*38)+'px,0,0) rotateY('+turn+'deg) scale('+(.89+.11*depth)+')':'none';
   const point=motion?ease(.28,.455):1,press=motion?ease(.455,.505)*(1-ease(.505,.55)):0;
   const show=motion?ease(.54,.62):Number(t>=.56);
   panel.style.setProperty('--highlight',String((motion?ease(.38,.46):1)*(1-show)));
   cursor.style.opacity=String(motion?ease(.27,.34)*(1-ease(.51,.56)):0);
   cursor.style.transform='translate3d('+((point-1)*Math.min(170,innerWidth*.31))+'px,'+(66*(1-point)-18*Math.sin(point*Math.PI))+'px,0) scale('+(1-.22*press)+')';
-  sample.style.opacity=String(show);sample.style.transform=motion?'translateY('+((1-show)*10)+'px)':'none';
+  sample.style.opacity=String(show);sample.style.transform=motion&&n!==3?'translateY('+((1-show)*10)+'px)':'none';
   panel.style.setProperty('--base',String(1-show));
-  const written=motion?ease(.57,.78):1;
+  const written=motion?ease(.565,.75):1;
+  sample.style.setProperty('--written',String(written));
   ink.forEach((word,i)=>word.style.opacity=String(Math.min(1,Math.max(0,written*ink.length-i))));
   if(n===4)panel.style.setProperty('--scan',String(Math.min(1,(1-written)*6)));
   panel.style.setProperty('--ink',((1-written)*100)+'%')

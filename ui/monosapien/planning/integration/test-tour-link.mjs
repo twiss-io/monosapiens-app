@@ -66,6 +66,28 @@ async function exercise(browser,phone){
   await intro.locator('#glExplore').waitFor();
   assert.equal(await intro.locator('.glInput input').isVisible(),true);
   assert.equal(await page.locator('#firstMeeting,#arrivalProfile').count(),0,'Existing user sent to onboarding');
+  const centred=async selector=>{
+   const box=await tour.locator(selector).boundingBox();
+   assert(box&&Math.abs(box.x+box.width/2-page.viewportSize().width/2)<2,selector+' left the aisle');
+  };
+  const capture=async name=>{
+   if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'390':'1200')+'-walk-'+name+'.png'),timeout:16000})
+  };
+  const aisle=intro.locator('.glAisle');
+  await aisle.waitFor();
+  assert.deepEqual((await aisle.locator('.glGlass b').allTextContents()).reverse(),names);
+  assert.equal(await aisle.getAttribute('aria-hidden'),'true');
+  assert.equal(await aisle.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  await page.waitForFunction(()=>document.querySelectorAll('.glGlass img').length===12&&[...document.querySelectorAll('.glGlass img')].every(el=>el.naturalWidth>0));
+  const first=aisle.locator('.glGlass').last();
+  const depth=()=>first.evaluate(el=>el.style.getPropertyValue('--depth'));
+  await page.waitForFunction(()=>!!document.querySelector('.glGlass')?.style.getPropertyValue('--depth'));
+  const startDepth=await depth();
+  await page.waitForTimeout(phone?480:2450);
+  if(phone)assert.equal(await depth(),startDepth,'Reduced motion moved the hallway');
+  const bounds=await first.boundingBox();
+  assert(bounds&&bounds.x<page.viewportSize().width*.26&&bounds.x+bounds.width>24,'Entrance cards are missing');
+  await capture('entrance');
   if(phone){
    // Advance with the public controls. Wait for each matching gallery card
    // and dashboard example, rather than relying on a particular frame rate.
@@ -92,6 +114,20 @@ async function exercise(browser,phone){
    await tap(next);await page.locator('#phone[data-glide=return]').waitFor();
    await tap(next)
   }else{
+   // The spoken gallery shortcut and the button lead to the same traversal.
+   await intro.locator('.glInput input').fill('Tour all 12 pillars');
+   await tap(intro.locator('.glInput button[type=submit]'));
+   await page.locator('#phone[data-glide=memory]').waitFor();
+   await page.waitForFunction(()=>parseFloat(document.querySelector('.glGlass:last-child').style.getPropertyValue('--depth'))>28);
+   await tap(page.locator('#glidePause'));
+   const focus=page.locator('.glGlass:last-child');
+   const paused=await focus.evaluate(el=>el.style.getPropertyValue('--depth'));
+   await page.waitForTimeout(200);
+   assert.equal(await focus.evaluate(el=>el.style.getPropertyValue('--depth')),paused);
+   await centred('.memoryWords');await capture('memory');
+   await tap(page.locator('#glidePause'));
+   await page.locator('#phone[data-glide=day]').waitFor();
+   await page.waitForTimeout(1300);await centred('.glDay');await capture('day');
    // Desktop can finish early without touching a profile or restarting setup.
    await tap(page.locator('#glideSkip'))
   }
