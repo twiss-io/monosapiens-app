@@ -6,6 +6,7 @@ import {motionAllowed} from './visualMotion';
 import styles from './guidedTour.css?inline';
 
 import {firstStory} from './firstStory';
+import {showGrowthDemo} from './growthDemo';
 
 // The guide leads until the visitor types, speaks, pauses or opens a live panel.
 export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,connect,respond,first,year}){
@@ -44,9 +45,12 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    '<div class="glNarration"><p role="status" aria-live="polite"></p><div class="glProgress" aria-hidden="true">'+
    '</div><div class="glRoute"><button id="glidePrev" aria-label="Previous stop">'+icon('left',17)+'</button><button id="glideOpen" hidden></button><button id="glideNext" aria-label="Next stop">'+icon('chev',17)+'</button></div></div>'+
    '<div class="glAsk"><span class="glWelcome"></span><h2 id="glQuestion"></h2><div class="glInput"></div>'+
-   '<div class="glChoices"><button id="glExplore"></button><button id="glCareer"></button></div></div>';
+   '<div class="glChoices"><button id="glExplore"></button><button id="glCareer"></button>'+
+   '<button id="glGrowth" aria-haspopup="dialog" hidden>Try a sample</button></div></div>';
   const find=(id:string)=>screen.querySelector<HTMLElement>(id)!;
   const sound=find('#glideSound'),pause=find('#glidePause');
+  const demo=find('#glGrowth'),skipButton=find('#glideSkip');
+  let demoOpen=false;
   let world:ReturnType<typeof lifeWorld>,elapsed=0;
   const clips=['glideInvite','glideMemory','glideDay',...names.map(()=>'glideVisits'),'glideHealth'];
   let dots:Element[]=[];
@@ -141,6 +145,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   function finish(continueTour=true,skip=false){
    if(signal.aborted)return;
    controller.abort();active=undefined;cancelAnimationFrame(frame);
+   if(demoOpen)document.querySelector<HTMLDialogElement>('#growthDemo[open]')?.close();
    silence();release();leaveGallery();
    quietPortrait(false);fig.pause(false);world?.dispose();screen.remove();delete phone.dataset.glide;
    fig.react('idle');
@@ -156,6 +161,25 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   const story=firstStory(screen,caption);
   const visit=pillarVisit(screen,caption,fig,()=>{if(!screen.dataset.interview)openStop.click()});
   const ask=find('.glAsk'),career=find('#glCareer'),explore=find('#glExplore');
+  // The engravings share Overview’s artwork. They are scenery here, so
+  // there aren't twelve extra controls or a second set of live renderers.
+  const orbit=document.createElement('div');
+  orbit.className='glOrbit';orbit.setAttribute('aria-hidden','true');
+  const marks=names.map((_,i)=>{
+   const art=new Image();art.alt='';art.src=assets.signatures[i];orbit.append(art);
+   return art
+  });
+  screen.append(orbit);
+  function turn(seconds:number){
+   const theta=.24+(motionAllowed()?seconds*2*Math.PI/118:0);
+   marks.forEach((mark,i)=>{
+    const a=(i-3)*2*Math.PI/marks.length+theta;
+    const y=Math.sin(a);
+    mark.style.left=(50+50*Math.cos(a))+'%';
+    mark.style.top=(50+50*y)+'%';
+    mark.style.opacity=String(.79+.17*y)
+   })
+  }
   const engaging=()=>input===document.activeElement||!!input.value.trim()||!!ask.querySelector('form:not([data-phase=idle])');
   const currentPillar=()=>inGallery?scene-3:scene===1?8:scene===2?3:-1;
   const questions=['What would you like to make time for in your practice?','What kind of person do you want to become?',
@@ -181,10 +205,23 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
     find('.glWelcome').textContent=index>=0?names[index]:name?'Come with me, '+name+'.':'Come with me.';
     find('#glQuestion').textContent=index>=0?questions[index]:'Let me show you what one sentence can do.';
     input.placeholder=scene===2?'Block 45 minutes for…':'Or tell me what’s on your mind…';
-    career.textContent='Plan my career';career.hidden=index>=0&&scene!==9;
-    explore.innerHTML=(index>=0?'Continue tour':'Show me now')+icon('chev',14);
+    career.textContent='Plan my career';career.hidden=scene!==9;
+    demo.hidden=index!==5;
+    if(index<0){
+     pause.after(explore);
+     explore.setAttribute('aria-label','Next stop');
+     explore.innerHTML=icon('chev',17)
+    }else{
+     career.before(explore);
+     explore.removeAttribute('aria-label');
+     explore.innerHTML='Continue tour'+icon('chev',14)
+    }
     if(index>=0){clock=until*.8;fig.react('listen')}
-   }else delete screen.dataset.interview;
+   }else{
+    delete screen.dataset.interview;
+    career.before(explore);
+    demo.hidden=true
+   }
    ask.hidden=!on;controls()
   }
   career.onclick=()=>{if(valid()){finish(false);respond('Plan my career for '+year(),false,-1)}};
@@ -218,6 +255,9 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    }else if(!visiting&&inGallery){leaveGallery();inGallery=false}
    phone.dataset.glide=name;
    screen.classList.toggle('visiting',visiting);
+   orbit.hidden=n!==0;
+   if(n===0)turn(elapsed/1000);
+   skipButton.innerHTML=n===0?'Skip tour':'End tour '+icon('next',14);
    interview(n===0);
    openStop.hidden=tryIt.hidden=!visiting&&!showing;
    if(showing)openStop.textContent=n===1?'Open my work':'Find 45 min';
@@ -266,7 +306,10 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
     elapsed+=dt;
     if(!intro&&clock>380){intro=true;if(!document.hidden)speak()}
     const phase=Math.min(1,clock/until);
-    if(scene===0)explore.style.setProperty('--intro',String(phase));
+    if(scene===0){
+     screen.style.setProperty('--intro',String(phase));
+     if(motionAllowed())turn(elapsed/1000)
+    }
     if(scene===1||scene===2)story.draw(scene,phase,motionAllowed());
     if(inGallery){
      const motion=motionAllowed();
@@ -307,8 +350,25 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    try{await context?.resume()}catch{}
    if(!signal.aborted&&scene===n&&!muted){intro=true;speak()}
   };
-  find('#glideSkip').onclick=()=>finish(true,true);
+  skipButton.onclick=()=>finish(true,true);
+  // The sample borrows the screen, never the user's records. Keep the
+  // narration and the gallery clock together, including a pre-existing pause.
+  demo.onclick=()=>{
+   if(signal.aborted||demoOpen||demo.hidden||ask.querySelector('form:not([data-phase=idle])'))return;
+   const playing=!paused;
+   demoOpen=true;
+   if(playing)setPaused(true);
+   const back=()=>{
+    if(!demoOpen)return;
+    demoOpen=false;
+    if(signal.aborted)return;
+    demo.focus({preventScroll:true});
+    if(playing&&!document.hidden)setPaused(false)
+   };
+   try{showGrowthDemo(back)}catch(error){back();throw error}
+  };
   document.addEventListener('keydown',e=>{
+   if(demoOpen)return;
    e.stopImmediatePropagation();
    if(e.key==='Escape'){e.preventDefault();finish(true,true)}
    if(e.key!=='Tab'&&(screen.dataset.interview==='pillar'||e.target instanceof HTMLInputElement))return;
@@ -321,7 +381,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
     buttons[(k+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()
    }
   },{signal,capture:true});
-  document.addEventListener('focusin',ev=>{if(!screen.contains(ev.target as Node))screen.focus({preventScroll:true})},{signal,capture:true});
+  document.addEventListener('focusin',ev=>{if(!demoOpen&&!screen.contains(ev.target as Node))screen.focus({preventScroll:true})},{signal,capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(screen.dataset.interview==='pillar')silence();else setPaused(true)}},{signal});
   // Pausing freezes narration, not the viewport. Refit the original figure
   // if the phone rotates or the user resizes a paused walkthrough.

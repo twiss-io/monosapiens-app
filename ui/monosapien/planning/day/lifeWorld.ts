@@ -104,16 +104,14 @@ export function galleryWalk(root:HTMLElement,names:readonly string[]){
   if(shade)shade.before(aisle);else root.prepend(aisle)
  }
  mount();
- let last=-1,previous=-1,arrived=false;
+ let last=-1,previous=-1;
  function draw(scene:number,t:number,seconds:number,motion:boolean){
-  if(scene===last&&(!motion||arrived||seconds-previous<.032))return;
+  if(scene===last&&(!motion||seconds-previous<.032))return;
   last=scene;previous=seconds;
-  arrived=scene===0&&seconds>=2.35;
-  if(aisle.hidden!==(scene>2))aisle.hidden=scene>2;
+  aisle.hidden=scene!==1&&scene!==2;
   if(aisle.hidden)return;
-  const move=scene===0?-.64*(1-ease(0,2.35,seconds)):
-   // Ease in from rest and continue moving at the seam between both scenes.
-   scene===1?2.85*t*t*(2-t):2.85+2.35*t;
+  // Enter the aisle with the first example, after the opening orbit.
+  const move=scene===1?2.85*t*t*(2-t):2.85+2.35*t;
   const travel=motion?move:[0,2,4][scene];
   for(const [n,card] of cards.entries()){
    const distance=Math.floor(n/2)-travel;
@@ -172,7 +170,7 @@ export function lifeWorld(root:HTMLElement){
   // Recede into the central aisle before the first stop, keeping the
   // lower third open for answers while the guide waits for a choice.
   const side=interview==='intro'?0:leave*(1-home);
-  const hero=Math.min(h*.61,w*1.035);
+  const hero=Math.min(h*(h<620 ? .37 : .46),w*.70);
   const story=n===1||n===2;
   const wing=story?ease(1,1.21,phase)*(1-ease(2.89,3,phase)):0;
   const beside=upright?Math.min(h*.205,w*.45):Math.min(w*.385,h*.54);

@@ -1,0 +1,44 @@
+.gwWeb{
+ --gwGold:#efc790;--gwSilver:#b3bdcc;--gwCream:#fff2d8;
+ width:100%;max-width:454px;min-width:0;margin-inline:auto;container-type:inline-size;
+ font:400 13px/1.38 Manrope,Arial,sans-serif;color:#e6e1dc
+}
+.gwWeb .gwCompass{display:grid;grid-template-columns:24.5% 51% 24.5%;grid-template-rows:auto 1fr 1fr auto;place-items:center}
+.gwWeb .gwPlot{grid-area:2/2/4/3;width:120%;aspect-ratio:1;background:radial-gradient(circle,#f0c89111,transparent 70%)}
+.gwWeb .gwPlot svg{display:block;width:100%;height:100%;overflow:hidden}
+.gwWeb .gwPlot :is(path,circle,polygon){vector-effect:non-scaling-stroke}
+.gwWeb .gwGrid{stroke:#e8dcc338;stroke-width:.85}
+.gwWeb .gwGrid polygon:last-of-type{stroke:#ead8b953}
+.gwWeb .gwRay{stroke:#dbc4a893;stroke-width:1.3}
+.gwWeb .gwArea{fill:#ceb78c11}
+.gwWeb .gw-start{color:var(--gwSilver)}
+.gwWeb .gw-now{color:var(--gwGold)}
+.gwWeb .gw-goal{color:var(--gwCream)}
+.gwWeb .gwPlot .gw-start{stroke:currentColor;stroke-width:1.15;stroke-dasharray:4 4}
+.gwWeb .gwPlot .gw-now{stroke:currentColor;stroke-width:1.8}
+.gwWeb .gwPlot .gw-goal{stroke:currentColor;stroke-width:1;stroke-dasharray:1 4;stroke-linecap:round}
+.gwWeb .gwPoints .gw-start,.gwWeb .gwPoints .gw-goal{stroke-dasharray:none;stroke-width:1.35}
+.gwWeb .gwPoints .gw-now{stroke:none;fill:currentColor;filter:none}
+.gwWeb .gwTargets{fill:transparent;cursor:pointer;touch-action:manipulation}
+.gwWeb .gwCompass button.gwAxis{
+ display:grid;align-content:center;justify-content:stretch;gap:1px;min-width:0;width:100%;min-height:44px;
+ font:500 clamp(11.5px,3.6cqw,13px)/1.3 Manrope,Arial,sans-serif;letter-spacing:-.025em;
+ color:#e3dfdb;overflow-wrap:anywhere;text-align:center;cursor:pointer;background:none;
+ border:0;border-radius:9px;padding:1px 0;touch-action:manipulation
+}
+.gwWeb .gwAxis small{font:400 clamp(11px,3.2cqw,12px)/1.4 Manrope,Arial,sans-serif;color:#b9b6b2;letter-spacing:0}
+.gwWeb .gwAxis[data-axis="0"]{grid-area:1/2}
+.gwWeb .gwAxis[data-axis="1"]{grid-area:2/3}
+.gwWeb .gwAxis[data-axis="2"]{grid-area:3/3}
+.gwWeb .gwAxis[data-axis="3"]{grid-area:4/2}
+.gwWeb .gwAxis[data-axis="4"]{grid-area:3/1}
+.gwWeb .gwAxis[data-axis="5"]{grid-area:2/1}
+.gwWeb .gwCompass button.gwAxis[aria-pressed=true]{color:var(--gwCream);background:radial-gradient(ellipse,#edc3831c,transparent 76%)}
+.gwWeb .gwAxis[aria-pressed=true] span{text-decoration:underline;text-decoration-color:var(--gwGold);text-underline-offset:2px}
+.gwWeb .gwAxis[aria-pressed=true] small{color:var(--gwGold)}
+.gwWeb .gwAxis:focus-visible{outline:1px solid var(--gwGold);outline-offset:1px}
+.gwWeb .gwKey,.gwWeb .gwKey span{display:flex;align-items:center;justify-content:center;gap:7px}
+.gwWeb .gwKey{gap:5px 16px;flex-wrap:wrap;margin:9px 0 2px;font-size:12px;color:#b9b6b2}
+.gwWeb .gwKey i{box-sizing:border-box;width:9px;height:9px;border:1.3px solid currentColor;border-radius:50%}
+.gwWeb .gwKey .gw-now i{background:currentColor;border:0;width:7px;height:7px;box-shadow:none}
+.gwWeb .gwKey .gw-goal i{transform:rotate(45deg);border-radius:0}

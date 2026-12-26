@@ -97,6 +97,9 @@ class PhoneUpdate(unittest.TestCase):
     def test_service_upgrade_from_c9252df_and_repeat(self):
         self.check_voice_upgrade("c9252df", SERVICE_UPDATE, has_actions=True)
 
+    def test_dashboard_upgrade_from_c3aa67a_and_repeat(self):
+        self.check_voice_upgrade("c3aa67a", {phone.PAGE}, has_actions=True)
+
     def check_voice_upgrade(self, revision, changed, has_actions=False, has_pairing=True):
         self.status.return_value = has_pairing
         if subprocess.run(["git", "rev-parse", "--verify", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:

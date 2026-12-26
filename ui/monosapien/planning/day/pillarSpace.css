@@ -1,0 +1,145 @@
+/* Carry the gallery light out to the edges, with a dark reading area for
+   the planner. The art and live dial stay registered at the original 15:7. */
+#phone #dialog:has(.psSpace){position:fixed;inset:0}
+#phone #dialog .sheet.psSheet.psSpace{
+ --rail:clamp(330px,35vw,750px);--cx:calc(var(--rail) / 2);--cy:40dvh;
+ --spread:clamp(700px,90vw,1450px);--pearl:rgb(var(--shine));--size:min(calc(var(--rail) * 1.5),97dvh);
+ --gutter:clamp(20px,2.3vw,48px);
+ position:absolute;inset:0;width:100%;max-width:none;max-height:none;height:100%;margin:0;
+ padding:0 var(--gutter) max(24px,env(safe-area-inset-bottom)) calc(var(--rail) + var(--gutter));
+ isolation:isolate;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+ border:0;border-radius:0;background:#0c0d10;box-shadow:none;animation:none
+}
+.psSpace .psSky{display:none;pointer-events:none}
+#phone #dialog .psSpace .psSky{
+ display:block;position:fixed;inset:0;overflow:hidden;z-index:-1;
+ background:
+  radial-gradient(ellipse 21vw 36dvh at calc(var(--cx) + 6vw) calc(var(--cy) - 5dvh),rgba(var(--glow),.32),transparent 96%),
+  radial-gradient(ellipse 52vw 67dvh at 0 32%,rgba(var(--hue),.50),transparent 92%),
+  radial-gradient(ellipse 48vw 32dvh at 41% 112%,rgba(var(--hue),.19),transparent),
+  linear-gradient(140deg,#0e1014,#0c0d11 62%,#0a0a0d)
+}
+.psSpace .psSky:before,.psSpace .psSky:after{content:"";position:absolute;inset:0}
+.psSpace .psSky:before{background:radial-gradient(ellipse 24vw 17dvh at var(--cx) var(--cy),rgba(var(--shine),.19),transparent)}
+.psSpace .psSky:after{background:linear-gradient(90deg,transparent 17%,#090a0f30 31%,#0a0b10ac 54%,#0b0c0fe8 90%),linear-gradient(180deg,#0003,transparent 28%,transparent 52%,#08090ce3)}
+.psSky svg{display:block;position:absolute;left:var(--cx);top:var(--cy);width:var(--spread);height:auto;transform:translate(-50%,-50%);color:rgb(var(--shine));mask-image:radial-gradient(ellipse,#000 43%,transparent 73%)}
+#phone #dialog .psSheet.psSpace .psRail{
+ position:fixed;inset:0 auto 0 0;padding:0;width:var(--rail);display:flex;align-items:center;flex-direction:column;
+ justify-content:flex-start;overflow:visible;background:none;border:none;text-align:center;isolation:auto;
+ padding-top:calc(var(--cy) + min(22dvh, var(--size) * .24) + 10px);z-index:1
+}
+#phone #dialog .psSheet.psSpace .psRail .psScene{
+ width:var(--size);height:auto;aspect-ratio:15/7;position:absolute;inset:var(--cy) auto auto 50%;
+ transform:translate(-50%,-50%);margin:0;overflow:visible;max-height:none;background:none;pointer-events:auto;
+ mask-image:radial-gradient(ellipse 53% 51%,#000 65%,transparent 98%);border:0;mix-blend-mode:screen;
+ opacity:var(--artIn,1);isolation:isolate;clip-path:ellipse(52% 49%);touch-action:pan-y
+}
+#phone #dialog .psSheet.psSpace .psRail .psScene:after{display:none}
+#phone #dialog .psSheet.psSpace .psRail .psScene :is(ms-art,svg){
+ position:absolute;inset:0;width:100%;height:100%;mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent);transform:none;
+ aspect-ratio:15/7
+}
+.psSpace .psScene ms-art{filter:brightness(1.03)}
+.psSpace .psScene ms-art:after,.brPlate[data-card] .brFace ms-art:after{
+ position:absolute;content:"";inset:0;background:linear-gradient(128deg,rgb(var(--shine)),#fff 50%,rgb(var(--shine)));mix-blend-mode:multiply;opacity:.86;pointer-events:none
+}
+.brPlate[data-card] .brFace{background:radial-gradient(ellipse 92% 74% at 64% 33%,rgba(var(--hue),.23),transparent 86%),radial-gradient(ellipse 88% 64% at 28% 112%,rgba(var(--glow),.16),transparent),linear-gradient(153deg,#232326,#101114 38%,#1b1a1d)}
+.brPlate[data-card] .brFace ms-art{width:146%;mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent)}
+.brPlate[data-card] .brFace b{color:#fff9f2}
+#phone #dialog .psSheet.psSpace .psRail .psHeading{
+ position:relative;display:flex;gap:14px;align-items:center;flex-direction:column;min-height:auto;justify-content:start;
+ text-align:center;margin:0;pointer-events:none;padding:0 16px
+}
+#phone #dialog .psSheet.psSpace .psRail .psHeading h2{margin-top:8px;font-size:clamp(44px,4.2vw,76px);text-shadow:0 3px 32px #0006}
+#phone #dialog .psSheet.psSpace .psRail .psHeading .psCaption{letter-spacing:.19em;font-size:11px;color:rgb(var(--shine))}
+#phone #dialog .psSheet.psSpace .psRail .psAnswer{padding:0 12px;margin:16px 0 0;max-width:30ch;font-size:15px;line-height:1.5;color:#eee7e1;text-wrap:balance}
+.psSpace .psAnswer:before{display:none}
+#phone #dialog .psSheet.psSpace .psRing{pointer-events:auto;background:#090b0e44;border:1px solid rgba(var(--shine),.26)}
+#phone #dialog .psSheet.psSpace .psEnlarge{
+ position:absolute;inset:20px auto auto 26px;display:inline-flex;justify-content:center;align-items:center;gap:8px;
+ min-height:42px;min-width:42px;border-radius:24px;border:1px solid rgba(var(--shine),.24);background:#0a0c1238;
+ color:rgb(var(--shine));font:500 13px Manrope,sans-serif;padding:0 12px
+}
+#phone #dialog .psSheet.psSpace .psEnlarge:hover{background:rgba(var(--hue),.28)}
+#phone #dialog .psSheet.psSpace .sheetTop{background:none;border-bottom:1px solid #ffffff1c;z-index:4;backdrop-filter:blur(24px)}
+#phone #dialog .sheet.psSheet.psSpace:has(.psRail) .sheetTop:before{background:linear-gradient(90deg,#0b0e1633,#0c0d1199);border:0}
+#phone #dialog .psSheet.psSpace .lsBody{position:relative;z-index:2}
+.psSpace .psView .psLayouts button[aria-pressed=true],.psSpace .psView .grPeriods button[aria-pressed=true]{border-color:rgba(var(--shine),.29);background:rgba(var(--hue),.21);color:rgb(var(--shine))}
+.psSpace .psView .growthReview{--gr-warm:rgb(var(--shine))}
+.psSpace .growthReview .gwWeb{--gwGold:rgb(var(--shine));--gwCream:#e6cdae}
+.psSpace .psSky svg{opacity:.62}
+.psSpace:has(.gtHero) .psSky svg{opacity:.12}
+.psSpace:has(.gtHero) .psRail .psHeading h2{font-family:Fraunces,Georgia,serif;font-weight:350;letter-spacing:-.045em}
+.psSpace .psView .grMap,.psSpace .psView>.psFocus .paTool{border-color:rgba(var(--shine),.23);background:radial-gradient(ellipse at 0 0,rgba(var(--hue),.14),transparent 88%),linear-gradient(117deg,#13161cc9,#141518ba)}
+.psSpace .growthReview .grPrompt{background:linear-gradient(125deg,rgba(var(--hue),.13),#14151891);border-color:rgba(var(--shine),.19)}
+@media(min-width:981px) and (max-width:1290px){
+ #phone #dialog .sheet.psSheet.psSpace{--rail:32vw;--gutter:19px}
+}
+@media(min-width:1100px) and (max-width:1290px){
+ .psSpace .psView[data-layout]{grid-template-columns:minmax(0,1.3fr) minmax(235px,1fr)}
+}
+@media(min-width:981px) and (max-height:650px){
+ #phone #dialog .sheet.psSheet.psSpace{--cy:31dvh;--size:min(49vw,74dvh)}
+ #phone #dialog .psSheet.psSpace .psRail .psHeading h2{font-size:38px}
+ #phone #dialog .psSheet.psSpace .psRail .psAnswer{font-size:13px;margin-top:10px}
+}
+@media(max-width:980px){
+ #phone #dialog .sheet.psSheet.psSpace{
+  --gutter:clamp(15px,5vw,46px);--cx:50vw;--cy:calc(clamp(118px,18dvh,216px) + env(safe-area-inset-top));
+  --size:min(129vw,56dvh);--spread:max(172vw,97dvh);
+  padding:env(safe-area-inset-top) var(--gutter) max(28px,env(safe-area-inset-bottom));
+  max-height:none;height:100%;border:0;border-radius:0;box-shadow:none;inset:0;transform:none
+ }
+ #phone #dialog .psSheet.psSpace .sheetTop{min-height:55px;margin:0}
+ #phone #dialog .sheet.psSheet.psSpace:has(.psRail) .sheetTop:before{background:#090c133d}
+ #phone #dialog .psSheet.psSpace>.grip{display:none}
+ #phone #dialog .psSheet.psSpace .psSky{
+  background:radial-gradient(ellipse 85% 34% at 70% 14%,rgba(var(--glow),.34),transparent),
+  radial-gradient(ellipse 101% 55% at 8% 14%,rgba(var(--hue),.56),transparent),#0d0f14
+ }
+ .psSpace .psSky:after{background:linear-gradient(180deg,#07080a55,transparent 16%,#0a0d12b3 44%,#0c0d10e8 77%)}
+ #phone #dialog .psSheet.psSpace .psRail{
+  position:relative;inset:auto;width:calc(100% + 2 * var(--gutter));margin-inline:calc(-1 * var(--gutter));
+  padding:calc(var(--cy) + min(12dvh,18vw) - 55px - env(safe-area-inset-top)) var(--gutter) 16px;flex:none;overflow:clip
+ }
+ #phone #dialog .psSheet.psSpace .psRail .psScene{top:calc(var(--cy) - 55px - env(safe-area-inset-top))}
+ #phone #dialog .psSheet.psSpace[data-pillar="6"]:not([data-art-open]) .psRail .psScene ms-art{
+  mask-image:linear-gradient(transparent,#000 10%,#000 68%,transparent 86%)
+ }
+ #phone #dialog .psSheet.psSpace .psRail .psHeading{width:100%;flex-direction:row;justify-content:space-between;text-align:left;padding:0;gap:4px}
+ #phone #dialog .psSheet.psSpace .psRail .psHeading .psCaption{letter-spacing:.13em;font-size:10px}
+ #phone #dialog .psSheet.psSpace .psRail .psHeading h2{font-size:clamp(32px,7.5vw,48px);margin-top:3px}
+ #phone #dialog .psSheet.psSpace .psRail .psAnswer{display:none}
+ #phone #dialog .psSheet.psSpace .psRail .psRing{border-radius:24px;padding:0 10px;min-height:38px}
+ #phone #dialog .psSheet.psSpace .psEnlarge{inset:12px var(--gutter) auto auto}
+ #phone #dialog .psSheet.psSpace .lsBody{padding-top:0}
+}
+#phone #dialog .sheet.psSheet.psSpace[data-art-open]{
+ --rail:100vw;--size:min(118vw,119dvh);--cy:42dvh;--cx:50vw;--spread:max(147vw,164dvh);
+ padding:env(safe-area-inset-top) var(--gutter) 0;overflow:hidden
+}
+#phone #dialog .psSheet.psSpace[data-art-open] :is(.lsBody,.psAsk,.psRing,.psAnswer){display:none}
+#phone #dialog .psSheet.psSpace[data-art-open] .psRail{position:fixed;inset:0;width:100%;margin:0;padding:0;align-items:center;z-index:2}
+#phone #dialog .psSheet.psSpace[data-art-open] .psRail .psScene{top:var(--cy)}
+#phone #dialog .psSheet.psSpace[data-art-open] .psSky{
+ background:radial-gradient(ellipse at 57% 36%,rgba(var(--glow),.4),transparent 44%),
+  radial-gradient(ellipse at 39% 39%,rgba(var(--hue),.6),transparent 70%),#0a0b10
+}
+.psSpace[data-art-open] .psSky:after{background:linear-gradient(180deg,#07080b66,transparent 30%,transparent 53%,#0a0b10cc)}
+#phone #dialog .psSheet.psSpace[data-art-open] .psRail .psHeading{position:absolute;bottom:calc(12dvh + 30px);justify-content:center;text-align:center}
+#phone #dialog .psSheet.psSpace[data-art-open] .psEnlarge{inset:auto auto max(4dvh,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);background:#05060980}
+@media(max-aspect-ratio:3/4){
+ #phone #dialog .sheet.psSheet.psSpace[data-art-open]:not([data-pillar="2"]){--size:min(157vw,96dvh)}
+}
+@media(max-height:500px){
+ #phone #dialog .psSheet.psSpace[data-art-open] .psRail .psHeading{bottom:12px;left:18px;font-size:18px;text-align:left;width:auto}
+ #phone #dialog .psSheet.psSpace[data-art-open] .psRail .psHeading h2{font-size:26px}
+ #phone #dialog .psSheet.psSpace[data-art-open] .psRail .psHeading .psCaption{display:none}
+ #phone #dialog .psSheet.psSpace[data-art-open] .psEnlarge{inset:auto 16px 12px auto;transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .psSpace .psSky{animation:psBloom .68s ease-out both}
+ .psSpace[data-art-open] .psScene{animation:psArrive .5s ease-out both}
+ @keyframes psBloom{from{opacity:.33}to{opacity:1}}
+ @keyframes psArrive{from{scale:.88;opacity:.4}to{scale:1;opacity:1}}
+}

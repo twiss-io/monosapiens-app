@@ -33,8 +33,6 @@
 #glide.inStory #glideOpen{color:#211b15;background:linear-gradient(140deg,#fff8ed,#dbc39d)}
 #glide.inStory #glTry{border-color:#ffffff36;background:#171515;color:#f5ede1}
 #glide.inStory .glStill{left:25%;top:42%;width:min(37vw,50svh);transform:translate(-50%,-50%);height:auto}
-#glide[data-interview=intro] #glExplore{position:relative;overflow:hidden}
-#glide[data-interview=intro] #glExplore:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ecd2a414,#f4d6993d);transform-origin:left;transform:scaleX(var(--intro,0))}
 #glide #glideSound:has(span){padding:0 13px;position:relative}
 #glide #glideSound.isQuiet:has(span):before{left:12px}
 #glide #glideSound.isQuiet span{display:inline;color:#e7cca2}

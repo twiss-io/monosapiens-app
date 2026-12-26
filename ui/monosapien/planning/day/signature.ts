@@ -5,6 +5,8 @@ import {makePillarNotes,noteLabels} from './pillarNotes';
 import {pulse} from './feedback';
 import {release} from './release';
 import {mountPillarLayout} from './pillarLayout';
+import {mountGrowth} from './growthView';
+import {pillarSpace} from './pillarSpace';
 import {mountTimePlanner} from './timePlanner';
 import {mountTool} from './pillarTools';
 
@@ -110,7 +112,7 @@ export function signatureStudio(ctx){
      '<div class="psName"><span>'+name+'</span><small>'+(p.pct?amount(p.pct)+'%':icon('open',14))+'</small></div>'+track(p.pct/100),'psTile',name+' · '+desc)
    }).join('')+'</div>'+(preview?small('tour-intro','About this sample day','note'):small('guide-profile','Edit my profile','edit'))
  }
- function artwork(root:HTMLElement,n:number,compact=false){
+ function artwork(root:HTMLElement,n:number,compact=false,expanded=false){
   const sheet=root.closest<HTMLElement>('.sheet')!;
   sheet.classList.add('psSheet');if(preview)sheet.classList.add('psPreview');sheet.dataset.pillar=String(n);
   const bar=sheet.querySelector<HTMLElement>('.sheetTop')!;
@@ -137,6 +139,7 @@ export function signatureStudio(ctx){
     rail.append(art,sheet.querySelector('.psHeading')!);
     const prompt=sheet.querySelector('.psAnswer');
     if(prompt)rail.append(prompt)
+    pillarSpace(sheet,n,expanded)
    }
    if(nav&&!nav.many)return;
    // Swipe the artwork itself. Scrolling the reading area never changes pillars.
@@ -151,7 +154,7 @@ export function signatureStudio(ctx){
     start=null
    };
    sheet.onkeydown=ev=>{
-    if((ev.target as Element).closest('[data-instrument],input,textarea,select'))return;
+    if((ev.target as Element).closest('[data-instrument],input,textarea,select,.growthReview'))return;
     if(!['ArrowLeft','ArrowRight'].includes(ev.key)||ev.shiftKey||ev.altKey||ev.ctrlKey||ev.metaKey)return;
     ev.preventDefault();handle('pillar-'+(ev.key==='ArrowRight'?next:prev))
    }
@@ -252,6 +255,7 @@ export function signatureStudio(ctx){
       btn('guide-'+id(n),icon('edit',16)+'<span>Goals & answers</span>','psSecondary')+'</div>'
  }
  function pillar(n:number){
+  const expanded=!!document.querySelector('#dialog .psSpace[data-art-open]');
   const entered=beforePillar(n);
   const nav=ctx.brief?.nav(n),next=nav?.next??(n+1)%12;
   const number=id(n),p=pInfo(n),root=open(names[n],'Pillar '+number,nav?'brief-back':'pillars',nav?(nav.total===12?'Gallery':'Highlights'):'Twelve pillars');
@@ -262,7 +266,7 @@ export function signatureStudio(ctx){
    const hit=buttons.find(b=>[b.getAttribute('aria-label'),b.textContent].some(t=>t?.toLowerCase()===term||t?.toLowerCase().startsWith(term+' · ')));
    if(hit?.getAttribute('aria-pressed')==='false')hit.click()
   };
-  artwork(root,n);
+  artwork(root,n,false,expanded);
   entered(root.closest('.psSheet') as HTMLElement);
   if(document.getElementById('glide'))return;
   const topic=n===1?'/api/vault/doc/north-star':n===8?'/api/vault/projects':'';
@@ -304,6 +308,7 @@ export function signatureStudio(ctx){
    if(!preview)queueMicrotask(()=>{
     if(!root.isConnected)return;
     mountPillarLayout(root,n);
+    mountGrowth(root,n,ctx,data,detail);
     const planner=root.querySelector('.timePlanner') as HTMLElement|null;
     if(planner)mountTimePlanner(planner,ctx);
     const tool=root.querySelector('.paTool') as HTMLElement|null;

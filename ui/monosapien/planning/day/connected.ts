@@ -35,6 +35,7 @@ import {nextStep,reviewStep} from './nextStep';
 import {careerIntent,careerPlan} from './careerPlan';
 import {pillarIntent,pillarDraft} from './pillarDraft';
 import {layoutIntent,setPillarLayout,configurePillarLayouts} from './pillarLayout';
+import {growthIntent,growthInvitation} from './growthView';
 import {guideInput} from './guideInput';
 import {healthIntent,healthConversation} from './healthConversation';
 import {readSeasons,seasonPath,type Season} from './seasonPlan';
@@ -144,9 +145,16 @@ let authorized=!companion;
 const wanted=destination();
 const tourKey='ms.pillarTour.v1';
 function tourSeen(){try{return localStorage.getItem(tourKey)==='seen'}catch{return false}}
+function offerTour(){
+ if(!life||!guidedSetup()||firstVisit()||document.getElementById('tourInvite'))return;
+ const replay=tourSeen();
+ $('date').insertAdjacentHTML('beforeend',btn('tour-replay',i('play',12)+(replay?'Replay tour':'Take the tour'),'tourInvite',
+  replay?'Replay tour of the 12 pillars':'Take the 12-pillar tour','id="tourInvite"'))
+}
 function rememberTour(){
  try{localStorage.setItem(tourKey,'seen')}catch{}
- document.getElementById('tourInvite')?.remove()
+ document.getElementById('tourInvite')?.remove();
+ offerTour()
 }
 if(wanted==='welcome'||(!wanted&&!preview&&firstVisit()&&!location.search)){
  host.dataset.opening='';host.setAttribute('aria-busy','true');
@@ -296,6 +304,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
 }
 function login(signingOut=false){
  backTo=[];clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
+ growthHint=null;growthDay='';
  if(macPhone){leaveMacPhone();return}
  macDesktop=false;setGuideProvider(undefined,false);
  document.querySelector<HTMLDialogElement>('dialog.macConfirm')?.close();
@@ -406,6 +415,9 @@ const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
 const tour=preview?makeTour({...components,close,field,life:()=>life,fig}):null;
 const walkthrough=guided?makeWalkthrough({...components,close,field,fig,host,assets}):null;
 const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
+ growthTasks:()=>taskState?life?.tasks:tasks,
+ canDiscussGrowth:()=>!locked&&!typed&&!voiceActive&&canLeave(),
+ readGrowth:(n:number)=>{if(growthHint?.n===n){growthHint=null;paint()}},
  findTime:(request:TimeDraft)=>{if(!locked&&!typed&&!voiceActive&&canLeave())openGuidedPillar(3,false,false,false,request)}
 });
 const chat=makeMainChat({
@@ -585,7 +597,7 @@ function connectInput(root:HTMLElement,receive:(text:string,voice:boolean)=>void
 // Typed and spoken answers share the same destinations and review steps.
 // No dashboard action follows from arbitrary model output.
 let resumeStop=3;
-function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft){
+function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft,growth=false){
  // Let the existing camera enter the real dashboard first. Mount the
  // conversation outside the asynchronous data view so a refresh keeps it.
  const run=sessionEpoch;
@@ -598,6 +610,10 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
   if(!sheet){if(!dialog.hidden)stop();return}
   stop();
   if(request)prefillTime(sheet,request);
+  if(growth){
+   sheet.setAttribute('data-request-growth','');
+   sheet.querySelector<HTMLButtonElement>('[data-growth][aria-pressed=false]')?.click()
+  }
   if(sheet.querySelector('.psAsk'))return;
   const box=document.createElement('div');box.className='psAsk';
   const notice=document.createElement('div');notice.className='psSpeakHint';notice.role='status';
@@ -606,9 +622,16 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    const text=addressed(line).replace(/[.!?]+$/,'');
    if(/^(?:go back|back|exit|close|go to overview|done)$/i.test(text)){handle('close');return}
    if(/^(?:continue|resume)(?: the)? tour$/i.test(text)){handle('tour-continue');return}
+   if(growthIntent(text,target)===target){
+    const toggle=sheet.querySelector<HTMLButtonElement>('[data-growth]');
+    if(toggle?.getAttribute('aria-pressed')==='false')toggle.click();
+    else if(!toggle)sheet.setAttribute('data-request-growth','');
+    sheet.scrollTop=0;say('Here’s your '+names[target]+' growth review.',said);return
+   }
    if(target===3&&timeInstruction(sheet,text,say,said))return;
    const layout=layoutIntent(text,target);
    if(layout?.index===target){
+    sheet.querySelector('.psLayouts')?.dispatchEvent(new Event('growth-close'));
     setPillarLayout(target,layout.mode);fig.react('confirm');
     say(layout.mode==='default'?'Back to the original layout.':(layout.mode==='goals'?'Goals':'Activity')+' now comes first in '+names[target]+'.',said);
     sheet.scrollTop=0;return
@@ -645,7 +668,8 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const draft=pillarIntent(text);
  const direct=text.match(/^(?:please )?(?:show(?: me)?|open|go to|take me to|bring up) (?:(?:the|my) )?([a-z]+)(?: pillar)?[.!?]*$/i);
  const index=direct?names.findIndex(name=>name.toLowerCase()===direct[1].toLowerCase()):-1;
- const target=layout?.index??(timeView(text)?3:index);
+ const growth=growthIntent(text,current);
+ const target=growth>=0?growth:layout?.index??(timeView(text)?3:index);
  if(!plan&&!draft&&target<0)return false;
  if(spoken&&dialog.querySelector('.careerPanel[data-unsaved]'))return false;
  if(!dialog.hidden&&!canLeave())return true;
@@ -659,7 +683,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  guide.quiet();
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
-  openGuidedPillar(target,spoken&&(!liveReply||follow),fromTour,liveReply);return true
+  openGuidedPillar(target,spoken&&(!liveReply||follow),fromTour,liveReply,undefined,growth>=0);return true
  }
  const options={api,show,refresh,escape,fig,close,spoken,connect:connectInput,
   handle:(key:string,voice=false)=>{
@@ -731,6 +755,7 @@ function updateClock(){
   $('date').dataset.stamp=stamp;
   $('date').innerHTML=release?btn('timeline',stamp+i('down',12),'dateTimeline','Open timeline · '+dateText(now)):stamp
  }
+ offerTour();
  $('hello').innerHTML=(h<5?(first?'Welcome back':'A quiet moment'):h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(first?', <span>'+escape(first)+'</span>':'')+'.';
  sky(night?7:h<10?0:h<14?3:h<18?4:5)
 }
@@ -740,14 +765,22 @@ function timeFor(ev:any){
  if(/^\d\d:\d\d/.test(t))return t.slice(0,5);
  return isNaN(Date.parse(t))?'–':clock(new Date(t))
 }
+let growthDay='',growthHint:{n:number,label:string}|null=null;
+function checkGrowth(snap:any){
+ if(!guidedSetup()||firstVisit()||starting()||growthDay===snap.today||!dialog.hidden||!snap.today||guide.active()||glide.active())return;
+ const at=sessionEpoch;
+ growthDay=snap.today;growthHint=null;
+ void growthInvitation(snap,api).then(hint=>{
+  if(!hint||sessionEpoch!==at||life!==snap||locked||typed||voiceActive||field.value.trim()||reply||
+     !dialog.hidden||brief.active()||guide.active()||glide.active()||document.hidden||composer.active())return;
+  growthHint=hint;paint()
+ }).catch(()=>{/* A failed optional review should never hold up the day. */})
+}
 function paint(){
  updateClock();composer.update();
  updateSetup();
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
- if(guidedSetup()&&!firstVisit()&&!tourSeen()&&!document.getElementById('tourInvite')&&!glide.active()){
-  $('date').insertAdjacentHTML('beforeend',btn('tour-replay',i('play',12)+'Take the tour','tourInvite','Take the 12-pillar tour','id="tourInvite"'))
- }
  const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone,refresh});
  const step=pending?undefined:activeStep();
  const labelled=open.map(task=>{
@@ -765,6 +798,7 @@ function paint(){
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
+  else if(growthHint&&!starting())say('A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
   else if(introduce&&!trail.step())say('Plan a different goal','goal');
   else if(starting())say('','compose');
@@ -868,6 +902,7 @@ async function refresh(){
   events.sort((a,b)=>timeFor(a).localeCompare(timeFor(b)));
   loadedDay=dateText(start);
   status(fixture?'Test vault':native?'Windows vault':localTrial?'Local trial':'Vault');paint();
+  checkGrowth(snap);
   const draft=session?.restore();
   if(draft){
    field.value=draft.message;inputState();
@@ -1308,6 +1343,11 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(k==='sheet-back'){goBack();return}
+ if(k==='growth-review'){
+  if(!growthHint||typed||voiceActive||locked||!life||!canLeave())return;
+  const target=growthHint.n;growthHint=null;paint();
+  openGuidedPillar(target,false,false,false,undefined,true);return
+ }
  if(dialog.querySelector(':is(.timePlanner,.paTool)[data-draft]')&&k!=='close'&&!studio.canLeave())return;
  if(k==='plan-career-year'){
   if(!typed&&!voiceActive&&life&&!locked&&canLeave()){
@@ -1328,7 +1368,7 @@ function handle(k:string){
  }
  if(k==='tour-replay'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&dialog.hidden&&!brief.active()){
   if(field.value.trim()){field.focus();return}
-  guide.quiet();glide.start(false,spokenReplies(),true);if(glide.active())rememberTour();return
+  guide.quiet();glide.start(false,spokenReplies()&&guide.soundEnabled(),true);if(glide.active())rememberTour();return
  }
  if(k==='tour-start'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){
   close();guide.quiet();if(trail.step())trail.finish();clearForGuide();glide.start(false,spokenReplies());if(glide.active())rememberTour();return
@@ -1536,7 +1576,7 @@ document.addEventListener('click',ev=>{
  handle(key)
 });
 document.addEventListener('keydown',e=>{
- if(e.defaultPrevented||plan.active())return;
+ if(e.defaultPrevented||plan.active()||document.querySelector('#growthDemo[open]'))return;
  if(e.code==='Space'&&(e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&!e.isComposing){
   if(e.repeat){e.preventDefault();return}
   if(locked||!life||document.hidden||guide.active()||brief.active()||typed||composer.active())return;
@@ -1545,6 +1585,9 @@ document.addEventListener('keydown',e=>{
   return
  }
  if(session&&locked&&e.key==='Escape'){e.preventDefault();return}
+ if(e.key==='Escape'&&dialog.querySelector('.psSpace[data-art-open]')){
+  e.preventDefault();dialog.querySelector<HTMLButtonElement>('.psEnlarge')?.click();return
+ }
  if(e.key==='Escape'){e.preventDefault();if(!dialog.hidden&&backTo.length&&!brief.inPanel()){goBack();return}if(!canLeave())return;if(!dialog.hidden&&brief.inPanel()&&dialog.querySelector('.psSheet:not(.psEdit)'))handle('brief-back');else if(!dialog.hidden)close();else if(voiceActive)handle('cancel')}
  if(e.key==='Tab'&&!dialog.hidden){
   const items=Array.from(dialog.querySelectorAll<HTMLElement>('button,input,textarea,select,a[href],summary,[tabindex]'))

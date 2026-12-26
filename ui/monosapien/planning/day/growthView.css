@@ -1,0 +1,72 @@
+.psView>.psLayouts:has([data-growth]){
+ grid-template-columns:1fr 1fr 1.1fr .9fr;
+ width:min(100%,525px)
+}
+.psView>.psLayouts [data-growth]{color:#e3c9a4}
+.psView[data-growth-open]>:not(.psLayouts,.growthReview),.growthReview[hidden]{display:none!important}
+.psView[data-layout][data-growth-open]{grid-template-rows:auto auto}
+.psSheet .growthReview{
+ --gr-ink:#f4efe7;--gr-warm:#ebc997;--gr-soft:#b8b4b1;--gr-line:#ffffff1c;
+ display:grid;grid-column:1/-1;gap:clamp(16px,2vw,32px);align-items:start;
+ min-width:0;padding-bottom:12px;text-align:left;color:var(--gr-ink);
+ font:400 15px/1.5 Manrope,sans-serif;letter-spacing:-.01em
+}
+.growthReview,.growthReview *{box-sizing:border-box}
+.psSheet .growthReview :is(p,h3,h4,ul,li){padding:0;margin:0;letter-spacing:inherit;background:none;border:0;font:inherit;overflow-wrap:anywhere;color:inherit;text-transform:none}
+.growthReview .grMap,.growthReview .grDetail{min-width:0}
+.psSheet .growthReview .grDetail{scroll-margin-top:78px}
+.psSheet .growthReview .grJump{display:none}
+@media(max-width:1099px){.psSheet .growthReview .grJump:not([hidden]){display:block;color:var(--gr-warm);margin:4px auto 0}}
+.psSheet .growthReview button:not(.gwAxis),.growthReview select{
+ color:var(--gr-warm);font:500 13px/1.35 Manrope,sans-serif;
+ background:none;min-height:36px;border:0;border-radius:20px;padding:6px 0;cursor:pointer
+}
+.psSheet .growthReview button:hover{color:#fff}
+.growthReview :is(button,select,summary):focus-visible{outline:2px solid var(--gr-warm);outline-offset:1px}
+.growthReview :is(.grTools,.grTitle,.grButtons,.grName,.grGoal,.grPeriods,.grSource>div,.grUndo){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.growthReview :is(.grTools,.grName,.grSource>div){justify-content:space-between}
+.growthReview .grMap{
+ padding:clamp(9px,1.35vw,22px);
+ border-radius:22px;background:radial-gradient(ellipse at 50% 43%,#edd19f0d,transparent 75%),linear-gradient(130deg,#ffffff0c,#ffffff03);
+ border:1px solid #ead5b824;box-shadow:inset 0 1px #ffffff05
+}
+.growthReview .grTitle{color:var(--gr-warm);gap:6px;font-size:14px;font-weight:500}
+.growthReview .grPeriods{border:1px solid var(--gr-line);gap:0;padding:2px;border-radius:28px;background:#09090b66}
+.psSheet .growthReview .grPeriods button{font-size:12px;color:var(--gr-soft);padding:6px 10px;min-height:32px}
+.psSheet .growthReview .grPeriods button[aria-pressed=true]{color:#f3e3cc;background:#edca9e22}
+.growthReview .grChart{margin:15px 0}
+.growthReview :is(.grKey,.grMeta,.grNone,.grCaption,.grAim,.grIssue,.grUndo){font-size:13px;line-height:1.6;color:var(--gr-soft)}
+.growthReview .grCaption,.growthReview .grKey{text-align:center;font-size:12px;text-wrap:pretty}
+.growthReview .grKey summary{padding:10px 0 3px;cursor:pointer;color:var(--gr-warm)}
+.psSheet .growthReview .grKey p{margin:8px 0;text-align:left;font-size:13px}
+.psSheet .growthReview .grDetail h3{font:500 clamp(23px,2.3vw,36px)/1.2 Manrope,sans-serif;letter-spacing:-.045em}
+.growthReview .grGoal{color:var(--gr-soft);font-size:12px}
+.psSheet .growthReview select{max-width:140px;min-height:38px;border:1px solid #d2b48c4d;color-scheme:dark;background:#1e1c1a;padding:6px 12px}
+.growthReview .grAim{overflow-wrap:anywhere;margin-top:7px}
+.growthReview .grMeta{margin:7px 0;color:#cac8c5}
+.growthReview .grPrompt{margin-top:16px;border:1px solid #f4ce9629;border-radius:18px;padding:clamp(14px,1.5vw,23px);background:linear-gradient(125deg,#e5b57813,#f6c27e05)}
+.psSheet .growthReview :is(.grPrompt>span,.grDetail h4){color:var(--gr-warm);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+.psSheet .growthReview .grDetail h4{margin:18px 0 8px;color:#c5d5d0}
+.psSheet .growthReview .grPrompt p{font:450 clamp(17px,1.28vw,22px)/1.43 Manrope,sans-serif;margin:6px 0;letter-spacing:-.022em;text-wrap:pretty}
+.growthReview .grPrompt>div:not(.grButtons){font-size:14px;color:#c9c4bd}
+.growthReview .grButtons{margin-top:12px;gap:6px 16px}
+.psSheet .growthReview .grButtons .grTalk{display:inline-flex;align-items:center;gap:6px;color:#f3dfc5;padding:8px 15px;min-height:40px;background:#e0c29513;border:1px solid #f1c3915c}
+.psSheet .growthReview .grButtons .grTalk:hover{background:#e0c29524}
+.psSheet .growthReview .grNone{font-size:14px;line-height:1.55;color:var(--gr-soft)}
+.psSheet .growthReview .grSource{display:block;list-style:none;border-top:1px solid var(--gr-line);padding:4px 0 12px}
+.growthReview .grSource div{font-size:12px;color:#babec2;gap:0 4px}
+.psSheet .growthReview .grSource p{font-size:14px;color:#e5e2dd;line-height:1.55}
+.psSheet .growthReview .grSource button{font-size:12px}
+.psSheet .growthReview .grSource .grOmit{color:#bcb6af}
+@media(min-width:1100px){.psView[data-growth-open]>.growthReview{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@media(max-width:480px){
+ .psSheet .growthReview .grPeriods button{padding-inline:7px}
+ .growthReview .grTitle svg{display:none}
+ .growthReview .grTools{gap:6px}
+ .psView>.psLayouts:has([data-growth]) button{font-size:11.5px;padding-inline:0}
+}
+@media(pointer:coarse){
+ .psSheet .growthReview button:not(.gwAxis),.psSheet .growthReview select{min-height:44px}
+ .psSheet .growthReview .grPeriods button{min-height:40px}
+ .growthReview .grKey summary{min-height:42px}
+}

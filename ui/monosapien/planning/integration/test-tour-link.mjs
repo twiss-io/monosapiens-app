@@ -71,22 +71,25 @@ async function exercise(browser,phone){
   const capture=async name=>{
    if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'390':'1200')+'-walk-'+name+'.png'),timeout:16000})
   };
-  const aisle=intro.locator('.glAisle');
-  await aisle.waitFor();
+  const aisle=tour.locator('.glAisle');
+  assert.equal(await aisle.isVisible(),false,'The gallery should follow the orbit');
+  const ring=intro.locator('.glOrbit');
+  await ring.waitFor();
+  assert.equal(await ring.locator('img:visible').count(),12);
+  await page.waitForFunction(()=>[...document.querySelectorAll('.glOrbit img')].every(el=>el.naturalWidth>0));
   assert.deepEqual((await aisle.locator('.glGlass b').allTextContents()).reverse(),names);
   assert.equal(await aisle.getAttribute('aria-hidden'),'true');
   assert.equal(await aisle.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   await page.waitForFunction(()=>document.querySelectorAll('.glGlass img').length===12&&[...document.querySelectorAll('.glGlass img')].every(el=>el.naturalWidth>0));
-  const first=aisle.locator('.glGlass').last();
-  const depth=()=>first.evaluate(el=>el.style.getPropertyValue('--depth'));
-  await page.waitForFunction(()=>!!document.querySelector('.glGlass')?.style.getPropertyValue('--depth'));
-  const startDepth=await depth();
+  const angle=()=>ring.locator('img').first().evaluate(el=>el.style.top);
+  const startAngle=await angle();
   // Focusing the input before capturing the entrance should hold this stop.
   if(!phone)await intro.locator('.glInput input').focus();
-  await page.waitForTimeout(phone?480:2450);
-  if(phone)assert.equal(await depth(),startDepth,'Reduced motion moved the hallway');
-  const bounds=await first.boundingBox();
-  assert(bounds&&bounds.x<page.viewportSize().width*.26&&bounds.x+bounds.width>24,'Entrance cards are missing');
+  if(phone)await page.waitForTimeout(480);
+  else await page.waitForFunction(start=>document.querySelector('.glOrbit img')?.style.top!==start,startAngle);
+  if(phone)assert.equal(await angle(),startAngle,'Reduced motion moved the orbit');
+  else assert.notEqual(await angle(),startAngle,'The opening orbit was still');
+  await inView('.glOrbit');
   await capture('entrance');
   if(phone){
    // Advance with the public controls. Wait for each matching gallery card
@@ -94,6 +97,8 @@ async function exercise(browser,phone){
    const next=page.locator('#glideNext');
    // Replay must move even with sound and animation turned off.
    await page.locator('#phone[data-glide=memory]').waitFor();
+   await aisle.waitFor();
+   assert.equal(await tour.locator('.glOrbit').isVisible(),false);
    await tap(next);await page.locator('#phone[data-glide=day]').waitFor();
    let advance=next;
    for(const [n,name] of names.entries()){
