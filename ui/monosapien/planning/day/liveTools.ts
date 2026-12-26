@@ -86,6 +86,7 @@ export function makeTools({show,escape,btn,isTrial,isNative,isRemote,windowsSett
    ['tools-chronicle','Activity history','history','Look back at recent activity and check-ins.','chronicle milestones level streak xp check ins recent days']
   ];
   if(guided){
+   planning.unshift(['strategy','Review priorities','rise','See what needs attention or make a 90-day plan.','challenge me strategy 90 day plan trade off priorities decisions']);
    if(returning)planning.unshift(['goal','Set another goal','rise','Choose one change and make a plan.','new add create start day']);
    // The raw current-season editor contains machine-readable plan fields.
    // Open saved plans through the planner instead.

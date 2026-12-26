@@ -19,15 +19,16 @@ try{
   const issues=[],reads=[];
   page.setDefaultTimeout(11000);
   page.setDefaultNavigationTimeout(40000);
-  page.on('pageerror',err=>issues.push(err.message));
+  page.on('pageerror',err=>{console.error(err.stack);issues.push(err.message)});
   await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected voice connection');return ws.close()});
   await page.addInitScript((mode)=>{
    if(mode==='device'){
     const local={name:'Fixture voice',voiceURI:'fixture',lang:'en-SG',localService:true,default:true};
+    const other={...local,default:false,voiceURI:'other',name:'Second voice'};
     window.lines=[];
     Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}});
     Object.defineProperty(window,'speechSynthesis',{value:{
-     addEventListener(){},removeEventListener(){},getVoices:()=>[local],speak:u=>{
+     addEventListener(){},removeEventListener(){},getVoices:()=>[local,other],speak:u=>{
       window.lines.push([u.text,u.voice===local]);u.onstart?.();
       setTimeout(()=>u.onend?.(),350)
      },cancel(){},pause(){},resume(){}
@@ -124,6 +125,10 @@ try{
    await page.locator('.fsOpen b').evaluate(el=>new Promise(resolve=>{
     const poll=()=>Number(el.style.opacity)>.96?resolve():requestAnimationFrame(poll);poll()
    }));await capture('proposal');
+   await scene('growth');
+   await glide.locator('.gsStory[data-earned=true]').waitFor({timeout:22000});
+   await capture('bloom');
+   await glide.locator('.glAisle').waitFor({timeout:15500});
    const before=reads.length;
    for(const [index,name] of names.entries()){
     const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
@@ -145,8 +150,27 @@ try{
    await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('Come with me')));
    await page.locator('#phone[data-glide=memory]').waitFor();
    await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('Maya')));
+   const voice=page.locator('#glideSound'),picker=page.locator('#tourVoice[open]');
+   await page.locator('#glidePause').click();
+   await voice.click();
+   await picker.locator('select').selectOption('device:other');
+   await picker.locator('[data-tv=preview]').click();
+   assert.deepEqual(await page.evaluate(()=>window.lines.at(-1)),['What would you like to make time for this week?',false]);
+   await page.keyboard.press('Escape');
+   await picker.waitFor({state:'detached'});
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ms.voice.options.v1')||'{}').output),undefined);
+   assert.equal(await page.locator('#glidePause').getAttribute('aria-label'),'Resume tour');
+   await page.locator('#glidePause').click();
+   await page.waitForFunction(()=>window.lines.filter(([line])=>line.includes('Maya')).length>1);
+   await voice.click();
+   await picker.locator('select').selectOption('device:fixture');
+   await picker.locator('[data-tv=use]').click();
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ms.voice.options.v1')).output),'device:fixture');
+   await page.locator('#glideNext').click();
+   await page.locator('#glideNext').click();
+   await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('your tree blooms')));
    // Finish normally. End tour also requests silence for the handoff.
-   for(let n=0;n<15&&await glide.isVisible();n++)await page.locator('#glideNext').click();
+   for(let n=0;n<16&&await glide.isVisible();n++)await page.locator('#glideNext').click();
   }else if(mode==='interrupted'){
    await page.waitForFunction(()=>window.welcomeTest.started===1);
    await page.keyboard.press('Escape');
@@ -164,16 +188,19 @@ try{
    await page.locator('#glideSkip').click()
   }
   const card=page.locator('#setupNudge.firstChoice');
-  await glide.waitFor({state:'detached',timeout:12500});await card.waitFor();await capture('answer');
+  await glide.waitFor({state:'detached',timeout:12500});await card.waitFor();
   assert.match(await card.innerText(),/What would you like to make room for this week/);
   assert.equal(await page.locator('.jr').count(),0,'No forced setup form');
   assert.equal(await page.locator('#briefRow:visible,.psSheet:visible').count(),0);
   if(mode==='spoken'){
-   await page.waitForFunction(()=>window.welcomeTest.started>=17);
+   await page.waitForFunction(()=>window.welcomeTest.started>=18);
    const count=(await stats()).started;
-   assert.equal(count,17);
+   assert.equal(count,18);
+   // Capture the answer only after stopping playback. On a slow GPU the
+   // screenshot itself can outlast the whole welcome.
    assert.equal(await welcome.getAttribute('aria-label'),'Stop welcome');
    await welcome.click();
+   await capture('answer');
    const stopped=(await stats()).stopped;
    assert.equal(stopped,count);
    await welcome.click();await page.waitForFunction(n=>window.welcomeTest.started===n,count+1);
@@ -181,12 +208,13 @@ try{
    await page.waitForFunction(n=>window.welcomeTest.stopped===n,count+1)
   }else if(mode==='device'){
    await page.waitForFunction(()=>window.lines.some(([line])=>line.includes('make room for this week')));
-   assert(await page.evaluate(()=>window.lines.every(([,same])=>same)));
+   assert(await page.evaluate(()=>window.lines.filter(([line])=>line!=='What would you like to make time for this week?').every(([,same])=>same)));
    assert.equal((await stats()).started,1,'Only the opening score uses recorded audio');
   }else{
    assert.equal(await welcome.count(),0);
    assert.equal((await stats()).started,mode==='interrupted'?1:0)
   }
+  if(mode!=='spoken')await capture('answer');
   assert.equal(await card.locator('.snChoices').isVisible(),false);
   await card.locator('[data-ideas]').click();
   for(const target of [card.locator('[data-act=first-help]'),card.locator('[data-setup=later]'),page.locator('#dcInput')]){

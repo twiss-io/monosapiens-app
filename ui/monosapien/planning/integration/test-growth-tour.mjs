@@ -43,6 +43,22 @@ async function check(browser,phone){
   storageState:{cookies:phone?[cookie]:[],origins:[{origin,localStorage:Object.entries(prefs).map(([name,value])=>({name,value}))}]}
  });
  page.setDefaultTimeout(9000);
+ await page.addInitScript(()=>{
+  window.layerIssues=[];
+  function inspect(){
+   const scene=document.querySelector('#glide.inStory');
+   if(scene&&window.layerIssues.length<4){
+    for(const selector of ['.fsStage>div','.fsOpen div>*']){
+     const visible=Array.from(scene.querySelectorAll(selector)).filter(e=>{
+      const css=getComputedStyle(e);return css.visibility==='visible'&&Number(css.opacity)>0
+     });
+     if(visible.length>1)window.layerIssues.push(selector)
+    }
+   }
+   requestAnimationFrame(inspect)
+  }
+  requestAnimationFrame(inspect)
+ });
  page.on('pageerror',error=>issues.push(error.stack));
  page.on('dialog',async dialog=>{issues.push(dialog.message());await dialog.dismiss()});
  await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected socket');return ws.close()});
@@ -87,7 +103,10 @@ async function check(browser,phone){
   for(const [w,h] of [...shortest,[width,height]]){
    await page.setViewportSize({width:w,height:h});
    // Let the viewport and the app's resize observer settle after rotation.
-   await page.waitForFunction(()=>document.querySelector('#glide .glAsk').getBoundingClientRect().top>innerHeight*.47);
+   await page.waitForFunction(()=>{
+    const box=document.querySelector('#glide .glAsk').getBoundingClientRect();
+    return box.top>innerHeight*.47&&box.bottom<=innerHeight+1
+   });
    const fit=await intro.evaluate(el=>{
     const box=s=>el.querySelector(s).getBoundingClientRect();
     const last=Math.max(...Array.from(el.querySelectorAll('.glOrbit img'),i=>i.getBoundingClientRect().bottom));
@@ -101,12 +120,76 @@ async function check(browser,phone){
    if(i)assert.ok(c.left>=controls[i-1].right-0.5,c.id+' overlaps previous control')
   }
  };
+ const checkScene=async name=>{
+  const sizes=phone?[[320,568],[375,667],[430,932]]:[[1280,720],[844,390],[1024,650]];
+  for(const [w,h] of [...sizes,[width,height]]){
+   await page.setViewportSize({width:w,height:h});
+   await page.waitForFunction(()=>Math.abs(document.querySelector('#glide').getBoundingClientRect().height-innerHeight)<2);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+   const conflicts=await page.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    const list=['.glTools','.glNarration',...document.querySelector('#glide').classList.contains('growing')?['.gsVisual','.gsRecord']:['.fsStory']];
+    const errors=[];
+    for(const [i,s] of list.entries()){
+     const r=rect(s);
+     if(r.top< -1||r.bottom>innerHeight+1||r.left< -1||r.right>innerWidth+1||!r.height)errors.push([s,r.toJSON()]);
+     for(const other of list.slice(i+1)){
+      const b=rect(other);
+      if(Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1)errors.push([s,other,r.toJSON(),b.toJSON()])
+     }
+    }
+    return errors
+   });
+   if(conflicts.length)await shot(name+'-'+w+'-conflict');
+   assert.deepEqual(conflicts,[],name+' at '+w+'×'+h+': '+JSON.stringify(conflicts))
+  }
+ };
+ let run=0;
  const tryLearning=async()=>{
   await page.locator('#phone[data-glide=memory]').waitFor({timeout:16000});
-  for(const stop of ['day','faith','identity','health','time','people','learning']){
+  if(!run++){
+   await page.waitForFunction(()=>Number(document.querySelector('.fsWork').style.opacity)>.97);
+   await tap(pause);
+   await checkScene('maya');
+   await shot('maya')
+  }
+  for(const stop of ['day','growth','faith','identity','health','time','people','learning']){
    await tap(page.locator('#glideNext'));
    await page.locator('#phone[data-glide='+stop+']').waitFor();
    assert.equal(await demoButton.isVisible(),false)
+   if(stop==='day'&&run===1){
+    await page.waitForFunction(()=>Number(document.querySelector('.fsOpen b').style.opacity)>.97);
+    await tap(pause);
+    await checkScene('proposal');
+    await shot('proposal')
+   }
+   if(stop==='growth'){
+    const trial=page.locator('#glide.growing');
+    await trial.locator('.gsVisual[data-art=web] svg').waitFor();
+    await shot('web');
+    if(run===1){
+     await tap(pause);
+     await checkScene('web');
+     await tap(pause);
+     await trial.locator('.gsStory[data-earned=true]').waitFor({timeout:21000});
+     await shot('bloom')
+    }
+    const reply=async text=>{
+     await trial.locator('.glInput input').fill(text);
+     await tap(trial.locator('.glInput [type=submit]'));
+     await trial.locator('.gsStory[data-phase=reply]').waitFor();
+    };
+    await reply('I want to delegate a proposal tomorrow');
+    assert.match(await trial.locator('.gsFoot').innerText(),/No step counted/);
+    await reply('I delegated a client review to Mei.');
+    assert.match(await trial.locator('.gsRecord small').textContent(),/Career \/ Delegation/);
+    assert.match(await trial.locator('.gsFoot').innerText(),/Applied/);
+    assert.equal(await trial.locator('.gsStory').getAttribute('data-earned'),'false');
+    await shot('applied');
+    await reply('I walked for 20 minutes.');
+    assert.match(await trial.locator('.gsRecord small').textContent(),/Health/);
+    assert.deepEqual(writes,[])
+   }
   }
   await tap(page.locator('#glTry'));
   await demoButton.waitFor();
@@ -179,6 +262,7 @@ async function check(browser,phone){
   await replay.waitFor();
   assert.deepEqual(await personalProgress(),before);
   assert.deepEqual(writes,[],'Tour or sample attempted to write');
+  assert.deepEqual(await page.evaluate(()=>window.layerIssues),[],'Maya text visible on two layers');
   assert.deepEqual(issues,[]);
   console.log('PASS',width,'tour, four demo stages, unlock, pause restoration, replay, Escape, auto-advance and no writes')
  }catch(err){

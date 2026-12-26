@@ -36,6 +36,10 @@ import {careerIntent,careerPlan} from './careerPlan';
 import {pillarIntent,pillarDraft} from './pillarDraft';
 import {layoutIntent,setPillarLayout,configurePillarLayouts} from './pillarLayout';
 import {growthIntent,growthInvitation} from './growthView';
+import {strategyIntent,focusFor} from './strategyReason';
+import {strategyPanel} from './strategyPanel';
+import {strategySignals,type Signal} from './strategySignals';
+import {readStrategies,type StrategyPlan} from './strategyExecute';
 import {guideInput} from './guideInput';
 import {healthIntent,healthConversation} from './healthConversation';
 import {readSeasons,seasonPath,type Season} from './seasonPlan';
@@ -323,7 +327,7 @@ function login(signingOut=false){
  changes.reset();$('checkChanges').hidden=true;entities=[];displayed=[];zone=undefined;loadedDay='';
  launched=false;
  locked=true;voice.cancel();life=null;people=[];events=[];tasks=[];activity=[];approvals=[];reply=lastQuestion=field.value='';
- currentPlans=[];stepPause='';planChanged=false;
+ currentPlans=[];savedStrategies=[];signals=[];pauseUntil=0;stepPause='';planChanged=false;
  paint();status('Sign in');
  if(session){
   say('Sign in to open your workspace.','refresh');
@@ -415,6 +419,7 @@ const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
 const tour=preview?makeTour({...components,close,field,life:()=>life,fig}):null;
 const walkthrough=guided?makeWalkthrough({...components,close,field,fig,host,assets}):null;
 const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
+ strategyFor:(n:number)=>guidedSetup()?savedStrategies.find(p=>p.index===n):undefined,
  growthTasks:()=>taskState?life?.tasks:tasks,
  canDiscussGrowth:()=>!locked&&!typed&&!voiceActive&&canLeave(),
  readGrowth:(n:number)=>{if(growthHint?.n===n){growthHint=null;paint()}},
@@ -454,6 +459,8 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
+ if(dialog.querySelector('.strategyPanel[data-saving]'))return false;
+ if(dialog.querySelector('.strategyPanel[data-unsaved]')&&!confirm('Leave this plan? Your unsaved draft will be lost.'))return false;
  if(dialog.querySelector('.careerPanel[aria-busy=true]'))return false;
  if(dialog.querySelector('.careerPanel[data-unsaved]')&&!confirm('Leave this draft? Unsaved changes will be lost.'))return false;
  if(dialog.querySelector('.nameEditor[aria-busy=true]'))return false;
@@ -468,7 +475,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||intake.unsaved()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||studio.unsaved()||dialog.querySelector('.nextStep[aria-busy=true]'))))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||intake.unsaved()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||studio.unsaved()||dialog.querySelector('.nextStep[aria-busy=true],.strategyPanel[data-unsaved]'))))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
@@ -541,6 +548,17 @@ async function fileMeeting(d:Meeting){
 let zone:string|undefined,loadedDay='';
 const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32).replace(/^\p{Ll}/u,c=>c.toLocaleUpperCase());
 const guidedSetup=()=>release&&!fixture&&!localTrial&&!preview;
+let signals:Signal[]=[],savedStrategies:StrategyPlan[]=[],pauseUntil=0;
+function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false){
+ const today=()=>localDates(zone)(new Date());
+ if(!signals.length)signals=strategySignals({life,events,today:today(),book:{version:'',tasks:[]},seasons:currentPlans});
+ endPlanning=strategyPanel({api,life,events,signals,show,escape,today,connect:connectInput,
+  refresh:()=>{planChanged=true;void refresh()},
+  later:()=>{pauseUntil=Date.now()+4*3600000;close();paint()},
+  open:key=>{close();handle(key)},
+  calendar:request=>{close();openGuidedPillar(3,false,false,false,request)}
+ },goal,index,voice,answered,fromPillar)
+}
 let currentPlans:Season[]=[],stepPause='',planChanged=false;
 const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
 const activeStep=()=>guidedSetup()&&life&&life.today!==stepPause?nextStep(currentPlans,tasks,life.today,clock(sceneTime())):undefined;
@@ -596,7 +614,7 @@ function connectInput(root:HTMLElement,receive:(text:string,voice:boolean)=>void
 }
 // Typed and spoken answers share the same destinations and review steps.
 // No dashboard action follows from arbitrary model output.
-let resumeStop=3;
+let resumeStop=0,resumeReplay=false,resumeAloud=false;
 function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft,growth=false){
  // Let the existing camera enter the real dashboard first. Mount the
  // conversation outside the asynchronous data view so a refresh keeps it.
@@ -644,13 +662,14 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    notice.textContent=line;
    if(fromTour){
     const next=document.createElement('button');next.type='button';next.className='psContinue';
-    next.textContent=resumeStop>=15?'Finish tour':'Continue tour';
+    next.textContent=resumeStop>=16?'Finish tour':'Continue tour';
     next.onclick=()=>handle('tour-continue');notice.append(next)
    }
    if(aloud)chat.read(line)
   }
   endPlanning=()=>chat.stop();
-  say(fromTour?(resumeStop>=15?'Last stop.':'Up next · '+names[resumeStop-3]):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
+  const nextLabel=['Welcome','Maya’s proposal','Time','Growth',...names][resumeStop];
+  say(fromTour?(nextLabel?'Up next · '+nextLabel:'Last stop.'):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
   if(voice&&spokenReplies()){
    if(alreadySpoken)chat.listen();
    else chat.read(target===3?'Here’s your day. What would you like to make time for?':'Here’s '+names[target]+'. What would you like to see next?')
@@ -663,6 +682,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||journalIntent(raw))return false;
  const text=addressed(raw).replace(/^(?:(?:okay|ok|hey|so|hi|hello)[ ,.!]+)+/i,'');
  const today=localDates(zone)(new Date());
+ const strategy=strategyIntent(text);
  const layout=layoutIntent(text,current);
  const plan=careerIntent(text,today);
  const draft=pillarIntent(text);
@@ -670,7 +690,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const index=direct?names.findIndex(name=>name.toLowerCase()===direct[1].toLowerCase()):-1;
  const growth=growthIntent(text,current);
  const target=growth>=0?growth:layout?.index??(timeView(text)?3:index);
- if(!plan&&!draft&&target<0)return false;
+ if(!strategy&&!plan&&!draft&&target<0)return false;
  if(spoken&&dialog.querySelector('.careerPanel[data-unsaved]'))return false;
  if(!dialog.hidden&&!canLeave())return true;
  if(spoken)handsFree=false;
@@ -681,6 +701,10 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
   if(origin==='chat-main')backTo=[...prior,'chat-main']
  }
  guide.quiet();
+ if(strategy){
+  const n=focusFor(text);
+  advise(strategy==='draft'?text:'',n>=0?n:current??-1,spoken,liveReply);return true
+ }
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
   openGuidedPillar(target,spoken&&(!liveReply||follow),fromTour,liveReply,undefined,growth>=0);return true
@@ -700,8 +724,8 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
 }
 const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:firstName,
  year:()=>{const day=localDates(zone)(new Date());return Number(day.slice(0,4))+Number(day.slice(5,7)>='10')},
- respond(text:string,voice:boolean,n:number){
-  resumeStop=n<0?3:4+n;
+ respond(text:string,voice:boolean,n:number,next:number,replay:boolean,aloud:boolean){
+  resumeStop=next;resumeReplay=replay;resumeAloud=aloud;
   if(planRequest(text,voice,n,true))return;
   if(n>=0&&/^(?:i (?:want|hope|plan|aim|would like) to|i[’']d like to|a morning|learn|call|study|start|walk|make time|save|run|finish|practice|lead|become|take|build|read|create|meet|spend|go |develop|grow|earn|cook|pray|exercise|improve)\b/i.test(text)&&!journalIntent(text)&&!healthIntent(text)&&!tourRoute(text)&&!/^(?:show|open|what|when|where|can you|tell me|how|why|help|do |no\b|skip\b|stop\b)/i.test(text)){
    if(planRequest('My '+names[n]+' goal is '+text,voice,n,true))return
@@ -709,8 +733,8 @@ const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:f
   field.value=text;inputState();void submit()
  },
  valid:()=>!!life&&!locked&&!typed&&!voiceActive&&!field.value.trim(),
- tryTime(){
-  resumeStop=3;clearForGuide();
+ tryTime(next:number,replay:boolean,aloud:boolean){
+  resumeStop=next;resumeReplay=replay;resumeAloud=aloud;clearForGuide();
   openGuidedPillar(3,false,true,false,{title:'Focus time',minutes:45})
  },
  land(automatic:boolean,aloud:boolean,listen:boolean){
@@ -785,8 +809,11 @@ function paint(){
  const step=pending?undefined:activeStep();
  const labelled=open.map(task=>{
   const plan=currentPlans.find(p=>task.tags?.includes(p.tag));
-  return plan?{...task,n:names.indexOf(plan.pillar)}:task
+  const strategy=task.tags?.find((t:string)=>t.startsWith('strategy-'));
+  const n=strategy?names.findIndex(name=>strategy.startsWith('strategy-'+name.toLowerCase()+'-')):-1;
+  return plan?{...task,n:names.indexOf(plan.pillar)}:n>=0?{...task,n}:task
  });
+ const insight=guidedSetup()&&!starting()&&Date.now()>=pauseUntil&&signals[0]?.priority>=3?signals[0]:undefined;
  const introduce=starting()&&setup?.firstChoice()&&!pending;
  const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Explore your 12 pillars':undefined));
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
@@ -798,6 +825,7 @@ function paint(){
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
+  else if(insight)say(names[insight.index]+' · '+insight.headline,'strategy');
   else if(growthHint&&!starting())say('A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
   else if(introduce&&!trail.step())say('Plan a different goal','goal');
@@ -878,11 +906,11 @@ async function refresh(){
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
   }
   const {start,end}=calendarBounds(today,zone);
-  const loadPlans=guidedSetup()&&(planChanged||currentPlans.length||snap.pillars.some(p=>p.parts?.card>0));
+  const loadPlans=guidedSetup()&&(planChanged||currentPlans.length||savedStrategies.length||snap.pillars.some(p=>p.parts?.card>0));
   const [t,p,q,c,season]=await Promise.all(['/api/vault/tasks','/api/vault/people',fixture||nativeRemote()?'':'/api/chat/approvals',
    '/api/calendar?'+new URLSearchParams({start:start.toISOString(),end:end.toISOString()}),loadPlans?seasonPath:''].map(path=>path?api(path).catch(()=>null):null));
   if(n!==epoch||locked)return;
-  const saved=season||(!loadPlans&&guidedSetup()&&t?.tasks?.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)))?await api(seasonPath).catch(()=>null):null);
+  const saved=season||(!loadPlans&&guidedSetup()&&t?.tasks?.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^(?:season|strategy)-/.test(tag)))?await api(seasonPath).catch(()=>null):null);
   if(n!==epoch||locked)return;
   try{currentPlans=saved?readSeasons(saved):[]}catch{currentPlans=[]}
   if(version!==identityVersion&&life)snap.assistantName=life.assistantName;
@@ -900,6 +928,10 @@ async function refresh(){
   }
   calendarState=windowsCalendar?'Monosapiens calendar':live?(events.length?'Calendar':'No events today'):events.length?'Cached schedule':c?'Calendar disconnected':'Calendar unavailable';
   events.sort((a,b)=>timeFor(a).localeCompare(timeFor(b)));
+  try{
+   savedStrategies=saved?readStrategies(saved):[];
+   signals=guidedSetup()?strategySignals({life,events,seasons:currentPlans,strategies:savedStrategies,book:t||{version:'',tasks:[]},today:snap.today}):[]
+  }catch{signals=[]}
   loadedDay=dateText(start);
   status(fixture?'Test vault':native?'Windows vault':localTrial?'Local trial':'Vault');paint();
   checkGrowth(snap);
@@ -1343,6 +1375,14 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(k==='sheet-back'){goBack();return}
+ if(k==='strategy'||/^strategy-(?:[0-9]|1[01])$/.test(k)){
+  if(guidedSetup()&&!typed&&!voiceActive&&!locked&&life&&canLeave()){
+   guide.quiet();if(brief.inPanel())brief.end();
+   const target=k==='strategy'?-1:Number(k.slice(9));
+   advise('',target,false,false,target>=0)
+  }
+  return
+ }
  if(k==='growth-review'){
   if(!growthHint||typed||voiceActive||locked||!life||!canLeave())return;
   const target=growthHint.n;growthHint=null;paint();
@@ -1360,7 +1400,7 @@ function handle(k:string){
  }
  if(meeting?.busy||intake.busy()||composer.active()||guide.busy())return;
  if(k==='tour-continue'&&guidedSetup()&&life&&!locked&&!voiceActive&&!typed&&canLeave()){
-  close();guide.quiet();clearForGuide();glide.start(false,spokenReplies(),false,resumeStop);return
+  close();guide.quiet();clearForGuide();glide.start(false,resumeAloud,resumeReplay,resumeStop);return
  }
  if(k==='tour-prepare'){glide.prepare();return}
  if((k==='tour-arrive'||k==='tour-quiet')&&guidedSetup()){

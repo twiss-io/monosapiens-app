@@ -34,7 +34,7 @@ async function exercise(browser,phone,dictate=false){
  });
  page.setDefaultTimeout(8500);page.setDefaultNavigationTimeout(30000);
  page.on('pageerror',error=>issues.push(error.stack));
- const turns=['Okay, 2027 I have career plan','Lead a team','Stop listening'];
+ const turns=dictate==='growth'?['I delegated a review to Mei.']:['Okay, 2027 I have career plan','Lead a team','Stop listening'];
  let clips=0;
  await page.routeWebSocket(/.*/,ws=>{
   if(!dictate||ws.url()!=='wss://tour.invalid/ws'){issues.push('Unexpected socket');return ws.close()}
@@ -58,6 +58,7 @@ async function exercise(browser,phone,dictate=false){
   navigator.mediaDevices.getUserMedia=async()=>{window.micRequests++;throw Error('Unexpected microphone request')}
  });
  if(dictate){
+  if(dictate==='growth')await page.addInitScript(()=>localStorage.setItem('ms.voice.options.v1',JSON.stringify({output:'device:fixture'})));
   // Reuse the packaged speech solely as an input to the audio worklet.
   // The server transcripts and the device voice callbacks are simulated.
   await page.addInitScript(clip=>{
@@ -65,7 +66,7 @@ async function exercise(browser,phone,dictate=false){
    window.guideLines=[];window.tracks=[];
    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
    Object.defineProperty(window,'speechSynthesis',{value:Object.assign(new EventTarget(),{
-    getVoices:()=>[{lang:'en-SG',name:'Local',localService:true}],cancel(){},
+    getVoices:()=>[{lang:'en-SG',name:'Local',voiceURI:'fixture',localService:true}],cancel(){},
     speak(line){window.guideLines.push(line.text);line.onstart?.();setTimeout(()=>line.onend?.(),70)}
    })});
    navigator.mediaDevices.getUserMedia=async()=>{
@@ -129,6 +130,26 @@ async function exercise(browser,phone,dictate=false){
   await tour.waitFor();await page.waitForTimeout(1400);
   const portrait=await el('#silk').boundingBox();
   assert(portrait&&portrait.y>0&&portrait.y+portrait.height<=page.viewportSize().height,'Sculpture clipped at welcome');
+  if(dictate==='growth'){
+   await tap(el('#glExplore'));
+   await tap(el('#glideNext'));await tap(el('#glideNext'));
+   await el('#glide.growing .gsStory').waitFor();
+   await tap(el('.glInput .geMic'));
+   await el('.glInput form[data-phase=recording]').waitFor();
+   await tap(el('#glideSound'));
+   assert.equal(await el('#tourVoice').count(),0,'Voice preview opened over an active microphone');
+   await el('.gsStory[data-phase=reply] .gsFoot').filter({hasText:'Applied'}).waitFor();
+   assert.match(await el('.gsRecord small').textContent(),/Career \/ Delegation/);
+   await page.waitForFunction(()=>window.guideLines.some(line=>line.includes('one day of delegation')));
+   assert.equal(await page.evaluate(()=>window.micRequests),1);
+   assert(await page.evaluate(()=>window.tracks.every(track=>track.readyState==='ended')));
+   assert.equal(clips,1);
+   await tap(el('#glideNext'));await el('#phone[data-glide=faith]').waitFor();
+   await tap(el('#glideSkip'));
+   assert.deepEqual(writes,[]);assert.deepEqual(issues,[]);
+   console.log('PASS simulated Growth voice, mic isolation, spoken feedback, continue to Faith and no writes');
+   return
+  }
   if(dictate){
    assert.equal(await page.evaluate(()=>window.micRequests),0);
    await tap(el('.glInput .geMic'));
@@ -209,5 +230,8 @@ try{
   if(!process.env.MS_PHONE_ONLY)await exercise(browser,false);
   await exercise(browser,true)
  }
- if(!process.env.MS_PHONE_ONLY)await exercise(browser,false,true)
+ if(!process.env.MS_PHONE_ONLY){
+  await exercise(browser,false,true);
+  await exercise(browser,false,'growth')
+ }
 }finally{await browser.close()}

@@ -322,7 +322,9 @@ export function signatureStudio(ctx){
     preview?'<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+body+'</div>':
     '<div class="psFocus paStack"><section class="paTool" data-instrument="action" aria-label="'+names[n]+' activity"></section>'+
     '<div class="paRecords psFocus'+n+(instrument?' psInteractive':'')+'"'+(instrument||entries.length||notes.length||detail?.goals||[0,1,4,8].includes(n)?'':' hidden')+'>'+body+'</div></div>';
-   return panelBody+(preview?'':'<div class="psAside">')+
+   const strategy=preview?null:ctx.strategyFor?.(n);
+   const link=strategy?btn('strategy-'+n,icon('rise',18)+'<span><small>Review 90-day plan</small>'+e(strategy.metric)+'</span>'+icon('next',16),'spSaved'):'';
+   return link+panelBody+(preview?'':'<div class="psAside">')+
     (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),true))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+

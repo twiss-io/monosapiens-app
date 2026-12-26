@@ -97,9 +97,10 @@ async function exercise(browser,phone){
    const next=page.locator('#glideNext');
    // Replay must move even with sound and animation turned off.
    await page.locator('#phone[data-glide=memory]').waitFor();
-   await aisle.waitFor();
+   assert.equal(await aisle.isVisible(),false);
    assert.equal(await tour.locator('.glOrbit').isVisible(),false);
    await tap(next);await page.locator('#phone[data-glide=day]').waitFor();
+   await tap(next);await page.locator('#phone[data-glide=growth] .gsStory').waitFor();
    let advance=next;
    for(const [n,name] of names.entries()){
     await tap(advance);
@@ -123,12 +124,13 @@ async function exercise(browser,phone){
    await intro.locator('.glInput input').fill('Tour all 12 pillars');
    await tap(intro.locator('.glInput button[type=submit]'));
    await page.locator('#phone[data-glide=memory]').waitFor();
-   await page.waitForFunction(()=>parseFloat(document.querySelector('.glGlass:last-child').style.getPropertyValue('--depth'))>28);
+   await page.waitForFunction(()=>parseFloat(document.querySelector('.fsStory').style.opacity)>.8);
+   assert.equal(await aisle.isVisible(),false);
    await tap(page.locator('#glidePause'));
-   const focus=page.locator('.glGlass:last-child');
-   const paused=await focus.evaluate(el=>el.style.getPropertyValue('--depth'));
+   const focus=page.locator('.fsStage');
+   const paused=await focus.innerHTML();
    await page.waitForTimeout(200);
-   assert.equal(await focus.evaluate(el=>el.style.getPropertyValue('--depth')),paused);
+   assert.equal(await focus.innerHTML(),paused);
    await inView('.fsStory');await capture('memory');
    await tap(page.locator('#glidePause'));
    await page.locator('#phone[data-glide=day]').waitFor();

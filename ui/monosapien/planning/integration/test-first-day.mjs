@@ -14,7 +14,10 @@ const names=['Faith','Identity','Health','Time','People','Learning','Career','Br
 const client=await readFile(join(dir,'Monosapiens-Connected.html'));
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--enable-unsafe-swiftshader','--mute-audio']});
 try{
-for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[false,1280,820],[true,1210,780,true]]){
+const standard=[[true,1380,888],[true,390,844],[false,1280,820],[true,1210,780,true]];
+// A new Mac desktop profile, a narrow touch viewport and keyboard-only confirmation.
+const deepWork=[[false,1440,900,false,'mouse'],[false,390,844,false,'touch'],[false,1240,760,false,'keyboard']];
+for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK_ONLY?deepWork:[...standard,...deepWork]){
  const page=await browser.newPage({viewport:{width,height},timezoneId:timezone,reducedMotion:'reduce',serviceWorkers:'block',isMobile:width<500,hasTouch:width<500});
  page.setDefaultTimeout(9000);
  await page.clock.setFixedTime(new Date(day+'T09:00:00+08:00'));
@@ -42,7 +45,8 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  await page.routeWebSocket(/.*/,ws=>{issues.push('Unexpected socket');return ws.close()});
  await page.route('**/*',r=>{
   const req=r.request(),url=new URL(req.url()),path=url.pathname,method=req.method();
-  const headers=native?{'X-Monosapiens-Native':'windows','X-Monosapien-Settings':'local'}:{};
+  const headers=native?{'X-Monosapiens-Native':'windows','X-Monosapien-Settings':'local'}:
+   interaction?{'X-Monosapiens-Pairing':'desktop'}:{};
   const ok=x=>r.fulfill({headers,json:{ok:true,...x}});
   if(url.origin===origin){
    if(method==='GET'&&path===entry)return r.fulfill({contentType:'text/html;charset=utf-8',body:client});
@@ -106,6 +110,110 @@ for(const [native,width,height,combined] of [[true,1380,888],[true,390,844],[fal
  try{
  await page.goto(origin+entry);
  await el('#arrivalNext').waitFor();
+ if(interaction){
+  const room=page.locator('.journeySheet .jr');
+  const button=id=>room.locator('[data-j="'+id+'"]');
+  const activate=async target=>{
+   await target.waitFor();
+   if(interaction==='touch')await target.tap();
+   else if(interaction==='keyboard'){
+    await target.focus();
+    assert(await target.evaluate(b=>document.activeElement===b),'A control could not take keyboard focus');
+    await page.keyboard.press('Enter')
+   }else await target.click()
+  };
+  const press=async id=>{last=interaction+' '+id;await activate(button(id))};
+  const onlyProfile=()=>assert.deepEqual(calls,['PUT /api/vault/doc/profile'],'A preview or confirmation saved data');
+  const checkControl=async id=>{
+   const target=button(id);
+   await target.waitFor();
+   // Do not let automated scrolling conceal a collapsed or clipped turn.
+   assert(await target.evaluate(b=>{
+    const box=b.closest('.jrScroll');
+    if(!box||b.closest('[inert]')||box.clientHeight<44||box.scrollWidth>box.clientWidth+2)return false;
+    return box.scrollHeight<=box.clientHeight+1||['auto','scroll'].includes(getComputedStyle(box).overflowY)
+   }),id+' is in a collapsed or non-scrollable panel');
+   await target.scrollIntoViewIfNeeded();
+   assert(await target.evaluate(b=>{
+    const r=b.getBoundingClientRect();
+    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&b.contains(hit)
+   }),id+' is outside the viewport or covered by another element')
+  };
+  const resize=async (w,h)=>{
+   await page.setViewportSize({width:w,height:h});
+   await page.waitForFunction(()=>Math.abs(document.querySelector('.journeySheet').getBoundingClientRect().height-innerHeight)<2)
+  };
+  const follow=async()=>{
+   await turn('goal-start');
+   await press('skip');await turn('goal-step');
+   await checkControl('use-step');await press('use-step');await turn('goal-rhythm');
+   await checkControl('review');await press('review');await turn('goal-review');
+   await checkControl('save-plan');
+   assert.equal(await button('slot-0').getAttribute('aria-pressed'),'true');
+   onlyProfile()
+  };
+  await activate(el('#arrivalNext'));await el('#arrivalName').fill('Sam');
+  await el('label:has(input[value=text])').click();
+  await activate(el('#arrivalSave'));await activate(el('#glideSkip'));
+  await activate(el('#setupNudge [data-ideas]'));
+  await activate(el('#setupNudge [data-act=first-3]'));await turn('goal-review');
+  const firstSlot=await button('slot-0').innerText();
+  await shot('deep-work');
+  assert.match(firstSlot,/Deep work/i);
+  await press('rethink');await turn('goal-areas');
+  await press('back');await turn('goal-review');
+  await press('rethink');await turn('goal-areas');
+  await press('area-6');await turn('goal-review');
+  assert.match(await room.innerText(),/Career/);
+  await press('rethink');await turn('goal-areas');
+  await press('area-3');await turn('goal-review');
+  assert.match(await room.innerText(),/Time/);
+  assert.equal(await button('slot-0').innerText(),firstSlot);
+  await press('customise');await turn('goal-start');
+  await press('back');await turn('goal-review');
+  assert.equal(await button('slot-0').innerText(),firstSlot);
+  await press('customise');
+  await follow();
+  // Re-enter via the full planner. No goal was yet committed in this profile.
+  await page.goto(origin+entry+'?open=goal');await turn('goal-intake');
+  const answer=room.locator('textarea[name=answer]');
+  await answer.fill('Deep work');
+  if(interaction==='keyboard')await page.keyboard.press('Enter');else await press('send');
+  await turn('goal-pillar');
+  assert.match(await room.locator('#jrQuestion').innerText(),/Plan this in Time\?/i);
+  assert.match(await button('confirm-pillar').innerText(),/Continue with Time/i);
+  await resize(width,interaction==='touch'?628:550);
+  await checkControl('confirm-pillar');onlyProfile();
+  await shot('continue-time');
+  if(interaction==='mouse'){
+   // A missing reply from the vault used to leave this screen locked.
+   let release;
+   const wait=new Promise(resolve=>{release=resolve});
+   await page.route('**/api/vault/doc/current-season',async r=>{await wait;await r.fallback()},{times:1});
+   await press('confirm-pillar');
+   await page.locator('.jr[data-turn=goal-error]').waitFor({timeout:13000});
+   await checkControl('retry');onlyProfile();
+   await press('retry');await turn('goal-start');
+   release();
+   await page.waitForTimeout(300);
+   assert.equal(await room.getAttribute('data-turn'),'goal-start');
+   console.log('PASS delayed vault, retry and ignored late reply')
+  }else if(interaction==='keyboard'){
+   assert(await button('confirm-pillar').evaluate(b=>document.activeElement===b),'Time confirmation is missing from the tab order');
+   await page.keyboard.press('Enter')
+  }else await press('confirm-pillar');
+  await turn('goal-start');
+  await resize(width,height);
+  await follow();
+  await press('save-plan');await turn('goal-saved');
+  assert.equal(tasks.tasks.length,1);
+  assert.match(data['/api/vault/pillars/04-time'].goals,/Deep work/i);
+  assert.equal(cal.events.length,0);
+  assert.deepEqual(issues,[]);
+  console.log('PASS',interaction,'post-tour Deep work, both Back paths, Time approval, use step, review and single approved save');
+  continue
+ }
  await shot('welcome','#arrivalNext');
  await el('#arrivalNext').click();await el('#arrivalName').fill('Sam');
  await shot('name','#arrivalSave');

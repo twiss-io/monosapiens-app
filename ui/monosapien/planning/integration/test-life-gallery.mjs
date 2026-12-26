@@ -145,7 +145,7 @@ async function check(browser,width,height,reduced){
    for(const [n,name] of names.entries()){
     const stop='#phone[data-glide="'+name.toLowerCase()+'"]';
     const visit=stop+' #glide .glVisit[data-pillar="'+n+'"]';
-    await page.locator(stop+' #briefRow.brCeremony .brNow[data-card="'+n+'"]').waitFor({state:'attached',timeout:n===0?45000:20000});
+    await page.locator(stop+' #briefRow.brCeremony .brNow[data-card="'+n+'"]').waitFor({state:'attached',timeout:n===0?55000:20000});
     await page.locator(visit+'[data-phase="show"] .glTarget').waitFor({state:'visible',timeout:12000});
     assert.equal(await page.locator('.psSheet').count(),0,name+' opened a live dashboard');
     await page.locator(visit+'[data-phase="example"] .glExample').waitFor({state:'visible',timeout:12000});

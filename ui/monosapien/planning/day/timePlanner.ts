@@ -42,7 +42,7 @@ export function columns(blocks:Block[]){
 type Reply=(text:string,aloud:boolean)=>void;
 type Instruction=(line:string,reply:Reply,voice:boolean)=>boolean;
 const commands=new WeakMap<HTMLElement,Instruction>();
-export type TimeDraft={title:string,minutes:number};
+export type TimeDraft={title:string,minutes:number,day?:string};
 const handoff=new WeakMap<HTMLElement,TimeDraft>();
 export function prefillTime(sheet:HTMLElement,request:TimeDraft){handoff.set(sheet,request)}
 export function timeInstruction(sheet:HTMLElement,line:string,reply:Reply,voice:boolean){
@@ -77,7 +77,9 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
  const ctl=(a:string)=>get<HTMLButtonElement>('[data-tp="'+a+'"]');
  const form=get<HTMLFormElement>('.tpForm'),title=get<HTMLInputElement>('[name=title]'),time=get<HTMLInputElement>('[name=time]'),length=get<HTMLSelectElement>('[name=minutes]');
  const save=ctl('save'),notice=get('.tpNotice'),check=get('.tpCheck'),detail=get('.tpInspect'),grid=get('.tpGrid'),track=get('.tpTrack');
- if(handoff.has(sheet)&&now()>=19*60)day=shiftDay(day,1);
+ const suggested=handoff.get(sheet)?.day;
+ if(suggested&&suggested>=day&&suggested<=shiftDay(day,365))day=suggested;
+ else if(handoff.has(sheet)&&now()>=19*60)day=shiftDay(day,1);
  const picker=bindDayPicker(get('.tpPicker'),{today:today(),selected:day,onSelect:selectDay});
  const visible=()=>active()&&!form.hidden;
  const scroll=(minute:number)=>{grid.scrollTop=Math.max(0,track.clientHeight*minute/1440-44)};

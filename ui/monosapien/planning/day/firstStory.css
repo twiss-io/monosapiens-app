@@ -5,7 +5,7 @@
 .fsRoute span{gap:5px;font-size:14px;color:#b9b5ae;opacity:.65}
 .fsRoute span.lit{color:#fce2b6;opacity:1}.fsRoute span.done{opacity:1}
 .fsRoute i{width:7%;height:1px;background:linear-gradient(to right,#eed7b5aa,#ffffff30)}
-.fsRoute img{width:41px;height:36px;object-fit:contain}
+.fsRoute img{width:41px;height:36px;object-fit:contain;filter:url(#orbitInk)}
 .fsStage{display:grid;align-items:center}
 .fsStage>div{grid-area:1 / 1;min-width:0}
 .fsStory small{display:block;font:600 11px/1.5 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:#e3c899}
@@ -29,7 +29,10 @@
 .fsProof{justify-content:center;gap:5px;color:#c9c2b7;font-size:12px;margin:15px auto 0}
 #glide.inStory .glNarration p{font:400 clamp(16px,1.62vw,24px)/1.3 Manrope,sans-serif;letter-spacing:-.03em}
 #glide.inStory .glNarration{max-width:min(92vw,620px)}
-#glide.inStory .glAisle{filter:brightness(.47)}
+#glide.inStory .glAisle,#glide.inStory[data-interview] .fsStory{display:none}
+#glide.inStory .fsThought q{letter-spacing:-.023em;line-height:1.2}
+#glide.inStory .fsStep b,#glide.inStory .fsLine span{flex:none}
+#glide.inStory .glNarration p{min-height:2.6em;display:grid;align-items:center}
 #glide.inStory #glideOpen{color:#211b15;background:linear-gradient(140deg,#fff8ed,#dbc39d)}
 #glide.inStory #glTry{border-color:#ffffff36;background:#171515;color:#f5ede1}
 #glide.inStory .glStill{left:25%;top:42%;width:min(37vw,50svh);transform:translate(-50%,-50%);height:auto}
@@ -65,4 +68,18 @@
  #glide .fsStory{top:42%;width:52vw}.fsRoute,.fsProof{display:none}
  .fsPage{padding:11px 15px}.fsSlot{margin-top:3px}.fsSlot>span,.fsOpen div>*{padding:4px 9px}.fsThought q{font-size:24px}
  #glide.inStory .glNarration{gap:4px}
+}
+@media(max-width:680px) and (orientation:portrait) and (max-height:730px){
+ #glide.inStory .fsStory{top:46%}
+ #glide.inStory .glStill{top:17%;width:16svh}
+ #glide.inStory .fsRoute{display:none}
+ #glide.inStory .fsPage{padding:12px}
+ #glide.inStory .fsSlot>span,#glide.inStory .fsOpen div>*{padding:5px 8px}
+ #glide.inStory .glProgress{display:none}
+}
+@media(max-height:530px){
+ #glide.inStory .fsRoute,#glide.inStory .fsProof{display:none}
+ #glide.inStory .glNarration p{font-size:14px}
+ #glide.inStory .glTools{top:3px}
+ #glide.inStory .glRoute{margin-top:4px}
 }

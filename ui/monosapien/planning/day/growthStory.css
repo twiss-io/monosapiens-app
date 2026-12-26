@@ -1,0 +1,57 @@
+#glide .gsStory[hidden]{display:none}
+#glide.growing{--shine:204,218,193;--hue:103,127,97;gap:12px;padding-bottom:max(2.8svh,env(safe-area-inset-bottom),10px)}
+#glide.growing .glStill{left:25%;top:42%;width:min(36vw,49svh)}
+#glide.growing .gsStory{position:absolute;top:max(8svh,65px);bottom:clamp(176px,24svh,240px);left:47%;width:min(49%,640px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;transition:opacity .4s}
+#glide.growing .gsVisual{height:min(37svh,370px);width:100%;min-height:0;display:grid;place-items:center;container-type:size}
+.gsVisual .gtCanvas,.gsVisual>.gtTree{height:100cqh;width:min(100cqw,134cqh)}
+.gsVisual .gwWeb{width:min(100cqw,127cqh);max-width:none}
+.gsVisual .gwWeb .gwAxis{font:500 clamp(10px,4.6cqh,14px)/1.25 Manrope,sans-serif;color:#e0dbd4}
+.gsVisual .gwAxis[data-axis="0"]{color:#f4d29f}
+.gsVisual .gwKey,.gsVisual .gwAxis small{display:none}
+#glide.growing .gsRecord{width:min(96%,460px);padding:12px 18px;flex:none}
+.gsRecord small,.gsFoot{font:500 12px/1.4 Manrope,sans-serif;color:#c5d0c2;letter-spacing:.03em}
+.gsRecord q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-height:2.36em;margin:8px auto 0;font:400 clamp(23px,2.1vw,34px)/1.18 Georgia,serif;letter-spacing:-.03em;text-wrap:balance;color:#fff7ec}
+.gsFoot{margin-top:10px;color:#bdb9b4;letter-spacing:0}
+.gsStory[data-earned=true] .gsFoot{color:#f4d29f}
+#glide.growing .glNarration{width:min(100%,660px);max-width:100%;gap:9px}
+#glide.growing .glNarration p{font:400 clamp(16px,1.45vw,21px)/1.28 Manrope,sans-serif;min-height:2.56em;display:grid;align-items:center;letter-spacing:-.022em}
+#glide.growing .glInput{width:min(100%,445px)}
+#glide.growing .glProgress{display:none}
+#glide.growing #glideNext{min-width:145px;padding:0 17px;border-color:#f4e1bc55;color:#f0dbb7}
+#glide.growing .glAisle{display:none}
+#glide.growing.walkIn .glAisle{display:block}
+#glide.growing.walkIn .gsStory{opacity:0}
+#glide.growing.walkIn .glStill{left:50%;top:38%;width:min(70vw,43svh)}
+#glide.growing.walkIn .glInput{display:none}
+#glide.glPaused .gsVisual *{animation-play-state:paused}
+@media(max-width:680px) and (orientation:portrait){
+ #glide.growing .glStill{top:16%;left:50%;width:min(38vw,17svh)}
+ #glide.growing .gsStory{top:25svh;bottom:186px;left:3%;width:94%}
+ #glide.growing .gsVisual{height:min(26svh,240px)}
+ #glide.growing .gsRecord{padding:6px 0}
+ #glide.growing .gsRecord q{font-size:clamp(19px,5.4vw,23px)}
+ #glide.growing .gsFoot{font-size:11.5px}
+}
+@media(max-height:715px){
+ #glide.growing{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ #glide.growing .glNarration{gap:6px}
+ #glide.growing .gsStory{bottom:174px}
+ #glide.growing .gsRecord{padding-block:4px}
+ #glide.growing .gsRecord q{font-size:19px}
+ #glide.growing .gtMeter{margin:6px auto 0}
+ #glide.growing .gtMeter i{margin-bottom:3px}
+ #glide.growing .gsFoot{margin-top:4px}
+}
+@media(max-height:555px){
+ #glide.growing .gsStory{top:57px;bottom:131px}
+ #glide.growing .gsVisual{height:20svh}
+ #glide.growing .glNarration p{font-size:14px}
+ #glide.growing .gsRecord q{font-size:16px;min-height:0;margin-top:3px}
+ #glide.growing .glTools{top:4px}
+ #glide.growing .glNarration{grid-template-columns:1fr auto;gap:4px}
+ #glide.growing .glNarration p{grid-column:1/-1}
+ #glide.growing #glideNext{min-width:95px;padding-inline:8px}
+ #glide.growing .glInput{min-width:0}
+ #glide.growing .gtMeter{display:none}
+}
+@media(prefers-reduced-motion:reduce){#glide.growing .gsStory{transition:none}}

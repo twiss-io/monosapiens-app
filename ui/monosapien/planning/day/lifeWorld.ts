@@ -110,7 +110,7 @@ export function galleryWalk(root:HTMLElement,names:readonly string[]){
   last=scene;previous=seconds;
   aisle.hidden=scene!==1&&scene!==2;
   if(aisle.hidden)return;
-  // Enter the aisle with the first example, after the opening orbit.
+  // Enter the aisle after the examples, on the way to the first pillar.
   const move=scene===1?2.85*t*t*(2-t):2.85+2.35*t;
   const travel=motion?move:[0,2,4][scene];
   for(const [n,card] of cards.entries()){
@@ -172,8 +172,9 @@ export function lifeWorld(root:HTMLElement){
   const side=interview==='intro'?0:leave*(1-home);
   const hero=Math.min(h*(h<620 ? .37 : .46),w*.70);
   const story=n===1||n===2;
-  const wing=story?ease(1,1.21,phase)*(1-ease(2.89,3,phase)):0;
-  const beside=upright?Math.min(h*.205,w*.45):Math.min(w*.385,h*.54);
+  const wing=story?ease(1,1.19,phase)*(1-ease(2.46,2.91,phase)):0;
+  const compact=h<730||root.classList.contains('growing');
+  const beside=upright?Math.min(h*(compact ? .16 : .205),w*.45):Math.min(w*.385,h*.54);
   const guideSize=pose?.size??(upright?Math.min(w*.6,h*.23):Math.min(w*.44,h*.63));
   const size=visiting?guideSize*mix(.84,1,atStop):mix(hero*mix(.94,1,ease(0,.56,phase)),beside,story?wing:side);
   const x=w*(visiting?upright ? .5 : mix(.178,w<=900 ? .208 : .238,atStop):mix(.5,upright?.5:.247,wing));

@@ -134,21 +134,24 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   const pref=rhythmHint(draft.goal);
   const autoDuration=!pref.minutes&&!/\ban hour\b/i.test(draft.goal);
   if(!autoDuration&&pref.window)return;
-  const recommendation=await recommendedFocus(api,today()).catch(()=>null);
+  let timer=0;
+  const recommendation=await Promise.race([recommendedFocus(api,today()).catch(()=>null),
+   new Promise<null>(done=>{timer=window.setTimeout(()=>done(null),1200)})]).finally(()=>clearTimeout(timer));
   if(!active()||!recommendation)return;
   if(!pref.window&&recommendation.window)draft.window=recommendation.window;
   if(autoDuration&&recommendation.minutes)draft.minutes=recommendation.minutes;
   if(!pref.window&&recommendation.window||autoDuration&&recommendation.minutes)adjusted=recommendation.description
  }
  function confirmPillar(){
-  turn({key:'goal-pillar',progress:22,intro:draft.goal,prompt:'Does this belong in '+draft.pillar+'?',back,
-   content:primary('confirm-pillar','Yes, '+draft.pillar)+secondary('change-pillar','Choose a different pillar')+form,
+  turn({key:'goal-pillar',progress:22,intro:draft.goal,prompt:'Plan this in '+draft.pillar+'?',back,
+   content:primary('confirm-pillar','Continue with '+draft.pillar)+secondary('change-pillar','Change pillar')+form,
    actions:{'confirm-pillar':()=>void checkPillar(),'change-pillar':areas,manual}})
  }
- function areas(){
+ function areas(goBack:()=>void=confirmPillar,onPick?:(i:number)=>void){
   const actions:Actions={};
   const cards=names.map((name,i)=>{
    actions['area-'+i]=()=>{
+    if(onPick){onPick(i);return}
     if(i!==n){
      resetReceipts();attemptedTiming=false;adjusted='';
      n=i;draft.pillar=name;draft.now='';draft.week='';step='';
@@ -158,7 +161,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    };
    return card(i)
   });
-  turn({key:'goal-areas',progress:22,prompt:'Where does this goal fit?',back:confirmPillar,
+  turn({key:'goal-areas',progress:22,prompt:'Where does this goal fit?',back:goBack,
    content:'<div class="jrAreas">'+cards.join('')+'</div>',actions})
  }
  function existing(plan:Season){
@@ -172,10 +175,20 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    content:caption('Nothing has been saved. Your answers are still here.')+primary('retry','Try again')+form,
    actions:{retry,manual}})
  }
+ // Limit the read-only preflight. A slow vault must never leave the
+ // question inert, and a late response must not replace a newer turn.
+ async function readPlan(){
+  let timer=0;
+  try{
+   return await Promise.race([store.read(),new Promise<never>((_,reject)=>{
+    timer=window.setTimeout(()=>reject(Error('Plan check took too long')),7500)
+   })])
+  }finally{clearTimeout(timer)}
+ }
  async function checkPillar(){
   lock(true,'Checking your saved goals…');
   try{
-   const {doc}=await store.read();
+   const {doc}=await readPlan();
    await timing();
    if(!active())return;
    const current=readSeasons(doc).find(p=>p.pillar===draft.pillar);
@@ -195,7 +208,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    draft.week||=defaults[0];step||=defaults[1];
    next(draft.now||'Skip for now',start,first)
   };
-  turn({key:'goal-start',progress:36,intro:draft.goal,prompt:guideFor(draft)[0],back,
+  turn({key:'goal-start',progress:36,intro:draft.goal,prompt:n===3?'What usually interrupts your focus?':guideFor(draft)[0],back,
    content:caption('A few words are enough. Share only what you’d like saved in your plan.'),
    prefill:draft.now,limit:220,answer:accept,skip:()=>accept('')})
  }
@@ -275,7 +288,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
  async function preview(recheck=false){
   lock(true,'Looking for time in your week…');
   try{
-   const {doc,book}=await store.read();
+   const {doc,book}=await readPlan();
    if(quick)await timing();
    if(!active())return;
    const current=readSeasons(doc).find(p=>p.pillar===draft.pillar);
@@ -334,9 +347,15 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
   slots=options;
   selected=slots.filter((_,i)=>!excluded.has(i));
   if(!slots.length)return editTime(changed);
+  const returnToPlan=()=>{quick=true;review(options,changed)};
   const actions:Actions={'save-plan':()=>void save(),manual,customise:()=>{
-   quick=false;previous.push(confirmPillar);first()
-  },'edit-time':()=>editTime(),rethink:()=>{quick=false;confirmPillar()},course:()=>continueSetup(true)};
+   quick=false;remember(draft.pillar);previous.push(returnToPlan);start()
+  },'edit-time':()=>editTime(),rethink:()=>areas(returnToPlan,i=>{
+   if(n===i){returnToPlan();return}
+   n=i;draft.pillar=names[i];resetReceipts();adjusted='';attemptedTiming=false;
+   clearTarget();draft.now='';
+   void preview(true)
+  }),course:()=>continueSetup(true)};
   const canBook=local()&&slots.every(s=>s.known&&s.time&&s.writable);
   if(canBook)actions['save-book']=()=>{if(selected.length)void save(true)};
   slots.forEach((slot,i)=>{

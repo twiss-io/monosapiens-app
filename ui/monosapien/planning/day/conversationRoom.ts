@@ -181,7 +181,8 @@ export function conversationRoom({api,show,escape:e,fig,speech,spoken,voiceAvail
   input.setAttribute('aria-describedby','jrQuestion');
   // Saving temporarily makes the form inert. Restore desktop typing without
   // opening a phone keyboard over the next prompt or its suggested answers.
-  if(t.key==='course-question'&&matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true});
+  if(t.key==='goal-pillar')b('confirm-pillar').focus({preventScroll:true});
+  else if((t.key==='course-question'||t.key==='goal-start')&&matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true});
   else if(!t.answer||document.activeElement!==input)get('h3').focus({preventScroll:true});
   article.getAnimations().forEach(a=>a.cancel());
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)article.animate([{opacity:.1,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.18,.75,.25,1)'});

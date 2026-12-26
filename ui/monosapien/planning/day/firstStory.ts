@@ -32,22 +32,26 @@ export function firstStory(screen:HTMLElement,caption:HTMLElement){
   root.hidden=false;
   const p=n-1+t;
   const ramp=(a:number,b:number)=>{const v=Math.max(0,Math.min(1,(p-a)/(b-a)));return motion?v*v*(3-2*v):Number(v>=.5)};
-  const first=ramp(.6,.77),second=ramp(.96,1.11),fill=ramp(1.42,1.59);
+  const first=ramp(.50,.65),second=ramp(.94,1.09),fill=ramp(1.43,1.59);
   const text=p<.5?'Say you promised Maya a proposal by Friday.':p<1?'I’ll pick out the person, the task, and the deadline.':
     p<1.5?'Now, watch your calendar. There’s a gap at ten.':'Forty-five minutes to write. You decide if it goes in.';
   if(last!==text){caption.textContent=last=text}
-  root.style.opacity=String(ramp(.045,.2)*(1-ramp(1.93,2)));
+  root.style.opacity=String(ramp(.07,.22));
   tags.forEach((tag,i)=>tag.classList.toggle('lit',p>=[.245,.33,.43][i]));
-  const current=p<.2?-1:p<.63?0:p<1.05?1:2;
-  markers.forEach((tag,i)=>{tag.classList.toggle('lit',i===current);tag.classList.toggle('done',i<current)});
   const travel=first+second;
+  const current=p<.2?-1:travel<.5?0:travel<1.5?1:2;
+  markers.forEach((tag,i)=>{tag.classList.toggle('lit',i===current);tag.classList.toggle('done',i<current)});
   slider.forEach((card,i)=>{
    const delta=i-travel;
-   card.style.opacity=String(Math.max(0,1-Math.abs(delta)));
-   card.style.transform=motion?'perspective(820px) translate3d('+delta*39+'%,0,'+(-Math.abs(delta)*130)+'px) rotateY('+(-22*delta)+'deg)':'none'
+   // A single reading plane. Hide outgoing text completely before the
+   // next layer arrives, including when paused between two keyframes.
+   const alpha=Math.max(0,1-2*Math.abs(delta));
+   card.style.visibility=alpha?'visible':'hidden';
+   card.style.opacity=String(alpha);
+   card.style.transform=motion?'translateY('+delta*16+'px) scale('+(1-.04*Math.abs(delta))+')':'none'
   });
-  proposed.style.opacity=String(fill);gap.style.opacity=String(1-fill);
-  proposed.style.clipPath='inset(0 0 '+((1-fill)*100)+'% 0 round 10px)'
+  proposed.style.opacity=String(Math.max(0,2*fill-1));gap.style.opacity=String(Math.max(0,1-2*fill));
+  proposed.style.visibility=fill>.5?'visible':'hidden';gap.style.visibility=fill<=.5?'visible':'hidden'
  }
  return {draw}
 }

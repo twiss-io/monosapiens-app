@@ -1,0 +1,27 @@
+#tourVoice{
+ box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:clamp(18px,5vw,28px);
+ width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
+ border-radius:26px;border:1px solid #d6d2bc3d;color:#f2eee7;color-scheme:dark;
+ background:radial-gradient(ellipse at 12% 0%,#a2ae9019,transparent 65%),#171715;
+ font:400 14px/1.5 Manrope,system-ui,sans-serif;text-align:left;box-shadow:0 16px 60px #0005
+}
+#tourVoice::backdrop{background:#08080aac;backdrop-filter:blur(12px)}
+#tourVoice :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#tourVoice h2{font:350 31px/1.15 Fraunces,Georgia,serif;letter-spacing:-.04em;color:#faf5eb;margin:0}
+#tourVoice label{display:block;margin:18px 0 8px;color:#c9cdb9}
+#tourVoice :is(button,select){
+ box-sizing:border-box;min-height:44px;max-width:100%;font:500 14px/1.3 Manrope,system-ui,sans-serif;
+ color:inherit;background:#ffffff06;cursor:pointer;border:1px solid #ffffff2e;border-radius:28px;padding:9px 15px
+}
+#tourVoice select{display:block;width:100%;min-width:0;background:#10100f;font-size:16px;border-radius:14px;text-overflow:ellipsis}
+#tourVoice p{font:inherit;color:#cbc8c0;letter-spacing:normal;overflow-wrap:anywhere;margin:10px 0 14px}
+#tourVoice [role=status]{color:#efd2ac}
+#tourVoice [role=status]:empty{display:none}
+#tourVoice button[data-tv=cancel]{border:0;background:none;padding-inline:7px;color:#d3cfc5}
+#tourVoice button[data-tv=preview]{width:100%}
+#tourVoice button:disabled{opacity:.5;cursor:default}
+#tourVoice footer{margin-top:20px}
+#tourVoice footer button{flex:1 1 auto}
+#tourVoice button[data-tv=use]{background:#ebe7dc;color:#211f1a}
+#tourVoice button:enabled:hover{filter:brightness(1.12);border-color:#e6dbc5}
+#tourVoice :focus-visible{outline:2px solid #e5cba3;outline-offset:3px}

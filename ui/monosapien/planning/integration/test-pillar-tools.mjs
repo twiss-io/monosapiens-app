@@ -222,7 +222,10 @@ async function check(browser,phone){
   await proposed.waitFor();
   assert.equal(await proposed.locator('[name=title]').inputValue(),'Focus time');
   assert.equal(await proposed.locator('select').inputValue(),'45');
+  assert.match(await page.locator('.psContinue').evaluate(el=>el.parentNode.textContent),/Up next · Growth/);
   await tap(proposed.locator('[data-tp=cancel]'));await tap(page.locator('.psContinue'));
+  await page.locator('#phone[data-glide=growth]').waitFor();
+  await tap(page.locator('#glideNext'));
   await page.locator('#phone[data-glide=faith]').waitFor();
   for(let i=0;i<3;i++)await tap(page.locator('#glideNext'));
   await tap(page.locator('#glideOpen').filter({hasText:'Time'}));
