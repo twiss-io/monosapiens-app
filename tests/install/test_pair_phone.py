@@ -100,6 +100,9 @@ class PhoneUpdate(unittest.TestCase):
     def test_dashboard_upgrade_from_c3aa67a_and_repeat(self):
         self.check_voice_upgrade("c3aa67a", {phone.PAGE}, has_actions=True)
 
+    def test_voice_upgrade_from_08bb317_and_repeat(self):
+        self.check_voice_upgrade("08bb317", {"server.py", phone.PAGE}, has_actions=True)
+
     def test_voice_upgrade_from_fb33351_and_repeat(self):
         self.check_voice_upgrade("fb33351", {"server.py", phone.PAGE}, has_actions=True)
 
@@ -210,6 +213,32 @@ class PhoneUpdate(unittest.TestCase):
         (self.server / "hud/cockpit").rmdir()
         self.assertEqual(phone.main("--install"), 0)
         self.assertEqual((self.server / phone.PAGE).read_bytes(), self.new[phone.PAGE])
+
+    def test_guidance_hook_update_repeat_and_recovery(self):
+        old = subprocess.run(["git", "show", "08bb317:" + phone.HOOK], cwd=ROOT, capture_output=True)
+        if old.returncode:
+            self.skipTest("Full Git history unavailable")
+        target = self.home / ".hermes/profiles/monosapiens/plugins/monosapiens/__init__.py"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(old.stdout)
+        new = (ROOT / phone.HOOK).read_bytes()
+        packaged = self.source.parent / phone.HOOK
+        packaged.parent.mkdir(parents=True)
+        packaged.write_bytes(b"changed")
+        with self.assertRaisesRegex(phone.UpdateError, "filing hook"):
+            phone.main("--install")
+        packaged.write_bytes(new)
+        self.restart.side_effect = [phone.UpdateError("restart failed"), None, None]
+        with self.assertRaisesRegex(phone.UpdateError, "previous files"):
+            phone.main("--install")
+        self.assertEqual(target.read_bytes(), old.stdout)
+        self.assertEqual(phone.main("--install"), 0)
+        self.assertEqual(target.read_bytes(), new)
+        self.status.return_value = True
+        self.assertEqual(phone.main("--check"), 0)
+        target.write_bytes(b"local custom hook")
+        self.assertEqual(phone.main("--check"), 0)
+        self.assertEqual(target.read_bytes(), b"local custom hook")
 
     def test_failed_restart_rolls_back(self):
         self.restart.side_effect = [phone.UpdateError("restart failed"), None]

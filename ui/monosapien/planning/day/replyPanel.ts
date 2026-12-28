@@ -73,7 +73,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   '<div class="answerBy"><span>Monosapiens</span><div class="answerCrest" aria-hidden="true"><canvas width="384" height="72"></canvas></div></div>'+
   '<div class="answerReading replyProse" aria-live="polite" aria-atomic="true" role="region" aria-label="Reply"></div>'+
   '<button type="button" class="answerRecent" hidden></button>'+
-  '<div class="answerFoot">'+
+  '<div class="replyGuide"></div><div class="answerFoot">'+
   '<button type="button" class="answerChat" data-act="chat-main">Open chat'+icon('next',16)+'</button></div>'+
   '<span class="answerNotice" role="status"></span>';
  const compact=matchMedia('(max-width:980px)');
@@ -126,7 +126,7 @@ export function makeReplyPanel(host:HTMLElement,acknowledge:()=>void){
   state.textContent=question.textContent=tag.textContent='';
   panel.append(changes,close);close.hidden=false;body.replaceChildren();body.removeAttribute('id');
   shortcut.id='sentence';line.hidden=false;close.disabled=false;
-  host.classList.remove('hasReply');updateCrest()
+  at('.replyGuide').replaceChildren();host.classList.remove('hasReply');updateCrest()
  }
  function entryUI(entry:Entry){
   const id=generation;

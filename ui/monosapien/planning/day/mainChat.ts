@@ -1,4 +1,4 @@
-import {icon} from './craft';
+import {icon,names} from './craft';
 import {waves} from './composer';
 import {caption,modelLabels} from './modelPicker';
 import {makeDictation,DICTATION_SECONDS,dictationStatus} from './dictate';
@@ -19,7 +19,11 @@ type Context={
  native:()=>boolean
  remote:()=>boolean
  busy:()=>boolean
- send:(text:string,preview:(draft:string)=>void)=>Promise<string|undefined>
+ send:(text:string,preview:(draft:string)=>void,receiveGuide?:(guidance:unknown)=>void)=>Promise<string|undefined>
+ guidance?:()=>unknown
+ guidedReply?:(prompt:string,response:string,guidance:unknown,voice:boolean)=>boolean
+ hasOffer?:()=>boolean
+ dismissOffer?:()=>void
  planAhead?:(text:string)=>(()=>void)|undefined
  beforeVoice:()=>()=>void
  interrupted:()=>void
@@ -36,6 +40,7 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<div class="chatStatus" role="status" aria-live="polite"></div>'+
  '<div class="chatJournal" role="status" hidden><button type="button"></button></div>'+
  '<button data-approval type="button" data-act="queue" hidden>Review request '+icon('chev',15)+'</button>'+
+ '<div class="chatGuide" aria-live="polite"></div>'+
  '<div class="chatEntry">'+
  '<textarea aria-label="Message Monosapiens" placeholder="Message Monosapiens…" rows="1" maxlength="6000" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>'+
  caption+control('mic','Dictate into your message',icon('mic',21))+
@@ -83,6 +88,7 @@ export function makeMainChat(ui:Context){
   const form=get<HTMLFormElement>('.mainComposer'),input=get<HTMLTextAreaElement>('textarea');
   const entry=get('.chatEntry'),status=get('.chatStatus'),log=get('.wfLog'),latest=get('[data-latest]');
   const approval=get('[data-approval]'),record=get('.chatRecording');
+  const guide=get('.chatGuide');
   const review=get('[data-voice-review]'),deny=get<HTMLButtonElement>('[data-deny]'),allow=get<HTMLButtonElement>('[data-allow]');
   const request=get('[data-voice-review] p');
   const mic=get<HTMLButtonElement>('[data-mic]'),voice=get<HTMLButtonElement>('[data-voice]');
@@ -100,6 +106,23 @@ export function makeMainChat(ui:Context){
   let messages=initial,unconfirmed='',historyRevision=0,waiting=false,mode:'idle'|'dictate'|'voice'='idle';
   let sent=false,heard='',answered=false,follow=true,lastBar=0;
   let audible=false,answer='',commitVoice:(()=>void)|undefined;
+  // Guidance belongs to exactly one locally submitted turn. Editing, changing
+  // views or starting a new turn invalidates it, even if the draft is cleared.
+  let guideVersion=0,voiceVersion=0,voiceGuide:unknown,followupFrom:number|undefined;
+  function resetGuide(keepOffer=false){
+   followupFrom=keepOffer?guideVersion:undefined;
+   guideVersion++;voiceGuide=undefined;
+   if(!keepOffer)guide.replaceChildren()
+  }
+  function dismissOffer(){
+   resetGuide();ui.dismissOffer?.()
+  }
+  function presentGuide(version:number,prompt:string,response:string,packet:unknown,spoken:boolean){
+   if(!packet||version!==guideVersion||!valid()||document.hidden||dialog.hidden||input.value.trim()||
+      field.value.trim()||!approval.hidden||!review.hidden||currentEntry||mode!=='idle'||ui.busy())return false;
+   return ui.guidedReply?.(prompt,response,packet,spoken)===true
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)dismissOffer()},{signal});
   const place=()=>{
    if(small.matches)portrait.append(silk);
    else if(silk.parentNode!==home)home.insertBefore(silk,next?.parentNode===home?next:null)
@@ -245,13 +268,21 @@ export function makeMainChat(ui:Context){
     notice('No reply confirmed. Check the conversation before sending again.')
    }
    paint(messages)
+   // A missing or lagging history read does not erase an authoritative
+   // response. A different latest exchange does supersede its suggestion.
+   if(!saved?.length)return true;
+   const last=saved.at(-1);
+   if(last?.role==='user'&&last.content.trim()===question.trim())return true;
+   if(matched)return last?.role==='assistant'&&last.content.trim()===response?.trim()&&
+    saved.at(-2)?.role==='user'&&saved.at(-2)?.content.trim()===question.trim();
+   return saved.length<=previous.length&&saved.every((m,n)=>m.content===previous[n].content&&m.role===previous[n].role)
   }
   input.value=field.value;
   input.onfocus=controls;
   input.onpointerdown=()=>{if(passiveFocus){passiveFocus=false;controls()}};
   input.onblur=()=>{passiveFocus=false};
   form.addEventListener('focusout',()=>setTimeout(()=>{if(valid()&&mode==='idle')controls()},140),{signal});
-  input.oninput=()=>{passiveFocus=false;if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
+  input.oninput=()=>{resetGuide();passiveFocus=false;if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
   input.onkeydown=ev=>{
    if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ev.keyCode===229)return;
    if(ev.metaKey||ev.ctrlKey||!matchMedia('(pointer:coarse)').matches){ev.preventDefault();form.requestSubmit()}
@@ -262,7 +293,13 @@ export function makeMainChat(ui:Context){
    const text=input.value.trim();
    if(!valid()||mode!=='idle'||!text||waiting||ui.busy())return;
    if(unconfirmed===text&&!window.confirm('Your message may already have reached Monosapiens. Send it again?'))return;
-   if(ui.guideRequest(text))return;
+   resetGuide();
+   if(ui.guideRequest(text)){
+    if(valid()&&input.value.trim()===text)draft('');
+    return
+   }
+   const version=guideVersion;
+   let suggestion:unknown;
    unconfirmed='';historyRevision++;
    waiting=true;draft('');notice('',true);
    const pending=window.setTimeout(()=>{if(valid()&&waiting)notice('Thinking…',true)},400);
@@ -271,14 +308,15 @@ export function makeMainChat(ui:Context){
     if(!valid()||!waiting)return;
     clearTimeout(pending);notice('');
     paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:draft,via:'hud'}])
-   });
+   },packet=>{suggestion=packet});
    clearTimeout(pending);
    if(!valid())return;
    if(response){notice('');paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:response,via:'hud'}])}
    else {paint([...messages,{role:'user',content:text,via:'hud'}]);notice('Checking this conversation…',true)}
-   await reconcile(text,response,'hud');
+   const current=await reconcile(text,response,'hud');
    if(!valid())return;
-   waiting=false;controls()
+   waiting=false;controls();
+   if(current&&response)presentGuide(version,text,response,suggestion,false)
   };
   function trace(value:number){
    if(!value||performance.now()-lastBar<45)return;
@@ -293,6 +331,9 @@ export function makeMainChat(ui:Context){
   }
   function elapsed(sec:number){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
   function begin(kind:'dictate'|'voice'){
+   // The next utterance can answer an inline suggestion. Leave the buttons
+   // usable as an alternative until that recording has actually been sent.
+   resetGuide(kind==='voice'&&!!ui.hasOffer?.());voiceVersion=guideVersion;
    mode=kind;sent=false;heard=answer='';answered=audible=false;input.blur();notice();
    cancel.classList.toggle('toChat',kind==='voice');
    label(cancel,kind==='voice'?'Back to chat':'Cancel recording',kind==='voice'?'note':'close');
@@ -338,13 +379,28 @@ export function makeMainChat(ui:Context){
    from=input.selectionStart;to=input.selectionEnd;begin('dictate');void dictation.start()
   };
   let quiet=false,handsFree=false,inText=false;
+  // Automatic navigation waits for both playback and conversation history.
+  // A preview is safe to show after playback while history catches up.
+  function voiceHandoff(){
+   if(!voiceGuide||mode!=='idle')return;
+   // Clarifications and discussion only carry context. Remember it for
+   // the next utterance without making hands-free mode wait for history.
+   const {action,explicit}=voiceGuide as {action?:unknown,explicit?:unknown};
+   const preview=handsFree&&!quiet&&ui.hasOffer&&(action==='plan'||explicit!==true);
+   if(waiting&&!preview&&action!=='clarify'&&action!=='discuss')return;
+   const packet=voiceGuide;voiceGuide=undefined;
+   if(presentGuide(voiceVersion,heard,answer,packet,true))handsFree=false
+  }
   const live=makeLiveVoice({
    planAhead:ui.planAhead,
+   guidance:ui.guidance,
+   discardGuide:dismissOffer,
    assistantName:name=>{if(valid())ui.assistantName(name)},
    // Only a direct connection can return a decision to a live run.
    // Keep the chat mounted while the user considers this request.
    approval:ui.remote()?undefined:(description,decide)=>{
     if(!valid())return;
+    dismissOffer();
     request.textContent=description;review.hidden=false;record.hidden=true;
     const choose=(ok:boolean)=>{
      if(!valid()||review.hidden)return;
@@ -359,20 +415,24 @@ export function makeMainChat(ui:Context){
    },
    commit(){
     if(status.dataset.caption==='listening')captionPreview(status.lastChild?.textContent||'',true);
+    guide.replaceChildren();
     sent=true;commitVoice?.();commitVoice=undefined;pulse('sent')
    },
    resume(){
-    if(!valid()||!handsFree||ui.busy()||input.value.trim()||document.hidden)return false;
+    if(!valid()||!handsFree||voiceGuide||ui.busy()||input.value.trim()||document.hidden)return false;
     begin('voice');commitVoice=ui.beforeVoice();return true
    },
    unavailable(){if(valid())notice('Audio unavailable. Your reply is in this chat.')},
    phase(state){
     if(state==='idle'){
      if(inText&&!answered)waiting=false;
-     const navigate=answered&&!inText&&valid()&&!input.value.trim()&&heard;
+     const navigate=answered&&voiceVersion===guideVersion&&!inText&&valid()&&!document.hidden&&!input.value.trim()&&heard;
      inText=false;idle();
-     if(navigate&&ui.guideRequest(navigate,true,handsFree&&audible&&!quiet))return;
-     if(sent&&!answered){ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
+     if(navigate&&ui.guideRequest(navigate,true,handsFree&&audible&&!quiet)){
+      handsFree=false;voiceGuide=undefined;return
+     }
+     if(navigate)voiceHandoff();else voiceGuide=undefined;
+     if(sent&&!answered){dismissOffer();ui.interrupted();if(valid())notice('Check the conversation before sending again.')}
      return
     }
     if(state==='listen'){
@@ -394,7 +454,7 @@ export function makeMainChat(ui:Context){
     if(!valid())return;
     if(heard||!text.trim())return;
     if(!final){captionPreview(text);return}
-    heard=text;ui.heard(text);notice('');
+    guide.replaceChildren();heard=text;ui.heard(text);notice('');
     paint([...messages,{role:'user',via:'voice',content:text}])
    },
    status(text){if(valid()&&!inText)meter.textContent=text},
@@ -403,11 +463,25 @@ export function makeMainChat(ui:Context){
     fig.cue(text);
     paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',via:'voice',content:text}])
    },
-   reply(text){
+   reply(text,packet,openPillar){
     if(!valid())return;
+    const version=voiceVersion;
+    const pillar=openPillar&&names[Number(openPillar)-1];
+    if(version===guideVersion)voiceGuide=pillar?{action:'open',explicit:true,pillar}:packet;
     answered=true;waiting=true;answer=text;fig.cue(text);ui.answered(text);
     if(text)paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',content:text,via:'voice'}]);
-    void reconcile(heard,text,'voice').finally(()=>{if(valid()){waiting=false;controls()}})
+    void reconcile(heard,text,'voice').then(current=>{
+     if(current||!valid())return;
+     if(version===guideVersion)dismissOffer();
+     else if(version===followupFrom){
+      // A newer saved exchange invalidates the preview, not the new recording.
+      followupFrom=undefined;guide.replaceChildren();ui.dismissOffer?.()
+     }
+    }).finally(()=>{
+     if(!valid()||version!==voiceVersion&&answered)return;
+     waiting=false;controls();
+     if(version===voiceVersion)voiceHandoff()
+    })
    },
    refresh:()=>{if(valid())void ui.refresh()},
    error:problem
@@ -418,6 +492,11 @@ export function makeMainChat(ui:Context){
    begin('voice');commitVoice=ui.beforeVoice();void live.start(automatic)
   }
   voice.onclick=()=>{if(mode==='idle')startVoice(directMic())};
+  guide.addEventListener('click',event=>{
+   if(mode!=='voice'||!(event.target instanceof Element)||!event.target.closest('button'))return;
+   if(sent||!ui.hasOffer?.()){event.stopImmediatePropagation();return}
+   handsFree=false;live.cancel()
+  },{capture:true,signal});
   stop.onclick=()=>{
    if(mode==='dictate')dictation.finish();
    else if(mode==='voice'&&!sent&&!stop.disabled){
@@ -425,6 +504,7 @@ export function makeMainChat(ui:Context){
    }
   };
   cancel.onclick=()=>{
+   dismissOffer();
    if(mode==='dictate')dictation.cancel();
    else if(mode==='voice'){
     handsFree=false;
@@ -436,6 +516,7 @@ export function makeMainChat(ui:Context){
   };
   function detach(){
    if(signal.aborted)return;
+   dismissOffer();
    life.abort();watch.disconnect();size.disconnect();
    if(motion&&toolbar)toolbar.prepend(motion);
    if(silk.parentNode!==home)home.insertBefore(silk,next?.parentNode===home?next:null);
@@ -446,7 +527,7 @@ export function makeMainChat(ui:Context){
   // ancestors. Either must release the microphone, even during permission UI.
   const watch=new MutationObserver(()=>{if(!root.isConnected)detach()});
   watch.observe(dialog,{childList:true,subtree:true});
-  view={detach,journal,approval:visible=>{approval.hidden=!visible},
+  view={detach,journal,approval:visible=>{if(visible)dismissOffer();approval.hidden=!visible},
    settled(){
     if(waiting||!valid())return;
     const revision=++historyRevision;

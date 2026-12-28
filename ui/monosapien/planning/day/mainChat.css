@@ -12,6 +12,7 @@
 .wfBody .mainComposer{position:relative;flex:none;gap:7px;isolation:isolate}
 .mainComposer button{flex:none;min-width:44px;height:44px;gap:6px;border-radius:50%;color:#f7f5f0}
 .wfBody .mainComposer [hidden]{display:none}
+.wfBody .mainComposer .chatGuide:empty{display:none}
 .mainComposer :is(.chatEntry,.chatRecording,.chatReview){
  display:flex;align-items:flex-end;gap:2px;padding:6px;
  background:linear-gradient(145deg,#222225,#151517) padding-box,var(--edge) border-box;

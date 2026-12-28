@@ -705,7 +705,9 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         pipe = types.SimpleNamespace(next_turn_id=lambda: 1)
         ws = MagicMock(accept=AsyncMock(),send_json=AsyncMock(),headers={})
         turns, packets = [], []
-        for flags in ({"dictation":True,"stream_listening":True},{"career_planning":True,"strategy_planning":True},
+        context = {"version":1, "pillar":"People", "topic":"Call my sister"}
+        for flags in ({"dictation":True,"stream_listening":True,"guidance":context},
+                      {"career_planning":True,"strategy_planning":True,"guidance":context},
                       {"career_planning":"true","strategy_planning":"true"},{}):
             packets.extend([{"text":json.dumps({"type":"start", **flags})},{"bytes":self.packet},
                             {"text":'{"type":"stop","speak":true}'}])
@@ -716,7 +718,8 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             return packets.pop(0)
 
         async def record(_ws, _pipe, conn):
-            turns.append((conn.timing.dictation, conn.timing.career_planning, conn.timing.strategy_planning))
+            turns.append((conn.timing.dictation, conn.timing.career_planning, conn.timing.strategy_planning,
+                          conn.timing.guidance_context))
             conn.timing = None
 
         ws.receive = receive
@@ -724,7 +727,9 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
                 patch.object(app, "_start_soniox") as cloud, patch.object(app, "_run_turn", record), \
                 patch.object(app, "_maybe_schedule_partial") as partial:
             await app.websocket_endpoint(ws)
-        self.assertEqual(turns, [(True,False,False),(False,True,True),(False,False,False),(False,False,False)])
+        self.assertEqual(turns, [(True,False,False,None),
+                                 (False,True,True,{"pillar":"People","topic":"Call my sister"}),
+                                 (False,False,False,None),(False,False,False,None)])
         self.assertEqual(cloud.call_count, 3)
         self.assertEqual(partial.call_count, 3)
         ack = [c.args[0] for c in ws.send_json.await_args_list if c.args[0].get("dictation")]
@@ -908,6 +913,102 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("internal", self.timing.response_text)
         self.assertNotIn("tool_call", self.timing.response_text)
 
+    async def test_semantic_followup_is_a_single_turn_and_only_the_answer_is_spoken(self):
+        app = self.server
+        self.workspace()
+        ask = "Make that about my role, not the business."
+        self.pipe.transcribe = AsyncMock(return_value=ask)
+        self.pipe._send_tts_sentence = AsyncMock()
+        proposal = {"action":"goal","pillar":"Career","title":"Coach two new managers","explicit":True}
+        self.timing.guidance_context = {"pillar":"Work","topic":"Delegate more"}
+        line = "Let's focus on you."
+        text = line + "\n<ms-next>" + json.dumps(proposal) + "</ms-next>"
+        self.pipe.hermes.chat_stream_events.return_value = iter(
+            [("text",c) for c in text] + [("final",json.dumps({"content":text}))])
+        pin = {"provider":"test-host", "model":"voice"}
+        self.pipe.cfg["hermes"].update(voice_brief=True,voice_model=pin["model"],voice_provider=pin["provider"])
+        with patch.object(app, "_typing_pin", return_value=None), patch.object(app,"share_exchange") as history, \
+                patch.object(app,"_voice_brief",return_value="Keep this brief."), \
+                patch.object(app,"_assistant_name",return_value="River"):
+            await app._run_turn(self.ws, self.pipe, self.conn)
+        self.pipe.hermes.chat_stream_events.assert_called_once()
+        _, question, _, extra = self.pipe.hermes.chat_stream_events.call_args.args
+        self.assertEqual(question,ask)
+        prompt = extra["instructions"]
+        self.assertEqual(extra,{**pin, "require_model_lock":True, "instructions":prompt})
+        self.assertIn("Delegate more",prompt)
+        self.assertIn("Keep this brief.",prompt)
+        self.assertIn("River",prompt)
+        self.assertNotIn(ask,prompt)
+        history.assert_called_once_with("voice","test-session",ask,line)
+        self.pipe._send_tts_sentence.assert_awaited_once_with(self.ws,line,self.timing)
+        events = self.messages()
+        self.assertNotIn("ms-next", str(events))
+        self.assertNotIn("Coach two", str(events[:-1]))
+        self.assertEqual(events[-1]["guidance"],proposal)
+        self.assertEqual(events[-1]["spoken_text"],line)
+        self.assertEqual(events[-1]["timing"]["response_text"],line)
+        self.assertNotIn("guidance",events[-1]["timing"])
+
+    async def test_only_main_live_voice_can_acknowledge_a_preview_locally(self):
+        app = self.server
+        self.workspace()
+        self.pipe.stream_response_audio = AsyncMock()
+        self.pipe._send_tts_sentence = AsyncMock()
+        approved = [" yes ", "YES PLEASE.", "go ahead !", "show me", "Do that?"]
+        declined = ["not now", "NO THANKS."]
+        with patch.object(app,"share_exchange") as history:
+            for name, text in zip(["open","reflect","time","goal","plan","open","goal"], approved + declined):
+                self.ws.send_json.reset_mock()
+                self.pipe.transcribe = AsyncMock(return_value=text)
+                ctx = app._guidance_context({"version":1,"offer":name})
+                self.assertEqual(ctx, {"offer":name})
+                timing = app.TurnTiming(1, speak=True, guidance_context=ctx,
+                                        career_planning=True, strategy_planning=True)
+                conn = app.ConnState(timing=timing, conversation="monosapiens-main", audio_chunks=[self.packet])
+                await app._run_turn(self.ws, self.pipe, conn)
+                reply = "Let’s take a look." if text in approved else "We can leave it there."
+                history.assert_called_with("voice", "", text, reply)
+                self.pipe._send_tts_sentence.assert_awaited_with(self.ws,reply,timing)
+                self.assertEqual(timing.llm_model,"quick-reply")
+                self.assertEqual([m["type"] for m in self.messages()],
+                                 ["agent_status","transcript","reply_delta","agent_status","done"])
+                self.assertNotIn("guidance", self.messages()[-1])
+            self.pipe.stream_response_audio.assert_not_awaited()
+            self.pipe.hermes.chat_stream_events.assert_not_called()
+            for name in ("save", "discuss", "clarify", "GOAL", None, [], True):
+                self.assertEqual(app._guidance_context({"version":1,"offer":name}), {})
+            for text, space, context in (
+                    ("yes","monosapiens-main",None), ("yes","monosapiens-main",{}),
+                    ("yes","notes",ctx), ("yes, save it","monosapiens-main",ctx),
+                    ("yes please but later","monosapiens-main",ctx), ("no","monosapiens-main",ctx)):
+                self.assertEqual(app._guide_offer_reply(context, text, space), "")
+            self.pipe.transcribe = AsyncMock(return_value="yes")
+            timed = app.TurnTiming(2, speak=False, guidance_context=ctx, tour_step=1)
+            with patch.object(app,"_quick_reply",return_value=None):
+                await app._run_turn(self.ws, self.pipe, app.ConnState(
+                    timing=timed, conversation="monosapiens-main", audio_chunks=[self.packet]))
+            self.pipe.stream_response_audio.assert_awaited_once()
+
+    async def test_guidance_interruption_malformed_and_metadata_only(self):
+        app = self.server
+        self.pipe._send_tts_sentence = AsyncMock()
+        context = {"pillar":"People"}
+        tag = '<ms-next>{"action":"open","pillar":"People","explicit":true}</ms-next>'
+        for text, interrupted, expected in (
+            ("One idea.\n"+tag, True, "One idea."),
+            ("One idea.\n"+tag[:-4], False, "One idea."), (tag,False,"")
+        ):
+            async def answer(*args):
+                yield "final",json.dumps({"content":text,"interrupted":interrupted})
+            self.pipe._async_llm_events = answer
+            timing = app.TurnTiming(1,speak=True,llm_provider="hermes",guidance_context=context)
+            await self.pipe.stream_response_audio(self.ws,"Tell me more",timing,self.conn)
+            self.assertIsNone(timing.guidance)
+            self.assertEqual(timing.response_text,expected)
+        self.assertNotIn("ms-next",str(self.messages()))
+        self.assertEqual(self.conn.spoken_sentences,["One idea."])
+
     async def test_final_only_provider_and_text_mode(self):
         async def respond(*args):
             yield "final", json.dumps({"content":"Available at 3 pm. <think>Hidden"})
@@ -961,6 +1062,44 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.server,"_typing_pin",return_value=pin):
             list(self.pipe.stream_llm_events_sync("Hi", self.timing, "test"))
         self.pipe.hermes.get_session_id.assert_called_with("test",pin=pin)
+
+    def test_only_guided_main_with_matching_model_shares_the_typed_session(self):
+        main, voice = "monosapiens-main", "monosapiens-voice"
+        typed = {"provider":"test-host", "model":"typed-model"}
+        alt = {"provider":"second-host", "model":"typed-model"}
+        for source, space, requested, follow, guidance, target, pin in (
+            (main, voice, typed, False, {}, main, typed),
+            (main, voice, {}, False, {"pillar":"Time"}, main, typed),
+            (main, voice, alt, True, {}, main, typed),
+            (main, voice, alt, False, {}, voice, alt),
+            (main, None, alt, False, {}, voice, alt),
+            (main, voice, typed, True, None, voice, typed),
+            (main, "my-voice-space", typed, False, None, "my-voice-space", typed),
+            (main, "my-voice-space", typed, True, {}, "my-voice-space", typed),
+            ("notes", None, typed, True, {}, "notes", typed),
+        ):
+            with self.subTest(source=source, space=space, follow=follow, guidance=guidance, pin=pin):
+                self.pipe.cfg["hermes"].update(voice_conversation=space,
+                    voice_model=requested.get("model"),voice_provider=requested.get("provider"))
+                timing = self.server.TurnTiming(1, follow_chat=follow, guidance_context=guidance)
+                self.pipe.hermes.chat_stream_events.return_value = iter([("text", "A follow-up.")])
+                with patch.object(self.server,"_typing_pin",return_value=typed):
+                    list(self.pipe.stream_llm_events_sync("Can we change that?", timing, source))
+                self.pipe.hermes.get_session_id.assert_called_with(target, pin=pin)
+
+    def test_guided_main_shares_hermes_defaults_but_not_an_explicit_voice_pin(self):
+        main, voice = "monosapiens-main", "monosapiens-voice"
+        for follow in (False, True):
+            for requested in (None, "voice-model"):
+                with self.subTest(follow=follow, requested=requested):
+                    self.pipe.cfg["hermes"].update(voice_conversation=voice,
+                        voice_model=requested, voice_provider=None)
+                    timing = self.server.TurnTiming(1, follow_chat=follow, guidance_context={})
+                    self.pipe.hermes.chat_stream_events.return_value = iter([("text", "A follow-up.")])
+                    with patch.object(self.server, "_typing_pin", return_value=None):
+                        list(self.pipe.stream_llm_events_sync("Can we change that?", timing, main))
+                    self.pipe.hermes.get_session_id.assert_called_with(
+                        voice if requested else main, pin={"model":requested} if requested else None)
 
     def test_streamed_audio_has_bounded_waits(self):
         self.pipe.cfg["voice"] = {"voice_id": "test", "model": "fake"}

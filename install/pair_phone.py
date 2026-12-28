@@ -36,6 +36,7 @@ SUPPORTED = {
     "entities.py": {"a0f53e6e467324fcab200c63d735dd401089df265151f57febabbe9c04dcb650"},
     "pages_api.py": {"b8b9a35d89740074922c97f3f5e6275c77e0bcc19759aabc5321bbd7ae8ca830"},
     "server.py": {
+        "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",  # 08bb317
         "bc782560ac9e4f7b0b859e3960b9839bdf97df77dd35c994aa439c9b00d641ef",  # fb33351
         "1d911b875f2e606d37cba3d90e4e0236a4d48152d44b8d36d09419659228f31b",  # 4fa7e0d
         "e9eb73b17f816eab523a74031c31f0637db75d6bf4a33c61f58c44230b0063f0",  # c9252df
@@ -48,6 +49,7 @@ SUPPORTED = {
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     PAGE: {
+        "1e93e49cbc91eb9d786d532d0460f4ccda75b8ff4c4042063f9d2b33de2db413",  # 08bb317
         "a0f84e2825d00ed9eb8f26da794e7f4b390ed7cc17e243df570ad58ea6602440",  # fb33351
         "2c8933f148f54962e6c667819fe7bea210a7010b3b5f53fc03aa89e4f6e1a623",  # 4fa7e0d
         "472604f5001e5b87109e49a1e7e1254ef127def3ff5f5311fc341f5bffb13894",  # bc8d0be
@@ -150,6 +152,31 @@ def record_page(history, old, new):
             raise UpdateError("This dashboard has a different update history. The installed copy is unchanged.")
 
 
+# Optional profile hook for releases which installed the original auto-filer.
+# Never replace a custom profile or restart the Mac's shared Hermes gateway.
+HOOK = "profile/plugins/monosapiens/__init__.py"
+OLD_HOOK = "6d350f1b7fde14e5d997550943c190b844cb1dbe1a4995a3ef8557c704e5760a"
+NEW_HOOK = "b141b0ab89522162d4ee7ec2291e61ce73e481ecd7d687f0e6148a15ea78af93"
+
+
+def hook_path(base):
+    folder = base.parent
+    for part in (".hermes", "profiles", "monosapiens", "plugins", "monosapiens"):
+        folder /= part
+        if folder.is_symlink() or not folder.is_dir():
+            return None
+    return folder / "__init__.py"
+
+
+def destination(base, name):
+    if name != HOOK:
+        return base / "app/server" / name
+    target = hook_path(base)
+    if target is None:
+        raise UpdateError("The profile location changed during the update.")
+    return target
+
+
 def changes(base, source):
     server = base / "app" / "server"
     for folder in (base, base / "app", server, server / "hud", server / "hud/cockpit",
@@ -170,6 +197,14 @@ def changes(base, source):
         if digest not in known and not (name == PAGE and managed_page(base, digest, old)):
             raise UpdateError(f"Your copy of {name} has changes or a different version. It was left untouched.")
         result[name] = old, new
+    target = hook_path(base)
+    if target and target.is_file() and not target.is_symlink():
+        old = read_file(target)
+        if old and hashlib.sha256(old).hexdigest() == OLD_HOOK:
+            new = read_file(source.parent / HOOK)
+            if not new or hashlib.sha256(new).hexdigest() != NEW_HOOK:
+                raise UpdateError("The filing hook is missing or changed. Extract the complete update first.")
+            result[HOOK] = old, new
     return result
 
 
@@ -218,9 +253,9 @@ def install(base, files, was_ready):
         restarted = False
         try:
             for name, (old, new) in files.items():
-                replace(server / name, old, new)
+                replace(destination(base, name), old, new)
                 applied.append(name)
-            if not was_ready or any(name.endswith(".py") for name in files):
+            if not was_ready or any(name.endswith(".py") and name != HOOK for name in files):
                 restarted = True
                 restart(True)
         except (Exception, KeyboardInterrupt) as exc:
@@ -229,7 +264,7 @@ def install(base, files, was_ready):
                 for name in reversed(applied):
                     old, new = files[name]
                     try:
-                        replace(server / name, new, old)
+                        replace(destination(base, name), new, old)
                     except (OSError, UpdateError):
                         conflicts.append(name)
                 if conflicts:
@@ -257,6 +292,8 @@ def main(action):
     if action in {"--interactive", "--voice"}:
         print("This updates the local service, voice and dashboard" + (" and adds phone pairing" if not ready else "") + ".")
         print("Monosapiens may restart briefly. Your vault and sign-in settings stay in place.")
+        if HOOK in files:
+            print("The filing update takes effect when Hermes next starts. Other profiles stay running.")
         if input("Continue? [y/N] ").strip().lower() not in {"y", "yes"}:
             print("Nothing changed.")
             return 2

@@ -20,8 +20,10 @@ type VoiceHooks = {
   assistantName?:(name:string)=>void
   proposedName?:(name:string)=>void
   planAhead?:(text:string)=>(()=>void)|undefined
+  guidance?:()=>unknown
+  discardGuide?:()=>void
   tourStep?:()=>number
-  reply:(text:string)=>void
+  reply:(text:string,guidance?:unknown,openPillar?:string)=>void
   preview?:(text:string)=>void
   status?:(message:string)=>void
   error:(message:string)=>void
@@ -167,6 +169,13 @@ export function makeLiveVoice(ui:VoiceHooks){
     const relay='trialFetch' in window;
     const replyWait=relay?185000:65000;
     let progressTimer=0,startedAt=0,stage='',draft='',detached=false,macAction=false,guidedTurn=false;
+    let guideEligible=false,requestedGuidance=false;
+    // The text can arrive seconds before the audio finishes. Back or a
+    // hidden tab cancels a queued handoff even after a successful reply.
+    function discardGuide(){
+      guideEligible=false;
+      if(hasReply)ui.discardGuide?.()
+    }
     function update(message:string){
       if(signal.aborted||!sent||done||approvalId||speaking)return;
       if(stage!==message){stage=message;startedAt=performance.now()}
@@ -294,24 +303,26 @@ export function makeLiveVoice(ui:VoiceHooks){
     // Switching to text keeps an already submitted turn alive. Never send a
     // partial recording just because the person tapped Back to chat.
     function back(){
+      discardGuide();
       if((!sent&&!flushing)||done||approvalId){end();return false}
       detached=true;textOnly();
       // During flush the track is already muted. Let the last PCM packet arrive.
       if(sent)releaseMic();
       return true
     }
-    turn={finish,cancel:()=>end(),textOnly,back};
+    turn={finish,cancel:()=>{discardGuide();end()},textOnly,back};
     window.addEventListener('pagehide',turn.cancel,{signal});
     function textOnly(){
       if(skipAudio||signal.aborted)return;
       skipAudio=true;
-      if(done){end();return}
+      if(done){discardGuide();end();return}
       const wasSpeaking=speaking;
       stopPlayback();
       if(wasSpeaking)ui.phase('think');
     }
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden)return;
+      discardGuide();
       if(!sent||approvalId||(continuous&&!detached&&!macAction)){end();return}
       // A reply must never begin speaking into a locked or backgrounded
       // phone. Keep the text result and avoid replaying it on return.
@@ -470,12 +481,20 @@ export function makeLiveVoice(ui:VoiceHooks){
             ui.preview?.(draft);update(skipAudio?'Writing':'Preparing voice')
           }
           break;
-        case 'run_started':if(sent&&typeof event.run_id==='string')run=event.run_id;break;
+        case 'run_started':
+          if(sent&&typeof event.run_id==='string'){
+            if(requestedGuidance&&run!==event.run_id)requestedPillars.clear();
+            run=event.run_id
+          }
+          break;
         case 'open_view':{
           // Accept only read-only pillar references for this turn. Never treat a
           // server-provided string as a URL, DOM action, or approval decision.
-          if(!ui.openView||!sent||event.view!=='pillar')break;
-          if(event.run_id&&run&&event.run_id!==run)break;
+          if(!sent||event.view!=='pillar')break;
+          // /api/summon also broadcasts to unrelated HUD sessions. A shared
+          // conversation name cannot identify the owner of a guided turn.
+          // Older clients without guidance still use their legacy view route.
+          if(requestedGuidance?(!run||event.run_id!==run):(event.run_id&&run&&event.run_id!==run))break;
           if(event.conversation&&event.conversation!==(ui.conversation||'monosapiens-main'))break;
           if(typeof event.id!=='string'&&typeof event.id!=='number')break;
           const id=String(event.id);
@@ -498,7 +517,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(!ui.approval||!owner||(run&&owner!==run)||!id||approvalId){
             end('This request could not be reviewed here. No approval was sent.');break;
           }
-          approvalId=id;run=owner;
+          approvalId=id;run=owner;guideEligible=false;
           macAction=d.mac===true&&typeof owner==='string'&&owner.startsWith('mac-');
           if(macAction&&(detached||document.hidden)){end();break}
           ui.approval(String(d.command||d.description||d.preview||JSON.stringify(d)),allow=>{
@@ -537,7 +556,15 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(approvalId){approvalId='';ui.approvalClosed?.()}
           const response=typeof event.timing?.response_text==='string'?event.timing.response_text:'';
           hasReply=!!response.trim()&&!event.timing?.interrupted;
-          if(hasReply){voiceSpeed(event.timing);ui.reply(response)}
+          if(hasReply){
+            const accepted=guideEligible&&finalText.trim()&&!guidedTurn&&!macAction&&
+              !detached&&!document.hidden&&(!event.run_id||!run||event.run_id===run)&&
+              (!event.conversation||event.conversation===(ui.conversation||'monosapiens-main'));
+            // Overview has a dedicated gallery handler. Chat can use one
+            // unambiguous plugin destination instead of a model suggestion.
+            const pillar=accepted&&!ui.openView&&requestedPillars.size===1?[...requestedPillars][0]:undefined;
+            voiceSpeed(event.timing);ui.reply(response,accepted&&!requestedPillars.size?event.guidance:undefined,pillar)
+          }
           ui.refresh();
           if(event.timing?.interrupted){end();return}
           // done can arrive several seconds before the scheduled audio ends.
@@ -642,7 +669,9 @@ export function makeLiveVoice(ui:VoiceHooks){
         if(elapsed!==seconds){seconds=elapsed;ui.recording?.(seconds,limit,false)}
       };
       const tour=ui.tourStep?.();
-      if(!send({type:'start',...(!relay&&ui.planAhead?{strategy_planning:true}:{}),...(!relay&&!(window as any).monosapiensNative?{career_planning:true}:{}),...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
+      const guidance=relay?undefined:ui.guidance?.();
+      guideEligible=requestedGuidance=!!guidance;
+      if(!send({type:'start',...(guideEligible?{guidance}:{}),...(!relay&&ui.planAhead?{strategy_planning:true}:{}),...(!relay&&!(window as any).monosapiensNative?{career_planning:true}:{}),...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
       recording=true;
       input.connect(capture);
       lastPacket=performance.now();

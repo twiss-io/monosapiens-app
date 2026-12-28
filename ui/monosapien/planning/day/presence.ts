@@ -158,6 +158,12 @@ export function presence({host,phone,fig,btn,preview,first}){
  }
  return {
   mode,recording,progress,
+  offer(label:string){
+   if(current==='listen'&&!transcript){
+    title.textContent=label+'?';
+    show('Say “show me” or “not now”, or tell me what to change.')
+   }
+  },
   status(message:string){
    if(current!=='think')return;
    const label=message.split(' · ')[0];

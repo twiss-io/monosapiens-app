@@ -1,3 +1,15 @@
+.replyGuide:empty,.chatGuide:empty{display:none}
+:is(.chatGuide,.replyGuide):not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:9px 0 4px;color:#f2ddbf}
+:is(.chatGuide,.replyGuide) .guideReason{width:100%;font-size:13px;color:#d4c9ba;line-height:1.42;overflow-wrap:anywhere;max-height:5.7em;overflow:auto}
+#phone :is(.chatGuide,.replyGuide) button{min-height:40px;padding:6px 13px;font-size:13px;line-height:1.32;color:inherit;display:inline-flex;align-items:center;background:#d6b58714;border:1px solid #e4b97959;border-radius:22px;gap:8px}
+#phone :is(.chatGuide,.replyGuide) .guideLater{padding-inline:7px;background:none;border-color:transparent;color:#c8c2bb}
+#phone :is(.chatGuide,.replyGuide) button:hover{background:#d6b58724;color:#fff}
+#phone .guideRationale{margin:0 0 10px;color:#dec8a9;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+@media(max-height:630px),(max-width:520px){
+ :is(.chatGuide,.replyGuide) .guideReason{max-height:2.9em}
+ :is(.chatGuide,.replyGuide):not(:empty){margin:4px auto;gap:2px 6px;justify-content:center}
+ #phone :is(.chatGuide,.replyGuide) button{padding-inline:10px;font-size:12px}
+}
 /* The sculpture keeps its full stage. Replace the right-hand overview
    details with the live conversation, never the controls at the bottom. */
 .linked .answerWrap[hidden],.linked .answerWrap [hidden],.linked .dcReply .dcLine[hidden],
@@ -123,5 +135,6 @@
  font:400 var(--ccSize,17px)/1.55 Hanken,Manrope,sans-serif;color:#faf8f4;white-space:normal;
  text-align:start;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text
 }
+.linked #desktop.hasReply:has(.replyGuide:not(:empty)) #setupNudge{display:none!important}
 .linked #dialog .wfLog article.wfMe p{font:400 var(--ccSize,16px)/1.5 Hanken,Manrope,sans-serif}
 .linked #dialog .wfLog article:not(.wfMe) small{font:500 13px Hanken,Manrope,sans-serif}

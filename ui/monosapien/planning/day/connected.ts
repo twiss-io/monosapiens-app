@@ -39,7 +39,8 @@ import {growthIntent,growthInvitation} from './growthView';
 import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
 import {strategyIntent,focusFor} from './strategyReason';
 import {strategyPanel} from './strategyPanel';
-import {strategySignals,type Signal} from './strategySignals';
+import {actionLabel,automatic,guideThread,proposal,shouldOffer,type Proposal} from './guidance';
+import {guideSignals,strategySignals,type Signal} from './strategySignals';
 import {readStrategies,type StrategyPlan} from './strategyExecute';
 import {guideInput} from './guideInput';
 import {dailyReflection,firstAction,timedPriority} from './dailyIntent';
@@ -277,7 +278,13 @@ function clearPanel(){
  if(approveSpeech){const deny=approveSpeech;approveSpeech=null;deny(false)}
  clearSettingKeys()
 }
+const threadGuide=guideThread();
+function dismissOffer(){
+ threadGuide.dismiss();
+ for(const root of [host,dialog])root.querySelector('.replyGuide,.chatGuide')?.replaceChildren()
+}
 function close(){
+ if(!dialog.hidden)dismissOffer();
  releaseTabs?.();backTo=[];clearPanel();
  dialog.hidden=true;dialog.innerHTML='';host.inert=false;
  if(focus?.isConnected)focus.focus({preventScroll:true});focus=null;
@@ -289,6 +296,7 @@ function clearSettingKeys(){
  dialog.querySelectorAll<HTMLInputElement>('.ccPanel input[type=password]').forEach(el=>el.value='')
 }
 function show(title:string,html:string,tag='Monosapiens',cls=''){
+ dismissOffer();
  if(dialog.querySelector('.chatPortrait'))chat.detach();
  stopPlanning();clearSettingKeys();
  releaseTabs?.();
@@ -309,6 +317,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  drawerTabs();guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ threadGuide.clear();voiceGuide=undefined;
  backTo=[];clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
  growthHint=null;growthDay='';
  if(macPhone){leaveMacPhone();return}
@@ -427,11 +436,14 @@ const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
  readGrowth:(n:number)=>{if(growthHint?.n===n){growthHint=null;paint()}},
  findTime:(request:TimeDraft)=>{if(!locked&&!typed&&!voiceActive&&canLeave())openGuidedPillar(3,false,false,false,request)}
 });
+let voiceGuide:unknown;
 const chat=makeMainChat({
- planAhead,
+ hasOffer:()=>!!threadGuide.preview(),dismissOffer,
+ planAhead,guidance:guideContext,
+ guidedReply:(prompt,response,packet,voice)=>guidedReply(prompt,response,packet,voice,true),
  api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
  busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
- send:(text:string,preview:(draft:string)=>void)=>sendText(text,true,preview),assistantName:receivedName,
+ send:(text:string,preview:(draft:string)=>void,receive?:(packet:unknown)=>void)=>sendText(text,true,preview,receive),assistantName:receivedName,
  guideRequest(text,voice=false,follow=false){
   if(guidedSetup()&&!locked&&!typed&&!voiceActive&&!document.hidden&&!dialog.hidden&&(!field.value.trim()||!voice&&field.value.trim()===text)&&
      planRequest(text,voice,undefined,false,voice,follow))return true;
@@ -556,7 +568,7 @@ const planText=(raw:string)=>addressed(raw).replace(/^(?:(?:okay|ok|hey|so|hi|he
 let preparing:StrategyRequest|undefined;
 function planAhead(raw:string){
  if(!guidedSetup()||!life||locked||document.hidden||journalIntent(raw))return;
- const goal=planText(raw);
+ const goal=threadGuide.planGoal(planText(raw));
  if(!goal||goal.length>350||/[<>]/.test(goal)||healthIntent(goal)||needsOutcome(goal)||strategyIntent(goal)!=='draft')return;
  preparing?.abort();
  const job=preparing=requestStrategy(api,goal,localDates(zone)(new Date()),focusFor(goal));
@@ -630,7 +642,8 @@ function connectInput(root:HTMLElement,receive:(text:string,voice:boolean)=>void
 // Typed and spoken answers share the same destinations and review steps.
 // No dashboard action follows from arbitrary model output.
 let resumeStop=0,resumeReplay=false,resumeAloud=false;
-function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft,growth=false){
+function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySpoken=false,request?:TimeDraft,growth=false,lead=''){
+ if(threadGuide.focus()?.index!==target)threadGuide.remember(target);
  // Let the existing camera enter the real dashboard first. Mount the
  // conversation outside the asynchronous data view so a refresh keeps it.
  const run=sessionEpoch;
@@ -670,6 +683,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
     sheet.scrollTop=0;return
    }
    if(planRequest(line,said,target,fromTour))return;
+   if(threadGuide.focus()?.index!==target)threadGuide.remember(target);
    if(!canLeave())return;
    close();field.value=line;inputState();void submit()
   });
@@ -685,7 +699,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
   if(!voice&&!request)chat.ready();
   endPlanning=()=>chat.stop();
   const nextLabel=['Welcome','Maya’s proposal','Time','Growth',...names][resumeStop];
-  say(fromTour?(nextLabel?'Up next · '+nextLabel:'Last stop.'):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
+  say(lead||(fromTour?(nextLabel?'Up next · '+nextLabel:'Last stop.'):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.'),false);
   if(voice&&spokenReplies()){
    if(alreadySpoken)chat.listen();
    else chat.read(target===3?'Here’s your day. What would you like to make time for?':'Here’s '+names[target]+'. What would you like to see next?')
@@ -694,18 +708,97 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
  observer.observe(dialog,{childList:true,subtree:true});
  handle('pillar-'+target);mount()
 }
+// The same signed-in conversation owns typed, spoken and onboarding turns.
+// No raw calendar, journal, task or vault text is added to the model request.
+function guideContext(){
+ if(!guidedSetup()||!life||locked||isRemote())return;
+ return threadGuide.context(Date.now()<pauseUntil?[]:guideSignals(signals))
+}
+function openProposal(item:Proposal,_spoken:boolean,response:string,accepting=''){
+ if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||brief.active()||
+    (field.value.trim()&&field.value.trim()!==accepting)||approvals.length||approveSpeech||
+    (!dialog.hidden&&sourcePage()!=='chat-main')||!canLeave())return false;
+ const {action,index,title,why}=item;
+ if(!actionLabel(item))return false;
+ handsFree=false;field.value='';inputState();clearForGuide();guide.quiet();
+ if(action==='reflect'){
+  threadGuide.clear();records.handle('rec-journal',true);return true
+ }
+ threadGuide.remember(index,title);
+ if(action==='open'){
+  if(!dialog.hidden){
+   const prior=backTo;close();backTo=[...prior,'chat-main']
+  }
+  openGuidedPillar(index,false,false,false,undefined,false,why||response.slice(0,180));
+ }else if(action==='time'){
+  journey.open('quick',index>=0?index:3,title)
+ }else if(action==='goal'){
+  endPlanning=pillarDraft(index,title,{api,show,refresh,escape,fig,close,spoken:false,connect:connectInput,
+   handle:key=>{if(canLeave()){close();handle(key)}},
+   route:(line,said,n)=>planRequest(line,said,n)});
+  const body=dialog.querySelector('.pdBody');
+  if(why&&body){
+   const explanation=document.createElement('p');
+   explanation.className='guideRationale';explanation.textContent=why;
+   body.querySelector('.pdLabel')?.before(explanation)
+  }
+ }else if(action==='plan')advise(title,index,false,false);
+ return true
+}
+function guidedReply(prompt:string,response:string,packet:unknown,spoken:boolean,inline=false){
+ if(!guidedSetup()||!life||locked||typed||voiceActive||!response.trim()||document.hidden||approvals.length||
+    !shouldOffer(prompt)||journalIntent(prompt)||answer.journaling()||brief.active()||field.value.trim()||
+    (inline?sourcePage()!=='chat-main':!dialog.hidden))return false;
+ const item=proposal(packet);
+ if(!item)return false;
+ const container=inline?dialog.querySelector<HTMLElement>('.chatGuide'):host.querySelector<HTMLElement>('.answerWrap:not([hidden]) .replyGuide');
+ if(!container)return false;
+ if(item.index>=0||item.title)threadGuide.remember(item.index,item.title);
+ if(!actionLabel(item))return false;
+ if(automatic(item,prompt)&&openProposal(item,spoken,response))return true;
+ threadGuide.suggest(item);
+ const active=()=>container.isConnected&&!document.hidden&&!locked&&threadGuide.pending(item);
+ const action=document.createElement('button'),later=document.createElement('button');
+ action.type=later.type='button';action.textContent=actionLabel(item);later.textContent='Not now';later.className='guideLater';
+ function remove(){if(container.contains(action))container.replaceChildren()}
+ later.onclick=()=>{if(active())threadGuide.clear();remove()};
+ action.onclick=()=>{
+  if(!active()){remove();return}
+  if(openProposal(item,false,response))remove()
+ };
+ container.replaceChildren();
+ const detail=[item.title,item.why].filter(v=>v&&!response.includes(v)).join(' · ');
+ if(detail){
+  const reason=document.createElement('span');reason.className='guideReason';reason.textContent=detail;
+  container.append(reason)
+ }
+ container.append(action,later);
+ window.setTimeout(remove,120000);
+ // Showing an option should not stop an ongoing hands-free conversation.
+ return false
+}
 function planRequest(raw:string,spoken=false,current?:number,fromTour=false,liveReply=false,follow=false){
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||journalIntent(raw))return false;
  const text=planText(raw);
+ const chosen=threadGuide.accept(addressed(raw));
+ if(chosen==='dismiss'){
+  dismissOffer();
+  if(!spoken){field.value='';inputState()}
+  return !spoken
+ }
+ if(chosen&&(!field.value.trim()||field.value.trim()===raw.trim()))return openProposal(chosen,spoken,'',raw.trim());
  const reflection=dailyReflection(text),health=healthIntent(text),quick=firstAction(text),timed=timedPriority(text);
  if(reflection||health||quick||timed){
   if(!dialog.hidden&&!canLeave())return true;
   if(spoken)handsFree=false;
   field.value='';inputState();clearForGuide();guide.quiet();
   // Replace the sheet in place so Back returns to its real source.
+  if(reflection)threadGuide.clear();
+  else if(quick!=='first-help')threadGuide.remember(health?2:timed?.index??Number(quick.slice(6)),health?'':text);
   if(reflection)records.handle('rec-journal',true);
   else if(health)healthConversation(text,{api,show,escape,handle,compose,refresh,voice:spoken&&!liveReply,canDictate:native,canLeave});
   else if(timed)journey.open('quick',timed.index,text);
+  else if(quick==='first-help'&&signals[0]?.priority>=3&&Date.now()>=pauseUntil)advise('',signals[0].index);
   else handle(quick);
   return true
  }
@@ -730,8 +823,10 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  }
  guide.quiet();
  if(strategy){
-  const n=focusFor(text);
-  advise(strategy==='draft'?text:'',n>=0?n:current??-1,spoken&&(!liveReply||follow),liveReply);return true
+  const goal=strategy==='draft'?threadGuide.planGoal(text):'';
+  const n=focusFor(goal||text),target=n>=0?n:current??(goal!==text?threadGuide.focus()?.index:undefined)??-1;
+  if(goal)threadGuide.remember(target,goal);
+  advise(goal,target,spoken&&(!liveReply||follow),liveReply);return true
  }
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
@@ -745,8 +840,9 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
   },
   route:(line:string,voice:boolean,n?:number)=>planRequest(line,voice,n,fromTour)};
  if(plan){
+  threadGuide.remember(6,text);
   endPlanning=careerPlan(plan,{...options,today,zone,local:windowsSettings(),fromTour,liveReply,follow});
- }else if(draft)endPlanning=pillarDraft(draft.index,draft.goal,options);
+ }else if(draft){threadGuide.remember(draft.index,draft.goal);endPlanning=pillarDraft(draft.index,draft.goal,options)}
  return true
 }
 const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:firstName,
@@ -1164,7 +1260,18 @@ function beginReply(text:string,inline=false){
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
-async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void){
+async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void,receiveGuide?:(packet:unknown)=>void){
+ threadGuide.dismiss();
+ const guidance=journalIntent(text)||text.startsWith('/')?undefined:guideContext();
+ let next:unknown;
+ const origin=dialog.hidden&&document.visibilityState==='visible';
+ const presentAtStart=host.querySelector('.answerWrap');
+ const lifetime=new AbortController();
+ const leave=()=>lifetime.abort();
+ document.addEventListener('visibilitychange',leave,{once:true,signal:lifetime.signal});
+ // Do not let a late reply replace the view the user moved to while waiting.
+ const watch=new MutationObserver(leave);
+ if(!inline)watch.observe(dialog,{attributes:true,attributeFilter:['hidden']});
  const sessionAtStart=sessionEpoch,turn=++turnNumber,sentAt=performance.now();
  let partial='',firstWords:number|undefined;
  const showPartial=(draft:string)=>{
@@ -1190,9 +1297,13 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
   if(quick)changes.reset();else await changes.begin(native||isRemote()?undefined:100);
   if(locked||sessionAtStart!==sessionEpoch)return;
   if(!nativeRemote())poll=window.setTimeout(()=>pollQueue(turn,()=>partial),650);
-  const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main'},undefined,showPartial);
+  const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main',guidance},undefined,showPartial);
   if(locked||sessionAtStart!==sessionEpoch)return;
   if(d.text&&!d.macAction)typedSpeed(sentAt,firstWords);
+  if(guidance&&!d.macAction&&!d.tools?.length&&!d.assistantName&&!d.sculptureLight&&!approvals.length&&!lifetime.signal.aborted){
+   next=d.guidance;
+   if(next&&inline)receiveGuide?.(next)
+  }
   if(d.macAction&&canMac()){
    clearTimeout(poll);clearTimeout(patient);
    d.text=await reviewMac(api,d.macAction);
@@ -1216,6 +1327,9 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
    say(reply)
   }
  }finally{
+  watch.disconnect();
+  const current=!lifetime.signal.aborted&&turn===turnNumber;
+  leave();
   typed=false;field.disabled=false;inputState();clearTimeout(poll);clearTimeout(patient);
   if(!locked&&sessionAtStart===sessionEpoch){
    chat.approval(false);chat.settled();
@@ -1223,6 +1337,7 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
    else if(!reply||(!inline&&field.value)){fig.react('idle');showCount();checkButton.hidden=false}
    else if(!quick)watchVault();
    if(!quick)void refresh()
+   if(current&&origin&&!inline&&next&&presentAtStart?.isConnected)guidedReply(text,reply,next,false);
    // Sending disables the field and drops focus. Restore it for a follow-up
    // only when the user hasn't moved on to another control or view.
    if(!inline&&dialog.hidden&&!document.hidden&&!voiceActive&&!brief.active()&&
@@ -1268,6 +1383,8 @@ let voiceViews:number[]=[],voiceReady=false,readSilently=false,voiceAudible=fals
 function microphone(state:string){
  voiceActive=state!=='idle';
  if(!voiceInText)stage.mode(state,handsFree,readSilently);
+ const offer=state==='listen'&&threadGuide.preview();
+ if(offer)stage.offer(actionLabel(offer));
  modelLabels();
  if(state==='think'&&!preview&&readSilently){voice.textOnly();stage.silence()}
  if(!voiceActive){
@@ -1291,12 +1408,14 @@ function microphone(state:string){
    // Only the gallery owns voiceReveal and removes it on exit. A sheet
    // opened from speech must leave the composer available when it closes.
    const handled=macTurn||tourAcknowledgement||guidedSetup()&&showRequest(lastQuestion,true,follow);
-   if(!handled&&brief.present(addressed(lastQuestion),voiceViews))phone.classList.add('voiceReveal')
+   const candidate=!handled&&voiceGuide&&!voiceViews.length?proposal(voiceGuide):undefined;
+   if(candidate)guidedReply(lastQuestion,reply,voiceGuide,true);
+   if(!handled&&!candidate&&brief.present(addressed(lastQuestion),voiceViews))phone.classList.add('voiceReveal')
   }
   if(voiceInText){voiceInText=false;$('dcNotice').hidden=true;$('dcComposer').removeAttribute('aria-busy');inputState()}
   if(tourAcknowledgement){tourAcknowledgement=false;clearForGuide();paint()}
   if(macTurn&&voiceReady)macResult(reply);
-  macTurn=false;voiceReady=false;voiceViews=[];return
+  macTurn=false;voiceReady=false;voiceViews=[];voiceGuide=undefined;return
  }
  fig.react(state==='listen'?'listen':state==='think'?'think':'idle')
 }
@@ -1310,6 +1429,7 @@ const dictation=!preview?null:makeSampleVoice({
  error:message=>show('Try typing instead',tone(escape(message))+main('brief-ask','Type a question','pen'),'Sample day')
 });
 function prepareVoice(){
+ voiceGuide=undefined;
  $('dcNotice').hidden=true;
  stopChecking();savedAction='';voiceReady=false;voiceViews=[];
  voicePrior={question:lastQuestion,reply,baseline:changes,hidden:!!checkButton.hidden};
@@ -1318,7 +1438,7 @@ function prepareVoice(){
  void changes.begin()
 }
 const voice=makeLiveVoice({
- planAhead,
+ planAhead,guidance:guideContext,discardGuide:()=>{voiceGuide=undefined},
  assistantName:receivedName,
  tourStep:()=>Number(host.dataset.tourStep||0),
  proposedName(name){
@@ -1348,7 +1468,7 @@ const voice=makeLiveVoice({
  recording:stage.recording,progress:stage.progress,
  status:message=>{stage.status(message);if(lastQuestion&&!reply&&!voicePrior)answer.progress(message)},
  preview:text=>{fig.cue(text);stage.preview(text);if(lastQuestion&&!reply&&!voicePrior)answer.progress(text,true)},
- reply:text=>{fig.cue(text);voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
+ reply:(text,packet)=>{voiceGuide=packet;fig.cue(text);voiceReady=true;reply=text||'Open conversation';say(reply);stage.reply(text);watchVault()},refresh:()=>void refresh(),
  error:message=>{
   if(locked)return;
   if(lastQuestion&&!reply){reply='No reply received. Check our conversation before resending.';say(reply)}
@@ -1521,6 +1641,7 @@ function handle(k:string){
  if(preview&&tour.action(k))return;
  if(k==='return-today'||k==='home'){
   if(typed||voiceActive||locked)return;
+  dismissOffer();
   if(reply||!checkButton.hidden){
    // Only clear the temporary overview. Our conversations still holds the turn.
    stopChecking();savedAction='';savedUntil=0;checkButton.hidden=true;reply='';lastQuestion='';answer.clear();
@@ -1544,6 +1665,7 @@ function handle(k:string){
  if(k==='text-only'&&phone.dataset.voice==='think'){readSilently=true;voice.textOnly();stage.silence();return}
  // Reading an answer while it is still streaming must not cancel the run.
  if(k==='read-reply'&&voiceActive&&!voiceReady)k='cancel';
+ if(k==='cancel'||k==='read-reply')dismissOffer();
  if(k==='cancel'&&!preview&&voiceActive&&!approveSpeech&&!voiceInText){
   handsFree=false;voiceViews=[];voiceInText=true;stage.mode('idle');
   if(voice.back()){
@@ -1677,7 +1799,7 @@ setInterval(()=>{
   if(loadedDay&&loadedDay!==dateText(new Date()))void refresh();else paint()
  }else updateClock()
 },60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.hidden&&!typed&&!voiceActive&&!locked&&!brief.active())void refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dismissOffer();if(!document.hidden&&dialog.hidden&&!typed&&!voiceActive&&!locked&&!brief.active())void refresh()});
 async function enter(){
  if(companion){
   await pairCompanion(macInvite);

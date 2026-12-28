@@ -8,7 +8,7 @@ const code=await Promise.all(['cadence','voiceOptions','guideVoice','liveVoice',
  stripTypeScriptTypes(await readFile(new URL('../day/'+name+'.ts',import.meta.url),'utf8'))
  .replace(/^import .*;$/gm,'').replace(/^export \{.*\};$/gm,'').replace(/^export /gm,'')));
 const noop=()=>{};
-function fixture(){
+function fixture(hooks={}){
  const timers=new Map(),tracks=[],sockets=[],errors=[],phases=[],replies=[],sources=[];
  let serial=0,unavailable=0,resumes=0,port,permission;
  const set=(fn,ms)=>{timers.set(++serial,{fn,ms});return serial};
@@ -56,7 +56,7 @@ function fixture(){
  const api=runInNewContext(code.join('\n')+'\n;({makeLiveVoice,guideVoice,guideSpeaker,setGuideProvider,streamListening,makeDictation})',scope);
  api.setGuideProvider(false,true);
  const live=api.makeLiveVoice({phase:s=>phases.push(s),level:noop,output:noop,transcript:noop,
-  reply:text=>replies.push(text),error:text=>errors.push(text),refresh:noop,unavailable:()=>unavailable++,resume:()=>{resumes++;return true}});
+  reply:text=>replies.push(text),error:text=>errors.push(text),refresh:noop,unavailable:()=>unavailable++,resume:()=>{resumes++;return true},...hooks});
  const packet=()=>port.onmessage?.({data:{level:.4,audio:new ArrayBuffer(1280)}});
  const done=interrupted=>sockets.at(-1).emit({type:'done',timing:{response_text:'Hello',interrupted}});
  return {live,document,speech,api,packet,done,sockets,sources,tracks,errors,phases,replies,fire,sessionStorage,grant,
@@ -67,6 +67,70 @@ async function check(label,run){
  try{await run(fixture());console.log('PASS',label)}
  catch(e){failures.push(label);console.error(label,e.message)}
 }
+await check('Only a completed, opted-in voice turn hands off a suggestion after playback',async()=>{
+ const cue={action:'open',pillar:'Career',explicit:true};
+ for(const reason of ['ok','legacy','detached','cancel','hidden','pending','approved','direct','ambiguous','routed','empty','interrupted','other']){
+  let suggestion,presented,openPillar;
+  const f=fixture({
+   guidance:()=>reason==='legacy'?undefined:{version:1,pillar:'Career'},
+   reply:(_,value,pillar)=>{suggestion=value;openPillar=pillar},
+   discardGuide:()=>{suggestion=undefined},
+   phase:s=>{if(s==='idle')presented=suggestion},
+   approval:(_,decide)=>{if(reason==='approved')decide(true)}
+  });
+  await f.live.start();f.packet();f.live.finish();
+  const ws=f.sockets[0],emit=data=>ws.emit(data);
+  assert.equal(ws.sent[0].guidance?.pillar,reason==='legacy'?undefined:'Career');
+  if(reason!=='empty')emit({type:'transcript',text:'Can we revisit that?'});
+  if(reason==='direct'||reason==='ambiguous'){
+   emit({type:'run_started',run_id:'mine'});
+   emit({type:'open_view',view:'pillar',id:'7',run_id:'mine'})
+  }
+  if(reason==='ambiguous')emit({type:'open_view',view:'pillar',id:'03',run_id:'mine'});
+  if(reason==='routed')emit({type:'pillar_draft',pillar:6});
+  if(['pending','approved'].includes(reason))emit({type:'approval_request',run_id:'1',approval_id:'2'});
+  if(reason==='detached')assert.equal(f.live.back(),true);
+  emit(new ArrayBuffer(1600));
+  emit({type:'done',guidance:cue,conversation:reason==='other'?'unrelated':'monosapiens-main',
+        timing:{response_text:'Here is your previous goal.',interrupted:reason==='interrupted'}});
+  assert.equal(presented,undefined,reason+' presented before playback');
+  if(reason==='cancel')f.live.back();
+  if(reason==='hidden'){f.document.hidden=true;f.document.dispatchEvent(new Event('visibilitychange'))}
+  f.sources[0]?.onended?.();
+  assert.equal(presented?.pillar,reason==='ok'?'Career':undefined,reason);
+  assert.equal(openPillar,reason==='direct'?'07':undefined,reason);
+  assert.deepEqual(f.errors,[])
+ }
+});
+await check('A concurrent HUD broadcast never overrides guided voice, legacy views still work',async()=>{
+ for(const mode of ['chat','overview','legacy']){
+  const views=[];
+  let suggestion;
+  const f=fixture({
+   guidance:()=>mode==='legacy'?undefined:{version:1},
+   openView:mode==='chat'?undefined:meta=>views.push(meta.id),
+   reply:(_,value,view)=>{suggestion=value;if(view)views.push(view)}
+  });
+  await f.live.start();f.packet();f.live.finish();
+  const emit=data=>f.sockets[0].emit(data);
+  emit({type:'transcript',text:'Can we revisit that?'});
+  if(mode!=='legacy'){
+   emit({type:'open_view',view:'pillar',id:'08',run_id:'before-start'});
+   emit({type:'run_started',run_id:'old'});
+   emit({type:'open_view',view:'pillar',id:'09',run_id:'old'});
+   emit({type:'run_started',run_id:'current'});
+   emit({type:'open_view',view:'pillar',id:'10',run_id:'another'});
+   emit({type:'open_view',view:'pillar',id:'11',conversation:'monosapiens-main'})
+  }
+  emit({type:'open_view',view:'pillar',id:'03'});
+  emit(new ArrayBuffer(1600));
+  emit({type:'done',timing:{response_text:'Ready.'},guidance:{action:'open',pillar:'Time'}});
+  f.sources[0].onended();
+  assert.deepEqual(views,mode==='legacy'?['03']:[]);
+  assert.equal(suggestion?.pillar,mode==='legacy'?undefined:'Time');
+  assert.deepEqual(f.errors,[])
+ }
+});
 await check('Basic Mac voice keeps recorded guidance, premium and explicit choices take priority',async f=>{
  const basic={name:'System',voiceURI:'b',default:true,localService:true,lang:'en-US'};
  const voices=[basic,{...basic,name:'Cloud Natural',voiceURI:'online',localService:false}];

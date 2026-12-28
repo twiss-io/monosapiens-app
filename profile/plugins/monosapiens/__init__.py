@@ -1,5 +1,6 @@
 """Monosapiens plugin: HUD control, the XP ledger, and one conversation across HUD, voice and Telegram."""
 import logging
+import re
 
 from . import schemas, thread, tools
 import filer  # noqa: E402  (tools put this folder on sys.path; the filer files every message in the background)
@@ -8,6 +9,11 @@ log = logging.getLogger(__name__)
 # Places that share the one conversation. The HUD and voice reach Hermes through its API server;
 # the voice server records those exchanges itself (it knows typed from spoken).
 SHARED = {"telegram", "api_server"}
+# Hermes runs this hook before the cockpit strips its optional preview.
+# Keep in sync with server/server.py and strip *before* truncating.
+_GUIDE_TAG = re.compile(
+    r"(?:<|&lt;)\s*/?\s*ms[-_]next\b|<ms(?:-(?:n(?:e(?:x)?)?)?)?\s*\Z", re.I,
+)
 
 
 def _today_line() -> str:
@@ -75,7 +81,10 @@ def _after_answer(session_id="", platform="", turn_id="", user_message="", assis
     """Record Telegram exchanges so the HUD shows them and the desk knows about them; remember the reply, so the
     filer knows which question their next message answers."""
     if platform in SHARED and assistant_response:
-        filer.LAST_ASKED[session_id] = assistant_response[-1500:]
+        question = assistant_response
+        if marker := _GUIDE_TAG.search(question):
+            question = re.sub(r"`{3}(?:json|xml|html)?\s*$", "", question[:marker.start()], flags=re.I).rstrip()
+        filer.LAST_ASKED[session_id] = question[-1500:]
     if platform != "telegram" or not assistant_response:
         return
     try:
