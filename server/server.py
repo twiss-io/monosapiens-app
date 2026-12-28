@@ -7,6 +7,7 @@ WebSocket protocol (client → server):
   start flags: career_planning=true for guided drafts, strategy_planning=true for 90-day planning,
   dictation=true for local transcription only
   strategy_plan after transcript tells the client to start the full planner during the spoken lead.
+  daily_reflection marks a guided request to open today's journal on the speaking device.
   For dictation wait for status{dictation:true} before sending PCM. No chat, history or TTS.
   <binary int16 16 kHz mono PCM chunks>
   {"type":"stop"}                            end of speech, process turn
@@ -3088,6 +3089,23 @@ def _pillar_layout(text: str) -> tuple[int, str, str] | None:
     return _PILLARS.index(pillar), layout, f"I’ll put {layout} first in {pillar}."
 
 
+_REFLECTION_INTENT = re.compile(
+    r"(?:(?:hey|hello|hi|so|ok(?:ay)?|please|monosapiens?) )*(?:(?:can|could|would|will) you (?:please )?)?"
+    r"(?:(?:i (?:want|need|would like) to|i'd like to|let'?s|let us|help me) )?"
+    r"(?:reflect(?: on (?:today|my day|the day))?|"
+    r"(?:(?:open|show(?: me)?|go to|take me to|pull up|start|do|talk about|time for) )?"
+    r"(?:(?:a|my|the|today'?s) )?(?:(?:daily|evening) )?reflections?(?: (?:panel|dashboard|for today))?)(?: please)?"
+)
+
+
+def _daily_reflection(text: str) -> bool:
+    """Navigation only. Never extract or file journal contents from this request."""
+    if not text or len(text) > 160 or not text.isprintable():
+        return False
+    line = re.sub(r"[\s,]+", " ", text.lower().replace("’", "'")).strip().rstrip(".!?").strip()
+    return _REFLECTION_INTENT.fullmatch(line) is not None
+
+
 def _strategy_opener(text: str) -> str | None:
     """Opted-in spoken drafts only. Keep in sync with the cockpit's strategyIntent."""
     if not text or len(text) > 350 or not text.isprintable() or re.search(r"[<>]", text):
@@ -3136,6 +3154,7 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
     audio = b"".join(conn.audio_chunks)
     conn.audio_chunks = []
     stream, conn.soniox = conn.soniox, None
+    reflection = False
     try:
         await ws.send_json({"type": "agent_status", "state": "transcribing"})
         transcript = None
@@ -3174,7 +3193,8 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             if timing.tour_step == 2 and _local_mac_voice(ws):
                 context["mac_lesson"] = True
             strategy = _strategy_opener(transcript) if timing.strategy_planning else None
-            guided = timing.career_planning and not strategy
+            reflection = timing.career_planning and not strategy and _daily_reflection(transcript)
+            guided = timing.career_planning and not strategy and not reflection
             plan = _career_opener(transcript) if guided else None
             layout = _pillar_layout(transcript) if guided and not plan else None
             draft = _pillar_draft(transcript) if guided and not plan and not layout else None
@@ -3183,6 +3203,9 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
                 # synthesis so neither network latency nor speech holds it up.
                 await ws.send_json({"type": "strategy_plan"})
                 quick = (strategy, None)
+            elif reflection:
+                await ws.send_json({"type": "daily_reflection"})
+                quick = ("Let’s reflect on today. What stands out to you?", None)
             elif plan:
                 year, opener, goal = plan
                 event = {"type": "career_plan", "year": year}
@@ -3222,7 +3245,7 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             else:
                 await pipeline.stream_response_audio(ws, transcript_sent, timing, conn)
             timing.total_done_monotonic = time.perf_counter()
-            if timing.response_text and not timing.interrupted:
+            if timing.response_text and not timing.interrupted and not reflection:
                 share_exchange("voice", getattr(timing, "hermes_session", ""), transcript, timing.response_text)
             done = {"type": "done", "turn_id": timing.turn_id, "timing": timing.summary()}
             if timing.speak is True:
@@ -3241,7 +3264,7 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             pass
     finally:
         timing.total_done_monotonic = timing.total_done_monotonic or time.perf_counter()
-        if not timing.dictation:
+        if not timing.dictation and not reflection:
             pipeline.log_turn(timing)
         conn.timing = None
         conn.current_run_id = None

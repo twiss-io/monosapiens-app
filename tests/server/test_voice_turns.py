@@ -530,6 +530,68 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             quick.assert_not_called()
             self.pipe.stream_response_audio.assert_not_called()
 
+    def test_daily_reflection_requires_an_explicit_navigation_request(self):
+        accepts = self.server._daily_reflection
+        for prompt in ("Open my reflections", "I want to reflect on today.", "let’s reflect",
+                       "I want to do my daily reflection", "I want to talk about reflection",
+                       "reflection", "Reflect on my day", "My evening reflection", "Time for reflection",
+                       "I would like to talk about my reflection", "Monosapiens, open my reflection panel!",
+                       "Could you please show me my reflections?", "Okay, take me to today's reflection."):
+            self.assertTrue(accepts(prompt), prompt)
+        for prompt in ("", " ", "What is reflection?", "I saw my reflection.", "Reflect on my decisions",
+                       "I don't want to reflect", "Don't open my reflection", "Open my reflections tomorrow",
+                       "Open my reflection and delete yesterday's entry", "Save my reflection",
+                       "I want to talk about reflection in physics.", "Reflection: Today I learned to swim",
+                       "Email my daily reflection", "Show my reflections from last year",
+                       "Open\nmy reflection", "Please " * 22 + "reflect"):
+            self.assertFalse(accepts(prompt), prompt)
+
+    async def test_daily_reflection_guidance_is_read_only_and_speaks_once(self):
+        app = self.server
+        prompt = "I want to reflect on today."
+        self.pipe.transcribe = AsyncMock(return_value=prompt)
+        self.pipe._send_tts_sentence = AsyncMock()
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "_MAC_HOST", True), patch.object(app, "share_exchange") as history, \
+                patch.object(app, "_mac_plan") as action, patch.object(app, "_quick_reply") as quick:
+            for speak in (True, False):
+                self.ws.send_json.reset_mock()
+                self.pipe._send_tts_sentence.reset_mock()
+                timing = app.TurnTiming(1, speak=speak, career_planning=True, strategy_planning=True)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(timing=timing))
+                events = self.messages()
+                self.assertEqual([e["type"] for e in events], [
+                    "agent_status", "transcript", "daily_reflection", "reply_delta",
+                    *(["agent_status"] if speak else []), "done"])
+                self.assertEqual(events[2], {"type": "daily_reflection"})
+                self.assertEqual(events[3]["text"], "Let’s reflect on today. What stands out to you?")
+                if speak:
+                    self.pipe._send_tts_sentence.assert_awaited_once_with(self.ws, events[3]["text"], timing)
+                else:
+                    self.pipe._send_tts_sentence.assert_not_called()
+            history.assert_not_called()
+            self.pipe.log_turn.assert_not_called()
+            self.assertEqual(list(self.vault.iterdir()), [])
+            action.assert_not_called()
+            quick.assert_not_called()
+            self.pipe.stream_response_audio.assert_not_called()
+
+    async def test_daily_reflection_does_not_intercept_dictation_or_legacy_voice(self):
+        app = self.server
+        self.pipe.transcribe = AsyncMock(return_value="Open my reflections")
+        self.pipe._send_tts_sentence = AsyncMock()
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "_MAC_HOST", False), patch.object(app, "share_exchange"), \
+                patch.object(app, "_quick_reply", return_value=None):
+            for guided, private in ((True, True), (False, False)):
+                self.ws.send_json.reset_mock()
+                self.pipe.stream_response_audio.reset_mock()
+                timing = app.TurnTiming(1, speak=False, career_planning=guided, dictation=private)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(timing=timing))
+                self.assertNotIn("daily_reflection", [m["type"] for m in self.messages()])
+                self.assertEqual(self.pipe.stream_response_audio.await_count, int(not private))
+                self.pipe._send_tts_sentence.assert_not_called()
+
     def test_strategy_opener_only_handles_new_positive_requests_and_safe_gaps(self):
         lead = self.server._strategy_opener
         goal = "Build me a 90-day plan to grow monthly net business cash flow from "

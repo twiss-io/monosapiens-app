@@ -12,7 +12,7 @@ export function firstVisit(){
  try{return localStorage.getItem(seenKey)!=='seen'}catch{return true}
 }
 type ArrivalOptions={
- fig:{cue:(text:string)=>void;react:(v:'idle'|'listen'|'confirm')=>void;replay:()=>void;output:(n:number)=>void};
+ fig:{pause:(paused:boolean)=>void;cue:(text:string)=>void;react:(v:'idle'|'listen'|'confirm')=>void;replay:()=>void;output:(n:number)=>void};
  handle:(action:string)=>void;escape:(s:string)=>string;icon:(id:string,w?:number)=>string;
  host:HTMLElement;phone:HTMLElement;mark:string;sample:boolean;
  canDictate:()=>boolean;api:(path:string,method:string,body:Blob)=>Promise<any>;
@@ -22,7 +22,7 @@ type ArrivalOptions={
 export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,sample,plans,fullName,personalize,devices,guided}:ArrivalOptions){
  const home=host.querySelector<HTMLElement>('.dcCore')!;
  const firstDay=firstDayGuide(host,phone,icon,n=>fig.output(n));
- const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)});
+ const wake=awakening(home,n=>{fig.output(n);surface?.feed(n)},v=>fig.pause(v));
  const field=document.getElementById('dcInput') as HTMLTextAreaElement;
  const root=document.createElement('section');
  root.id='firstMeeting';root.setAttribute('aria-labelledby','arrivalTitle');
@@ -90,9 +90,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   }
   previous=null
  }
- function page(n:number){
+ function page(n:number,portrait?:DOMRect){
   const stage=document.getElementById('dcStage')!,visual=document.getElementById('visual')!;
-  const from=phone.dataset.meeting&&!still()?visual.getBoundingClientRect():null;
+  const from=phone.dataset.meeting&&!still()?portrait||visual.getBoundingClientRect():null;
   for(const animation of stage.getAnimations())animation.cancel();
   dictation.cancel();stopOrbit();step=n;phone.dataset.meeting=String(n);
   at('#arrivalSound').hidden=n!==1||still();
@@ -113,9 +113,9 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    detail.innerHTML=title('<button type="button" id="arrivalNext">Touch to <em>awaken.</em></button>')+
     '<div id="arrivalCaption" aria-live="polite"></div>'+
     '<small id="arrivalFoot">'+icon('shield',15)+'Microphone off</small>';
-   if(!still())wake.prepare(()=>{if(active&&step===1)page(2)});
+   if(!still())wake.prepare(from=>{if(active&&step===1)page(2,from)});
    else detail.innerHTML='<div class="stillMark">MONOSAPIENS</div>'+title('Meet your <em>digital alter ego.</em>')+
-    '<p class="arrLead">We’ve been talking all your life. In those quiet moments, when you talk to yourself. It’s good to finally meet you.</p>'+
+    '<p class="arrLead">What would you like to change? I’ll help you find a first step.</p>'+
     main('arrivalNext','Get started')+'<div id="arrivalFoot">'+icon('shield',15)+'Microphone off</div>'
   }else if(n===2){
    detail.innerHTML=title('Let’s make this <em>yours.</em>')+
@@ -154,7 +154,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
        handle(voice?'tour-arrive':'tour-quiet')
       }
      }else page(3)
-    }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e.message||'Couldn’t save. Try again.'}}
+    }catch(e){firstDay.stop();if(form.isConnected){lock(false);save.innerHTML='Continue'+icon('next',18);error.textContent=e instanceof Error&&e.message||'Couldn’t save. Try again.'}}
     finally{busy=false}
    }
   }else{
@@ -169,6 +169,10 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     launchTimer=window.setTimeout(stopOrbit,4450)
    }
   }
+  // The opening already has its own canvas. Don’t render a second
+  // animated scene behind it or restart the hidden sculpture.
+  if(n===1&&!still()){surface?.stop();surface=undefined}
+  else surface??=encounter(at('#arrCloth') as HTMLCanvasElement,still());
   at('#arrivalAfter').hidden=n!==3;
   if(!still()){
    if(n!==1&&from&&from.height>0){
@@ -187,7 +191,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    }
    detail.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:n===1?820:520,delay:n===2&&from?245:0,fill:'backwards',easing:'cubic-bezier(.18,.76,.15,1)'});
   }
-  at('#arrivalTitle').focus({preventScroll:true});
+  if(n===2){
+   const field=at('#arrivalName') as HTMLInputElement;
+   field.focus({preventScroll:true});
+   if(field.value)field.select()
+  }else at('#arrivalTitle').focus({preventScroll:true});
   phone.scrollTop=0
  }
  function begin(){
@@ -200,14 +208,13 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<div class="dcBrand">'+mark+'<span>Monosapiens</span></div>'+
     '<button type="button" id="arrivalSound"></button>'+
     '<button id="arrivalSkip" type="button"></button></header>'+
-    '<div id="wakeSeal" aria-hidden="true">'+mark+'</div><div id="wakeWordmark" aria-hidden="true">MONOSAPIENS</div>'+
+    '<div id="wakeSeal" aria-hidden="true">'+mark+'</div>'+
     '<button type="button" id="wakeResume" class="arrBegin" hidden>'+icon('play',16)+'Resume</button>'+
     '<div id="arrivalContent"></div><button type="button" id="arrivalForward" hidden>Go to setup '+icon('next',17)+'</button>'+
     '<button id="arrivalAfter" data-act="recall-history">'+icon('time',15)+'Our conversations</button>'+
     '<div id="arrivalSteps" role="img"></div>';
   phone.classList.add('inArrival');home.prepend(root);
   soundLabel();page(1);
-  surface=encounter(at('#arrCloth') as HTMLCanvasElement,still());
   fig.replay()
  }
  function soundLabel(){

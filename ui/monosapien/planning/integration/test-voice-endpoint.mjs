@@ -52,15 +52,15 @@ try{
   }
   async function quietAfter(text,options={}){
    await voice.start(!options.manual);
-   frames(options.frames??30,.15);
+   frames(options.frames??30,options.level??.15);
    push({type:'assistant_name',name:'Before send'});
    if(text)push({type:'partial_transcript',audio_ms:options.at,text});
    if(options.correction)push({type:'partial_transcript',text:options.correction});
    if(options.resumed){frames(8,0);frames(4,.15)}
    let quiet=0;
-   while(!socket.sent&&quiet<1600){frames(1,0);quiet+=40}
-   if(options.manual){
-    if(socket.sent)throw Error('Manual recording submitted on pause');
+   while(!socket.sent&&quiet<1600){frames(1,options.noise??0);quiet+=40}
+   if(options.manual||options.keep){
+    if(socket.sent)throw Error('Recording unexpectedly submitted on pause');
     voice.finish()
    }
    if(!socket.sent)throw Error('No stop');
@@ -86,20 +86,29 @@ try{
     await quietAfter('What’s your name?',{at:640}),await quietAfter('What time is it?',{resumed:true}),
     await quietAfter('What time is it?',{correction:'What time is it in'}),
     await quietAfter('What time is it?',{frames:125})],
+   soft:[await quietAfter('I want to reflect on today.',{level:.023,noise:.005}),
+    await quietAfter('I want to reflect on today.',{level:.22,noise:.06})],
+   guarded:[await quietAfter('I want to reflect on today.',{level:.023,manual:true}),
+    await quietAfter('An accidental partial',{level:0,keep:true}),
+    await quietAfter('Still talking',{level:.025,noise:.022,keep:true}),
+    await quietAfter('Old draft',{level:.02,frames:125,at:500,keep:true}),
+    await quietAfter('[Silence]',{level:.02,keep:true})],
    manual:await quietAfter('What is your name?',{manual:true}),names,failures
   }
  });
  assert.deepEqual(errors,[]);assert.deepEqual(result.failures,[]);
  assert.deepEqual(result.complete,[520,520,520,520]);
  assert(result.normal.every(ms=>ms===1080),JSON.stringify(result.normal));
+ assert.deepEqual(result.soft,[1080,1080]);
+ assert(result.guarded.every(ms=>ms===1600),JSON.stringify(result.guarded));
  assert.equal(result.manual,1600);
  assert.deepEqual(result.names,['Alfred Pennyworth','']);
- console.log('PASS 520 ms for complete questions, 1080 ms for uncertain endings, manual send and assistant identity');
+ console.log('PASS 520 ms for short questions, 1080 ms for normal, soft and noisy-room speech, silence guards and manual send');
  const local=await page.evaluate(async()=>{
   const voices=[
    {name:'Web',lang:'en-US',localService:false,voiceURI:'online',default:true},
    {name:'Local',lang:'en-US',localService:true,voiceURI:'a',default:false},
-   {name:'System',lang:'en-SG',localService:true,voiceURI:'b',default:true}
+   {name:'System (Premium)',lang:'en-SG',localService:true,voiceURI:'b',default:true}
   ];
   const log=[],speech={getVoices:()=>voices,speak(u){log.push(u);u.onstart?.()},pause(){this.paused=true},resume(){this.paused=false},cancel(){this.stopped=true}};
   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};

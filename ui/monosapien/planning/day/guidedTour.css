@@ -38,7 +38,7 @@
 #phone:has(.glPaused) :is(#dcStage,.psScene){animation-play-state:paused!important}
 /* One question at a time after the camera lands. Keep the composer live. */
 #phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply,[inert]) :is(.dcLeft,.dcRight,#dcActivity,#orbit,.dcIntro){visibility:hidden;pointer-events:none}
-#phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply) :is(.dcHeader nav,.liveDock,.dcTools button:not(.dcProfile)){visibility:hidden}
+#phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply,[data-tour-step="1"]) :is(.dcHeader nav,.liveDock,.dcTools button:not(.dcProfile)){visibility:hidden}
 #phone #desktop #setupNudge.takingTour .snFirst [data-ideas]{color:#eed4ac;font-size:13px;min-height:44px}
 #phone #desktop #setupNudge.takingTour .snFirst [data-tour=pass]{color:#eed4ac}
 #phone #desktop #setupNudge.takingTour .snFirst [data-setup=later]{font-size:12px}
@@ -261,6 +261,38 @@
 @media(prefers-reduced-motion:no-preference){
  #phone[data-glide=memory] #glide .glTrack{animation:glEnterAisle .94s ease-out both}
  @keyframes glEnterAisle{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+}
+/* Keep the conversation as the only question while a first reply is open. */
+#phone #desktop.hasReply #setupNudge.firstChoice{display:none}
+/* A personal first step and a separate, optional example. */
+#glide.glStart[data-interview=intro] .glAsk:after{display:none}
+#glide.glStart[data-interview=intro] .glTools #glExplore{gap:6px;padding:0 10px;color:#e0c39a}
+#glide .glStarters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+#glide .glStarters[hidden]{display:none}
+#glide.glWriting .glStarters,#glide:has(.glInput form:not([data-phase=idle])) .glStarters{visibility:hidden}
+#glide.glStart[data-interview=intro] .glInput{position:relative}
+#glide.glStart[data-interview=intro] .geHint{position:absolute;inset:100% 0 auto}
+#glide .glStarters button{padding:0 15px;min-height:42px;gap:7px;font-size:13px;color:#f5e7d5;background:#eed5b309;border-color:#f5dfbf30}
+#glide .glStarters svg{color:#d7b78a}
+#glide .glInput .guideEntry:focus-within{border-color:#edd3a975;box-shadow:inset 0 1px 0 #fff1,0 0 26px #e4bf7d0a}
+#glide.glWriting[data-interview=intro] :is(#glExplore,#glidePause),#glide.glWriting[data-interview=pillar] .glChoices,
+#glide:has(.glInput form:not([data-phase=idle])) :is(#glExplore,.glChoices),
+#glide.glWriting.growing .glRoute{visibility:hidden}
+#glide .glInput input{caret-color:#f7d2a2}
+#glide.glStart.inStory #glideNext{padding:0 12px}
+#glide.glStart .glAsk{animation:none}
+@media(max-width:445px){
+ #glide .glStarters button{padding:0 11px;font-size:12px;gap:4px}
+ #glide.glStart[data-interview=intro] .glTools #glExplore{padding:0 7px;font-size:12px}
+}
+@media(max-width:370px),(max-height:580px){
+ #glide .glStarters svg{display:none}
+ #glide .glStarters button{padding:0 9px;min-height:40px}
+}
+@media(max-height:480px){
+ #glide.glStart[data-interview=intro] .glAsk{padding:0}
+ #glide.glStart[data-interview=intro] #glQuestion{margin:0 0 6px}
+ #glide .glStarters{margin-top:6px}
 }
 #glide #glGrowth{background:none;color:#ded8cd;border-color:transparent}
 #glide:has(.glInput form:not([data-phase=idle])) #glGrowth{display:none}

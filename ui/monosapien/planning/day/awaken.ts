@@ -9,13 +9,12 @@ const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 function ramp(t:number,a:number,b:number){const f=clamp((t-a)/(b-a));return f*f*(3-2*f)}
 const peak=(v:number)=>exp(-v*v);
 const muteKey='ms.introduction.sound';
-const lines=[
- [5.31,8.19,'We’ve been talking all your life.'],
- [8.45,12.49,'In those quiet moments, when you talk to yourself.'],
- [13.4,16.07,'It’s good to finally meet you.']
-] as const;
+// The closing sentence works on its own, without the 13-second preamble.
+const greeting='It’s good to finally meet you.';
+const offset=13.32,length=2.95;
+const revealSeconds=3.32;
 
-export function awakening(home:HTMLElement,output:(level:number)=>void){
+export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(paused:boolean)=>void){
  const stage=document.getElementById('dcStage')!,silk=document.getElementById('silk')!;
  const fallback=document.getElementById('fallback')!;
  const art=(window as any).pictures;
@@ -23,69 +22,76 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
  let context:AudioContext|null=null,analyser:AnalyserNode|undefined;
  let sound=spokenReplies();
  try{if(localStorage.getItem(muteKey)==='off')sound=false}catch{}
- let player:GuidePlayer|undefined,voiceTimer=0;
+ let player:GuidePlayer|undefined,epoch=0,voicing=false;
+ let encoded:ArrayBuffer|undefined;
  function quiet(){
-  clearTimeout(voiceTimer);player?.cancel();player=undefined;
+  epoch++;voicing=false;player?.cancel();player=undefined;
   const c=context;context=null;analyser=undefined;output(0);
   if(c)void c.close().catch(()=>{})
  }
- function score(origin:number,resume=false){
-  if(!sound||!window.AudioContext||document.hidden||!art.encounter)return;
+ // Use an explicit or enhanced local voice when available. On Macs with
+ // basic speech only, play the same recorded narrator as the tour.
+ function score(seconds=0){
+  quiet();
+  if(!sound||document.hidden||seconds>=length)return;
+  const token=epoch;
+  let decoded:Promise<AudioBuffer>|undefined;
   try{
-   quiet();
-   const c=context=new AudioContext();
-   const bytes=Uint8Array.from(atob(art.encounter),v=>v.charCodeAt(0));
-   Promise.all([c.decodeAudioData(bytes.buffer),c.resume()]).then(([buffer])=>{
-    if(context!==c)return;
-    const delay=(performance.now()-origin)/1000;
-    if((!resume&&delay>.9)||delay>=buffer.duration||document.hidden){quiet();return}
-    const src=c.createBufferSource();
-    src.buffer=buffer;analyser=c.createAnalyser();analyser.fftSize=256;
-    src.connect(analyser);analyser.connect(c.destination);
-    // Preserve the opening score, then use the same installed voice as Chat.
-    // If the device has no usable speaker the full recorded track still works.
-    if(!hasGuideVoice()){
-     src.onended=()=>{if(c===context)quiet()};src.start(0,delay);return
-    }
-    if(delay<5.25)src.start(0,delay,5.25-delay);
-    const schedule=(n:number)=>{
-     if(context!==c||n>=lines.length)return;
-     const [from,,text]=lines[n];
-     const fallback=()=>{
-      if(context!==c||document.hidden)return;
-      const track=c.createBufferSource();track.buffer=buffer;track.connect(analyser!);
-      track.start(0,from)
-     };
-     voiceTimer=window.setTimeout(()=>{
-      if(context!==c||document.hidden)return;
-      player=guideVoice(text,{failed:fallback,end:()=>schedule(n+1)});
-      if(!player)fallback()
-     },Math.max(0,from*1000-(performance.now()-origin)))
-    };
-    const next=lines.findIndex(([,to])=>to>delay);
-    if(next>=0)schedule(next);
-   }).catch(()=>{if(c===context)quiet()})
-  }catch{quiet()}
+   if(encoded&&window.AudioContext){
+    const c=context=new AudioContext();
+    decoded=Promise.all([c.resume(),c.decodeAudioData(encoded.slice(0))]).then(([,buffer])=>buffer);
+    void decoded.catch(()=>{})
+   }
+  }catch{/* Browser audio can be blocked independently of local speech. */}
+  function recorded(){
+   if(token!==epoch)return;
+   const c=context;
+   if(!c||!decoded){quiet();return}
+   voicing=true;
+   void decoded.then(buffer=>{
+    if(token!==epoch||document.hidden||context!==c)return;
+    const source=c.createBufferSource();
+    source.buffer=buffer;analyser=c.createAnalyser();analyser.fftSize=256;
+    source.connect(analyser);analyser.connect(c.destination);
+    source.onended=()=>{if(token===epoch)quiet()};
+    source.start(0,offset+seconds,length-seconds)
+   }).catch(()=>{if(token===epoch)quiet()})
+  }
+  if(hasGuideVoice()){
+   voicing=true;
+   player=guideVoice(greeting,{
+    failed:recorded,
+    end:()=>{if(token===epoch)quiet()}
+   });
+   if(player)return
+  }
+  recorded()
  }
  let begin:((point:MouseEvent)=>void)|undefined,unmute:(()=>void)|undefined;
- function prepare(arrive:()=>void){
+ function prepare(arrive:(from?:DOMRect)=>void){
   stop?.(false);
   if(!motionAllowed())return;
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const c=ctx,controller=new AbortController(),{signal}=controller;
   const caption=document.getElementById('arrivalCaption')!,title=document.getElementById('arrivalTitle')!;
-  const logo=document.getElementById('wakeWordmark')!,seal=document.getElementById('wakeSeal')!;
+  const seal=document.getElementById('wakeSeal')!;
   const resume=document.getElementById('wakeResume')!;
   let pausedAt=0;
   const next=document.getElementById('arrivalNext') as HTMLButtonElement,step=document.getElementById('arrivalSteps')!;
+  // Keep audio unlock in the tap, and base64 conversion outside its frame.
+  if(!encoded&&art.encounter)try{
+   const raw=atob(art.encounter),bytes=new Uint8Array(raw.length);
+   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+   encoded=bytes.buffer
+  }catch{/* The visual introduction is always usable. */}
   const wire=new Image();wire.className='wakeContour';wire.alt='';wire.decoding='async';wire.src=art.wire;
   void wire.decode().catch(()=>{});
   canvas.id='wakeThread';canvas.setAttribute('aria-hidden','true');
   home.append(canvas);
   let w=0,h=0,unit=0,raf=0,last=0,watch=0,origin=0,idleTime=0,startedAt=performance.now();
   let anchorX=0,anchorY=0,sx=0,sy=0,dx=0,dy=0,px=0,py=0;
-  let previous='',short=false,locked=false,unveiled=false,ended=false;
+  let locked=false,unveiled=false,ended=false;
   const samples=new Float32Array(256);
   const ro=new ResizeObserver(resize);
   function resize(){
@@ -93,8 +99,10 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
    const r=home.getBoundingClientRect();
    if(!r.width||!r.height)return;
    w=r.width;h=r.height;unit=Math.min(w,h);
-   const d=Math.min(2,devicePixelRatio||1,Math.sqrt(1700000/w/h));
-   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0);
+   const d=Math.min(2,devicePixelRatio||1,Math.sqrt(900000/w/h));
+   if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0)
+   }
    if(playing&&!unveiled){
     stage.style.transform='';
     const [iw,ih]=fallback.style.backgroundSize.split(' ').map(parseFloat);
@@ -109,14 +117,15 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
   }
   function finish(land:boolean){
    if(ended)return;
+   const from=land&&playing?document.getElementById('visual')?.getBoundingClientRect():undefined;
    ended=true;playing=false;stop=begin=unmute=undefined;quiet();
    controller.abort();cancelAnimationFrame(raf);clearTimeout(watch);ro.disconnect();
    canvas.remove();wire.remove();stage.style.transform='';stage.style.transformOrigin='';
-   home.classList.remove('wakePaused','wordMoment');home.style.removeProperty('--focus');home.style.removeProperty('--letters');home.style.removeProperty('--seal');
+   home.classList.remove('wakePaused');home.style.removeProperty('--seal');
    resume.hidden=true;
    home.style.removeProperty('--birth');home.style.removeProperty('--tracing');
-   home.classList.remove('wakeActive','wakeWaiting','wakeName');
-   if(land)arrive()
+   home.classList.remove('wakeActive','wakeWaiting');pause(false);
+   if(land)arrive(from)
   }
   stop=finish;
   function glint(x:number,y:number,size:number,flat:number,power:number,blue=false){
@@ -140,12 +149,12 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
     gradient.addColorStop(0,'#fff3d8');gradient.addColorStop(.19,'#eed6b2');
     gradient.addColorStop(.48,'#c4c8cd');gradient.addColorStop(.79,'#8a8889a4');gradient.addColorStop(1,'#61697300');
     c.strokeStyle=gradient;
-    for(let j=0;j<49;j++){
-     const f=j/48-.5,a=f*PI*1.3+side*.4+t*.44;
-     c.globalAlpha=fade*(j===25?.84:.07+.27*peak(f*4+.74*sin(a)));
-     c.lineWidth=j===25?1.15:.53;c.beginPath();
-     for(let k=0;k<=69;k++){
-      const v=k/69,u=v*(.75+.2*f),z=1/(1-.32*v*cos(a+u*4));
+    for(let j=0;j<35;j++){
+     const f=j/34-.5,a=f*PI*1.3+side*.4+t*.44;
+     c.globalAlpha=fade*(j===18?.84:.07+.27*peak(f*4+.74*sin(a)));
+     c.lineWidth=j===18?1.15:.53;c.beginPath();
+     for(let k=0;k<=46;k++){
+      const v=k/46,u=v*(.75+.2*f),z=1/(1-.32*v*cos(a+u*4));
       const wave=(.21*sin(5*u+a+side*.49)+f*.52*cos(4*u-t*.43)+.074*cos(10*u-t*.45+f*2.8))*u;
       const Y=unit*(wave+u*(side*py*.14-.039))*z*zoom;
       c.lineTo(x+side*v*w*.685*z*zoom,y+Y);
@@ -173,25 +182,24 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
     const d=v+sweep,b=a+1.03*sin(d*1.16)+d*.31;
     const fold=.81+.19*sin(a*3-d*2)+.066*cos(a*7+d);
     const radius=unit*((.44/(v+.21))+.74*open)*fold;
-    return [cx+radius*(cos(b)*1.26+.32*sin(3*d)),cy+radius*(sin(b)+.16*cos(4*d))];
+    c.lineTo(cx+radius*(cos(b)*1.26+.32*sin(3*d)),cy+radius*(sin(b)+.16*cos(4*d)));
    };
-   for(let j=0;j<112;j++){
-    const a=j*2*PI/112;
+   for(let j=0;j<76;j++){
+    const a=j*2*PI/76;
     c.beginPath();c.strokeStyle=j%7===0?'#c1dcf3':j%3===0?'#fff4df':'#d9c3ae';
     c.globalAlpha=visible*(.1+.36*peak(2.5*sin(a*2-t*2.2)));
     c.lineWidth=j%8===0?1.23:.56;
-    for(let k=0;k<=56;k++){
-     const [x,y]=path(a,.012+k*k*.00171);c.lineTo(x,y)
-    }c.stroke()
+    for(let k=0;k<=38;k++)path(a,.012+k*k*.00372);
+    c.stroke()
    }
-   for(let j=0;j<60;j++){
-    const v=(j/14+5.3-sweep)%(60/14);
+   for(let j=0;j<36;j++){
+    const v=(j/8.4+5.3-sweep)%(36/8.4);
+    if(v>=2.81)continue;
     c.strokeStyle='#ebdac8';c.lineWidth=.56;
     c.globalAlpha=visible*(.04+.18*peak((v-.29)*3))*(1-ramp(v,1.38,2.81));
     c.beginPath();
-    for(let k=0;k<=72;k++){
-     const [x,y]=path(k*PI/36,v);c.lineTo(x,y)
-    }c.stroke()
+    for(let k=0;k<=48;k++)path(k*PI/24,v);
+    c.stroke()
    }
    const strike=peak((t-2.1)/.138);
    glint(cx,cy,unit*(.33+strike*.58),.94,visible*(.35+strike*.59));
@@ -200,13 +208,15 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
   function draw(now:number){
    if(ended||document.hidden||pausedAt)return;
    const dt=Math.max(0,now-origin)/1000;
-   let t=playing?dt:0;
-   if(playing&&short&&t>5)t=5+(t-5)*1.58;
-   if(playing&&(t>=18.5||!motionAllowed())){finish(true);return}
-   if(playing&&t>4.52&&canvas.style.visibility!=='hidden'){canvas.style.visibility='hidden';wire.remove()}
+   const t=playing?dt*1.5:0;
+   if(playing&&(!motionAllowed()||dt>=revealSeconds&&(!voicing||dt>=5.4))){finish(true);return}
+   if(playing&&t>4.52&&!unveiled){
+    unveiled=true;canvas.style.visibility='hidden';wire.remove();
+    stage.style.transform='';home.style.setProperty('--birth','1')
+   }
    if(t<=4.52){
-    if(!playing&&last&&now-last<30){raf=requestAnimationFrame(draw);return}
-    px+=(dx-px)*.09;py+=(dy-py)*.09;
+    const follow=last?1-Math.exp(-Math.max(0,now-last)/125):1;
+    px+=(dx-px)*follow;py+=(dy-py)*follow;
     c.clearRect(0,0,w,h);c.globalCompositeOperation='lighter';
     filament(playing?idleTime+t:(now-startedAt)/1000,t);weave(t);
     if(playing){
@@ -221,40 +231,17 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
     }
    }
    if(playing){
-    if(t>=2.1&&!locked){locked=true;pulse('ready')}
-    if(t>=4.5&&stage.style.transform){stage.style.transform='';home.style.setProperty('--birth','1')}
-    // Restore the original rack focus. The letters are the only sharp
-    // feature during the breath between “yourself” and “finally meet you”.
-    if(t>=11.48&&t<=13.89){
-     const blur=ramp(t,11.48,12.34)*(1-ramp(t,13.19,13.89));
-     const opening=ramp(t,11.91,12.46),leaving=ramp(t,13.13,13.70);
-     home.classList.add('wordMoment');
-     home.style.setProperty('--focus',blur.toFixed(3));
-     home.style.setProperty('--letters',(opening*(1-leaving)).toFixed(3));
-     logo.style.transform='translate(-50%,-50%) scale('+(.958+.068*ramp(t,11.64,13.85))+')'
-    }else if(home.classList.contains('wordMoment')){
-     home.classList.remove('wordMoment');home.style.removeProperty('--focus');home.style.removeProperty('--letters')
-    }
-    const row=lines.find(([a,b])=>t>=a&&t<=b);
-    const text=row?.[2]||'';
-    if(text!==previous){previous=text;caption.textContent=text}
+    if(t>=1.68&&!locked){locked=true;pause(false);pulse('ready')}
+    const fade=ramp(dt,0,.28);
+    caption.style.opacity=String(fade);
     let level=0;
-    if(row){
-     const fade=ramp(t,row[0],row[0]+.43)*(1-ramp(t,row[1]-.37,row[1]));
-     caption.style.opacity=String(fade);caption.style.transform='translateY('+(1-fade)*9+'px)';
-     if(analyser){
-      analyser.getFloatTimeDomainData(samples);
-      let power=0;for(const x of samples)power+=x*x;
-      level=clamp(Math.sqrt(power/samples.length)*5.8);
-     }else level=.17*fade*(1+sin(t*9))
-    }
+    if(analyser){
+     analyser.getFloatTimeDomainData(samples);
+     let power=0;for(const x of samples)power+=x*x;
+     level=clamp(Math.sqrt(power/samples.length)*5.8)
+    }else if(voicing)level=.17*fade*(1+sin(t*9));
     output(level);
-    if(t>15.85&&!unveiled){
-     unveiled=true;home.classList.add('wakeName');
-     title.hidden=false;title.innerHTML='Meet your<br><em>digital alter ego.</em>';
-     title.focus({preventScroll:true});pulse('step')
-    }
-    step.style.setProperty('--elapsed',String(t/18.5))
+    step.style.setProperty('--elapsed',String(clamp(dt/revealSeconds)))
    }
    last=now;raf=requestAnimationFrame(draw)
   }
@@ -262,25 +249,19 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
    if(playing)return;
    if(!motionAllowed()||document.hidden){finish(true);return}
    playing=true;origin=performance.now();idleTime=(origin-startedAt)/1000;
-   short=!sound;canvas.id='wakeFilm';
+   canvas.id='wakeFilm';
    const r=home.getBoundingClientRect();
    sx=point.detail?point.clientX-r.left:w*.5;sy=point.detail?point.clientY-r.top:h*.438;
    home.classList.replace('wakeWaiting','wakeActive');
    title.hidden=true;next.disabled=true;silk.append(wire);
-   resize();score(origin);pulse('open');
-   unmute=()=>{
-    if(pausedAt)return;
-    if(short){
-     const elapsed=performance.now()-origin;short=false;
-     if(elapsed>5000)origin-=(elapsed-5000)*.58;
-    }
-    score(origin,true)
-   };
+   caption.textContent=greeting;
+   resize();score();pulse('open');
+   unmute=()=>{if(!pausedAt)score((performance.now()-origin)/1000)};
    const forward=document.getElementById('arrivalForward')!;
    forward.hidden=false;forward.focus({preventScroll:true});
-   watch=window.setTimeout(()=>finish(true),21000);
+   watch=window.setTimeout(()=>finish(true),6000);
   };
-  home.classList.add('wakeWaiting');
+  home.classList.add('wakeWaiting');pause(true);
   home.addEventListener('pointermove',ev=>{
    if(!playing){const r=home.getBoundingClientRect();dx=clamp((ev.clientX-r.left)/w)*2-1;dy=clamp((ev.clientY-r.top)/h)*2-1}
   },{signal});
@@ -300,7 +281,7 @@ export function awakening(home:HTMLElement,output:(level:number)=>void){
    origin+=performance.now()-pausedAt;pausedAt=0;
    resume.hidden=true;home.classList.remove('wakePaused');resize();
    if(sound)unmute?.();raf=requestAnimationFrame(draw);
-   watch=window.setTimeout(()=>finish(true),Math.max(1800,21000-(performance.now()-origin)))
+   watch=window.setTimeout(()=>finish(true),Math.max(900,6000-(performance.now()-origin)))
   },{signal});
   ro.observe(home);resize();raf=requestAnimationFrame(draw)
  }

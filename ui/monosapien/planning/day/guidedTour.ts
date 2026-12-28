@@ -15,8 +15,9 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
  const style=document.createElement('style');style.textContent=styles;document.head.append(style);
  const route=['hello','memory','day','growth',...names.map(n=>n.toLowerCase()),'return'];
  const galleryStart=route.indexOf('growth')+1;
- const lines:Record<string,string>={hello:'Come with me.',memory:'Say you promised Maya a proposal by Friday.',day:'Now, watch your calendar. There’s a gap at ten.',return:'Now let’s make this yours. You can start with one sentence.'};
- const duration:Record<string,number>={hello:6250,memory:8620,day:8590,growth:25400,return:4950};
+ const prompt='What would you like to make room for this week?';
+ const lines:Record<string,string>={hello:'I’ll show you what I can do with one sentence.',memory:'Say you promised Maya a proposal by Friday.',day:'Now, watch your calendar. There’s a gap at ten.',return:'Now let’s make this yours. You can start with one sentence.'};
+ const duration:Record<string,number>={hello:3950,memory:5600,day:5400,growth:25400,return:4950};
  const assets=(window as any).pictures;
  let context:AudioContext|undefined,preflight=0;
  let active:AbortController|undefined,dispose=()=>{};
@@ -41,13 +42,16 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   const controller=active=new AbortController(),{signal}=controller;
   const screen=document.createElement('section');
   screen.id='glide';screen.role='dialog';screen.tabIndex=-1;
-  screen.setAttribute('aria-modal','true');screen.setAttribute('aria-label','Guided tour');
+  screen.setAttribute('aria-modal','true');screen.setAttribute('aria-label',automatic?'Your first step':'Guided tour');
+  screen.classList.toggle('glStart',automatic);
   screen.innerHTML='<span class="glNumber" hidden></span><div class="glTools">'+
    '<button id="glideSound" aria-label="Mute tour"></button><button id="glidePause" aria-label="Pause tour"></button>'+
    '<button id="glideSkip">End tour '+icon('next',14)+'</button></div>'+
    '<div class="glNarration"><p role="status" aria-live="polite"></p><div class="glProgress" aria-hidden="true">'+
    '</div><div class="glRoute"><button id="glidePrev" aria-label="Previous stop">'+icon('left',17)+'</button><button id="glideOpen" hidden></button><button id="glideNext" aria-label="Next stop">'+icon('chev',17)+'</button></div></div>'+
    '<div class="glAsk"><span class="glWelcome"></span><h2 id="glQuestion"></h2><div class="glInput"></div>'+
+   '<div class="glStarters" hidden><button data-first="Deep work">'+icon('time',16)+'Deep work</button>'+
+   '<button data-first="Take a walk">'+icon('sun',16)+'A walk</button><button data-first="Reflect on today">'+icon('pen',16)+'Reflect</button></div>'+
    '<div class="glChoices"><button id="glExplore"></button><button id="glCareer"></button>'+
    '<button id="glGrowth" aria-haspopup="dialog" hidden>Try a sample</button></div></div>';
   const find=(id:string)=>screen.querySelector<HTMLElement>(id)!;
@@ -55,7 +59,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   const demo=find('#glGrowth'),skipButton=find('#glideSkip');
   let demoOpen=false;
   let world:ReturnType<typeof lifeWorld>,elapsed=0;
-  const clips=['glideInvite','glideMemory','glideDay','glideGrowth',...names.map(()=>'glideVisits'),'glideHealth'];
+  const clips=[automatic?'firstDay':'glideInvite','glideMemory','glideDay','glideGrowth',...names.map(()=>'glideVisits'),'glideHealth'];
   let dots:Element[]=[];
   let scene=-1,paused=false,muted=!aloud,clock=0,prev=performance.now(),until=0;
   let frame=0,token=0,inGallery=false;
@@ -63,9 +67,9 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   const samples=new Float32Array(256);
   const audio=new Map<string,AudioBuffer>();
   const decoding=new Map<string,Promise<void>>();
-  function decode(){
+  function decode(only=clips[scene<0?0:scene]){
    const ctx=context;
-   if(ctx)for(const id of new Set(clips)){
+   if(ctx)for(const id of [only]){
     if(!assets[id]||audio.has(id)||decoding.has(id))continue;
     try{
      const data=Uint8Array.from(atob(assets[id]),c=>c.charCodeAt(0));
@@ -85,15 +89,15 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    pause.innerHTML=icon(paused?'play':'pause',17);pause.setAttribute('aria-label',paused?'Resume tour':'Pause tour');
    sound.innerHTML=icon('sound',17)+'<span>'+(muted?'Hear tour':'Voice')+'</span>';sound.classList.toggle('isQuiet',muted);sound.setAttribute('aria-label',muted?'Hear tour':'Choose voice or mute tour');
    sound.title='Preview, choose or mute the tour voice';sound.setAttribute('aria-haspopup','dialog');
-   pause.hidden=screen.dataset.interview==='pillar';
+   pause.hidden=screen.dataset.interview==='pillar'||automatic&&scene===0;
    sound.hidden=screen.dataset.interview==='pillar';
    screen.classList.toggle('glPaused',paused)
   }
   function speak(recorded=false){
    silence();
-   if(muted||paused||scene<0||screen.dataset.interview==='pillar'||document.activeElement?.matches('.glInput input')||screen.querySelector('.glInput form:not([data-phase=idle])'))return;
+   if(muted||paused||scene<0||screen.dataset.interview==='pillar'||engaging())return;
    if(!recorded&&hasGuideVoice()){
-    const spoken=scene===0?'Come with me. I’ll show you what I can do with just one sentence.':
+    const spoken=scene===0?(automatic?prompt:lines.hello):
      scene===1?lines.memory+' I’ll pick out the person, the task, and the deadline.':
      scene===2?lines.day+' Forty-five minutes to write. You decide if it goes in.':
      scene===3?(growth.personal()?caption.textContent!:growthLine):
@@ -102,7 +106,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
     speaker=guideVoice(spoken,{
      start:()=>{if(id===token)fig.speak(until/1000,spoken)},
      boundary:()=>{if(id===token)fig.output(.38)},
-     end:()=>{if(id===token){speaker=undefined;fig.output(0)}},
+     end:()=>{if(id===token){speaker=undefined;fig.output(0);if(scene===0&&!automatic)until=Math.min(until,clock+130)}},
      failed:()=>{if(id===token){speaker=undefined;speak(true)}}
     });
     if(speaker){
@@ -118,14 +122,14 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    const waiting=decoding.get(clips[scene]);
    if(!a&&waiting){
     const pending=token;
-    void waiting.then(()=>{if(pending===token&&!signal.aborted&&!document.hidden)speak()});
+    void waiting.then(()=>{if(pending===token&&!signal.aborted&&!document.hidden)speak(recorded)});
     return
    }
    if(!a||!ctx||ctx.state==='closed'){muted=true;controls();return}
    if(ctx.state!=='running'){
     const pending=token;
     let retry=true;
-    void ctx.resume().then(()=>{if(retry&&pending===token&&!signal.aborted&&ctx.state==='running')speak()}).catch(()=>{});
+    void ctx.resume().then(()=>{if(retry&&pending===token&&!signal.aborted&&ctx.state==='running')speak(recorded)}).catch(()=>{});
     setTimeout(()=>{retry=false;if(pending===token&&!signal.aborted&&!paused&&ctx.state!=='running'){muted=true;controls()}},350);
     return
    }
@@ -136,14 +140,17 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    node.onended=()=>{if(current===token)silence()};
    // Each reflection has a timed slot in the single recorded
    // guide. Seeking never spills the next sentence into this stop.
-   const collection=clips[scene]==='glideVisits',length=collection?visitSeconds:a.duration;
+   const collection=clips[scene]==='glideVisits';
+   // Cut the separate invitation and the silence before the actual example.
+   const offset=collection?(scene-galleryStart)*visitSeconds:scene===0?(automatic ? .16:1.42):scene<3 ? .16:0;
+   const length=collection?visitSeconds:a.duration-offset;
    // Rejoining a stop starts its narration and its example together.
    if(collection&&clock>100)visit.begin(scene-galleryStart);
    // Keep cues in sync when a visitor enables sound partway through a stop.
    clock=scene===0?380:0;
-   until=collection?length*1000:Math.max(duration[route[scene]],clock+length*1000+300);
-   node.start(0,collection?(scene-galleryStart)*visitSeconds:0,length);
-   fig.speak(length,collection?visit.speech(scene-galleryStart):find('p').textContent||'')
+   until=collection?length*1000:scene<3?clock+length*1000+80:Math.max(duration[route[scene]],clock+length*1000+300);
+   node.start(0,offset,length);
+   fig.speak(length,collection?visit.speech(scene-galleryStart):scene===0&&automatic?prompt:find('p').textContent||'')
   }
   function leaveGallery(){
    if(inGallery&&brief.active())brief.end(false);
@@ -178,7 +185,10 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    return art
   });
   screen.append(orbit);
+  let lastTurn=-1;
   function turn(seconds:number){
+   if(seconds-lastTurn<.032)return;
+   lastTurn=seconds;
    const theta=.24+(motionAllowed()?seconds*2*Math.PI/118:0);
    marks.forEach((mark,i)=>{
     const a=(i-3)*2*Math.PI/marks.length+theta;
@@ -189,7 +199,8 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    })
   }
   const composer=find('.glInput');
-  const engaging=()=>input===document.activeElement||!!input.value.trim()||!!composer.querySelector('form:not([data-phase=idle])');
+  let editing=false;
+  const engaging=()=>editing||!!input.value.trim()||!!composer.querySelector('form:not([data-phase=idle])');
   const currentPillar=()=>inGallery?scene-galleryStart:scene===1?8:scene===2?3:-1;
   const questions=['What would you like to make time for in your practice?','What kind of person do you want to become?',
    'What would you like to change about your health?','What deserves more of your time?',
@@ -197,36 +208,58 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    'What would you like to make happen at work?','What do you want to be known for?',
    'What would you like to finish?','What are you saving for?','What would make your day feel better?',
    'What do you want to pass on?'];
+  const respondNow=(text:string,spoken:boolean,index:number)=>{
+   finish(false);respond(text,spoken,index,scene+1,replay,!muted,automatic)
+  };
   const entry=connect(find('.glInput'),(text,spoken)=>{
    if(!valid()||signal.aborted)return;
-   if(/^(?:please )?(?:show me (?:around|(?:all )?(?:12|twelve)(?: pillars)?)|(?:start|continue|resume)(?: the)?(?: tour)?|(?:tour|explore|visit)(?: all)?(?: the)? (?:(?:12|twelve) )?pillars|(?:enter|open|show me)(?: the)? gallery|take (?:me on )?(?:the )?tour)[.! ]*$/i.test(text)){explore.click();return}
+   if(/^(?:please )?(?:show me (?:around|(?:all )?(?:12|twelve)(?: pillars)?)|(?:start|continue|resume)(?: the)?(?: tour)?|(?:tour|explore|visit)(?: all)?(?: the)? (?:(?:12|twelve) )?pillars|(?:enter|open|show me)(?: the)? gallery|take (?:me on )?(?:the )?tour)[.! ]*$/i.test(text)){
+    if(automatic&&scene===0&&/\b(?:around|tour|pillars|gallery|12|twelve)\b/i.test(text)){
+     finish(false);start(false,!muted)
+    }else explore.click();
+    return
+   }
    const index=currentPillar();
    if(scene===3){
-    silence();growth.answer(text,spoken);fig.react('confirm');
+    screen.classList.remove('glWriting');silence();growth.answer(text,spoken);fig.react('confirm');
     input.placeholder='Try another example…';
     nextStop.innerHTML='Continue tour'+icon('chev',15);
     if(spoken&&!muted)speak();
     return
    }
-   finish(false);respond(text,spoken,index,scene+1,replay,!muted)
+   respondNow(text,spoken,index)
   },()=>{intro=true;silence();if(paused)setPaused(false)});
   const input=find('.glInput input') as HTMLInputElement;
+  const starters=find('.glStarters');
+  starters.querySelectorAll<HTMLButtonElement>('button').forEach(button=>{
+   button.onclick=()=>{if(valid()&&!engaging()&&!signal.aborted)respondNow(button.dataset.first!,false,-1)}
+  });
+  input.addEventListener('pointerdown',()=>{if(!automatic){editing=true;intro=true;silence()}},{signal});
+  input.addEventListener('blur',()=>{editing=false},{signal});
+  input.addEventListener('input',()=>{
+   const hasText=!!input.value.trim();
+   screen.classList.toggle('glWriting',hasText);
+   if(hasText){
+    find('.geHint').textContent=scene===3?'Send to try this example. Nothing will be saved.':'Press Enter or tap the arrow to send.';
+   }
+  },{signal});
   function interview(on:boolean){
+   editing=false;screen.classList.remove('glWriting');starters.hidden=!automatic||scene!==0;
    (find('.glInput input') as HTMLInputElement).value='';entry.cancel();
    if(on){
     silence();
     const index=currentPillar();
     screen.dataset.interview=index>=0?'pillar':'intro';
     const name=first();
-    find('.glWelcome').textContent=index>=0?names[index]:name?'Come with me, '+name+'.':'Come with me.';
-    find('#glQuestion').textContent=index>=0?questions[index]:'Let me show you what one sentence can do.';
-    input.placeholder=scene===2?'Block 45 minutes for…':index>=0?'Ask about your '+names[index]+'…':'Or tell me what’s on your mind…';
+    find('.glWelcome').textContent=index>=0?names[index]:automatic?(name?'Let’s start with you, '+name+'.':'Let’s start with you.'):'A quick example · Plays automatically';
+    find('#glQuestion').textContent=index>=0?questions[index]:automatic?prompt:'Watch one sentence become a plan.';
+    input.placeholder=scene===2?'Block 45 minutes for…':index>=0?'Ask about your '+names[index]+'…':automatic?'Tell me what’s on your mind…':'Or tell me what’s on your mind…';
     career.textContent='Plan my career';career.hidden=index!==6;
     demo.hidden=index!==5;
     if(index<0){
      pause.after(explore);
-     explore.setAttribute('aria-label','Next stop');
-     explore.innerHTML=icon('chev',17)
+     explore.setAttribute('aria-label',automatic?'Watch an example':'Next stop');
+     explore.innerHTML=automatic?icon('play',13)+'Watch example':icon('chev',17)
     }else{
      career.before(explore);
      explore.removeAttribute('aria-label');
@@ -257,17 +290,19 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    }
   }
   function view(n:number){
+   if(automatic&&n===3)n=0;
    if(n>=route.length){finish();return}
    if(n<0||signal.aborted)return;
    const name=route[n],pillar=n-galleryStart;
    scene=n;clock=0;until=duration[name]||visitSeconds*1000;
+   if(!muted)decode();
    const showing=n===1||n===2;
    screen.classList.toggle('inStory',showing);
    screen.classList.toggle('growing',n===3);
    screen.classList.remove('walkIn');
    growth.begin(n===3);
    if(n===3)find('.glRoute').before(composer);
-   else find('.glChoices').before(composer);
+   else starters.before(composer);
    nextStop.innerHTML=n===3?'Continue tour'+icon('chev',15):icon('chev',17);
    story.draw(n,0,motionAllowed());
    const visiting=pillar>=0&&pillar<12;
@@ -279,14 +314,16 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    screen.classList.toggle('visiting',visiting);
    orbit.hidden=n!==0;
    if(n===0)turn(elapsed/1000);
-   skipButton.innerHTML=n===0?'Skip tour':'End tour '+icon('next',14);
+   skipButton.innerHTML=automatic?(n===0?'Overview':'End example'):n===0?'Skip tour':'End tour '+icon('next',14);
    interview(n===0);
-   if(n===3)input.placeholder='Try saying what you did…';
+   if(n===3)input.placeholder='Try an example · Nothing saved';
+   if(n===0||n===3)entry.ready();
    openStop.hidden=tryIt.hidden=!visiting&&!showing;
    if(showing)openStop.textContent=n===1?'Open my work':'Find 45 min';
    tryIt.textContent=showing?'Your turn':'Try this';
    prevStop.toggleAttribute('disabled',n===0);
-   nextStop.setAttribute('aria-label',n===3?'Continue tour':n===route.length-1?'Finish tour':'Next stop');
+   if(automatic&&n===2)nextStop.innerHTML=icon('chev',17);
+   nextStop.setAttribute('aria-label',automatic&&n===2?'Your turn':n===3?'Continue tour':n===route.length-1?'Finish tour':'Next stop');
    const number=find('.glNumber');number.hidden=!visiting;
    if(visiting){
     number.textContent=String(pillar+1).padStart(2,'0')+' / '+names.length;
@@ -297,7 +334,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    if(!visiting){if(n!==3)line.textContent=lines[name];quietPortrait(!world)}
    dots.forEach((dot,i)=>{
     dot.classList.toggle('glSeen',i<=n);
-    dot.toggleAttribute('hidden',visiting&&(i<galleryStart||i>=galleryStart+names.length))
+    dot.toggleAttribute('hidden',automatic&&i>2||visiting&&(i<galleryStart||i>=galleryStart+names.length))
    });
    if(motionAllowed())line.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:480,easing:'ease-out'});
    if(n===0)fig.react('confirm');
@@ -332,14 +369,16 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
    if(signal.aborted)return;
    if(!valid()||!dialog.hidden){finish(false);return}
    if(!paused){
-    const dt=Math.max(0,Math.min(600,now-prev));
+    // Count actual playing time even on slower GPUs. The ambient motion
+    // can drop frames without keeping a silent example on screen.
+    const dt=Math.max(0,now-prev);
     const waiting=scene===0&&engaging()||scene===3&&(engaging()||growth.personal());
     if(!waiting&&(!screen.dataset.interview||scene===0))clock+=dt;
-    elapsed+=dt;
-    if(!intro&&clock>380){intro=true;if(!document.hidden)speak()}
+    elapsed+=Math.min(100,dt);
+    if(!intro&&clock>(automatic?80:200)){intro=true;if(!document.hidden)speak()}
     const phase=Math.min(1,clock/until);
     if(scene===0){
-     screen.style.setProperty('--intro',String(phase));
+     if(!automatic&&phase<1)ask.style.setProperty('--intro',phase.toFixed(3));
      if(motionAllowed())turn(elapsed/1000)
     }
     if(scene===1||scene===2)story.draw(scene,phase,motionAllowed());
@@ -363,7 +402,7 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
      for(const v of samples)sum+=v*v;
      fig.output(Math.min(1,Math.sqrt(sum/samples.length)*5.8))
     }
-    if(!speaker&&!waiting&&(!screen.dataset.interview||scene===0)&&clock>=until)view(scene+1)
+    if(!speaker&&!node&&!waiting&&!(automatic&&scene===0)&&(!screen.dataset.interview||scene===0)&&clock>=until)view(scene+1)
    }
    prev=now;
    if(!signal.aborted)frame=requestAnimationFrame(tick)
@@ -393,7 +432,12 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
     if(!document.hidden&&(playing||changed||enabling))setPaused(false)
    }})
   };
-  skipButton.onclick=()=>finish(true,true);
+  function dismiss(){
+   if(automatic&&scene>0&&!input.value.trim()&&!composer.querySelector('form:not([data-phase=idle])')){if(paused)setPaused(false);view(0);return}
+   if(!input.value.trim()&&!composer.querySelector('form:not([data-phase=idle])'))finish(true,true);
+   else{entry.cancel();input.focus({preventScroll:true});find('.geHint').textContent='Send your words or clear the field to leave.'}
+  }
+  skipButton.onclick=dismiss;
   // The sample borrows the screen, never the user's records. Keep the
   // narration and the gallery clock together, including a pre-existing pause.
   demo.onclick=()=>{
@@ -413,8 +457,11 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   document.addEventListener('keydown',e=>{
    if(demoOpen)return;
    e.stopImmediatePropagation();
-   if(e.key==='Escape'){e.preventDefault();finish(true,true)}
+   if(e.key==='Escape'){e.preventDefault();dismiss();return}
    if(e.key!=='Tab'&&(screen.dataset.interview==='pillar'||e.target instanceof HTMLInputElement))return;
+   if(e.key.length===1&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key!==' '&&(scene===0||scene===3)&&!e.isComposing&&e.target===screen){
+    e.preventDefault();entry.ready();input.setRangeText(e.key,input.selectionStart||0,input.selectionEnd||0,'end');input.dispatchEvent(new Event('input'));return
+   }
    if(e.key===' '&&e.target===screen){e.preventDefault();setPaused(!paused)}
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1);return}
    if(e.key==='Tab'){
@@ -440,9 +487,11 @@ export function guidedTour({phone,host,fig,brief,dialog,tryTime,land,valid,conne
   if(motionAllowed()){
    try{world=lifeWorld(screen)}catch{world=undefined}
   }
-  const aisle=galleryWalk(screen,names);
+  // First-time setup has no gallery. Avoid generating the twelve cards
+  // or decoding long recordings until the visitor actually chooses the tour.
+  const aisle=automatic?{draw:(..._:unknown[])=>{},mount:()=>{}}:galleryWalk(screen,names);
   find('.glProgress').innerHTML='<i></i>'.repeat(route.length);dots=Array.from(screen.querySelectorAll('.glProgress i'));
-  decode();prev=performance.now();view(begin);frame=requestAnimationFrame(tick)
+  prev=performance.now();view(begin);frame=requestAnimationFrame(tick)
  }
  return {start,prepare,active:()=>!!active,stop:()=>{dispose();release()}}
 }

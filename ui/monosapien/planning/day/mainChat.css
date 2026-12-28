@@ -28,6 +28,8 @@
 .mainComposer [data-latest] svg{transform:rotate(180deg)}
 .mainComposer [data-approval]{color:var(--accent);border-radius:14px;background:#ffffff0b}
 .wfBody .mainComposer .chatStatus[role=status]{max-width:100%;max-height:min(14vh,84px);overflow:auto;text-align:left;margin-inline:9px;user-select:text}
+.wfBody .mainComposer .chatStatus[data-caption]{padding:6px 10px;border-left:2px solid #e6c29788;line-height:1.45;color:#ece9e4;overflow-wrap:anywhere}
+.mainComposer .chatStatus[data-caption] strong{display:inline-block;margin-right:9px;color:#e6c297;font:600 12px/1.5 Manrope,sans-serif}
 .wfBody .mainComposer .chatJournal[role=status]{max-width:100%;text-align:left}
 .mainComposer .chatJournal button{max-width:100%;height:auto;min-height:40px;padding:7px 12px;border-radius:18px;
  color:#f6dfae;font:500 13px/1.4 Manrope,sans-serif;background:linear-gradient(112deg,#f7d07e14,#ffeab707);border:1px solid #f9dc992c}
@@ -83,3 +85,6 @@
 
 .mainComposer .chatRecording [data-cancel].toChat{width:77px;min-height:51px;flex-direction:column;gap:4px;border-radius:16px;font:500 11px/1.2 Manrope;white-space:nowrap;color:#f4dfc6}
 .mainComposer .chatRecording [data-cancel].toChat span{display:block;font:inherit}
+.mainComposer[data-speaking] .chatRecording [data-stop]{width:63px;height:51px;flex-direction:column;gap:1px;border-radius:18px;font:600 12px/1.1 Manrope,sans-serif;background:var(--iris);color:#121215}
+.mainComposer[data-speaking] .chatRecording [data-stop] span{display:block;font:inherit}
+.mainComposer[data-speaking] .chatRecording>div{flex:1;line-height:1.35}

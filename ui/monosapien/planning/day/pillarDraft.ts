@@ -1,6 +1,7 @@
 import {icon,names,titles} from './craft';
 import {engraving} from './pillarMotion';
 import {readPillar,saveAnswer} from './pillarGoal';
+import {showSavedGoal} from './pillarSaved';
 import type {PillarRecord} from './pillarGoal';
 import type {CoachApi} from './seasonPlan';
 import styles from './pillarDraft.css?inline';
@@ -53,7 +54,7 @@ function present(before:string,goal:string){
  return before.split(' • ').some(item=>comparable(/^Season \([^)]+\): “(.*)”$/.exec(item)?.[1]??item)===comparable(goal))
 }
 
-// The same composer survives the read, review, any edits and the receipt.
+// The same composer survives the read, review, any edits and verification.
 // Only save() can issue a PUT, always against the version visible at review.
 export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,fig,close,handle,connect,route,spoken}:Options){
  if(!Number.isInteger(index)||!names[index]||!valid(goal))return ()=>{};
@@ -99,7 +100,7 @@ export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,
   if(!valid(value))notify('Use one short goal in plain text.');
   else if(pending())notify('Send your correction below or clear it first.');
   else if(known)notify('This goal is already in '+name+'. I won’t add it twice.');
-  else notify('Edit above or say “change it to…” I’ll keep your earlier goals.')
+  else notify('Save to see it on your '+name+' dashboard. Your earlier goals stay in place.')
  }
  function fail(message:string){
   prior=undefined;saveButton.hidden=true;get('[data-draft=reload]').hidden=false;
@@ -127,8 +128,10 @@ export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,
   guide.cancel();busy=true;panel.setAttribute('aria-busy','true');
   input.readOnly=true;chat.inert=true;saveButton.disabled=true;
   get<HTMLButtonElement>('[data-draft=back]').disabled=true;
-  panel.dataset.attention='think';fig.react('think');notify('Checking '+name+'…');
   const known=present(prior.goals,value),desired=known?prior.goals:[prior.goals,value].filter(Boolean).join(' • ');
+  panel.dataset.attention='think';fig.react('think');
+  saveButton.textContent=known?'Checking…':'Saving…';
+  notify((known?'Checking your goal in ':'Saving your goal in ')+name+'…');
   let verified=false;
   try{
    const record=await saveAnswer(api,prior,'goals',desired,active);
@@ -142,12 +145,16 @@ export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,
    fail('I couldn’t confirm that save. Say “check again” to review '+name+' before retrying.');return
   }
   complete=true;dirty();saveButton.hidden=true;earlier.hidden=true;
-  get('#sheetTitle').textContent=known?'Already in '+name+'.':'Saved in '+name+'.';
-  get('.pdLabel span').textContent='Saved goal';get('[data-draft=open]').hidden=false;get('[data-draft=back]').textContent='Back';
+  const label=(known?'Already in ':'Saved in ')+name;
   panel.dataset.attention='confirm';fig.react('confirm');
-  notify('Say “open '+name+'” or tell me what you’d like to do next.',
-   (known?'That’s already in ':'Saved in ')+name+'. Say “open '+name+'” or give me another goal.');
-  void refresh()
+  handle('pillar-'+index,false);
+  showSavedGoal(index,value,label);
+  void refresh();
+  // If navigation was unavailable, keep the verified receipt and a retry.
+  if(!active())return;
+  get('#sheetTitle').textContent=label+'.';
+  get('.pdLabel span').textContent='Saved goal';get('[data-draft=open]').hidden=false;get('[data-draft=back]').textContent='Back';
+  notify('Your goal is saved. Open '+name+' to see it.',label+'.')
  }
  function receive(text:string,voice:boolean){
   if(!active()||busy||loading)return;

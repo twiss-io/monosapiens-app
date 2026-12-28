@@ -29,21 +29,35 @@ export function setGuideProvider(configured?:boolean,desktop=macDesktop){
  try{window.speechSynthesis?.getVoices()}catch{}
 }
 
+// Web Speech often lists a small, legacy system voice as the default.
+// Qualify better voices by their advertised local quality, never by gender.
+function quality(v:SpeechSynthesisVoice){
+ const tag=v.name+' '+v.voiceURI;
+ if(/\b(premium|neural|natural|siri)\b/i.test(tag))return 2;
+ return /\benhanced\b/i.test(tag)?1:0
+}
 export function installed(output:string){
  try{
   if(!window.SpeechSynthesisUtterance)return;
   const all=window.speechSynthesis?.getVoices().filter(v=>v.localService);
   if(!all?.length)return;
   const english=all.filter(v=>/^en(?:[-_]|$)/i.test(v.lang));
-  return all.find(v=>'device:'+v.voiceURI===output)
-   ||english.find(v=>v.default)||english[0]
+  const selected=all.find(v=>'device:'+v.voiceURI===output);
+  if(selected)return selected;
+  if(output==='auto'){
+   const priority=(v:SpeechSynthesisVoice)=>quality(v)*4+Number(v.default)*2+Number(/^en[-_]SG$/i.test(v.lang));
+   english.sort((a,b)=>priority(b)-priority(a))
+  }
+  return output==='auto'?english[0]:english.find(v=>v.default)||english[0]
  }catch{return}
 }
-// Device choices are explicit. Automatic uses the Mac's streamed voice on
-// paired devices or older hosts, and keeps existing ElevenLabs routing intact.
+// Automatic keeps the warm recorded guide when the Mac only has basic
+// voices. Live replies then stay on the server's normal streaming route.
 export function guideSpeaker(output=preferences().output){
  if(!output.startsWith('device:')&&!(macDesktop&&(output==='mac'||output==='auto'&&eleven===false)))return;
- return installed(output)
+ const voice=installed(output);
+ if(output==='auto'&&(!voice||!quality(voice)))return;
+ return voice
 }
 export function hasGuideVoice(){return !!guideSpeaker()}
 
@@ -66,7 +80,10 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
  panel.ontoggle=async()=>{
   if(!panel.open||loaded)return;
   loaded=true;
-  let settings;
+  let settings:{
+   listening:string,offerStreaming?:boolean,sonioxKey?:boolean,chatModel?:string,
+   voiceModel:string,eleven?:boolean,hasKey?:boolean
+  };
   try{settings=await api('/api/voice/options')}
   catch{loaded=false;content.textContent='Check the connection and run Update Voice on your Mac, then reopen this section.';return}
   if(!panel.isConnected)return;
@@ -103,7 +120,7 @@ export function mountVoiceOptions(root:HTMLElement,owner:boolean,api:any){
     pref.output==='auto'&&settings.eleven?
     'Uses ElevenLabs for reply text, with Mac speech as a fallback. Provider charges may apply.':
     pref.output.startsWith('device:')?'This device reads the completed reply. If the voice is missing, another local voice may be used.':
-    'Your Mac reads replies aloud as sentences arrive.';
+    'Your welcome and tour use the recorded guide. Your Mac reads replies as they arrive.';
    const voiceModel=pref.follow&&settings.chatModel||settings.voiceModel;
    content.querySelector('[data-brain]')!.textContent=settings.chatModel&&voiceModel!==settings.chatModel?
     'Voice uses '+voiceModel+'. Typed chat uses '+settings.chatModel+'.':

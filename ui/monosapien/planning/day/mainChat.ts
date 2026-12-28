@@ -137,7 +137,16 @@ export function makeMainChat(ui:Context){
    if(follow)showAnswer();else{log.scrollTop=y;latest.hidden=false}
   }
   function notice(message='',busy=false){
+   status.removeAttribute('data-caption');
    status.textContent=message;status.classList.toggle('pending',busy)
+  }
+  function captionPreview(text:string,sending=false){
+   notice();
+   const label=document.createElement('strong');
+   label.textContent=sending?'Sending':'Live draft';
+   status.dataset.caption=sending?'sending':'listening';
+   status.append(label,document.createTextNode(text));
+   status.scrollTop=status.scrollHeight
   }
   // Keep a single, live receipt next to the reply. Never derive a write or
   // a confirmation from rendered history, agent copy or partial dictation.
@@ -290,6 +299,7 @@ export function makeMainChat(ui:Context){
    if(kind==='voice')cancel.insertAdjacentHTML('beforeend','<span>Back to chat</span>');
    cancel.hidden=false;
    label(stop,kind==='voice'?'Send voice message':'Transcribe into draft',kind==='voice'?'send':'tick');
+   if(kind==='voice')stop.insertAdjacentHTML('beforeend','<span>Send</span>');
    stop.hidden=false;stop.disabled=true;meter.textContent='Opening microphone…';
    bars.forEach(b=>b.style.height='3px');
    controls();cancel.focus({preventScroll:true});pulse('ready')
@@ -299,6 +309,7 @@ export function makeMainChat(ui:Context){
   }
   function idle(){
    closeReview();
+   if(status.hasAttribute('data-caption'))notice();
    mode='idle';commitVoice=undefined;fig.presence(0);fig.output(0);fig.react('idle');
    if(valid()&&answer&&!audible)fig.speak(1.15,answer);
    if(valid())controls()
@@ -346,7 +357,10 @@ export function makeMainChat(ui:Context){
    approvalClosed(){
     if(valid()){closeReview();controls();cancel.focus({preventScroll:true})}
    },
-   commit(){sent=true;commitVoice?.();commitVoice=undefined;pulse('sent')},
+   commit(){
+    if(status.dataset.caption==='listening')captionPreview(status.lastChild?.textContent||'',true);
+    sent=true;commitVoice?.();commitVoice=undefined;pulse('sent')
+   },
    resume(){
     if(!valid()||!handsFree||ui.busy()||input.value.trim()||document.hidden)return false;
     begin('voice');commitVoice=ui.beforeVoice();return true
@@ -362,7 +376,9 @@ export function makeMainChat(ui:Context){
      return
     }
     if(state==='listen'){
-     stop.disabled=false;fig.react('listen')
+     stop.disabled=false;fig.react('listen');
+     // The first Enter after opening voice should send, not discard the turn.
+     if(document.activeElement===cancel)stop.focus({preventScroll:true})
     }else{
      stop.hidden=true;
      meter.textContent=state==='speak'?'Speaking…':'Transcribing…';
@@ -370,14 +386,14 @@ export function makeMainChat(ui:Context){
     }
    },
    recording(sec,limit,full){
-    meter.textContent=full?'Tap ↑ to send':handsFree?(quiet?'Text only · Pause to send':'Listening · Pause to send'):'Listening · '+elapsed(sec);
+    meter.textContent=full?'Recording stopped · Tap Send':handsFree?(quiet?'Text only · Pause to send':'Listening · Pause to send'):'Tap Send · '+elapsed(sec);
     if(full)fig.react('idle')
    },
    level,output:v=>{if(v>.01)audible=true;fig.output(v);trace(v)},
    transcript(text,final){
     if(!valid())return;
     if(heard||!text.trim())return;
-    if(!final){notice(text);return}
+    if(!final){captionPreview(text);return}
     heard=text;ui.heard(text);notice('');
     paint([...messages,{role:'user',via:'voice',content:text}])
    },

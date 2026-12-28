@@ -9,7 +9,7 @@ import {registerHooks} from 'node:module';
 // Exercise intent without routing rejected phrases to a chat provider.
 const hooks=registerHooks({resolve(name,ctx,next){
  if(ctx.parentURL?.endsWith('/healthConversation.ts')&&name.startsWith('./'))
-  return next('data:text/javascript,export default null;export const engraving=null,icon=null,pulse=null,readPillar=null,saveAnswer=null,makeDictation=null,dictationStatus=null;',ctx);
+  return next('data:text/javascript,export default null;export const engraving=null,icon=null,pulse=null,readPillar=null,saveAnswer=null,makeDictation=null,dictationStatus=null,showSavedGoal=null;',ctx);
  return next(name,ctx)
 }});
 const {healthIntent}=await import('../day/healthConversation.ts');
@@ -52,7 +52,7 @@ try{
    '/api/vault/doc/current-season':{body:'',version:'v1'},
    '/api/chats':{main:{id:'main',title:'Main'},chats:[]},'/api/chats/main/messages':{messages:[]},
    '/api/vault/notes':{notes:[]},'/api/entities':{entities:[]},'/api/pillars/measures':{},
-   [path]:card
+   '/api/pillars/03':{entities:[],numbers:{},links:[]},[path]:card
   };
   let conflict=false,allowClip=false,clips=0,holdWrite,holdRead;
   page.on('pageerror',err=>errors.push(err.message));
@@ -109,6 +109,17 @@ try{
   const field=page.locator('#dcInput'),body=page.locator('.healthPanel .hcBody');
   const stage=s=>page.locator('[data-health-stage="'+s+'"]').waitFor();
   const click=key=>page.locator('[data-health="'+key+'"]').click();
+  const dashboard=async value=>{
+   await body.waitFor({state:'detached'});
+   const panel=page.locator('.psSheet[data-pillar="2"]');
+   await panel.locator('.psLayouts').waitFor();
+   const receipt=panel.locator('.psGoalSaved');
+   await receipt.waitFor();
+   assert.equal((await receipt.locator('strong').textContent()),value);
+   assert(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().top<innerHeight));
+   assert.equal(await panel.locator('.psGoalSaved').count(),1);
+   return receipt
+  };
   const confirm=async(run,accept=false)=>{
    let shown=false;
    page.once('dialog',async d=>{shown=true;assert.equal(d.type(),'confirm');await(accept?d.accept():d.dismiss())});
@@ -155,15 +166,18 @@ try{
   holdWrite=new Promise(resolve=>resume=resolve);
   await click('save');await page.keyboard.press('Escape');
   assert.equal(await body.getAttribute('aria-busy'),'true');
-  resume();holdWrite=undefined;await stage('saved');
+  assert.equal(await page.locator('.psGoalSaved').count(),0);
+  resume();holdWrite=undefined;await dashboard(goal);
   assert.equal(writes.length,1);
   assert.equal(card.goals,original.goals+' • '+goal);
   assert.equal(card.current_state,original.current_state);
-  await shot('saved','.hcBody textarea');
+  await shot('saved','.psGoalSaved');
+  await click('routine');await stage('saved');
   await body.locator('textarea').fill(routine);
   await body.locator('textarea').blur();
   await stage('routine');await shot('routine','[data-health=save-routine]');await click('save-routine');
-  await stage('complete');
+  const receipt=await dashboard(goal);
+  assert.equal(await receipt.locator('p').textContent(),routine);
   assert.equal(writes.length,2);
   assert.equal(card.current_state,original.current_state+' • '+routine);
   await shot('complete','[data-health=plan]');
@@ -172,7 +186,9 @@ try{
   assert((await field.inputValue()).includes(routine));
   await shot('draft');
   await writeFile(join(output,'health-spots-'+width+'.json'),JSON.stringify(points));
-  await open(goal);await click('save');await stage('saved');
+  await open(goal);await click('save');
+  assert.match(await (await dashboard(goal)).innerText(),/Already in Health/);
+  await click('routine');await stage('saved');
   assert.equal(writes.length,2,'An identical goal is not appended twice');
   assert.equal(await page.evaluate(()=>window.micCount),0);
   const record=async()=>{
@@ -188,28 +204,45 @@ try{
   assert.equal(clips,0);assert.equal(writes.length,2);
   await open('i want to be in 70 kg in 3 months.');
   assert.match(await body.locator('[data-health=save]').textContent(),/Already saved/);
-  await click('save');await stage('saved');assert.equal(writes.length,2);
+  await click('save');await dashboard('i want to be in 70 kg in 3 months.');
+  await click('routine');await stage('saved');assert.equal(writes.length,2);
   await record();allowClip=true;await click('speak');await stage('routine');
   assert.equal(await body.locator('textarea').inputValue(),'An editable dictated note.');
   assert.equal(clips,1);assert.equal(writes.length,2);
   await confirm(()=>click('skip'));
   assert.equal(await body.locator('textarea').inputValue(),'An editable dictated note.');
-  await confirm(()=>click('skip'),true);await stage('complete');await click('sources');
+  await confirm(()=>click('skip'),true);await dashboard('i want to be in 70 kg in 3 months.');await click('sources');
   assert.match(await field.inputValue(),/evidence/);
   assert(!(await field.inputValue()).includes(routine));
   assert(!(await field.inputValue()).includes('editable dictated'));
   const revised='My target weight is 71 kg in four months.';
   await open(revised);
   conflict=true;await click('save');await stage('conflict');
+  assert.equal(await page.locator('.psGoalSaved').count(),0);
   assert.equal(writes.length,3);
   assert(!card.goals.includes(revised));
   await click('reload');await stage('review');
   assert.equal(await body.locator('textarea').inputValue(),revised);
   assert.equal(writes.length,3);
-  await click('save');await stage('saved');
+  await click('save');await dashboard(revised);
   assert.equal(card.goals,[original.goals,goal,'Added from desktop',revised].join(' • '));
   assert.equal(card.why,original.why);assert.deepEqual(card.onboarding,original.onboarding);
-  await click('skip');await stage('complete');await click('done');
+  // A second device removes the goal while the routine is being edited.
+  // Restoring the goal must neither save the routine nor claim it was saved.
+  await click('routine');await stage('saved');
+  const newRoutine='I walk to the park on Tuesdays.';
+  await body.locator('textarea').fill(newRoutine);
+  card.goals=original.goals;conflict=true;
+  await click('save-routine');await stage('conflict');
+  await click('reload');await stage('review');
+  await click('save');await stage('routine');
+  assert.equal(await page.locator('.psGoalSaved').count(),0);
+  assert(!card.current_state.includes(newRoutine));
+  assert.equal(await body.locator('textarea').inputValue(),newRoutine);
+  await click('save-routine');
+  assert.equal(await (await dashboard(revised)).locator('p').textContent(),newRoutine);
+  assert(card.current_state.includes(newRoutine));
+  await page.locator('.psSheet [data-act=close]').click();
   assert.equal(await page.evaluate(()=>window.micCount),3);
   assert.deepEqual(errors,[]);
   await page.close();

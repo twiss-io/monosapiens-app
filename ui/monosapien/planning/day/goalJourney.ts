@@ -1,6 +1,7 @@
 import {card,control} from './conversationRoom';
 import type {ConversationRoom,Turn} from './conversationRoom';
 import {names} from './craft';
+import {timedPriority} from './dailyIntent';
 import {splitGoals,targetHint,rhythmHint,timePreference} from './conversationHints';
 import type {Preference} from './conversationHints';
 import timingCss from './goalTiming.css?inline';
@@ -118,7 +119,7 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
     // These shortcuts already show the duration in the time slot and the
     // task. Keep the original goal, including its duration, in the pillar.
     const moment=goal.replace(new RegExp(' for '+draft.minutes+' minutes?$','i'),'').trim()||goal;
-    step=pillar!==undefined?moment.slice(0,160):(action[0].toUpperCase()+action.slice(1)).slice(0,160)
+    step=timedPriority(goal)?.title||(pillar!==undefined?moment.slice(0,160):(action[0].toUpperCase()+action.slice(1)).slice(0,160))
    }
    draft.week=step;
    // A one-tap starter has no personal edits yet. Opening a suggestion

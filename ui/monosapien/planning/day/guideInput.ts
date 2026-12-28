@@ -14,7 +14,7 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
  '<button type="submit" aria-label="Send answer" hidden>'+icon('send',19)+'</button></form><small class="geHint" role="status"></small>';
  const form=root.querySelector('form')!,input=form.querySelector('input')!,hint=root.querySelector('small')!;
  const [stop,mic,send]=Array.from(form.querySelectorAll('button'));
- let state='idle',timer=0,closed=false,following=false;
+ let state='idle',timer=0,closed=false,following=false,placing=false;
  let cycle=0,stopPlayback:(()=>void)|undefined;
  const valid=()=>form.isConnected&&!closed&&!document.hidden&&!form.closest('[hidden],[inert],[aria-hidden="true"]');
  const editing=()=>!!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')&&surface.contains(document.activeElement);
@@ -28,6 +28,8 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
   mic.disabled=busy&&state!=='recording';
   input.readOnly=busy;
   form.dataset.phase=state;
+  if(state!=='idle')hint.textContent=state==='opening'?'Opening your microphone…':state==='processing'?'Turning your words into text…':'Listening · Pause to send';
+  else if(!typed&&following)hint.textContent='';
   input.placeholder=state==='recording'?'Listening… pause when you’re done':state==='processing'?'Writing that down…':state==='opening'?'Opening the mic…':'Tell me what’s on your mind…';
   mic.setAttribute('aria-label',state==='recording'?'Finish speaking':'Answer by voice');
   mic.innerHTML=icon(state==='recording'?'tick':'mic',19);
@@ -42,7 +44,7 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
   receive(line.trim(),voice)
  }
  const recorder=guideMic({api,native,
-  phase(p){if(p===state)return;state=p;update();attention(p==='idle'?'':p==='processing'?'think':'listen')},
+  phase(p){if(p===state)return;state=p;if(p==='idle')hint.textContent='';update();attention(p==='idle'?'':p==='processing'?'think':'listen')},
   level(v){fig.presence(v);mic.style.setProperty('--pulse',String(v))},
   error(message){if(valid()){following=false;hint.textContent=message;update()}},
   result(line){
@@ -132,7 +134,14 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
  stop.onclick=cancel;
  mic.onclick=()=>state==='recording'?recorder.finish():listen();
  function typing(){interrupt();cancel();attention('typing')}
- input.onfocus=input.oninput=typing;
+ // Desktop autofocus must never count as an interruption or as consent to listen.
+ function ready(){
+  if(!valid()||following||state!=='idle'||matchMedia('(pointer:coarse)').matches)return;
+  placing=true;
+  try{input.focus({preventScroll:true})}finally{placing=false}
+ }
+ input.onfocus=()=>{if(!placing)typing()};
+ input.oninput=typing;
  input.onblur=()=>{if(!input.value&&state==='idle')attention('')};
  form.onsubmit=e=>{e.preventDefault();if(state==='idle')reply(input.value,false)};
  const lifetime=new AbortController(),{signal}=lifetime;
@@ -155,5 +164,5 @@ export function guideInput(root:HTMLElement,receive:(text:string,voice:boolean)=
  for(let node:HTMLElement|null=root;node;node=node.parentElement)
   watch.observe(node,{childList:true,attributes:true,attributeFilter:['hidden','inert','aria-hidden']});
  update();
- return {cancel,listen,read,stop:dispose}
+ return {cancel,listen,read,ready,stop:dispose}
 }

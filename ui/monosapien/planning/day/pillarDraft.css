@@ -23,9 +23,11 @@
  min-height:78px;margin:8px 0 0;padding:13px 15px;border:1px solid #ffffff2b;border-radius:16px;
  background:#ffffff09;color:inherit;font:400 16px/1.5 Manrope,sans-serif
 }
-#phone #dialog .pillarDraft .pdLabel textarea[readonly]{background:transparent;border-color:var(--pd-line)}
+#phone #dialog .pillarDraft[aria-busy=true] .pdLabel textarea{border-color:#e9cda876}
+.pillarDraft[aria-busy=true] .pdNote{color:var(--pd-warm)}
 .pillarDraft .pdBody :is(summary,textarea,button):focus-visible{outline:1px solid var(--pd-warm);outline-offset:2px}
 .pillarDraft .pdBody details,.pillarDraft .pdNote{font:400 14px/1.5 Manrope,sans-serif;color:#cec8c0;margin:12px 0}
+.pillarDraft .pdNote{min-height:3em}
 .pillarDraft .pdBody details summary{color:var(--pd-warm);cursor:pointer;padding:6px 0}
 .pillarDraft .pdBody details p{margin:5px 0;max-height:24vh;overflow:auto;white-space:pre-wrap}
 .pillarDraft .pdActions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -40,7 +42,6 @@
  .pillarDraft .pdNote{font-size:13px;margin:10px 0}
 }
 @media(prefers-reduced-motion:no-preference){
- .pillarDraft .pdArt,.pillarDraft .pdLabel textarea{animation:pdReveal .5s cubic-bezier(.18,.72,.33,1) backwards}
- .pillarDraft .pdLabel textarea{animation-delay:.14s}
+ .pillarDraft .pdArt,.pillarDraft .pdLabel textarea{animation:pdReveal .25s cubic-bezier(.18,.72,.33,1) backwards}
  @keyframes pdReveal{from{opacity:0;transform:translateY(7px)}}
 }

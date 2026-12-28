@@ -62,7 +62,10 @@ try{
     show(title,body,label,cls){
      document.getElementById('dialog').innerHTML='<section class="sheet '+cls+'"><div class="sheetTop">'+label+'<button data-act="close">Close</button></div><h2 id="sheetTitle">'+title+'</h2>'+body+'</section>'
     },
-    handle:key=>state.handled.push(key),close:()=>state.closed++,refresh:()=>state.refresh++,
+    handle:key=>{
+     state.handled.push(key);
+     if(state.mode!=='blocked')document.getElementById('dialog').innerHTML='<section class="psSheet psSpace" data-pillar="'+index+'"><div class="lsBody"></div></section>'
+    },close:()=>state.closed++,refresh:()=>state.refresh++,
     route:(text,voice,index)=>{state.routes.push([text,voice,index]);return true},
     connect(root,receive){
      state.receive=receive;
@@ -95,10 +98,11 @@ try{
   assert.deepEqual(await saved(),[{path:'/api/vault/pillars/'+String(index+1).padStart(2,'0')+'-'+name.toLowerCase(),method:'PUT',data}]);
   assert.equal(await page.locator('[data-unsaved]').count(),0);
   assert.equal(await page.evaluate(()=>state.refresh),1);
-  await say('Open '+name);
   assert.deepEqual(await page.evaluate(()=>state.handled),['pillar-'+index]);
-  await say('Open my day');
-  assert.deepEqual(await page.evaluate(()=>state.routes),[['Open my day',true,index]])
+  const receipt=page.locator('.psSheet[data-pillar="'+index+'"] .psGoalSaved');
+  assert.match(await receipt.innerText(),new RegExp('Saved in '+name));
+  assert.equal(await receipt.locator('strong').textContent(),'practise every Friday');
+  assert.equal(await page.locator('.pillarDraft').count(),0)
  }
  await setup(5,'','</textarea><button id="injected">oops</button>');
  assert.equal(await page.locator('#injected').count(),0);
@@ -110,17 +114,18 @@ try{
  assert.equal(await field.inputValue(),'read for ten minutes');
  await button('save').click();
  assert.equal((await saved())[0].data.goals,'Earlier goal • read for ten minutes');
- await button('open').click();
+ assert.equal(await page.locator('.psGoalSaved strong').textContent(),'read for ten minutes');
  assert.deepEqual(await page.evaluate(()=>state.handled),['pillar-5']);
  await setup(4,'offline');await say('Save it');
  assert.deepEqual(await saved(),[]);assert.ok(await button('reload').isVisible());
  await say('Go back');assert.equal(await page.evaluate(()=>state.closed),0);
  await say('Discard draft');assert.equal(await page.evaluate(()=>state.closed),1);
  await setup(3,'','Earlier goal.');await say('Save it');
- assert.deepEqual(await saved(),[]);assert.ok(await button('open').isVisible());
+ assert.deepEqual(await saved(),[]);assert.match(await page.locator('.psGoalSaved').innerText(),/Already in Time/);
  for(const mode of ['conflict','mismatch']){
   await setup(3,mode);await say('Save it');await say('Save it');
   assert.equal((await saved()).length,1);assert.equal(await page.evaluate(()=>state.refresh),0);
+  assert.deepEqual(await page.evaluate(()=>state.handled),[]);
   assert.ok(await button('reload').isVisible());
   await page.evaluate(()=>state.mode='');
   await say('Check again');assert.equal((await saved()).length,1);
@@ -129,7 +134,12 @@ try{
   else assert.equal((await saved()).length,1)
  }
  await setup(0,'lost');await say('Save to Work');assert.deepEqual(await saved(),[]);await say('Save to Faith');
- assert.ok(await button('open').isVisible());assert.equal((await saved()).length,1);
+ assert.ok(await page.locator('.psGoalSaved').isVisible());assert.equal((await saved()).length,1);
+ await setup(0,'blocked');await say('Save it');
+ assert.ok(await button('open').isVisible());
+ await say('Open my day');assert.deepEqual(await page.evaluate(()=>state.routes),[['Open my day',true,0]]);
+ await page.evaluate(()=>state.mode='');await button('open').click();
+ assert.equal((await saved()).length,1);
  await setup(0,'hold');await say('Save it');await say('Save it');await say('Go back');
  assert.equal((await saved()).length,1);assert.equal(await page.evaluate(()=>state.closed),0);
  assert.ok(await page.locator('.pillarDraft[aria-busy=true]').count());

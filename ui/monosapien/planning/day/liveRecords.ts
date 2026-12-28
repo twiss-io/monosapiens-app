@@ -416,13 +416,23 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   },n?{request:{path:path+'?version='+encodeURIComponent(version(n)),method:'DELETE',label:'Delete note'},
    warning:'Move “'+n.title+'” to the trash?',after:allNotes}:undefined)
  }
- async function journal(view:HTMLElement,action:string,selected?:string,fromChat=false){
+ async function journal(view:HTMLElement,action:string,selected?:string,fromChat=false,reflect=false){
   const [day,index]=await Promise.all([today(),get('journal').catch(()=>null)]);
   const date=selected||day,path='journal/'+date;
   const data=await get(path);
   if(!active(view))return;
   const days:string[]=index?.days?.filter((value:string)=>dayId.test(value))||[];
-  journalEditor(view,date,days,data,date===day,undefined,fromChat)
+  journalEditor(view,date,days,data,date===day,undefined,fromChat);
+  if(reflect){
+   const body=view.querySelector<HTMLTextAreaElement>('textarea[name=body]')!;
+   body.placeholder='What stood out today?';
+   const hint=view.querySelector<HTMLElement>('.recMsg')!;
+   hint.textContent='What stood out today? Write here and save when you’re ready.';
+   if(!document.hidden&&!matchMedia('(pointer:coarse)').matches){
+    body.setSelectionRange(body.value.length,body.value.length);body.focus({preventScroll:true});
+    body.scrollTop=body.scrollHeight
+   }
+  }
  }
  function journalEditor(view:HTMLElement,date:string,days:string[],data:any,isToday:boolean,draft?:string,fromChat=false){
   const path='journal/'+date,action='rec-day-'+date;
@@ -616,7 +626,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
      return btn('guide-'+id,gem(i,30)+'<span><b>'+names[i]+'</b><span class="recTrack"><i style="width:'+pc+'%"></i></span></span><small>'+pc+'%</small>','recMeter')
     }).join('')+'</div>':tone(p?'Your pillars have no coverage data yet.':'Pillar coverage unavailable.')+small('rec-knowledge','Refresh','reset'))+small('tools-all','All tools','back')
  }
- function handle(action:string):boolean{
+ function handle(action:string,reflect=false):boolean{
   if(!action.startsWith('rec-'))return false;
   if(action==='rec-save'){commit?.();return true}
   if(action==='rec-pick'){pick?.();return true}
@@ -636,7 +646,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   else if(/^rec-(note|editNote|moveNote)-/.test(action)&&noteId.test(id))open(action.startsWith('rec-note-')?'Note':action.startsWith('rec-edit')?'Edit note':'Move note','Your library',view=>note(view,action,id));
   else if(action==='rec-journal'||action.startsWith('rec-day-')&&dayId.test(id)){
    const fromChat=!!document.querySelector('#dialog .mainComposer,#dialog .recHost [data-act=chat-main]');
-   open('Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id,fromChat))
+   open('Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id,fromChat,reflect))
   }
   else if(action==='rec-memory')open('Memory','Knowledge',memory);
   else if(action==='rec-about'||action==='rec-instruction')open('New memory','Memory',view=>memoryForm(view,action==='rec-about'?'user':'memory'));

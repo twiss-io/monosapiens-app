@@ -1,4 +1,4 @@
-// Isolated Mac cockpit. Browser capture uses an empty, silent stream and the
+// Isolated Mac cockpit. Browser capture uses a synthetic audio stream and the
 // production worklet. No hardware, audio service, vault or network is used.
 // Optional MS_VOICE_SHOTS points to a folder for the rendered checkpoints.
 import assert from 'node:assert/strict';
@@ -21,6 +21,14 @@ function setup(){
   const ctx=new AudioContext(),sink=ctx.createMediaStreamDestination();
   await ctx.resume();
   const [track]=sink.stream.getAudioTracks(),stop=track.stop.bind(track);
+  state.softPhrase=()=>{
+   // Well below the primary voice threshold, followed by real PCM silence.
+   // Feed only the private test stream, never the system audio destination.
+   const tone=ctx.createOscillator(),gain=ctx.createGain();
+   gain.gain.value=.0055;tone.frequency.value=320;
+   tone.connect(gain);gain.connect(sink);
+   tone.start();tone.stop(ctx.currentTime+.9)
+  };
   state.tracks.push(track);
   track.stop=()=>{stop();if(ctx.state!=='closed')void ctx.close()};
   return sink.stream
@@ -171,8 +179,16 @@ async function exercise(browser,mobile,chat){
    await panel.waitFor({state:'hidden'})
   }
   const first=await begin(1,!mobile);await shot('listening');
+  if(chat){
+   first.send({type:'partial_transcript',text:'I want to reflect'});
+   await page.locator('.chatStatus[data-caption=listening]').filter({hasText:'I want to reflect'}).waitFor();
+   assert.equal((await finish.innerText()).trim(),'Send');
+   assert((await cue.innerText()).includes('Tap Send'));
+   assert(!first.stop);
+  }
   if(mobile)await tap(back);else await key();
   await afterBack(1);assert.deepEqual(first.commands,['start'],'Unsent audio submitted on exit');
+  if(chat)assert.equal(await page.locator('.chatStatus').textContent(),'','Cancelled speech stayed in Chat');
   await input.fill('Unsent draft');await key();assert.equal(await input.inputValue(),'Unsent draft');
   assert.equal(turns.length,1,'Shortcut interrupted an existing draft');await input.fill('');
 
@@ -181,12 +197,20 @@ async function exercise(browser,mobile,chat){
   const q='Can we meet near Tiong Bahru MRT?',a='Yes, the cafe is close to the station.';
   second.send({type:'partial_transcript',text:'Can we meet near Tiong Bahru'});
   await page.locator(chat?'.chatStatus':'#voiceWords').filter({hasText:'Can we meet'}).waitFor();
+  if(chat){
+   assert((await cue.innerText()).includes('Pause to send'));
+   assert((await page.locator('.chatStatus').innerText()).includes('Live draft'));
+   assert(!second.stop,'A partial caption alone sent a silent recording');
+   await shot('live-caption')
+  }
   await send(second);assert.equal(second.stop.speak,true);
+  if(chat)await page.locator('.chatStatus[data-caption=sending]').waitFor();
   second.send({type:'transcript',text:q});
   second.send({type:'run_started',run_id:'ours'});
   second.send({type:'agent_status',state:'thinking'});
   await cue.filter({hasText:'Getting your reply'}).waitFor();
   await words.filter({hasText:q}).waitFor();
+  if(chat)assert.equal(await page.locator('.chatStatus[data-caption]').count(),0);
   second.send({type:'agent_status',state:'tool_use'});
   await cue.filter({hasText:'Checking details'}).waitFor();await shot('checking');
   second.send({type:'reply_delta',run_id:'other',text:'Another user'});
@@ -251,7 +275,21 @@ async function exercise(browser,mobile,chat){
   await cue.waitFor({state:'hidden'});
   await until(()=>last.commands.includes('stop_run'),'Timed out turn was not cancelled');
   if(!chat)await tap(page.locator("#dialog .sheetTop [data-act=close]"));
-  const plan=await begin(6);await send(plan);
+  if(chat){
+   const soft=await begin(6);
+   await page.evaluate(()=>window.micTest.softPhrase());
+   const question='Can we meet tomorrow?',response='Tomorrow works.';
+   soft.send({type:'partial_transcript',text:question});
+   await page.locator('.chatStatus[data-caption=listening]').waitFor();
+   await until(()=>soft.stop,'Quiet voice with a live caption was never submitted');
+   assert.deepEqual(soft.commands,['start','stop']);
+   assert(soft.bytes>=32000*1.8,'Speech was cut short');
+   soft.send({type:'transcript',text:question});
+   commit(soft,question,response);
+   await reply.filter({hasText:response}).waitFor();
+   await wave.waitFor()
+  }
+  const plan=await begin(chat?7:6);await send(plan);
   const request='Okay, 2027 I have career plan.';
   plan.send({type:'transcript',text:request});
   plan.send({type:'career_plan',year:2027});
@@ -259,7 +297,7 @@ async function exercise(browser,mobile,chat){
   commit(plan,request,'What would you like to achieve?');
   await page.locator('.cpPlan #sheetTitle').filter({hasText:'Career 2027'}).waitFor();
   assert.equal(await page.locator('.cpMonths button').count(),12);
-  assert.equal(turns.length,6);
+  assert.equal(turns.length,chat?7:6);
   assert(await page.evaluate(()=>window.micTest.tracks.every(t=>t.readyState==='ended')));
   assert.deepEqual(errors,[]);
   console.log('PASS',name,'voice entry, Back to chat, preview, muted reply, stale timeout, spoken career handoff')

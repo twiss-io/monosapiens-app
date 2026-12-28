@@ -255,7 +255,7 @@ try{
   .replace(/^python=.*$/m,'python=/bin/bash')
   .replace(/^"\$python" -I -B -X utf8 install\/pair_phone.py --voice$/m,
     'printf "TEST-WORKER\\n"\n(exit "$TEST_RESULT")')
-  .replace(/^open '(http:\/\/localhost:8765\/hud\/cockpit\/\?tour=all)'$/m,"printf 'TEST-OPEN %s\\n' '$1'");
+  .replace(/^open '(http:\/\/localhost:8765\/hud\/cockpit\/)'$/m,"printf 'TEST-OPEN %s\\n' '$1'");
  assert(combined.includes('TEST-WORKER')&&combined.includes('TEST-OPEN')&&!combined.includes('$HOME')&&!/^open /m.test(combined));
  const inputs=combined.split('files=(')[1].split(')')[0].split(/\s+/);
  const service=['server/vault_api.py','server/entities.py','server/pages_api.py','server/server.py'];
@@ -270,7 +270,7 @@ try{
   const log=result.stdout+result.stderr;
   assert.equal(result.status===0,opens,log);
   assert.equal(log.includes('TEST-WORKER'),run,log);
-  assert.equal(log.split('TEST-OPEN http://localhost:8765/hud/cockpit/?tour=all').length,opens?2:1,log)
+  assert.equal(log.split('TEST-OPEN http://localhost:8765/hud/cockpit/').length,opens?2:1,log)
  };
  for(const folder of [unpacked,repo]){
   let shell=combined;
@@ -296,7 +296,7 @@ try{
    save(path.join(folder,input),original)
   }
  }
- console.log('PASS combined Git and ZIP launcher, four service edit guards, cancelled update and one tour launch');
+ console.log('PASS combined Git and ZIP launcher, four service edit guards, cancelled update and launch to Overview');
 
 }finally{
  const checked=realpathSync(sandbox);

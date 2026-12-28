@@ -85,8 +85,7 @@ export async function loadRecorder(ctx:AudioContext){
   finally {URL.revokeObjectURL(src)}
 }
 
-// Captions can only shorten an existing quiet interval. They never submit a
-// turn on their own. Keep the full pause for dictation, actions and name edits.
+// A caption alone never sends a turn. Keep the full pause for actions and name edits.
 function quickQuestion(text:string){
   if(text.length>100)return false;
   const line=text.toLowerCase().trim().replace(/’/g,"'").replace(/\s+/g,' ');
@@ -95,6 +94,24 @@ function quickQuestion(text:string){
   return /^(?:can (?:you |u )?hear me(?: or not)?|are you there|who are you|how are you(?: today)?|what(?:'s| is) (?:your|my) name)$/.test(words)
     || /^(?:what time (?:is it(?: now)?|is it in singapore|now)|what(?:'s| is) the time(?: now)?|what day is (?:it|today)|today what day|what(?:'s| is) (?:today's|the) date)$/.test(words)
     || /^(?:what(?:'s| is) (?:on my (?:calendar|schedule)|next)|how(?:'s| is) my day|what do i have) (?:today|tomorrow|this (?:morning|afternoon|evening))$/.test(words);
+}
+
+// A soft voice may stay below the main meter threshold. A fan can also keep
+// that meter permanently above it. For a recognised phrase, check for a real
+// change from speech to a steady background using the last 47 PCM frames.
+// Each frame is 40 ms. No timer, single peak or caption can trigger this.
+function quietAfterCaption(levels:number[]){
+  if(levels.length<33)return false;
+  const split=levels.length-27; // 1.08 seconds of quiet after the phrase
+  let high=0,low=1;
+  for(let i=split;i<levels.length;i++){
+    high=Math.max(high,levels[i]);low=Math.min(low,levels[i])
+  }
+  if(high>Math.max(.008,low*1.8))return false;
+  const threshold=Math.max(.012,high*2.7);
+  let voice=0;
+  for(let i=0;i<split;i++)if(levels[i]>=threshold)voice++;
+  return voice>=6
 }
 
 export function makeLiveVoice(ui:VoiceHooks){
@@ -127,7 +144,8 @@ export function makeLiveVoice(ui:VoiceHooks){
     const {signal}=lifetime;
     let socket:WebSocket|undefined, stream:MediaStream|undefined=device?.mic;
     let speechMs=0, pauseMs=0, floor=.014, resumeTimer=0, connectTimer=0;
-    let questionAt=-Infinity;
+    let questionAt=-Infinity,captionAt=-Infinity;
+    const recentLevels:number[]=[];
     let playbackFailed=false,hasReply=false, fallback:SpeechSynthesisUtterance|undefined;
     let pending:(ArrayBuffer|object)[]=[],pendingBytes=0;
     let input:MediaStreamAudioSourceNode|undefined, capture:AudioWorkletNode|undefined;
@@ -257,12 +275,11 @@ export function makeLiveVoice(ui:VoiceHooks){
       send(relay?{type:'stop'}:{type:'stop',speak:!skipAudio,...stopOptions({...pref,output})});
     }
     function hold(){
-      // At the relay's exact byte limit, retire the microphone but keep the
-      // current clip available for review in manual mode.
+      // Retire the microphone but leave the captured clip available to send.
       if(!recording)return;
       recording=false;full=true;
       releaseMic();
-      ui.level(0);ui.recording?.(limit,limit,true);
+      ui.level(0);ui.recording?.(Math.floor(bytes/bytesPerSecond),limit,true);
     }
     function finish(){
       if(signal.aborted||sent||flushing||(!recording&&!full))return;
@@ -416,6 +433,7 @@ export function makeLiveVoice(ui:VoiceHooks){
               // Measure freshness on the PCM clock, including network lag.
               const now=bytes*1000/bytesPerSecond;
               const at=Number.isFinite(event.audio_ms)?Math.min(now,event.audio_ms):now;
+              captionAt=/[\p{L}\p{N}]/u.test(text)&&!/^\s*\[.*\]\s*$/.test(text)?at:-Infinity;
               questionAt=speechMs>=220&&quickQuestion(text)?at:-Infinity
             }
             ui.transcript(text,false)
@@ -440,6 +458,7 @@ export function makeLiveVoice(ui:VoiceHooks){
           break;
         case 'pillar_draft':
         case 'career_plan':
+        case 'daily_reflection':
         case 'pillar_layout':
           if(sent&&!relay)guidedTurn=true;
           break;
@@ -594,6 +613,8 @@ export function makeLiveVoice(ui:VoiceHooks){
           // audio time, so a busy UI thread cannot manufacture a pause.
           const ms=slice.byteLength*1000/bytesPerSecond;
           const level=Number(data.level)||0;
+          recentLevels.push(level);
+          if(recentLevels.length>47)recentLevels.shift();
           const loud=level>Math.max(.038,Math.min(.23,2.8*floor));
           if(loud){
             // More speech than a word tail or a resumed phrase invalidates
@@ -609,7 +630,11 @@ export function makeLiveVoice(ui:VoiceHooks){
           const lastWordMs=bytes*1000/bytesPerSecond-pauseMs;
           const waitMs=lastWordMs-questionAt<=200&&speechMs<=4200?520:1050;
           if(speechMs>=220&&(pauseMs>=waitMs||bytes>=limit*bytesPerSecond)){finish();return}
-          if(!speechMs&&bytes>=30*bytesPerSecond){end();return}
+          if(bytes*1000/bytesPerSecond-captionAt<=4000&&quietAfterCaption(recentLevels)){finish();return}
+          if(!speechMs&&bytes>=30*bytesPerSecond){
+            if(Number.isFinite(captionAt))hold();else end(noSpeech);
+            return
+          }
         }
         if(bytes>=limit*bytesPerSecond){hold();return}
         ui.level(data.level);

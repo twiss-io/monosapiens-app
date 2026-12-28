@@ -141,7 +141,7 @@ export function firstSteps({host,phone,fig,handle,persist,canName,canMac,paint,r
   const foot='<button type="button" data-tour="stop">End tour</button>';
   if(n===1){
    lead.querySelector('.snMeta')?.insertAdjacentHTML('afterend',head);
-   lead.querySelector('strong')!.textContent='What would you like to make room for this week?';
+   lead.querySelector('strong')!.textContent='Tell me one thing you’d like to do. I’ll find a time.';
    lead.querySelector('.snHint')!.textContent='Tell me what matters. I’ll find a time for you to review.';
    const ideas=lead.querySelector<HTMLElement>('.snChoices')!;
    const help=lead.querySelector<HTMLButtonElement>('[data-act=first-help]')!;

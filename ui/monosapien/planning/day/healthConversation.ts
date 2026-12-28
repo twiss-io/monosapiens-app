@@ -3,6 +3,7 @@ import {icon} from './craft';
 import {pulse} from './feedback';
 import {makeDictation,dictationStatus} from './dictate';
 import {readPillar,saveAnswer} from './pillarGoal';
+import {showSavedGoal} from './pillarSaved';
 import type {PillarRecord} from './pillarGoal';
 import type {CoachApi} from './seasonPlan';
 import styles from './healthConversation.css?inline';
@@ -45,7 +46,7 @@ export function healthIntent(text:string){
 type Options={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,
  escape:(v:string)=>string,handle:(key:string)=>void,compose:(draft:string)=>void,refresh:()=>void,
- voice?:boolean,canDictate?:boolean
+ voice?:boolean,canDictate?:boolean,canLeave?:()=>boolean
 };
 const button=(action:string,label:string,cls='hcLink',glyph='')=>
  '<button type="button" data-health="'+action+'" class="'+cls+'">'+label+(glyph?icon(glyph,16):'')+'</button>';
@@ -62,12 +63,13 @@ function contains(before:string,value:string){
 const append=(before:string,value:string)=>!before?value:contains(before,value)?before:before+' • '+value;
 const privacy='<p class="hcCaption">Only the words you approve go into Health. No calendar events are added.</p>';
 
-export function healthConversation(text:string,{api,show,escape:e,handle,compose,refresh,voice,canDictate}:Options){
+export function healthConversation(text:string,options:Options,addRoutine=false){
+ const {api,show,escape:e,handle,compose,refresh,voice,canDictate,canLeave}=options;
  if(!document.getElementById('healthConversationStyle')){
   const tag=document.createElement('style');tag.id='healthConversationStyle';tag.textContent=styles;document.head.append(tag)
  }
  let goal=line(text),routine='',busy=false,prior:PillarRecord|undefined;
- let action:'goals'|'current_state'='goals';
+ let action:'goals'|'current_state'=addRoutine?'current_state':'goals';
  show('Your health goal.','<div class="hcBody" data-health-stage="loading"></div>','Health','healthPanel');
  const root=document.querySelector<HTMLElement>('#dialog .healthPanel .hcBody')!;
  const panel=root.closest<HTMLElement>('.healthPanel')!;
@@ -142,13 +144,17 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
   busy=v;root.setAttribute('aria-busy',String(v));
   panel.querySelectorAll<HTMLButtonElement|HTMLTextAreaElement>('button,textarea').forEach(b=>b.disabled=v)
  };
- function review(){
+ function review(loading=false){
   action='goals';
-  stage('review','Did I get that right?',art()+
+  if(root.dataset.healthStage!=='loading'||!root.querySelector('[name=healthGoal]'))stage(loading?'loading':'review','Did I get that right?',art()+
    '<label class="hcLabel">Your goal, in your words<textarea rows="3" name="healthGoal" maxlength="900" spellcheck="true">'+e(goal)+'</textarea></label>'+
    (voice?'<p class="hcCaption">You sent this by voice. Check the wording before adding it to Health.</p>':privacy)+
    button('save','Save goal','metal','next')+button('cancel','Cancel'));
   const input=get<HTMLTextAreaElement>('textarea');
+  input.readOnly=loading;
+  get<HTMLButtonElement>('[data-health=save]').disabled=loading;
+  if(loading){status('Checking your goals in Health…');return}
+  root.dataset.healthStage='review';status('');
   input.oninput=()=>{
    goal=line(input.value);
    const d=details(goal);
@@ -161,7 +167,7 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
  }
  function saved(){
   action='current_state';
-  stage('saved','What does your routine look like now?',
+  stage(routine?'routine':'saved','What does your routine look like now?',
    '<div class="hcReceipt">'+icon('tick',17)+'Saved in Health</div>'+art()+
    '<label class="hcLabel">What’s already working for you?<textarea name="healthRoutine" rows="3" maxlength="600" '+
     'placeholder="A typical day, in your own words…">'+e(routine)+'</textarea></label>'+
@@ -179,13 +185,30 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
    status(save.disabled&&routine?'Shorten the note before saving.':'')
   }
  }
- function complete(){
-  stage('complete','How can I help next?',
-   '<div class="hcReceipt">'+icon('tick',17)+(routine?'Goal and routine saved':'Goal saved')+' in Health</div>'+
-   '<blockquote>'+e(goal)+'</blockquote>'+(routine?'<p class="hcLabel">Your routine</p><blockquote>'+e(routine)+'</blockquote>':'')+
-   '<p class="hcCaption">I’ll draft a message for you to review. Only send health details you want to share with your AI provider.</p>'+
-   button('plan','Help me plan','hcOption','next')+button('sources','Ask for evidence','hcOption','next')+
-   button('done','Back to my day','metal'))
+ function dashboard(known=false){
+  root.dataset.healthStage='complete';
+  const label=routine?'Goal and routine saved in Health':known?'Already in Health':'Saved in Health';
+  handle('pillar-2');
+  const receipt=showSavedGoal(2,goal,label,routine);
+  if(!receipt){
+   if(active())stage('complete',label,'<blockquote>'+e(goal)+'</blockquote>'+button('open','Open Health','metal'));
+   return
+  }
+  // Keep optional questions within reach without making the person answer
+  // another questionnaire to get back to their real Health dashboard.
+  const actions=document.createElement('div');actions.className='psSavedOptions';
+  actions.innerHTML=(!routine?button('routine','Add routine',''):'')+
+   button('plan','Plan a step','')+button('sources','Ask for sources','');
+  receipt.append(actions);
+  actions.onclick=ev=>{
+   const k=(ev.target as Element).closest<HTMLElement>('[data-health]')?.dataset.health;
+   if(!k||!receipt.isConnected)return;
+   if(canLeave ? !canLeave() : receipt.closest('.psSheet')?.querySelector('[data-draft],[aria-busy=true]'))return;
+   if(k==='routine'){healthConversation(goal,options,true);return}
+   const context='My Health goal is “'+goal+'”.'+(routine?' My routine is “'+routine+'”.':'');
+   compose(k==='plan'?'Can you help me plan one realistic first step and identify what I should check with a clinician? '+context:
+    'What reliable evidence is relevant to my goal? Please link the original sources, explain their limits and flag what to ask a clinician. '+context)
+  }
  }
  function unavailable(){
   stage('conflict','Let’s check your Health notes.',
@@ -200,9 +223,11 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
   try{
    prior=await readPillar(api,'Health');
    if(!active())return;
-   if(action==='current_state'&&!contains(prior.goals,goal))action='goals';
+   const missing=action==='current_state'&&!contains(prior.goals,goal);
+   if(missing)action='goals';
    setBusy(false);
    if(action==='goals')review();else saved();
+   if(missing)status('This goal is no longer in Health. Check it before adding it back.');
    if(prior[action]){
     const existing=document.createElement('details');
     existing.className='hcEarlier';existing.innerHTML='<summary>Already in Health</summary><p>'+e(prior[action])+'</p>';
@@ -219,17 +244,23 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
   if(!prior||busy||dictation.active())return;
   const value=action==='goals'?goal:routine;
   if(!value||value.length>(action==='goals'?900:600)||action==='goals'&&details(goal).amount==='—')return status('Please check your entry.');
-  setBusy(true);status('Checking your Health record…');
+  const known=contains(prior[action],value);
+  setBusy(true);status(known?'Checking your Health record…':'Saving in Health…');
+  get(action==='goals'?'[data-health=save]':'[data-health=save-routine]').textContent=known?'Checking…':'Saving…';
   try{
    const desired=append(prior[action],value);
    const record=await saveAnswer(api,prior,action,desired,active);
    if(!active())return;
    if(record[action]!==desired)throw Error();
    prior=record;
-   setBusy(false);pulse('saved');
-   if(action==='goals')saved();else complete();
-   refresh()
-  }catch{if(active()){setBusy(false);unavailable()}}
+  }catch{if(active()){setBusy(false);unavailable()}return}
+  setBusy(false);pulse('saved');
+  // A conflicting edit may have removed the goal during a routine save.
+  // Re-approving that goal does not also approve the pending routine.
+  if(action==='goals'&&routine){
+   saved();status('Your goal is saved. Review your routine before saving it.')
+  }else dashboard(known);
+  refresh()
  }
  root.onclick=ev=>{
   if(busy)return;
@@ -239,13 +270,10 @@ export function healthConversation(text:string,{api,show,escape:e,handle,compose
   if(k==='discard')return dictation.cancel();
   if(k==='save'||k==='save-routine')return void save();
   if(k==='reload')return void load();
-  if(k==='skip'){if(mayLeave()){routine='';complete()}return}
-  if(k==='plan'||k==='sources'){
-   const context='My Health goal is “'+goal+'”.'+(routine?' My routine is “'+routine+'”.':'');
-   compose(k==='plan'?'Can you help me plan one realistic first step and identify what I should check with a clinician? '+context:
-    'What reliable evidence is relevant to my goal? Please link the original sources, explain their limits and flag what to ask a clinician. '+context)
-  }
+  if(k==='skip'){if(mayLeave()){routine='';dashboard(true)}return}
+  if(k==='open')dashboard(true)
  };
- stage('loading','Your health goal.',art()+'<p class="hcCaption">Opening Health…</p>');
+ if(addRoutine)stage('loading','Your routine.',art()+'<p class="hcCaption">Opening Health…</p>');
+ else review(true);
  void load()
 }

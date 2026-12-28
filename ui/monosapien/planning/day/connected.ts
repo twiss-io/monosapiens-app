@@ -42,6 +42,7 @@ import {strategyPanel} from './strategyPanel';
 import {strategySignals,type Signal} from './strategySignals';
 import {readStrategies,type StrategyPlan} from './strategyExecute';
 import {guideInput} from './guideInput';
+import {dailyReflection,firstAction,timedPriority} from './dailyIntent';
 import {healthIntent,healthConversation} from './healthConversation';
 import {readSeasons,seasonPath,type Season} from './seasonPlan';
 import {presence} from './presence';
@@ -556,7 +557,7 @@ let preparing:StrategyRequest|undefined;
 function planAhead(raw:string){
  if(!guidedSetup()||!life||locked||document.hidden||journalIntent(raw))return;
  const goal=planText(raw);
- if(!goal||goal.length>350||/[<>]/.test(goal)||needsOutcome(goal)||strategyIntent(goal)!=='draft')return;
+ if(!goal||goal.length>350||/[<>]/.test(goal)||healthIntent(goal)||needsOutcome(goal)||strategyIntent(goal)!=='draft')return;
  preparing?.abort();
  const job=preparing=requestStrategy(api,goal,localDates(zone)(new Date()),focusFor(goal));
  return ()=>{if(preparing===job){preparing=undefined;job.abort()}}
@@ -681,6 +682,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    }
    if(aloud)chat.read(line)
   }
+  if(!voice&&!request)chat.ready();
   endPlanning=()=>chat.stop();
   const nextLabel=['Welcome','Maya’s proposal','Time','Growth',...names][resumeStop];
   say(fromTour?(nextLabel?'Up next · '+nextLabel:'Last stop.'):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.',false);
@@ -695,6 +697,18 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
 function planRequest(raw:string,spoken=false,current?:number,fromTour=false,liveReply=false,follow=false){
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||journalIntent(raw))return false;
  const text=planText(raw);
+ const reflection=dailyReflection(text),health=healthIntent(text),quick=firstAction(text),timed=timedPriority(text);
+ if(reflection||health||quick||timed){
+  if(!dialog.hidden&&!canLeave())return true;
+  if(spoken)handsFree=false;
+  field.value='';inputState();clearForGuide();guide.quiet();
+  // Replace the sheet in place so Back returns to its real source.
+  if(reflection)records.handle('rec-journal',true);
+  else if(health)healthConversation(text,{api,show,escape,handle,compose,refresh,voice:spoken&&!liveReply,canDictate:native,canLeave});
+  else if(timed)journey.open('quick',timed.index,text);
+  else handle(quick);
+  return true
+ }
  const today=localDates(zone)(new Date());
  const strategy=strategyIntent(text);
  const layout=layoutIntent(text,current);
@@ -726,9 +740,8 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const options={api,show,refresh,escape,fig,close,spoken,connect:connectInput,
   handle:(key:string,voice=false)=>{
    if(!canLeave())return;
-   close();
    if(/^pillar-\d+$/.test(key))openGuidedPillar(Number(key.slice(7)),voice,fromTour);
-   else handle(key)
+   else{close();handle(key)}
   },
   route:(line:string,voice:boolean,n?:number)=>planRequest(line,voice,n,fromTour)};
  if(plan){
@@ -738,9 +751,10 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
 }
 const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:firstName,
  year:()=>{const day=localDates(zone)(new Date());return Number(day.slice(0,4))+Number(day.slice(5,7)>='10')},
- respond(text:string,voice:boolean,n:number,next:number,replay:boolean,aloud:boolean){
+ respond(text:string,voice:boolean,n:number,next:number,replay:boolean,aloud:boolean,firstTurn=false){
   resumeStop=next;resumeReplay=replay;resumeAloud=aloud;
-  if(planRequest(text,voice,n,true))return;
+  if(firstTurn&&(firstAction(text)||timedPriority(text)))trail.start(true);
+  if(planRequest(text,voice,n,!firstTurn))return;
   if(n>=0&&/^(?:i (?:want|hope|plan|aim|would like) to|i[’']d like to|a morning|learn|call|study|start|walk|make time|save|run|finish|practice|lead|become|take|build|read|create|meet|spend|go |develop|grow|earn|cook|pray|exercise|improve)\b/i.test(text)&&!journalIntent(text)&&!healthIntent(text)&&!tourRoute(text)&&!/^(?:show|open|what|when|where|can you|tell me|how|why|help|do |no\b|skip\b|stop\b)/i.test(text)){
    if(planRequest('My '+names[n]+' goal is '+text,voice,n,true))return
   }
@@ -757,7 +771,9 @@ const glide=guidedTour({phone,host,fig,brief,dialog,connect:connectInput,first:f
   const start=()=>{
    if(!document.hidden&&dialog.hidden&&trail.step()===1&&!locked&&!voiceActive&&!typed&&!field.value.trim()&&life)handle('start-live')
   };
-  guide.question(aloud,listen?start:undefined);
+  if(!listen&&!matchMedia('(pointer:coarse)').matches)field.focus({preventScroll:true});
+  // An explicit exit from the first prompt must not ask the same question again.
+  if(!automatic||aloud||listen)guide.question(aloud,listen?start:undefined);
   if(listen&&!aloud)start()
  }
 });
@@ -1207,6 +1223,11 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
    else if(!reply||(!inline&&field.value)){fig.react('idle');showCount();checkButton.hidden=false}
    else if(!quick)watchVault();
    if(!quick)void refresh()
+   // Sending disables the field and drops focus. Restore it for a follow-up
+   // only when the user hasn't moved on to another control or view.
+   if(!inline&&dialog.hidden&&!document.hidden&&!voiceActive&&!brief.active()&&
+      document.activeElement===document.body&&!matchMedia('(pointer:coarse)').matches)
+    field.focus({preventScroll:true})
   }
  }
 }
@@ -1363,9 +1384,6 @@ function showRequest(text:string,voice:boolean,follow=false){
  if(planRequest(text,voice,undefined,false,voice,follow))return true;
  if(trail.respond(addressed(text),voice)){
   if(voice){handsFree=false;clearForGuide();paint()}else take();return true
- }
- if(healthIntent(addressed(text))){
-  take();healthConversation(addressed(text),{api,show,escape,handle,compose,refresh,voice,canDictate:native});return true
  }
  if(guidedSetup()&&/^(?:please )?(?:help me )?(?:(?:start|resume|continue|open|show me|finish) (?:my |the )?(?:guided setup|onboarding|setup|pillar setup)|set up (?:my |the )?(?:12 |twelve )?pillars)(?: please)?$/i.test(clean)){
   // An explicit request to resume should take the same route as the card.

@@ -127,13 +127,11 @@ async function exercise(browser,phone,dictate=false){
  try{
   await page.clock.setFixedTime(new Date('2026-12-23T08:00:00Z'));
   await page.goto(origin+entry+'?tour=all');
-  await tour.waitFor();await page.waitForTimeout(1400);
-  const portrait=await el('#silk').boundingBox();
-  assert(portrait&&portrait.y>0&&portrait.y+portrait.height<=page.viewportSize().height,'Sculpture clipped at welcome');
+  await tour.waitFor();
   if(dictate==='growth'){
-   await tap(el('#glExplore'));
-   await tap(el('#glideNext'));await tap(el('#glideNext'));
-   await el('#glide.growing .gsStory').waitFor();
+   // The example advances as soon as the guide finishes. Our synthetic
+   // utterance ends after 70 ms, so verify autoplay instead of racing it.
+   await el('#glide.growing .gsStory').waitFor({timeout:25000});
    await tap(el('.glInput .geMic'));
    await el('.glInput form[data-phase=recording]').waitFor();
    await tap(el('#glideSound'));
@@ -150,10 +148,13 @@ async function exercise(browser,phone,dictate=false){
    console.log('PASS simulated Growth voice, mic isolation, spoken feedback, continue to Faith and no writes');
    return
   }
+  if(!dictate)await page.waitForTimeout(1400);
+  const portrait=await el('#silk').boundingBox();
+  assert(portrait&&portrait.y>0&&portrait.y+portrait.height<=page.viewportSize().height,'Sculpture clipped at welcome');
   if(dictate){
    assert.equal(await page.evaluate(()=>window.micRequests),0);
    await tap(el('.glInput .geMic'));
-   await el('.cpPlan').waitFor();
+   await el('.cpPlan').waitFor({timeout:15000});
    await el('.cpGoal').filter({hasText:'Lead a team'}).waitFor();
    await page.waitForFunction(()=>window.tracks.length===3&&window.tracks.every(t=>t.readyState==='ended'));
    await page.waitForTimeout(1000);
@@ -196,8 +197,9 @@ async function exercise(browser,phone,dictate=false){
   await home('My learning goal is to learn French');
   await el('[name=pillarGoal]').waitFor();await el('[data-draft=save]:enabled').waitFor();await page.waitForTimeout(550);await shot('pillar');
   await type('.pdChat input','Save goal');
-  await el('[data-draft=open]').waitFor();assert.match(records[5].goals,/learn French/);
-  await type('.pdChat input','Put goals first in Learning');
+  await el('.psSheet[data-pillar="5"] .psGoalSaved').filter({hasText:'learn French'}).waitFor();
+  assert.match(records[5].goals,/learn French/);
+  await type('.psAsk input','Put goals first in Learning');
   await el('.psSheet[data-pillar="5"] .psLayouts').waitFor();await page.waitForTimeout(1100);await shot('layout');
   await el('.psLayouts button[data-layout-mode=goals][aria-pressed=true]').waitFor();
   await type('.psAsk input','Show activity first');

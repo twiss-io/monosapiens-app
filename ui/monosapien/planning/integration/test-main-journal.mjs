@@ -24,7 +24,7 @@ try{
    '/api/chats/main/messages':{messages},'/api/vault/journal':{days:[day]}
   };
   const errors=[],writes=[];
-  let releaseReply;
+  let releaseReply,voiceReflect=false;
   const firstReply=new Promise(resolve=>releaseReply=resolve);
   let body='\nEarlier thoughts.\n',version='1',conflict=false,uncertain=false,voiceFrames=0;
   page.on('pageerror',e=>errors.push(e.message));
@@ -71,6 +71,12 @@ try{
    if(typeof msg!=='string'){
     if(!voiceFrames++)ws.send(JSON.stringify({type:'partial_transcript',text:'Journal: Partial text.'}));
    }else if(JSON.parse(msg).type==='stop'){
+    if(voiceReflect){
+     ws.send(JSON.stringify({type:'transcript',text:"Let's reflect on today."}));
+     ws.send(JSON.stringify({type:'daily_reflection'}));
+     ws.send(JSON.stringify({type:'done',timing:{response_text:'What stood out today?'}}));
+     return
+    }
     const text='Add to my journal. '+spoken;
     ws.send(JSON.stringify({type:'transcript',text}));
     ws.send(JSON.stringify({type:'transcript',text}));
@@ -123,6 +129,29 @@ try{
   }else{
    await send('Add to my journal. '+spoken);await check('Saved to your journal')
   }
+  const showDaily=async()=>{
+   const editor=page.locator('#dialog textarea[name=body]');
+   await editor.waitFor();
+   assert.equal(await editor.inputValue(),body);
+   assert(await page.locator('#dialog [data-act=rec-save]').isDisabled());
+   assert.equal(writes.length,5);
+   if(!mobile)assert(await editor.evaluate(el=>document.activeElement===el));
+   await page.locator('#dialog .sheetBack').click();await input.waitFor()
+  };
+  await input.fill('Can you open my reflection dashboard?');
+  await chat.locator('[type=submit]').click();
+  await showDaily();
+  if(!mobile){
+   voiceReflect=true;voiceFrames=0;
+   await input.blur();await chat.locator('[data-voice]').click();
+   await chat.locator('.chatStatus').filter({hasText:'Partial text.'}).waitFor();
+   await chat.locator('[data-stop]:enabled').click();
+   await showDaily()
+  }
+  await send('What does reflection mean in photography?');
+  assert(await page.locator('#dialog .mainComposer').isVisible());
+  assert.equal(writes.length,5);
+  await send('Journal: '+spoken);await check('Already in your journal');
   await input.fill('A new draft.');
   await receipt.click();
   const saved=page.locator('#dialog textarea[name=body]');await saved.waitFor();

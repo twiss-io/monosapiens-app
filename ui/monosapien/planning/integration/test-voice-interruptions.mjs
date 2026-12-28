@@ -18,7 +18,7 @@ function fixture(){
  };
  const store=new Map();
  const sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
- const speech={paused:false,getVoices:()=>[{voiceURI:'local',lang:'en-SG',localService:true}],
+ const speech={paused:false,getVoices:()=>[{name:'Local (Enhanced)',voiceURI:'local',lang:'en-SG',localService:true}],
   speak(line){this.line=line},cancel:noop,pause(){this.paused=true},resume(){this.paused=false}};
  const document=Object.assign(new EventTarget(),{hidden:false});
  const window=Object.assign(new EventTarget(),{isSecureContext:true,setTimeout:set,setInterval:set,
@@ -53,7 +53,7 @@ function fixture(){
   location:new URL('https://voice.invalid/'),navigator:{mediaDevices},performance,URL,Blob,
   ArrayBuffer,DOMException,AbortController,queueMicrotask,voiceSpeed:noop,
   requestAnimationFrame:noop,cancelAnimationFrame:noop,clearTimeout:clear,clearInterval:clear};
- const api=runInNewContext(code.join('\n')+'\n;({makeLiveVoice,guideVoice,setGuideProvider,streamListening,makeDictation})',scope);
+ const api=runInNewContext(code.join('\n')+'\n;({makeLiveVoice,guideVoice,guideSpeaker,setGuideProvider,streamListening,makeDictation})',scope);
  api.setGuideProvider(false,true);
  const live=api.makeLiveVoice({phase:s=>phases.push(s),level:noop,output:noop,transcript:noop,
   reply:text=>replies.push(text),error:text=>errors.push(text),refresh:noop,unavailable:()=>unavailable++,resume:()=>{resumes++;return true}});
@@ -67,6 +67,22 @@ async function check(label,run){
  try{await run(fixture());console.log('PASS',label)}
  catch(e){failures.push(label);console.error(label,e.message)}
 }
+await check('Basic Mac voice keeps recorded guidance, premium and explicit choices take priority',async f=>{
+ const basic={name:'System',voiceURI:'b',default:true,localService:true,lang:'en-US'};
+ const voices=[basic,{...basic,name:'Cloud Natural',voiceURI:'online',localService:false}];
+ f.speech.getVoices=()=>voices;
+ assert.equal(f.api.guideSpeaker('auto'),undefined);
+ assert.equal(f.api.guideSpeaker('device:b'),basic);
+ assert.equal(f.api.guideSpeaker('mac'),basic);
+ voices.push({...basic,name:'Voice (Enhanced)',voiceURI:'e',default:false});
+ assert.equal(f.api.guideSpeaker('auto').voiceURI,'e');
+ voices.push({...basic,voiceURI:'com.apple.voice.premium.en-US.fixture',default:false});
+ assert.equal(f.api.guideSpeaker('auto').voiceURI,voices.at(-1).voiceURI);
+ assert.equal(f.api.guideSpeaker('device:b'),basic);
+ f.api.setGuideProvider(true,true);
+ assert.equal(f.api.guideSpeaker('auto'),undefined);
+ assert.equal(f.api.guideSpeaker('device:b'),basic)
+});
 await check('Denied permission releases session and permits retry',async f=>{
  f.wait(Promise.reject(new DOMException('Denied','NotAllowedError')));await f.live.start(true);
  assert.match(f.errors[0],/access is off/);assert.equal(f.sockets[0].readyState,3);

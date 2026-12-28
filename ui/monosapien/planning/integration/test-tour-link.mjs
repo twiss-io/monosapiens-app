@@ -58,10 +58,13 @@ async function exercise(browser,phone){
  const tap=el=>phone?el.tap():el.click();
  const tour=page.locator('#glide');
  try{
-  await page.goto(origin+entry+'?tour=all');
-  await tour.waitFor();
+  // The release page embeds large images. Begin as soon as the interactive
+  // tour mounts, without waiting for the browser's window.load event.
+  await page.goto(origin+entry+'?tour=all',{waitUntil:'commit'});
   const intro=page.locator('#phone[data-glide=hello] #glide[data-interview=intro]');
-  await intro.locator('#glExplore').waitFor();
+  // Desktop is already focused. Only a real draft should hold this stop.
+  if(!phone)await intro.locator('.glInput input').fill('Tour all');
+  else await intro.locator('#glExplore').waitFor();
   assert.equal(await intro.locator('.glInput input').isVisible(),true);
   assert.equal(await page.locator('#firstMeeting,#arrivalProfile').count(),0,'Existing user sent to onboarding');
   const inView=async selector=>{
@@ -83,8 +86,6 @@ async function exercise(browser,phone){
   await page.waitForFunction(()=>document.querySelectorAll('.glGlass img').length===12&&[...document.querySelectorAll('.glGlass img')].every(el=>el.naturalWidth>0));
   const angle=()=>ring.locator('img').first().evaluate(el=>el.style.top);
   const startAngle=await angle();
-  // Focusing the input before capturing the entrance should hold this stop.
-  if(!phone)await intro.locator('.glInput input').focus();
   if(phone)await page.waitForTimeout(480);
   else await page.waitForFunction(start=>document.querySelector('.glOrbit img')?.style.top!==start,startAngle);
   if(phone)assert.equal(await angle(),startAngle,'Reduced motion moved the orbit');
@@ -114,6 +115,8 @@ async function exercise(browser,phone){
      const question=page.locator(stop+' #glide[data-interview=pillar]');
      await question.locator('.glInput input').fill('A morning walk');
      await question.locator('.glInput button[type=submit]').waitFor();
+     assert(await question.locator('#glExplore').isHidden(),'Hide Continue while entering a real answer');
+     await question.locator('.glInput input').fill('');
      advance=question.locator('#glExplore')
     }
    }
