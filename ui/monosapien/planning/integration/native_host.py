@@ -272,13 +272,23 @@ else document.querySelector('p').textContent='This link expired. Open Monosapien
 
         if socket:
             count = 0
+            # This server predates guided plans. Pass only the signed-in
+            # browser's turn flags to our speech adapter, never to Hermes.
+            strategy = scope["monosapien.strategy"] = {}
             async def bounded():
                 nonlocal count
                 event = await receive()
                 if event.get("text"):
                     try:
-                        if json.loads(event["text"]).get("type") == "start":
+                        packet = json.loads(event["text"])
+                        if packet.get("type") == "start":
                             count = 0
+                            strategy.clear()
+                            if (local_session and packet.get("strategy_planning") is True
+                                    and not packet.get("dictation")):
+                                strategy["enabled"] = True
+                        elif packet.get("type") == "stop" and strategy.get("enabled"):
+                            strategy["stream"] = packet.get("speak") is not False and packet.get("output") != "device"
                     except (ValueError, AttributeError):
                         return {"type": "websocket.disconnect", "code": 1003}
                 count += len(event.get("bytes") or b"")

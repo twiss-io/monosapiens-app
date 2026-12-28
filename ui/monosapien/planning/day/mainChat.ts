@@ -20,6 +20,7 @@ type Context={
  remote:()=>boolean
  busy:()=>boolean
  send:(text:string,preview:(draft:string)=>void)=>Promise<string|undefined>
+ planAhead?:(text:string)=>(()=>void)|undefined
  beforeVoice:()=>()=>void
  interrupted:()=>void
  heard:(text:string)=>void
@@ -327,6 +328,7 @@ export function makeMainChat(ui:Context){
   };
   let quiet=false,handsFree=false,inText=false;
   const live=makeLiveVoice({
+   planAhead:ui.planAhead,
    assistantName:name=>{if(valid())ui.assistantName(name)},
    // Only a direct connection can return a decision to a live run.
    // Keep the chat mounted while the user considers this request.

@@ -1,10 +1,11 @@
 import {names,icon} from './craft';
 import {dayText,shiftDay} from './dayPicker';
-import {clean,topicId,readSeasons,type CoachApi,type SeasonDoc,type TaskBook} from './seasonPlan';
+import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
+import {clean,readSeasons,type CoachApi,type SeasonDoc,type TaskBook} from './seasonPlan';
 import {coachStore} from './coachStore';
 import {strategySignals,type Signal} from './strategySignals';
 import {strategyTag,readStrategies,executeStrategy,reviewTitle,type StrategyPlan} from './strategyExecute';
-import {cashGap,focusFor,startPlan,strategyPrompt,parseAdvice,type Proposal} from './strategyReason';
+import {cashGap,focusFor,startPlan,parseAdvice,type Proposal} from './strategyReason';
 import type {guideInput} from './guideInput';
 import type {TimeDraft} from './timePlanner';
 
@@ -18,7 +19,7 @@ const date=(day:string)=>dayText(day,{day:'numeric',month:'short',year:'numeric'
 const button=(id:string,text:string,primary=false)=>'<button type="button" data-sp="'+id+'" class="'+(primary?'spPrimary':'spQuiet')+'">'+text+'</button>';
 const human=(s:string)=>s.replace(/\b\d{4}-\d\d-\d\d\b/g,day=>Number.isFinite(Date.parse(day))?date(day):day);
 const label=(s:Signal)=>names[s.index]+' · '+s.headline;
-export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswered=false,fromPillar=false){
+export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswered=false,fromPillar=false,early?:StrategyRequest){
  const {api,escape:e}=v;
  v.show('Your priorities','<div class="spBody"></div><div role="status" class="spMessage"></div><div class="spTalk"></div>','12 pillars','strategyPanel');
  const sheet=document.querySelector<HTMLElement>('#dialog .strategyPanel')!;
@@ -30,7 +31,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  let closed=false,pending=false,topic='',answer='',context:string[]=[];
  let plans:StrategyPlan[]=[],data:{doc:SeasonDoc,book:TaskBook}|undefined;
  let signals=v.signals,selected=initial,draft:Proposal|undefined,saved:StrategyPlan|undefined;
- let notes:ReturnType<typeof guideInput>|undefined,request:AbortController|undefined;
+ let notes:ReturnType<typeof guideInput>|undefined,request:StrategyRequest|undefined,queued='';
  const alive=()=>!closed&&sheet.isConnected;
  const store=coachStore(api,alive);
  const focus=()=>signals.find(s=>s.index===selected)||signals[0];
@@ -38,20 +39,28 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  const constraint=(s:Signal)=>label(s)+' · '+s.evidence;
  const halt=()=>{notes?.stop();notes=undefined;talk.hidden=true;talk.replaceChildren()};
  const speak=(q:string)=>{
-  halt();talk.hidden=false;
-  notes=v.connect(talk,(line,spoken)=>{
-   if(pending||!alive())return;
-   voice=spoken;
-   if(!draft){begin(line);return}
-   const current=collect();
-   if(!current)return;
-   refine(current,clean(line))
-  });
-  if(voice)notes.read(q)
+  if(!notes){
+   talk.hidden=false;
+   notes=v.connect(talk,(line,spoken)=>{
+    if(!alive())return;
+    voice=spoken;
+    if(pending){
+     queued=clean(line);halt();
+     status.textContent='I’ll work that into the plan as soon as the first draft is ready.';return
+    }
+    if(!draft){begin(line);return}
+    const current=collect();
+    if(!current)return;
+    refine(current,clean(line))
+   });
+  }
+  const form=talk.querySelector('form');
+  if(q&&voice&&!talk.contains(document.activeElement)&&!talk.querySelector('input')?.value&&form?.dataset.phase==='idle')notes.read(q)
  };
- function render(heading:string,html:string,msg=''){
-  halt();status.textContent=msg;
-  title.textContent=heading;body.innerHTML=html;sheet.scrollTop=0
+ function render(heading:string,html:string,msg='',keepInput=false){
+  if(!keepInput)halt();
+  status.textContent=msg;
+  title.textContent=heading;body.innerHTML=html;if(!keepInput||!talk.contains(document.activeElement))sheet.scrollTop=0
  }
  const choice=(id:string,index:number)=>'<select id="'+id+'" aria-label="Pillar">'+names.map((name,n)=>
   '<option value="'+n+'"'+(index===n?' selected':'')+'>'+name+'</option>').join('')+'</select>';
@@ -95,8 +104,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   const goal=clean(line);
   if(goal.length>350||/[<>]/.test(goal)){status.textContent='Give me the goal in one short sentence, without angle brackets.';return}
   const prior=focus(),second=other();
-  const focusWords=goal.toLowerCase().replace(/[-.!?]/g,' ').split(/\s+/).filter(Boolean);
-  if(focusWords.every(word=>'please can could you i want need help me give make build draft create plan my a the for next over 90 ninety days day three 3 month months roadmap strategy'.split(' ').includes(word))){
+  if(needsOutcome(goal)){
    review();status.textContent='What would you like to be different in 90 days? Tell me one specific change.';return
   }
   const n=focusFor(goal);
@@ -104,7 +112,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   const s=focus();
   // Only share the observations visible in the review, never the vault or calendar.
   context=notes?['Focus on '+names[s.index],...[prior,second].flatMap(item=>item?.evidence?[constraint(item)]:[])]:[];
-  draft=startPlan(goal,s,v.today());sheet.dataset.unsaved='true';
+  draft=startPlan(goal,s,early?.start||v.today());sheet.dataset.unsaved='true';
   if(alreadyAnswered){alreadyAnswered=false;edit('Your voice chat has already replied. This is a local starting point.');return}
   void reason()
  }
@@ -123,28 +131,23 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   pending=true;
   render('Your 90-day plan',period(p)+'<h3>'+e(p.goal)+'</h3>'+
    (cashGap(p.goal)?'<p class="spGap">'+e(cashGap(p.goal))+'</p>':'')+
-   '<div class="spProof"><small>First question</small><strong>'+e(draft.question)+'</strong></div><p class="spWait" role="status">Checking assumptions and working out the first step…</p>'+button('stop','Use a local draft'));
-  const run=request=new AbortController();
-  const limit=window.setTimeout(()=>run.abort(),75000);
-  const active=()=>alive()&&run===request;
-  try{
-   if(!topic){
-    const chat=await api('/api/chats','POST',{title:'90-day plan · '+names[p.index]},run.signal);
-    if(!active())return;
-    if(!topicId(chat?.id))throw Error();
-    topic=chat.id
-   }
-   const input=strategyPrompt(p.goal,p.start,context.slice(-6),answer);
-   const result=await api('/api/chats/'+topic+'/send','POST',{input},run.signal);
-   if(!active())return;
-   const proposed=parseAdvice(result?.text,p);
-   if(!proposed)throw Error();
-   draft=proposed;selected=draft.plan.index;edit()
-  }catch{
-   if(active()){
-    edit('I couldn’t verify a new AI plan. Your previous or local draft is still here. Check the details or try again.')
-   }
-  }finally{clearTimeout(limit);if(active()){pending=false;request=undefined}}
+   '<div class="spProof"><small>First question</small><strong>'+e(draft.question)+'</strong></div><p class="spWait" role="status">I’m working on the plan. You can add a detail below.</p>'+button('stop','Use a local draft'));
+  const run=request=early||requestStrategy(api,p.goal,p.start,p.index,context,answer,topic);
+  early=undefined;
+  // Leave the reply field usable while reasoning. Never silently submit
+  // text still being edited, nor replace a live dictation with the result.
+  speak('');
+  const raw=await run.result;
+  if(!alive()||request!==run)return;
+  pending=false;request=undefined;topic=run.topic;
+  const proposed=parseAdvice(raw,p);
+  if(proposed){draft=proposed;selected=proposed.plan.index}
+  if(queued){
+   const line=queued;queued='';
+   answer=answer?answer+' '+line:line;
+   void reason();return
+  }
+  edit(proposed?'':'I couldn’t verify a new AI plan. Your previous or local draft is still here. Check the details or try again.')
  }
  function edit(warning=''){
   const {plan:p,challenge,question}=draft!,gap=cashGap(p.goal),cross=other();
@@ -164,12 +167,12 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
    '<label>Review the result on<input type="date" name="review" min="'+shiftDay(p.day,1)+'" max="'+end+'" value="'+p.review+'"></label></div>'+
    button('save','Save plan & 2 priority tasks',true)+
    '<p class="spMuted">Adds the plan to This season with a first step and a review. Your calendar stays unchanged.</p>'+
-   '<h3>'+e(question)+'</h3><p class="spMuted">Reply to refine this draft in the planning chat.</p>');
+   '<h3>'+e(question)+'</h3><p class="spMuted">Reply to refine this draft in the planning chat.</p>','',true);
   field<HTMLInputElement>('[name=day]').onchange=ev=>{
    const day=(ev.target as HTMLInputElement).value,r=field<HTMLInputElement>('[name=review]');
    if(day&&day<end){r.min=shiftDay(day,1);if(day>=r.value)r.value=r.min}
   };
-  speak(question)
+  speak(warning?'The draft needs your review. '+question:'My suggested first step is to '+p.step.replace(/[.!?]+$/,'')+'. '+question)
  }
  function collect(){
   const get=(id:string)=>field<HTMLInputElement>('[name='+id+']').value.trim();
@@ -209,7 +212,15 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  body.onclick=ev=>{
   const id=(ev.target as Element).closest<HTMLElement>('[data-sp]')?.dataset.sp;
   if(!id||!alive())return;
-  if(id==='stop'&&request){request.abort();request=undefined;pending=false;edit('AI review stopped. This draft remains available.');return}
+  if(id==='stop'&&request){
+   request.abort();request=undefined;pending=false;
+   const note=queued;queued='';edit('AI review stopped. This draft remains available.');
+   if(note){
+    notes?.cancel();const input=talk.querySelector('input')!;
+    input.value=note;input.dispatchEvent(new Event('input'))
+   }
+   return
+  }
   if(pending)return;
   if(id==='save')void save();
   else if(id==='include'){
@@ -249,5 +260,5 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  }
  render('Your priorities','<p role="status">Checking your plans and commitments…</p>');
  void load();
- return ()=>{closed=true;request?.abort();halt()}
+ return ()=>{closed=true;early?.abort();request?.abort();halt()}
 }

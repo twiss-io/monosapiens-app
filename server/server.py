@@ -4,7 +4,9 @@
 WebSocket protocol (client → server):
   {"type":"start", "sample_rate":16000, "format":"pcm_s16le", "channels":1,
    "conversation": "jarvis-main"?}          begin a turn (mid-turn = barge-in)
-  start flags: career_planning=true for guided drafts, dictation=true for local transcription only
+  start flags: career_planning=true for guided drafts, strategy_planning=true for 90-day planning,
+  dictation=true for local transcription only
+  strategy_plan after transcript tells the client to start the full planner during the spoken lead.
   For dictation wait for status{dictation:true} before sending PCM. No chat, history or TTS.
   <binary int16 16 kHz mono PCM chunks>
   {"type":"stop"}                            end of speech, process turn
@@ -200,6 +202,7 @@ class TurnTiming:
     output: str = 'auto'
     follow_chat: bool = False
     career_planning: bool = False
+    strategy_planning: bool = False
     dictation: bool = False
     tour_step: int = 0
     local_words: str = ''
@@ -3085,6 +3088,48 @@ def _pillar_layout(text: str) -> tuple[int, str, str] | None:
     return _PILLARS.index(pillar), layout, f"I’ll put {layout} first in {pillar}."
 
 
+def _strategy_opener(text: str) -> str | None:
+    """Opted-in spoken drafts only. Keep in sync with the cockpit's strategyIntent."""
+    if not text or len(text) > 350 or not text.isprintable() or re.search(r"[<>]", text):
+        return None
+    line = " ".join(text.lower().replace("’", "'").split()).rstrip(".!?")
+    horizon = r"\b(?:(?:90|ninety)[ -]days?|(?:3|three)[ -]months?)\b"
+    if not re.search(horizon, line) or re.search(
+        r"\b(?:cancel|stop|delete|forget|erase|remove|discard|undo|private|journal|diary|never|no|not|"
+        r"don'?t|won'?t|can'?t|shouldn'?t|wouldn'?t|didn'?t|last|past|previous|avoid|instead|"
+        r"open|review|revisit|show|remind|email|send|publish|book|schedule|save|file|record)\b", line
+    ):
+        return None
+    request = re.sub(r"^(?:(?:hey|hello|hi|ok(?:ay)?|so|monosapiens?|please)[ ,.!]+)+", "", line)
+    request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
+    request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
+    if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
+                    r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):
+        return None
+    if not re.search(r"\b(?:plan|roadmap|strategy|goal|grow|increase|build|reach|improve|achieve|"
+                     r"go from|raise|reduce|launch)\b", request):
+        return None
+    if re.search(r"\bcash[ -]?flow\b", line):
+        # Do arithmetic only for an explicit pair in the same monthly units.
+        amount = r"((?:s?\$)?)(\d{1,3}(?:,\d{3})+|\d{1,10})(k| thousand)?( dollars)?"
+        pair = re.search(r"\bfrom " + amount + " to " + amount + r"(?![\w%]|[.,]\d)", line)
+        if (pair and len(re.findall(r"\bfrom\b", line)) == 1
+                and re.search(r"\b(?:monthly|per month|a month|each month)\b", line)
+                and not re.search(r"\b(?:or|either|per week|weekly|annual\w*|year\w*|quarter\w*|in total|"
+                                  r"cumulative|usd|sgd|eur|myr|gbp|million|billion|percent)\b|[/%]", line)):
+            a, start, k1, unit1, b, target, k2, unit2 = pair.groups()
+            base = int(start.replace(",", "")) * (1000 if k1 else 1)
+            goal = int(target.replace(",", "")) * (1000 if k2 else 1)
+            if a == b and unit1 == unit2 and (a or unit1) and goal > base > 0:
+                return f"That’s a monthly gap of {goal - base:,} dollars. Let’s check when the cash actually arrives."
+        return "Let’s start with the cash you actually keep after expenses and when it reaches you."
+    if re.search(r"\b(?:learn|learning|study|practise|practice|skills?)\b", line):
+        return "Let’s pick something you can demonstrate in week one, then build on it."
+    if re.search(r"\b(?:health|fitness|exercise|running|sleep|workout)\b", line):
+        return "Let’s start with a routine that still fits on your busiest day."
+    return "Let’s work back from day ninety and pick one step you can test this week."
+
+
 async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnState) -> None:
     timing = conn.timing
     assert timing is not None
@@ -3128,10 +3173,17 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             context = {"tour_step": timing.tour_step} if timing.tour_step else {}
             if timing.tour_step == 2 and _local_mac_voice(ws):
                 context["mac_lesson"] = True
-            plan = _career_opener(transcript) if timing.career_planning else None
-            layout = _pillar_layout(transcript) if timing.career_planning and not plan else None
-            draft = _pillar_draft(transcript) if timing.career_planning and not plan and not layout else None
-            if plan:
+            strategy = _strategy_opener(transcript) if timing.strategy_planning else None
+            guided = timing.career_planning and not strategy
+            plan = _career_opener(transcript) if guided else None
+            layout = _pillar_layout(transcript) if guided and not plan else None
+            draft = _pillar_draft(transcript) if guided and not plan and not layout else None
+            if strategy:
+                # The client owns the single full model request. Start it before
+                # synthesis so neither network latency nor speech holds it up.
+                await ws.send_json({"type": "strategy_plan"})
+                quick = (strategy, None)
+            elif plan:
                 year, opener, goal = plan
                 event = {"type": "career_plan", "year": year}
                 if goal:
@@ -3293,6 +3345,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     conn.recording = True
                     conn.timing = TurnTiming(turn_id=pipeline.next_turn_id(),
                                              dictation=event.get("dictation") is True,
+                                             strategy_planning=event.get("strategy_planning") is True,
                                              career_planning=event.get("career_planning") is True)
                     step = event.get("tour_step")
                     if type(step) is int and step in (1, 2, 3, 4):

@@ -530,6 +530,75 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             quick.assert_not_called()
             self.pipe.stream_response_audio.assert_not_called()
 
+    def test_strategy_opener_only_handles_new_positive_requests_and_safe_gaps(self):
+        lead = self.server._strategy_opener
+        goal = "Build me a 90-day plan to grow monthly net business cash flow from "
+        for pair in ("$6,000 to $20,000.", "$6k to $20K while protecting my evenings.",
+                     "S$6000 to S$20000", "6 thousand dollars to 20 thousand dollars"):
+            self.assertIn("14,000", lead(goal + pair))
+        for pair in ("$6k to S$20k", "$6k to $20k per week", "$6k to $20k in total",
+                     "$6k to $20k or $30k", "$6k to $20k and from $7k to $20k", "$6k to $20k/yr"):
+            self.assertNotIn("14,000", lead(goal + pair))
+        self.assertIn("routine", lead("Could you help me build a ninety day fitness plan?"))
+        self.assertIn("week one", lead("I want to improve my learning skills in three months"))
+        for line in ("How long is a 90-day plan?", "Please review my 90-day plan", "Open my 90-day plan",
+                     "I don't want a 90 day plan", "Please cancel my ninety-day plan",
+                     "Plan my day", "Journal my goal for 3 months", "Make a private 90-day plan",
+                     "Build a 90 day plan and send it", "Build a 90-day plan and delete the old one",
+                     "Build a plan based on the last 90 days", "Make me a 90-day plan <invalid>",
+                     "Build me a 90-day plan " + "x"*350):
+            self.assertIsNone(lead(line), line)
+
+    async def test_strategy_handoff_precedes_speech_and_skips_duplicate_model_response(self):
+        app = self.server
+        prompt = "Build me a 90-day plan to grow my monthly net business cash flow from $6,000 to $20,000."
+        self.timing.strategy_planning = self.timing.career_planning = True
+        self.pipe.transcribe = AsyncMock(return_value=prompt)
+        self.pipe.stream_response_audio = AsyncMock()
+        started, finish = asyncio.Event(), asyncio.Event()
+
+        async def hold_speech(*_):
+            started.set()
+            await finish.wait()
+
+        self.pipe._send_tts_sentence = AsyncMock(side_effect=hold_speech)
+        with patch.object(app, "share_exchange") as history, patch.object(app, "_mac_plan") as mac, \
+                patch.object(app, "_quick_reply") as quick, patch.object(app, "_MAC_HOST", True):
+            turn = asyncio.create_task(app._run_turn(self.ws, self.pipe, self.conn))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+                self.assertEqual([e["type"] for e in self.messages()],
+                                 ["agent_status", "transcript", "strategy_plan", "reply_delta", "agent_status"])
+                self.assertEqual(self.messages()[1]["text"], prompt)
+                self.assertIn("14,000", self.messages()[3]["text"])
+                self.assertFalse(turn.done())
+            finally:
+                finish.set()
+                await turn
+            lead = self.messages()[3]["text"]
+            self.assertEqual(self.messages()[-1]["spoken_text"], lead)
+            self.pipe._send_tts_sentence.assert_awaited_once_with(self.ws, lead, self.timing)
+            history.assert_called_once_with("voice", "", prompt, lead)
+            self.pipe.stream_response_audio.assert_not_called()
+            quick.assert_not_called()
+            mac.assert_not_called()
+
+    async def test_strategy_mute_legacy_and_dictation(self):
+        app = self.server
+        self.pipe.transcribe = AsyncMock(return_value="Build a 90-day plan to improve my sleep")
+        self.pipe._send_tts_sentence = AsyncMock()
+        self.pipe.stream_response_audio = AsyncMock()
+        with patch.object(app, "share_exchange"), patch.object(app, "_quick_reply", return_value=None), \
+                patch.object(app, "_MAC_HOST", False):
+            for enabled, private in ((True, False), (False, False), (True, True)):
+                self.ws.send_json.reset_mock()
+                self.pipe.stream_response_audio.reset_mock()
+                timing = app.TurnTiming(1, strategy_planning=enabled, speak=False, dictation=private)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(timing=timing))
+                self.assertEqual([e["type"] for e in self.messages()].count("strategy_plan"), int(enabled and not private))
+                self.assertEqual(self.pipe.stream_response_audio.await_count, int(not enabled and not private))
+                self.pipe._send_tts_sentence.assert_not_called()
+
     async def test_private_draft_uses_only_local_stt_and_never_logs_or_sends(self):
         app = self.server
         self.timing.dictation = self.timing.career_planning = True
@@ -574,8 +643,8 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         pipe = types.SimpleNamespace(next_turn_id=lambda: 1)
         ws = MagicMock(accept=AsyncMock(),send_json=AsyncMock(),headers={})
         turns, packets = [], []
-        for flags in ({"dictation":True,"stream_listening":True},{"career_planning":True},
-                      {"career_planning":"true"},{}):
+        for flags in ({"dictation":True,"stream_listening":True},{"career_planning":True,"strategy_planning":True},
+                      {"career_planning":"true","strategy_planning":"true"},{}):
             packets.extend([{"text":json.dumps({"type":"start", **flags})},{"bytes":self.packet},
                             {"text":'{"type":"stop","speak":true}'}])
         packets.append({"type":"websocket.disconnect"})
@@ -585,7 +654,7 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             return packets.pop(0)
 
         async def record(_ws, _pipe, conn):
-            turns.append((conn.timing.dictation, conn.timing.career_planning))
+            turns.append((conn.timing.dictation, conn.timing.career_planning, conn.timing.strategy_planning))
             conn.timing = None
 
         ws.receive = receive
@@ -593,7 +662,7 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
                 patch.object(app, "_start_soniox") as cloud, patch.object(app, "_run_turn", record), \
                 patch.object(app, "_maybe_schedule_partial") as partial:
             await app.websocket_endpoint(ws)
-        self.assertEqual(turns, [(True,False),(False,True),(False,False),(False,False)])
+        self.assertEqual(turns, [(True,False,False),(False,True,True),(False,False,False),(False,False,False)])
         self.assertEqual(cloud.call_count, 3)
         self.assertEqual(partial.call_count, 3)
         ack = [c.args[0] for c in ws.send_json.await_args_list if c.args[0].get("dictation")]

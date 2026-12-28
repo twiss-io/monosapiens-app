@@ -36,6 +36,7 @@ import {careerIntent,careerPlan} from './careerPlan';
 import {pillarIntent,pillarDraft} from './pillarDraft';
 import {layoutIntent,setPillarLayout,configurePillarLayouts} from './pillarLayout';
 import {growthIntent,growthInvitation} from './growthView';
+import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
 import {strategyIntent,focusFor} from './strategyReason';
 import {strategyPanel} from './strategyPanel';
 import {strategySignals,type Signal} from './strategySignals';
@@ -426,6 +427,7 @@ const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
  findTime:(request:TimeDraft)=>{if(!locked&&!typed&&!voiceActive&&canLeave())openGuidedPillar(3,false,false,false,request)}
 });
 const chat=makeMainChat({
+ planAhead,
  api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
  busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
  send:(text:string,preview:(draft:string)=>void)=>sendText(text,true,preview),assistantName:receivedName,
@@ -549,7 +551,19 @@ let zone:string|undefined,loadedDay='';
 const firstName=()=>String(life?.person?.alias||'').trim().split(/\s+/)[0].slice(0,32).replace(/^\p{Ll}/u,c=>c.toLocaleUpperCase());
 const guidedSetup=()=>release&&!fixture&&!localTrial&&!preview;
 let signals:Signal[]=[],savedStrategies:StrategyPlan[]=[],pauseUntil=0;
+const planText=(raw:string)=>addressed(raw).replace(/^(?:(?:okay|ok|hey|so|hi|hello)[ ,.!]+)+/i,'').replace(/\s+/g,' ').trim();
+let preparing:StrategyRequest|undefined;
+function planAhead(raw:string){
+ if(!guidedSetup()||!life||locked||document.hidden||journalIntent(raw))return;
+ const goal=planText(raw);
+ if(!goal||goal.length>350||/[<>]/.test(goal)||needsOutcome(goal)||strategyIntent(goal)!=='draft')return;
+ preparing?.abort();
+ const job=preparing=requestStrategy(api,goal,localDates(zone)(new Date()),focusFor(goal));
+ return ()=>{if(preparing===job){preparing=undefined;job.abort()}}
+}
 function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false){
+ const early=answered&&preparing?.goal===goal?preparing:undefined;
+ if(early)preparing=undefined;
  const today=()=>localDates(zone)(new Date());
  if(!signals.length)signals=strategySignals({life,events,today:today(),book:{version:'',tasks:[]},seasons:currentPlans});
  endPlanning=strategyPanel({api,life,events,signals,show,escape,today,connect:connectInput,
@@ -557,7 +571,7 @@ function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false){
   later:()=>{pauseUntil=Date.now()+4*3600000;close();paint()},
   open:key=>{close();handle(key)},
   calendar:request=>{close();openGuidedPillar(3,false,false,false,request)}
- },goal,index,voice,answered,fromPillar)
+ },goal,index,voice,answered&&!early,fromPillar,early)
 }
 let currentPlans:Season[]=[],stepPause='',planChanged=false;
 const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
@@ -680,7 +694,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
 }
 function planRequest(raw:string,spoken=false,current?:number,fromTour=false,liveReply=false,follow=false){
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||journalIntent(raw))return false;
- const text=addressed(raw).replace(/^(?:(?:okay|ok|hey|so|hi|hello)[ ,.!]+)+/i,'');
+ const text=planText(raw);
  const today=localDates(zone)(new Date());
  const strategy=strategyIntent(text);
  const layout=layoutIntent(text,current);
@@ -703,7 +717,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  guide.quiet();
  if(strategy){
   const n=focusFor(text);
-  advise(strategy==='draft'?text:'',n>=0?n:current??-1,spoken,liveReply);return true
+  advise(strategy==='draft'?text:'',n>=0?n:current??-1,spoken&&(!liveReply||follow),liveReply);return true
  }
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
@@ -1283,6 +1297,7 @@ function prepareVoice(){
  void changes.begin()
 }
 const voice=makeLiveVoice({
+ planAhead,
  assistantName:receivedName,
  tourStep:()=>Number(host.dataset.tourStep||0),
  proposedName(name){

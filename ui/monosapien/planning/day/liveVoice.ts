@@ -19,6 +19,7 @@ type VoiceHooks = {
   transcript:(text:string,final:boolean)=>void
   assistantName?:(name:string)=>void
   proposedName?:(name:string)=>void
+  planAhead?:(text:string)=>(()=>void)|undefined
   tourStep?:()=>number
   reply:(text:string)=>void
   preview?:(text:string)=>void
@@ -135,6 +136,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     let tempo=0;
     const playing=new Set<AudioBufferSourceNode>();
     const requestedPillars=new Set<string>();
+    let finalText='',stopPlan:(()=>void)|undefined;
     let recording=false, full=false, flushing=false, sent=false, done=false, run='', approvalId='';
     let speaking=false, skipAudio=false, audibleAt=0, firstAudibleAt=0;
     const limit=90, bytesPerSecond=16000*2;
@@ -214,7 +216,10 @@ export function makeLiveVoice(ui:VoiceHooks){
         socket.close();
       }
       stopPlayback();
-      ui.level(0);ui.phase('idle');
+      ui.level(0);
+      // Idle synchronously hands an accepted job to the plan editor. Dispose
+      // any unclaimed job on cancellation, navigation or a rejected handoff.
+      try{ui.phase('idle')}finally{stopPlan?.();stopPlan=undefined}
       if(keep&&stream&&ui.resume?.()){
         void start(true,{ctx,mic:stream});return
       }
@@ -427,12 +432,18 @@ export function makeLiveVoice(ui:VoiceHooks){
           if(sent&&typeof event.name==='string'&&(!event.run_id||!run||run===event.run_id)&&
              (!event.conversation||event.conversation===(ui.conversation||'monosapiens-main')))ui.assistantName?.(event.name);
           break;
+        case 'strategy_plan':
+          if(sent&&!relay&&!guidedTurn&&!approvalId&&!macAction&&finalText&&ui.planAhead){
+            guidedTurn=true;
+            if(!detached&&!document.hidden)stopPlan=ui.planAhead(finalText)
+          }
+          break;
         case 'pillar_draft':
         case 'career_plan':
         case 'pillar_layout':
           if(sent&&!relay)guidedTurn=true;
           break;
-        case 'transcript': if(sent){personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
+        case 'transcript': if(sent&&!finalText){finalText=text;personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
         case 'reply_delta':
           if(sent&&text&&!approvalId&&(!event.run_id||!run||run===event.run_id)){
             timeout(replyWait,timedOut);
@@ -606,7 +617,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         if(elapsed!==seconds){seconds=elapsed;ui.recording?.(seconds,limit,false)}
       };
       const tour=ui.tourStep?.();
-      if(!send({type:'start',...(!relay&&!(window as any).monosapiensNative?{career_planning:true}:{}),...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
+      if(!send({type:'start',...(!relay&&ui.planAhead?{strategy_planning:true}:{}),...(!relay&&!(window as any).monosapiensNative?{career_planning:true}:{}),...(tour?{tour_step:tour}:{}),...(!relay&&streamListening()?{stream_listening:true}:{}),sample_rate:16000,format:'pcm_s16le',channels:1,conversation:ui.conversation||'monosapiens-main'}))return;
       recording=true;
       input.connect(capture);
       lastPacket=performance.now();

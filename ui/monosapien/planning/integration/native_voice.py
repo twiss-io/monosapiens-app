@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import re
 import subprocess
 import sys
+import threading
 import time
 import types
 
@@ -40,14 +42,100 @@ class WindowsRecorder:
         pass
 
 
+# This offline engine produces a whole utterance before yielding any audio.
+# Prepare just one public line in RAM. No recording, network or personal text.
+_PLAN_INTRO = "I’ll break the next ninety days into three stages."
+_plan_audio = b""
+
+
+def _warm_plan_voice():
+    global _plan_audio
+    try:
+        _plan_audio = win_speech.synthesize_neural(_PLAN_INTRO)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        pass  # A cold or unavailable worker still has the normal speech path.
+
+
 def prepare():
     recorder = types.ModuleType("RealtimeSTT")
     recorder.AudioToTextRecorder = WindowsRecorder
     sys.modules["RealtimeSTT"] = recorder
+    threading.Thread(target=_warm_plan_voice, name="plan-voice", daemon=True).start()
+
+
+def _strategy_opener(text: str) -> str | None:
+    """Opted-in spoken drafts only. Keep in sync with the cockpit's strategyIntent."""
+    if not text or len(text) > 350 or not text.isprintable() or re.search(r"[<>]", text):
+        return None
+    line = " ".join(text.lower().replace("’", "'").split()).rstrip(".!?")
+    horizon = r"\b(?:(?:90|ninety)[ -]days?|(?:3|three)[ -]months?)\b"
+    if not re.search(horizon, line) or re.search(
+        r"\b(?:cancel|stop|delete|forget|erase|remove|discard|undo|private|journal|diary|never|no|not|"
+        r"don'?t|won'?t|can'?t|shouldn'?t|wouldn'?t|didn'?t|last|past|previous|avoid|instead|"
+        r"open|review|revisit|show|remind|email|send|publish|book|schedule|save|file|record)\b", line
+    ):
+        return None
+    request = re.sub(r"^(?:(?:hey|hello|hi|ok(?:ay)?|so|monosapiens?|please)[ ,.!]+)+", "", line)
+    request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
+    request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
+    if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
+                    r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):
+        return None
+    if not re.search(r"\b(?:plan|roadmap|strategy|goal|grow|increase|build|reach|improve|achieve|"
+                     r"go from|raise|reduce|launch)\b", request):
+        return None
+    if re.search(r"\bcash[ -]?flow\b", line):
+        # Do arithmetic only for an explicit pair in the same monthly units.
+        amount = r"((?:s?\$)?)(\d{1,3}(?:,\d{3})+|\d{1,10})(k| thousand)?( dollars)?"
+        pair = re.search(r"\bfrom " + amount + " to " + amount + r"(?![\w%]|[.,]\d)", line)
+        if (pair and len(re.findall(r"\bfrom\b", line)) == 1
+                and re.search(r"\b(?:monthly|per month|a month|each month)\b", line)
+                and not re.search(r"\b(?:or|either|per week|weekly|annual\w*|year\w*|quarter\w*|in total|"
+                                  r"cumulative|usd|sgd|eur|myr|gbp|million|billion|percent)\b|[/%]", line)):
+            a, start, k1, unit1, b, target, k2, unit2 = pair.groups()
+            base = int(start.replace(",", "")) * (1000 if k1 else 1)
+            goal = int(target.replace(",", "")) * (1000 if k2 else 1)
+            if a == b and unit1 == unit2 and (a or unit1) and goal > base > 0:
+                return f"That’s a monthly gap of {goal - base:,} dollars. Let’s check when the cash actually arrives."
+        return "Let’s start with the cash you actually keep after expenses and when it reaches you."
+    if re.search(r"\b(?:learn|learning|study|practise|practice|skills?)\b", line):
+        return "Let’s pick something you can demonstrate in week one, then build on it."
+    if re.search(r"\b(?:health|fitness|exercise|running|sleep|workout)\b", line):
+        return "Let’s start with a routine that still fits on your busiest day."
+    return "Let’s work back from day ninety and pick one step you can test this week."
 
 
 def install(server):
     class WindowsPipeline(server.VoicePipelineServer):
+        async def stream_response_audio(self, ws, transcript, timing, conn):
+            # Only the final transcript can claim a guided turn. Keep the
+            # normal server responsible for done, sharing and cleanup.
+            prefs = getattr(ws, "scope", {}).get("monosapien.strategy", {})
+            opener = _strategy_opener(timing.transcript) if prefs.get("enabled") and "stream" in prefs else None
+            if not opener:
+                return await super().stream_response_audio(ws, transcript, timing, conn)
+            # Play the first sentence immediately and render the user's
+            # specific follow-up concurrently with its playback.
+            intro = _plan_audio if prefs["stream"] else b""
+            if intro and opener.startswith("That’s a monthly gap"):
+                opener = opener.split(". ", 1)[0] + "."
+            timing.response_text = (_PLAN_INTRO + " " if intro else "") + opener
+            timing.llm_provider, timing.llm_model = "local", "quick-reply"
+            timing.first_sentence_monotonic = time.perf_counter()
+            await ws.send_json({"type": "strategy_plan"})
+            clean = self._clean_for_tts(opener)
+            await ws.send_json({"type": "reply_delta", "text": timing.response_text})
+            if prefs["stream"]:
+                await ws.send_json({"type": "agent_status", "state": "speaking"})
+                if intro:
+                    timing.tts_request_start_monotonic = time.perf_counter()
+                    timing.first_tts_audio_byte_monotonic = timing.tts_request_start_monotonic
+                    conn.spoken_sentences.append(_PLAN_INTRO)
+                    for offset in range(0, len(intro), 8192):
+                        await ws.send_bytes(intro[offset:offset + 8192])
+                conn.spoken_sentences.append(clean)
+                await self._send_tts_sentence(ws, clean, timing)
+
         async def _send_tts_sentence(self, ws, sentence, timing):
             """Use the sanitized sentence already processed by the upstream pipeline."""
             if not sentence or getattr(timing, "tts_failed", False):
