@@ -6,7 +6,34 @@ const hooks=registerHooks({resolve(name,context,next){
 }});
 const {focusFor,strategyIntent,cashGap,startPlan,strategyPrompt,parseAdvice}=await import('../day/strategyReason.ts');
 const {strategySignals}=await import('../day/strategySignals.ts');
+const {needsOutcome}=await import('../day/strategyRequest.ts');
+const {guideThread}=await import('../day/guidance.ts');
 hooks.deregister();
+
+const thread=guideThread();
+for(const request of ['Turn that into a 90-day plan.', 'Could you turn this into a three-month roadmap?', 'Please turn it into a ninety day plan.']){
+ assert.equal(strategyIntent(request),'draft');
+ assert.ok(needsOutcome(thread.planGoal(request)),request);
+ thread.remember(6,'Delegate routine invoice approvals');
+ const linked=thread.planGoal(request);
+ assert.match(linked,/Delegate routine invoice approvals/);
+ assert(!needsOutcome(linked));
+ thread.clear()
+}
+
+const follow='Turn that into a 90-day plan.';
+thread.remember(8,'Simplify invoice approvals','Every invoice takes my signature. It eats my day.');
+thread.remember(8,'Supplier invoices under $500','Only below $500. Keep everything else with me.');
+assert.equal(thread.planNotes(follow).length,2);
+assert.match(thread.planNotes(follow).join(' '),/eats my day.*Keep everything/);
+assert.deepEqual(thread.planNotes('Build a 90-day plan for running'),[]);
+assert(!JSON.stringify(thread.context([])).includes('signature'));
+thread.remember(8,'Hiring a manager','Hiring a manager for the team.');
+assert.equal(thread.planNotes(follow).length,1);
+thread.remember(8,'Hiring a manager','This is confidential');
+assert.deepEqual(thread.planNotes(follow),[]);
+thread.clear();
+assert.deepEqual(thread.planNotes(follow),[]);
 
 const today='2028-02-28',goal='Increase monthly cash flow from $6k to $20k in 90 days';
 const gap='$14,000 more per month · 233.33% above your baseline';

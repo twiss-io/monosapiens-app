@@ -3098,11 +3098,15 @@ def _guidance_context(value: object) -> dict | None:
 
 
 def _guide_offer_reply(context: dict | None, transcript: str, conversation: str) -> str:
-    """Acknowledge a visible preview. Only the client can match its pending offer."""
-    if (conversation != "monosapiens-main" or not context or
-            context.get("offer") not in ("open", "reflect", "time", "goal", "plan")):
+    """Handle local microphone control or a preview. Neither can approve a write."""
+    if conversation != "monosapiens-main" or context is None:
         return ""
-    line = transcript.strip().lower().rstrip(".!? ")
+    line = " ".join(transcript.lower().split()).rstrip(".!? ")
+    if re.fullmatch(r"(?:please,? )?(?:stop listening|stop voice chat|end voice chat|turn off the microphone)"
+                    r"(?:,? please)?", line):
+        return "Microphone off."
+    if context.get("offer") not in ("open", "reflect", "time", "goal", "plan"):
+        return ""
     if line in ("yes", "yes please", "go ahead", "show me", "do that"):
         return "Let’s take a look."
     if line in ("not now", "no thanks"):
@@ -3116,7 +3120,18 @@ def _guide_instructions(context: dict, assistant: str = "", voice: str = "") -> 
     # Only a validated data object may be interpolated, never the chat input.
     data = json.dumps(context, ensure_ascii=False)
     rules = _GUIDE_RULES % (", ".join(_PILLARS), data)
-    return "\n\n".join(part.strip() for part in (voice, assistant, rules) if part.strip())
+    # A long spoken answer delays the next turn. Keep supporting detail
+    # available in the on-screen preview without cutting off requested detail.
+    delivery = ""
+    if voice.strip():
+        delivery = (
+            "For live voice, use one warm, direct sentence, ideally under 16 words. "
+            "Skip filler and recaps. Give more detail when requested aloud or necessary for safety. "
+            "For a suggested action ask one yes/no question naming exactly the preview you can show, "
+            "and put details in the matching proposal. For a direct request, answer without asking twice. "
+            "Never imply anything changed or was verified without evidence."
+        )
+    return "\n\n".join(part.strip() for part in (voice, assistant, rules, delivery) if part.strip())
 
 
 def _reply_text(text: str) -> str:
@@ -3263,7 +3278,10 @@ def _daily_reflection(text: str) -> bool:
     return _REFLECTION_INTENT.fullmatch(line) is not None
 
 
-def _strategy_opener(text: str) -> str | None:
+_PLAN_OUTCOME = "What would you like to be different in 90 days?"
+
+
+def _strategy_opener(text: str, guidance: dict | None = None) -> str | None:
     """Opted-in spoken drafts only. Keep in sync with the cockpit's strategyIntent."""
     if not text or len(text) > 350 or not text.isprintable() or re.search(r"[<>]", text):
         return None
@@ -3279,11 +3297,22 @@ def _strategy_opener(text: str) -> str | None:
     request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
     request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
     if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
+                    r"turn (?:that|this|it|my goal|my priority|the goal) into|"
                     r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):
         return None
     if not re.search(r"\b(?:plan|roadmap|strategy|goal|grow|increase|build|reach|improve|achieve|"
                      r"go from|raise|reduce|launch)\b", request):
         return None
+    # Don't announce a draft for a reference that has no active goal. The
+    # planner only sends the request when the cockpit can resolve this topic.
+    words = re.sub(r"[-.,!?]", " ", request).split()
+    general = ("please can could would will you i want need help me give make build draft create prepare "
+               "design plan my a the for next over 90 ninety days day three 3 month months roadmap strategy "
+               "turn that this it into same goal priority").split()
+    linked = (guidance or {}).get("topic") and re.search(
+        r"\b(?:that|it|this|the same|my goal|my priority|the goal)\b", request)
+    if not linked and all(word in general for word in words):
+        return _PLAN_OUTCOME
     if re.search(r"\bcash[ -]?flow\b", line):
         # Do arithmetic only for an explicit pair in the same monthly units.
         amount = r"((?:s?\$)?)(\d{1,3}(?:,\d{3})+|\d{1,10})(k| thousand)?( dollars)?"
@@ -3349,7 +3378,7 @@ async def _run_turn(ws: WebSocket, pipeline: VoicePipelineServer, conn: ConnStat
             context = {"tour_step": timing.tour_step} if timing.tour_step else {}
             if timing.tour_step == 2 and _local_mac_voice(ws):
                 context["mac_lesson"] = True
-            strategy = _strategy_opener(transcript) if timing.strategy_planning else None
+            strategy = _strategy_opener(transcript, timing.guidance_context) if timing.strategy_planning else None
             reflection = timing.career_planning and not strategy and _daily_reflection(transcript)
             guided = timing.career_planning and not strategy and not reflection
             plan = _career_opener(transcript) if guided else None

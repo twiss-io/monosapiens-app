@@ -473,7 +473,19 @@ export function makeLiveVoice(ui:VoiceHooks){
         case 'pillar_layout':
           if(sent&&!relay)guidedTurn=true;
           break;
-        case 'transcript': if(sent&&!finalText){finalText=text;personal.commit(text);ui.transcript(text,true);update('Getting your reply')}break;
+        case 'transcript':
+          if(sent&&!finalText){
+            finalText=text;
+            // Stop capture on the actual final utterance, regardless of how
+            // long the acknowledgement takes. A mention or a partial isn't a command.
+            const stop=requestedGuidance&&(!ui.conversation||ui.conversation==='monosapiens-main')&&
+              /^(?:please[ ,]+)?(?:stop listening|stop voice chat|end voice chat|turn off the microphone)(?:[, ]+please)?[.!? ]*$/i.test(text.trim());
+            if(stop){
+              guidedTurn=true;discardGuide();releaseMic();ui.discardGuide?.()
+            }
+            personal.commit(text);ui.transcript(text,true);update(stop?'Microphone off':'Getting your reply')
+          }
+          break;
         case 'reply_delta':
           if(sent&&text&&!approvalId&&(!event.run_id||!run||run===event.run_id)){
             timeout(replyWait,timedOut);

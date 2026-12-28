@@ -601,6 +601,12 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         for pair in ("$6k to S$20k", "$6k to $20k per week", "$6k to $20k in total",
                      "$6k to $20k or $30k", "$6k to $20k and from $7k to $20k", "$6k to $20k/yr"):
             self.assertNotIn("14,000", lead(goal + pair))
+        for prompt in ("Turn that into a 90-day plan.", "Could you turn this into a three-month roadmap?",
+                       "Please turn it into a ninety day plan."):
+            self.assertEqual(lead(prompt), self.server._PLAN_OUTCOME)
+            self.assertEqual(lead(prompt, {"pillar": "Career"}), self.server._PLAN_OUTCOME)
+            self.assertIn("day ninety", lead(prompt, {"topic": "Delegate routine approvals"}))
+        self.assertIsNone(lead("Don't turn that into a 90-day plan.", {"topic": "Delegate routine approvals"}))
         self.assertIn("routine", lead("Could you help me build a ninety day fitness plan?"))
         self.assertIn("week one", lead("I want to improve my learning skills in three months"))
         for line in ("How long is a 90-day plan?", "Please review my 90-day plan", "Open my 90-day plan",
@@ -949,6 +955,40 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[-1]["spoken_text"],line)
         self.assertEqual(events[-1]["timing"]["response_text"],line)
         self.assertNotIn("guidance",events[-1]["timing"])
+
+    def test_voice_style_is_ephemeral_and_leaves_typed_prompts_unchanged(self):
+        app = self.server
+        typed = app._guide_instructions({"pillar": "Work"}, "You are River.")
+        spoken = app._guide_instructions({"pillar": "Work"}, "You are River.", "Speak naturally.")
+        self.assertIn(typed, spoken)
+        self.assertIn("Speak naturally.", spoken)
+        for instruction in ("under 16 words", "yes/no question", "more detail when requested",
+                            "without asking twice", "without evidence"):
+            self.assertIn(instruction, spoken)
+            self.assertNotIn(instruction, typed)
+
+    async def test_stop_listening_is_local_only_for_guided_main(self):
+        app = self.server
+        self.workspace()
+        self.pipe.stream_response_audio = AsyncMock()
+        self.pipe._send_tts_sentence = AsyncMock()
+        with patch.object(app, "share_exchange"):
+            for text in ("Stop listening.", "PLEASE stop voice chat!", "End voice chat, please.",
+                         "Please, turn off the microphone."):
+                self.pipe.transcribe = AsyncMock(return_value=text)
+                timing = app.TurnTiming(1, speak=True, guidance_context={},
+                                        career_planning=True, strategy_planning=True)
+                await app._run_turn(self.ws, self.pipe, app.ConnState(
+                    timing=timing, conversation="monosapiens-main", audio_chunks=[self.packet]))
+                self.assertEqual(timing.response_text, "Microphone off.")
+                self.assertEqual(timing.llm_model, "quick-reply")
+                self.assertIsNone(timing.guidance)
+        self.pipe.stream_response_audio.assert_not_awaited()
+        self.pipe.hermes.chat_stream_events.assert_not_called()
+        for text in ("Don't stop listening.", "Should I stop listening?", "stop listening to podcasts"):
+            self.assertEqual(app._guide_offer_reply({"offer":"plan"}, text, "monosapiens-main"), "")
+        self.assertEqual(app._guide_offer_reply(None, "Stop listening.", "monosapiens-main"), "")
+        self.assertEqual(app._guide_offer_reply({}, "Stop listening.", "notes"), "")
 
     async def test_only_main_live_voice_can_acknowledge_a_preview_locally(self):
         app = self.server

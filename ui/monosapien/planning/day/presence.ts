@@ -145,7 +145,7 @@ export function presence({host,phone,fig,btn,preview,first}){
   detail.textContent=wait?'Microphone off':speak?'Speaking  ·  Mic off':'Voice';
   if(listen){
    recording(0,preview?60:90,false);
-   show(handsFree?(silent?'Pause to send · Text only is on':'Pause to send · I’ll listen again after replying'):!release&&preview?'Ask about the sample day · Tap ↑ to send':'Tap the arrow to send');
+   show(handsFree?(silent?'Pause to send · Text only is on':'Pause to send · Say “stop listening” to finish'):!release&&preview?'Ask about the sample day · Tap ↑ to send':'Tap the arrow to send');
    pulse('ready');
   }else if(wait){
    show(response||transcript||'You can switch back to chat at any time.');

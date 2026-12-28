@@ -110,13 +110,19 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   at('#arrivalSteps').innerHTML=steps.map(i=>'<i '+(n===i?'class="active"':'')+'></i>').join('');
   at('#arrivalSteps').setAttribute('aria-label','Step '+n+' of '+steps.length);
   if(n===1){
+   // The welcome gesture unlocks narration, never the microphone. Offer
+   // continuous speech as a separate choice only on a real first visit.
+   const canTalk=guided?.()&&!sample&&firstVisit()&&window.isSecureContext&&
+    ['https:','http:'].includes(location.protocol)&&typeof navigator.mediaDevices?.getUserMedia==='function'&&
+    !!window.AudioContext&&!!window.AudioWorkletNode;
+   const talk=canTalk?'<button type="button" id="arrivalVoice" aria-describedby="arrivalFoot">'+icon('mic',18)+'Start by voice</button>':'';
+   const foot='<small id="arrivalFoot">'+(canTalk?'Pause to send. Your transcript is saved and may go to your AI provider.':icon('shield',15)+'Microphone off')+'</small>';
    detail.innerHTML=title('<button type="button" id="arrivalNext">Touch to <em>awaken.</em></button>')+
-    '<div id="arrivalCaption" aria-live="polite"></div>'+
-    '<small id="arrivalFoot">'+icon('shield',15)+'Microphone off</small>';
+    '<div id="arrivalCaption" aria-live="polite"></div>'+talk+foot;
    if(!still())wake.prepare(from=>{if(active&&step===1)page(2,from)});
    else detail.innerHTML='<div class="stillMark">MONOSAPIENS</div>'+title('Meet your <em>digital alter ego.</em>')+
     '<p class="arrLead">What would you like to change? I’ll help you find a first step.</p>'+
-    main('arrivalNext','Get started')+'<div id="arrivalFoot">'+icon('shield',15)+'Microphone off</div>'
+    (canTalk?'<div class="arrivalRoutes">'+talk+main('arrivalNext','Set up profile')+'</div>':main('arrivalNext','Get started'))+foot
   }else if(n===2){
    detail.innerHTML=title('Let’s make this <em>yours.</em>')+
     '<form id="arrivalProfile"><label class="arrName">What should I call you?<span class="arrField"><input id="arrivalName" maxlength="60" required type="text" autocomplete="given-name" placeholder="Your name" enterkeyhint="done" value="'+escape(name)+'">'+
@@ -228,6 +234,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   if(id==='arrivalSound'){wake.toggle();soundLabel();return}
   if(id==='arrivalForward'){wake.advance();return}
   if(wake.active()&&id!=='arrivalSkip')return;
+  if(id==='arrivalVoice'&&active&&step===1&&guided?.()&&!sample&&!document.hidden&&!host.inert){
+   // Stay in the user's activation so browsers can unlock audio. Leave the
+   // profile untouched and honour the current device's reply preference.
+   finish(true);handle('start-live');return
+  }
   if(id==='arrivalNameMic'){at('#arrivalError').textContent='';void dictation.start();return}
   if(id==='arrivalNameCancel'){dictation.cancel();return}
   if(id==='arrivalNameDone'){dictation.finish();return}

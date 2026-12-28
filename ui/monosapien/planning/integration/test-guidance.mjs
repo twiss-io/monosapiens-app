@@ -20,16 +20,18 @@ const pillars=['Faith','Identity','Health','Time','People','Learning','Career','
 });
 
 function setup({muted,mode}){
- const live=mode==='live'||mode==='decline';
+ const live=mode==='live'||mode==='decline'||mode==='arrival';
  if(live){
   localStorage.setItem('ms.voice.options.v1',JSON.stringify({output:'device:fixture'}));
   window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
  }
- localStorage.setItem('monosapiens.arrival.v1','seen');
+ if(!mode.startsWith('arrival'))localStorage.setItem('monosapiens.arrival.v1','seen');
  localStorage.setItem('ms.interaction.speak',muted?'off':'on');
  localStorage.setItem('ms.interaction.quick',live?'on':'off');
- const test=window.voiceFixture={tracks:[],output:0,local:0,lines:[]};
+ const test=window.voiceFixture={tracks:[],output:0,local:0,lines:[],requests:0};
  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+  test.requests++;
+  if(mode==='arrival-denied')throw new DOMException('Fixture','NotAllowedError');
   const ctx=new AudioContext(),sink=ctx.createMediaStreamDestination();
   await ctx.resume();
   // Feed the real endpoint detector a short PCM burst followed by silence.
@@ -58,9 +60,10 @@ function setup({muted,mode}){
 }
 
 async function exercise(browser,phone,chat,muted=true,mode='normal'){
+ const arriving=mode.startsWith('arrival');
  const name=[phone?'phone':'desktop',chat?'chat':'overview',muted?'text':'spoken',mode].join(' ');
  const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1366,height:900},
-  timezoneId:'Asia/Singapore',isMobile:phone,hasTouch:phone,serviceWorkers:'block',reducedMotion:'reduce'});
+  timezoneId:'Asia/Singapore',isMobile:phone,hasTouch:phone,serviceWorkers:'block',reducedMotion:arriving&&!phone?'no-preference':'reduce'});
  page.setDefaultTimeout(9000);
  const issues=[],turns=[],messages=[],queries=[];
  const plans=[];
@@ -74,6 +77,10 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
   '/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages},
   '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/vault/projects':{projects:[]},'/api/pillars/measures':{}
  };
+ if(arriving){
+  snapshot['/api/life'].person.alias='';
+  snapshot['/api/life'].pillars=pillars.map(p=>({...p,answered:0,pct:0,parts:{card:0}}))
+ }
  if(mode==='plan')snapshot['/api/vault/tasks'].tasks.push({id:1,text:'Confidential supplier decision',tags:['career','blocked'],done:false});
  page.on('pageerror',e=>issues.push(e.message));
  await page.addInitScript(setup,{muted,mode});
@@ -83,7 +90,7 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
    if(req.method()==='GET'){
     if(p===entry)return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
     if(p==='/favicon.ico')return route.fulfill({status:204});
-    if(snapshot[p])return route.fulfill({headers:{'X-Monosapiens-Pairing':phone?'phone':'desktop'},json:{ok:true,...snapshot[p]}})
+    if(snapshot[p])return route.fulfill({headers:{'X-Monosapiens-Pairing':phone&&!arriving?'phone':'desktop'},json:{ok:true,...snapshot[p]}})
    }
    if(phone&&req.method()==='POST'&&p==='/api/pairing/status')return route.fulfill({json:{ok:true,required:true,status:'paired'}});
    if(req.method()==='GET'&&p.startsWith('/api/vault/pillars/'))return route.fulfill({json:{id:p.split('/').pop(),version:'p1',goals:'',why:'',current_state:'',answers:{}}});
@@ -162,7 +169,36 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
    if(wait)await bubble.getByText(text,{exact:false}).last().waitFor();
    assert.equal(queries.length,before+1)
   }
-  if(mode==='live'||mode==='decline'){
+  if(arriving){
+   const start=page.locator('#arrivalVoice');
+   await start.waitFor();
+   await start.click({trial:true});
+   if(!phone){
+    const original=page.viewportSize();
+    await page.setViewportSize({width:568,height:320});
+    await page.waitForFunction(()=>{
+     const box=sel=>document.querySelector(sel)?.getBoundingClientRect();
+     const seal=box('#wakeSeal'),heading=box('#arrivalTitle'),button=box('#arrivalVoice');
+     return seal?.height>0&&box('#arrivalSkip').bottom<seal.top&&seal.bottom<Math.min(heading.top,button.top)&&
+       heading.right<button.left&&button.right<=innerWidth&&box('#arrivalFoot').bottom<=innerHeight
+    });
+    await page.setViewportSize(original)
+   }
+   if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'phone':'desktop')+'-arrival-voice.png'),animations:'disabled'});
+   assert.equal(await page.evaluate(()=>window.voiceFixture.requests),0);
+   assert.equal(turns.length,0);
+   assert.match(await page.locator('#arrivalFoot').innerText(),/transcript is saved/);
+   await tap('#arrivalVoice');
+   await page.locator('#firstMeeting').waitFor({state:'detached'});
+   assert.equal(await page.evaluate(()=>window.voiceFixture.requests),1);
+   if(mode==='arrival-denied'){
+    await page.locator('#dialog [data-act=compose]').click();
+    await input.waitFor();await input.fill('My first priority');
+    assert.equal(await input.inputValue(),'My first priority');
+    assert.deepEqual(issues,[]);console.log('PASS microphone denial leaves a usable text composer');return
+   }
+  }
+  if(mode==='live'||mode==='decline'||mode==='arrival'){
    const first='I’m still the one signing every invoice.';
    const topic='Hand routine approvals to one team lead';
    async function speak(index,line,text,guidance){
@@ -180,9 +216,9 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
     t.send({type:'reply_delta',text});
     packet={guidance};finish(t,line,text)
    }
-   await tap(chat?'.mainComposer [data-voice]':'#dcSpeak');
+   if(!arriving)await tap(chat?'.mainComposer [data-voice]':'#dcSpeak');
    await speak(0,first,'Would you like to review a handover goal?',{action:'goal',title:topic,pillar:'Career',explicit:false});
-   if(mode==='live'){
+   if(mode==='live'||mode==='arrival'){
     await speak(1,'Yes.','Let’s take a look.');
     const field=page.locator('[name=pillarGoal]');
     await field.waitFor();assert.equal(await field.inputValue(),topic);
@@ -226,6 +262,8 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
     await tap(chat?'.mainComposer button[type=submit]':'#dcSend');
     await until(()=>plans.length===1,'missing planner request');
     assert(plans[0].includes(topic));assert.equal(queries.length,2);
+    assert(plans[0].includes('sign every invoice myself'));
+    assert(!plans[0].includes('Confidential supplier decision'));
     const sheet=page.locator('.strategyPanel');
     await sheet.locator('[data-sp=save]').waitFor();
     assert.equal(await sheet.locator('#spIndex').inputValue(),'6');
@@ -272,6 +310,8 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio']});
 try{
+ await exercise(browser,false,false,false,'arrival');
+ await exercise(browser,true,false,true,'arrival-denied');
  for(const chat of [false,true])for(const mode of ['live','decline'])await exercise(browser,chat,chat,false,mode);
  await exercise(browser,false,true,true,'plan');
  await exercise(browser,true,true,true,'correct');

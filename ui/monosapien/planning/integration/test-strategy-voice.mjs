@@ -22,7 +22,7 @@ const pillars=['Faith','Identity','Health','Time','People','Learning','Career','
 });
 
 function setup({muted,mode}){
- const live=mode==='live';
+ const live=['live','save','switch','pause'].includes(mode);
  if(live){
   localStorage.setItem('ms.voice.options.v1',JSON.stringify({output:'device:fixture'}));
   window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
@@ -34,6 +34,10 @@ function setup({muted,mode}){
  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
   const ctx=new AudioContext(),sink=ctx.createMediaStreamDestination();
   await ctx.resume();
+  test.burst=()=>{
+   const sound=ctx.createOscillator();sound.connect(sink);
+   sound.start();sound.stop(ctx.currentTime+.52)
+  };
   const [track]=sink.stream.getAudioTracks(),stop=track.stop.bind(track);
   test.tracks.push(track);
   track.stop=()=>{stop();if(ctx.state!=='closed')void ctx.close()};
@@ -43,7 +47,7 @@ function setup({muted,mode}){
   getVoices:()=>live?[{voiceURI:'fixture',name:'local',lang:'en-SG',localService:true}]:[],
   cancel(){},speak(line){
    test.local++;test.lines.push(line.text);line.onstart?.();
-   if(test.local===1)setTimeout(()=>line.onend?.(),60)
+   if(test.local===1||mode==='save'||mode==='switch')setTimeout(()=>line.onend?.(),60)
   }
  })});
  const start=AudioBufferSourceNode.prototype.start;
@@ -58,7 +62,9 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
  const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1366,height:900},
   timezoneId:'Asia/Singapore',isMobile:phone,hasTouch:phone,serviceWorkers:'block',reducedMotion:'reduce'});
  page.setDefaultTimeout(9000);
- const issues=[],turns=[],messages=[],queries=[];
+ const live=['live','save','switch','pause'].includes(mode);
+ const issues=[],turns=[],messages=[],queries=[],writes=[];
+ const season='/api/vault/doc/current-season',tasks='/api/vault/tasks';
  let topics=0,release;
  const slowPlan=new Promise(resolve=>{release=resolve});
  const snapshot={
@@ -78,6 +84,15 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
     if(p===entry)return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
     if(p==='/favicon.ico')return route.fulfill({status:204});
     if(snapshot[p])return route.fulfill({headers:{'X-Monosapiens-Pairing':phone?'phone':'desktop'},json:{ok:true,...snapshot[p]}})
+   }
+   if(mode==='save'&&((p===season&&req.method()==='PUT')||(p===tasks&&req.method()==='POST'))){
+    const b=req.postDataJSON(),record=snapshot[p];
+    if(b.version!==record.version){issues.push('stale');return route.fulfill({status:409,json:{ok:false}})}
+    writes.push(p);
+    if(p===season)record.body=b.body;
+    else record.tasks.push({text:b.title,done:false,id:record.tasks.length,tags:b.tags,star:b.star});
+    record.version+='x';
+    return route.fulfill({json:{ok:true,version:record.version}})
    }
    if(phone&&req.method()==='POST'&&p==='/api/pairing/status')return route.fulfill({json:{ok:true,required:true,status:'paired'}});
    if(req.method()==='POST'&&p==='/api/chats'){
@@ -124,6 +139,20 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
   turn.send({type:'transcript',text});
   return turn
  }
+ // Trigger real endpoint detection with a burst and silence, then feed a
+ // simulated transcript. Neither Send nor the microphone is tapped again.
+ async function dictate(text,beforeTranscript){
+  const i=turns.length;
+  await page.locator('.strategyPanel form[data-phase=recording]').waitFor();
+  await page.evaluate(()=>window.voiceFixture.burst());
+  await until(()=>turns[i]?.start?.dictation,'no dictation');
+  const t=turns[i];
+  t.send({type:'status',dictation:true});
+  await until(()=>t.stop,'missing end of dictation');
+  await beforeTranscript?.();
+  t.send({type:'transcript',text});
+  t.send({type:'done',dictation:true})
+ }
  function finish(turn,text,reply){
   const meta={via:'voice',ts:'2026-12-23T07:30:00+08:00'};
   messages.push({...meta,role:'user',content:text},{...meta,role:'assistant',content:reply});
@@ -143,7 +172,7 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
   turn.send({type:'strategy_plan'});
   if(chat)turn.send({type:'strategy_plan'}); // a duplicate signal must not start another model call
   turn.send({type:'reply_delta',text:opener});
-  if(mode==='live')assert.equal(turn.stop.output,'device');
+  if(live)assert.equal(turn.stop.output,'device');
   else if(!muted)turn.audio();
   // Keep both the voice turn and deep planner unresolved until work overlaps.
   await until(()=>queries.length>0,'planner did not start before the voice turn finished');
@@ -151,7 +180,7 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
   assert.ok(queries[0].includes(request));
   assert.doesNotMatch(queries[0],/Private fixture note/);
   await page.locator(chat?'.wfLog':'#voiceWords').filter({hasText:opener}).waitFor();
-  if(!muted&&mode!=='live')await page.waitForFunction(()=>window.voiceFixture.output>0);
+  if(!muted&&!live)await page.waitForFunction(()=>window.voiceFixture.output>0);
   assert.equal(await page.locator('[data-sp=save]').count(),0);
   const draft='I need to protect Fridays';
   if(phone&&chat){
@@ -161,7 +190,13 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
    finish(turn,request,opener)
   }else{
    finish(turn,request,opener);
-   await page.locator('.strategyPanel .spWait').waitFor();
+   const orbit=page.locator('.strategyPanel .spWait .spOrbit');
+   await orbit.waitFor();
+   if(mode==='normal'&&!chat){
+    await page.emulateMedia({reducedMotion:phone?'reduce':'no-preference'});
+    assert.equal(await orbit.evaluate(el=>getComputedStyle(el).animationName),phone?'none':'spOrbitTurn');
+    if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'phone':'desktop')+'-planner-wait.png')});
+   }
    assert.equal(await page.locator('[data-sp=save]').count(),0,'A placeholder plan could be saved before the real result');
    const input=page.locator('.strategyPanel .spTalk input');
    const detail=mode==='cancel'||mode==='refine';
@@ -183,7 +218,18 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
      console.log('PASS',name,'late results ignored, unsent correction recoverable');return
     }
    }
-   release()
+   if(mode==='pause'){
+    await tap('.strategyPanel .geMic');
+    await dictate('Stop listening.');
+    await page.locator('.strategyPanel form[data-phase=idle]').waitFor();
+    release()
+   }else if(mode==='save'&&chat){
+    // A recording already processing when the draft arrives isn't approval.
+    await tap('.strategyPanel .geMic');
+    await dictate('Save this plan.',async()=>{
+     release();await page.locator('[data-sp=save]').waitFor()
+    })
+   }else release()
   }
   const sheet=page.locator('.strategyPanel');
   await sheet.locator('[data-sp=save]').waitFor();
@@ -197,12 +243,67 @@ async function exercise(browser,phone,chat,muted,mode='normal'){
   assert.equal(await sheet.locator('[data-sp=retry]').count(),0);
   assert.equal(topics,1);assert.equal(queries.length,mode==='refine'?2:1);
   if(mode==='refine')assert.ok(queries[1].includes(draft));
+  if(mode==='pause'){
+   await sleep(450);
+   assert.deepEqual(await page.evaluate(()=>window.voiceFixture.lines),[opener]);
+   assert.equal(await sheet.locator('form').getAttribute('data-phase'),'idle');
+   assert.ok(await page.evaluate(()=>window.voiceFixture.tracks.every(t=>t.readyState==='ended')));
+   assert.deepEqual(issues,[]);
+   console.log('PASS',name,'a late planner result never restarts a stopped microphone');return
+  }
+  if(mode==='switch'){
+   for(const text of ['I want to reflect on today.','Can you find me half an hour tomorrow morning to work on the handover?']){
+    await dictate(text);
+    await page.waitForFunction(()=>/discard draft/i.test(window.voiceFixture.lines.at(-1)));
+    assert.equal(queries.length,1,'Context switch was sent as a plan edit');
+    assert.equal(await step.inputValue(),plan.step);
+    await dictate('Stay here.');
+    await sheet.locator('form[data-phase=recording]').waitFor();
+    assert.equal(await step.inputValue(),plan.step);
+    assert.ok(await step.isEditable());
+    assert.equal(queries.length,1,'Declining the switch must leave the draft untouched');
+    assert.deepEqual(issues,[]) // No vault or calendar write routes are allowed in this mode.
+   }
+   await dictate('Stop listening.');
+   await sheet.locator('form[data-phase=idle]').waitFor();
+   assert.deepEqual(issues,[]);
+   console.log('PASS',name,'voice switches require explicit discard and preserve the draft on Stay here');return
+  }
+  if(mode==='save'){
+   assert.match(await sheet.innerText(),/Say “Save this plan”/);
+   await page.waitForFunction(()=>window.voiceFixture.lines.length===2);
+   const last=()=>page.evaluate(()=>window.voiceFixture.lines.at(-1));
+   if(chat){
+    assert.match(await last(),/ready now/);
+    await dictate('Yes.');
+    await until(()=>queries.length===2,'A non-approval should only refine the draft');
+    await page.waitForFunction(()=>window.voiceFixture.lines.length===3);
+    assert.match(await last(),/Save this plan/);
+   }else assert.equal(await last(),plan.question);
+   assert.deepEqual(writes,[]);
+   assert.equal(await sheet.locator('.spVerified').count(),0);
+   await dictate(chat?'Confirm this plan.':'Save this plan.');
+   await sheet.getByText('Plan saved',{exact:true}).waitFor();
+   assert.deepEqual(writes,[season,tasks,tasks]);
+   assert.equal(snapshot[tasks].tasks[0].text,plan.step);
+   assert(await sheet.locator('.spVerified').isVisible());
+   if(process.env.MS_MAC_SHOTS&&!chat)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,'desktop-planner-receipt.png')});
+   await dictate(chat?'Stop listening, please.':'Stop listening.');
+   await sheet.locator('form[data-phase=idle]').waitFor();
+   await sleep(450);
+   assert.equal(await sheet.locator('form').getAttribute('data-phase'),'idle');
+   assert.ok(await page.evaluate(()=>window.voiceFixture.tracks.every(t=>t.readyState==='ended')));
+   assert.equal(queries.length,chat?2:1);
+   assert.deepEqual(writes,[season,tasks,tasks]);
+   assert.deepEqual(issues,[]);
+   console.log('PASS',name,'explicit approval, two verified tasks, mic closed, no calendar writes');return
+  }
   assert.equal(turns.length,muted?2:1);
   if(mode==='live'){
    await page.waitForFunction(()=>window.voiceFixture.lines.length===2);
    const [start,result]=await page.evaluate(()=>window.voiceFixture.lines);
    assert.equal(start,opener);
-   assert.ok(result.includes(plan.step)&&result.includes(plan.question));
+   assert.equal(result,plan.question);
    await sheet.locator('.geStop').click()
   }
   assert.deepEqual(await page.evaluate(()=>({
@@ -221,5 +322,8 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--dis
 try{
  for(const phone of [false,true])for(const chat of [false,true])await exercise(browser,phone,chat,phone!==chat);
  for(const mode of ['refine','cancel','live'])await exercise(browser,false,true,false,mode);
- await exercise(browser,false,false,false,'live')
+ await exercise(browser,false,false,false,'live');
+ for(const chat of [false,true])await exercise(browser,false,chat,false,'save');
+ await exercise(browser,false,true,false,'pause');
+ await exercise(browser,false,true,false,'switch')
 }finally{await browser.close()}

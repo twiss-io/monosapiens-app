@@ -13,12 +13,21 @@ type View={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,escape:(v:unknown)=>string,
  connect:(el:HTMLElement,receive:(s:string,spoken:boolean)=>void)=>ReturnType<typeof guideInput>,
  life:any,events:any[],signals:Signal[],today:()=>string,refresh:()=>void,later:()=>void,
- open:(key:string)=>void,calendar:(request:TimeDraft)=>void
+ open:(key:string)=>void,calendar:(request:TimeDraft)=>void,
+ observations?:string[],
+ intercept?:(line:string,spoken:boolean,turn:(prompt:string)=>void)=>boolean
 };
 const date=(day:string)=>dayText(day,{day:'numeric',month:'short',year:'numeric'});
 const button=(id:string,text:string,primary=false)=>'<button type="button" data-sp="'+id+'" class="'+(primary?'spPrimary':'spQuiet')+'">'+text+'</button>';
 const human=(s:string)=>s.replace(/\b\d{4}-\d\d-\d\d\b/g,day=>Number.isFinite(Date.parse(day))?date(day):day);
 const label=(s:Signal)=>names[s.index]+' · '+s.headline;
+// These commands apply only inside the visible planner. A conversational
+// answer, a question, or an instruction with conditions is never approval.
+const savePlan=/^(?:(?:please|yes),? )?(?:save|confirm) (?:this |my |the )?(?:(?:90|ninety)[ -]day )?plan(?:,? please)?[.!]*$/i;
+const stopVoice=/^(?:please,? )?stop (?:listening|recording)(?:,? please)?[.!?]*$/i;
+const waiting=(text:string)=>'<p class="spWait" role="status"><span class="spOrbit" aria-hidden="true"></span><span>'+text+'</span></p>';
+const verified='<svg class="spVerified" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path pathLength="1" d="m7.5 12 3.2 3.2 6-6.3"/></svg>';
+const saveHint='Say “Save this plan” to save it with two priority tasks. Your calendar stays unchanged.';
 export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswered=false,fromPillar=false,early?:StrategyRequest){
  const {api,escape:e}=v;
  v.show('Your priorities','<div class="spBody"></div><div role="status" class="spMessage"></div><div class="spTalk"></div>','12 pillars','strategyPanel');
@@ -28,7 +37,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  const status=sheet.querySelector<HTMLElement>('.spMessage')!;
  const talk=sheet.querySelector<HTMLElement>('.spTalk')!;
  const field=<T extends HTMLElement=HTMLElement>(sel:string)=>body.querySelector<T>(sel)!;
- let closed=false,pending=false,topic='',answer='',context:string[]=[];
+ let closed=false,pending=false,earlyCapture=false,topic='',answer='',context:string[]=[];
  let plans:StrategyPlan[]=[],data:{doc:SeasonDoc,book:TaskBook}|undefined;
  let signals=v.signals,selected=initial,draft:Proposal|undefined,saved:StrategyPlan|undefined;
  let notes:ReturnType<typeof guideInput>|undefined,request:StrategyRequest|undefined,queued='';
@@ -38,12 +47,32 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  const other=()=>signals.find(s=>s.index!==focus().index&&s.priority>=3);
  const constraint=(s:Signal)=>label(s)+' · '+s.evidence;
  const halt=()=>{notes?.stop();notes=undefined;talk.hidden=true;talk.replaceChildren()};
+ // A manually started or cancelled dictation owns the next turn. A stop
+ // command is consumed inside guideInput and never reaches receive().
+ talk.addEventListener('click',event=>{
+  if(pending&&(event.target as Element).closest('.geMic,.geStop'))voice=false
+ },true);
  const speak=(q:string)=>{
   if(!notes){
    talk.hidden=false;
    notes=v.connect(talk,(line,spoken)=>{
     if(!alive())return;
     voice=spoken;
+    const beforeDraft=earlyCapture;
+    earlyCapture=false;
+    if(spoken&&stopVoice.test(clean(line))){voice=false;notes?.cancel();return}
+    if(v.intercept?.(clean(line),spoken,speak))return;
+    if(spoken&&savePlan.test(clean(line))){
+     if(!draft||pending||!field('[data-sp=save]')){
+      status.textContent='Once the draft is ready, say “Save this plan”.';return
+     }
+     if(field('[data-sp=retry]')){
+      status.textContent='This draft needs your review. Check it on screen before saving.';
+      speak(status.textContent);return
+     }
+     if(beforeDraft){speak('Your draft is ready now. Say “Save this plan” to confirm.');return}
+     void save();return
+    }
     if(pending){
      queued=clean(line);halt();
      status.textContent='I’ll work that into the plan as soon as the first draft is ready.';return
@@ -101,17 +130,26 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
    timeline(p)+button('back','Review priorities')+button('rethink','Rethink this plan')+'<p class="spMuted">Rethinking opens a planning chat with this plan and its task status. You decide whether to save a new plan.</p>');
  }
  function begin(line:string){
-  const goal=clean(line);
+  const raw=clean(line),split=raw.indexOf(' — ');
+  const goal=split>0&&needsOutcome(raw.slice(0,split))?raw.slice(split+3):raw;
   if(goal.length>350||/[<>]/.test(goal)){status.textContent='Give me the goal in one short sentence, without angle brackets.';return}
   const prior=focus(),second=other();
   if(needsOutcome(goal)){
-   review();status.textContent='What would you like to be different in 90 days? Tell me one specific change.';return
+   // The live opener has already asked this one question. Resume listening
+   // only if this was a hands-free turn with audible playback.
+   const asked=alreadyAnswered;alreadyAnswered=false;
+   const question='What would you like to be different in 90 days?';
+   render('Your 90-day plan','<h3>'+question+'</h3><p class="spMuted">Tell me one specific change. I’ll build the plan around it.</p>');
+   speak(asked?'':question);
+   if(asked&&voice&&!talk.contains(document.activeElement))notes?.listen();
+   return
   }
   const n=focusFor(goal);
   if(n>=0)selected=n;
   const s=focus();
-  // Only share the observations visible in the review, never the vault or calendar.
+  // Only share the user's related follow-up and visible review observations.
   context=notes?['Focus on '+names[s.index],...[prior,second].flatMap(item=>item?.evidence?[constraint(item)]:[])]:[];
+  if(v.observations?.length)context.push(...v.observations.splice(0,2));
   draft=startPlan(goal,s,early?.start||v.today());sheet.dataset.unsaved='true';
   if(alreadyAnswered){alreadyAnswered=false;edit('Your voice chat has already replied. This is a local starting point.');return}
   void reason()
@@ -131,7 +169,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   pending=true;
   render('Your 90-day plan',period(p)+'<h3>'+e(p.goal)+'</h3>'+
    (cashGap(p.goal)?'<p class="spGap">'+e(cashGap(p.goal))+'</p>':'')+
-   '<div class="spProof"><small>First question</small><strong>'+e(draft.question)+'</strong></div><p class="spWait" role="status">I’m working on the plan. You can add a detail below.</p>'+button('stop','Use a local draft'));
+   '<div class="spProof"><small>First question</small><strong>'+e(draft.question)+'</strong></div>'+waiting(answer?'Updating your draft with your answer…':'Drafting your 90-day plan. You can add a detail below.')+button('stop','Use a local draft'));
   const run=request=early||requestStrategy(api,p.goal,p.start,p.index,context,answer,topic);
   early=undefined;
   // Leave the reply field usable while reasoning. Never silently submit
@@ -152,8 +190,12 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
  function edit(warning=''){
   const {plan:p,challenge,question}=draft!,gap=cashGap(p.goal),cross=other();
   const end=shiftDay(p.start,p.days-1);
+  // An answer started before this draft appeared can refine it, never save it.
+  const phase=talk.querySelector('form')?.dataset.phase;
+  earlyCapture=!!phase&&phase!=='idle';
   render('Your 90-day plan',period(p)+'<h3>'+e(p.goal)+'</h3>'+
-   (warning?'<p class="spTrade">'+warning+'</p>'+button('retry','Ask for a plan'):'')+
+   (warning?'<p class="spTrade">'+warning+'</p>'+button('retry','Ask for a plan'):
+    '<p class="spMuted">'+saveHint+'</p>')+
    (gap?'<p class="spGap">'+e(gap)+'</p>':'')+
    '<div class="spProof"><small>What I’d challenge</small><strong>'+e(challenge)+'</strong></div>'+
    (cross?'<div class="spTrade"><b>'+e(label(cross))+'</b> '+e(human(cross.evidence))+'<span>'+e(cross.question)+'</span>'+
@@ -172,7 +214,8 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
    const day=(ev.target as HTMLInputElement).value,r=field<HTMLInputElement>('[name=review]');
    if(day&&day<end){r.min=shiftDay(day,1);if(day>=r.value)r.value=r.min}
   };
-  speak(warning?'The draft needs your review. '+question:'My suggested first step is to '+p.step.replace(/[.!?]+$/,'')+'. '+question)
+  speak(warning?'The draft needs your review. '+question:
+   answer?'Updated. Say “Save this plan” or tell me what to change.':question)
  }
  function collect(){
   const get=(id:string)=>field<HTMLInputElement>('[name='+id+']').value.trim();
@@ -200,10 +243,19 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
     status.scrollIntoView({block:'nearest'});return
    }
    saved=p;draft=undefined;delete sheet.dataset.unsaved;
-   render('Plan saved',period(p)+'<h3>'+e(p.goal)+'</h3><div class="spProof"><small>'+names[p.index]+' · 2 tasks verified</small><strong>'+date(p.day)+' · '+e(p.step)+'</strong><p>'+date(p.review)+' · Review '+e(p.metric)+'</p></div>'+
+   render('Plan saved',period(p)+'<h3>'+e(p.goal)+'</h3><div class="spProof"><small class="spReceipt">'+verified+names[p.index]+' · 2 tasks verified</small><strong>'+date(p.day)+' · '+e(p.step)+'</strong><p>'+date(p.review)+' · Review '+e(p.metric)+'</p></div>'+
     '<p>Would you like to find a time for the first step?</p>'+button('time','Find '+p.minutes+' min',true)+button('tasks','See my tasks')+
     '<p class="spMuted">You’ll review the time before adding it to your calendar.</p>');
-   if(voice){halt();talk.hidden=false;notes=v.connect(talk,(line)=>{if(/^(?:yes|find time|yes please)[!.]?$/i.test(line))reserve()});notes.read('I verified both tasks. Shall I find a time for your first step?')}
+   if(voice){
+    talk.hidden=false;
+    notes=v.connect(talk,(line,spoken)=>{
+     if(!alive())return;
+     if(spoken&&stopVoice.test(clean(line))){voice=false;notes?.cancel();return}
+     if(v.intercept?.(clean(line),spoken,speak))return;
+     if(/^(?:yes|find time|yes,? please)[!.]?$/i.test(line))reserve()
+    });
+    notes.read('Plan and tasks saved. Shall I find a time for your first step?')
+   }
   }finally{if(alive()){pending=false;delete sheet.dataset.saving;body.inert=false}}
  }
  function reserve(){
@@ -258,7 +310,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   if(goal&&goal.length<=350&&!/[<>]/.test(goal))begin(goal);
   else{review();if(goal)status.textContent='Please shorten the goal to one sentence without angle brackets.'}
  }
- render('Your priorities','<p role="status">Checking your plans and commitments…</p>');
+ render('Your priorities',waiting('Checking your plans and commitments…'));
  void load();
  return ()=>{closed=true;early?.abort();request?.abort();halt()}
 }

@@ -100,6 +100,9 @@ class PhoneUpdate(unittest.TestCase):
     def test_dashboard_upgrade_from_c3aa67a_and_repeat(self):
         self.check_voice_upgrade("c3aa67a", {phone.PAGE}, has_actions=True)
 
+    def test_voice_upgrade_from_573e679_and_repeat(self):
+        self.check_voice_upgrade("573e679", {"server.py", phone.PAGE}, has_actions=True)
+
     def test_voice_upgrade_from_08bb317_and_repeat(self):
         self.check_voice_upgrade("08bb317", {"server.py", phone.PAGE}, has_actions=True)
 

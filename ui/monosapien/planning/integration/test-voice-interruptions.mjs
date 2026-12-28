@@ -67,6 +67,21 @@ async function check(label,run){
  try{await run(fixture());console.log('PASS',label)}
  catch(e){failures.push(label);console.error(label,e.message)}
 }
+await check('A final stop command closes the mic before the acknowledgement and never resumes',async()=>{
+ for(const text of ['Stop listening.', 'Please end voice chat!', 'Turn off the microphone, please.', 'Why did you stop listening?', 'Stop listening to my podcast.']){
+  const f=fixture({guidance:()=>({version:1})});
+  await f.live.start(true);f.packet();
+  f.sockets[0].emit({type:'partial_transcript',text:'Stop listening.'});
+  assert.equal(f.tracks[0].readyState,'live');
+  f.live.finish();f.sockets[0].emit({type:'transcript',text});
+  const stop=!text.includes('podcast')&&!text.startsWith('Why');
+  assert.equal(f.tracks[0].readyState,stop?'ended':'live');
+  f.sockets[0].emit(new ArrayBuffer(1600));f.done(false);
+  f.sources[0]?.onended?.();f.fire(230);
+  if(stop)assert.equal(f.counts().resumes,0);
+  f.live.cancel()
+ }
+});
 await check('Only a completed, opted-in voice turn hands off a suggestion after playback',async()=>{
  const cue={action:'open',pillar:'Career',explicit:true};
  for(const reason of ['ok','legacy','detached','cancel','hidden','pending','approved','direct','ambiguous','routed','empty','interrupted','other']){

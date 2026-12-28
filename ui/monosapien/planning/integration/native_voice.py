@@ -63,7 +63,10 @@ def prepare():
     threading.Thread(target=_warm_plan_voice, name="plan-voice", daemon=True).start()
 
 
-def _strategy_opener(text: str) -> str | None:
+_PLAN_OUTCOME = "What would you like to be different in 90 days?"
+
+
+def _strategy_opener(text: str, guidance: dict | None = None) -> str | None:
     """Opted-in spoken drafts only. Keep in sync with the cockpit's strategyIntent."""
     if not text or len(text) > 350 or not text.isprintable() or re.search(r"[<>]", text):
         return None
@@ -79,11 +82,22 @@ def _strategy_opener(text: str) -> str | None:
     request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
     request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
     if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
+                    r"turn (?:that|this|it|my goal|my priority|the goal) into|"
                     r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):
         return None
     if not re.search(r"\b(?:plan|roadmap|strategy|goal|grow|increase|build|reach|improve|achieve|"
                      r"go from|raise|reduce|launch)\b", request):
         return None
+    # Don't announce a draft for a reference that has no active goal. The
+    # planner only sends the request when the cockpit can resolve this topic.
+    words = re.sub(r"[-.,!?]", " ", request).split()
+    general = ("please can could would will you i want need help me give make build draft create prepare "
+               "design plan my a the for next over 90 ninety days day three 3 month months roadmap strategy "
+               "turn that this it into same goal priority").split()
+    linked = (guidance or {}).get("topic") and re.search(
+        r"\b(?:that|it|this|the same|my goal|my priority|the goal)\b", request)
+    if not linked and all(word in general for word in words):
+        return _PLAN_OUTCOME
     if re.search(r"\bcash[ -]?flow\b", line):
         # Do arithmetic only for an explicit pair in the same monthly units.
         amount = r"((?:s?\$)?)(\d{1,3}(?:,\d{3})+|\d{1,10})(k| thousand)?( dollars)?"
@@ -105,18 +119,32 @@ def _strategy_opener(text: str) -> str | None:
     return "Let’s work back from day ninety and pick one step you can test this week."
 
 
+def _speech_phrases(text: str):
+    """Start playing at a natural pause while Kokoro renders the remainder."""
+    # Keep names, amounts, dates and units together. Split once, so a long
+    # reply does not build up a sequence of unnatural starts and stops.
+    if len(text) > 64:
+        for boundary in re.finditer(r"(?<=[,;:])\s+|\s+(?=(?:and|or|but|so|while|because|before|without|instead of|unless|rather than|even if)\s)", text, re.I):
+            if 26 <= boundary.start() <= min(86, len(text) - 18):
+                yield text[:boundary.start()]
+                text = text[boundary.end():]
+                break
+    yield text
+
+
 def install(server):
     class WindowsPipeline(server.VoicePipelineServer):
         async def stream_response_audio(self, ws, transcript, timing, conn):
             # Only the final transcript can claim a guided turn. Keep the
             # normal server responsible for done, sharing and cleanup.
             prefs = getattr(ws, "scope", {}).get("monosapien.strategy", {})
-            opener = _strategy_opener(timing.transcript) if prefs.get("enabled") and "stream" in prefs else None
+            opener = (_strategy_opener(timing.transcript, getattr(timing, "guidance_context", None))
+                      if prefs.get("enabled") and "stream" in prefs else None)
             if not opener:
                 return await super().stream_response_audio(ws, transcript, timing, conn)
             # Play the first sentence immediately and render the user's
             # specific follow-up concurrently with its playback.
-            intro = _plan_audio if prefs["stream"] else b""
+            intro = _plan_audio if prefs["stream"] and opener != _PLAN_OUTCOME else b""
             if intro and opener.startswith("That’s a monthly gap"):
                 opener = opener.split(". ", 1)[0] + "."
             timing.response_text = (_PLAN_INTRO + " " if intro else "") + opener
@@ -141,6 +169,12 @@ def install(server):
             if not sentence or getattr(timing, "tts_failed", False):
                 return
             try:
+                # The older Windows host has no per-turn speak field and
+                # publishes no Hermes text until playback finishes. Newer
+                # hosts already stream these captions in their base class.
+                if (not hasattr(timing, "speak") and getattr(timing, "llm_provider", "") == "hermes"
+                        and getattr(timing, "guidance_context", None) is not None):
+                    await ws.send_json({"type": "reply_delta", "text": sentence})
                 await self._speak_sentence(ws, sentence, timing)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
                 timing.tts_failed = True
@@ -151,11 +185,14 @@ def install(server):
         def tts_chunks_sync(self, text, timing):
             timing.tts_model, timing.voice_id = "Windows local", "Monosapiens"
             timing.tts_request_start_monotonic = timing.tts_request_start_monotonic or time.perf_counter()
-            audio = win_speech.synthesize(text[:1800])
-            server.record_usage(tts_chars=min(len(text), 1800))
-            timing.first_tts_audio_byte_monotonic = timing.first_tts_audio_byte_monotonic or time.perf_counter()
-            for i in range(0, len(audio), 8192):
-                yield audio[i:i + 8192]
+            for phrase in _speech_phrases(text[:1800]):
+                if getattr(timing, "interrupted", False):
+                    break
+                audio = win_speech.synthesize(phrase)
+                server.record_usage(tts_chars=len(phrase))
+                timing.first_tts_audio_byte_monotonic = timing.first_tts_audio_byte_monotonic or time.perf_counter()
+                for i in range(0, len(audio), 8192):
+                    yield audio[i:i + 8192]
 
         def log_turn(self, timing):
             # The shared thread is the canonical history. Avoid a second

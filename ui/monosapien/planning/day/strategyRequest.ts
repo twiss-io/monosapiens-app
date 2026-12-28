@@ -3,8 +3,8 @@ import {clean,topicId,type CoachApi} from './seasonPlan';
 import {strategyPrompt} from './strategyReason';
 
 export function needsOutcome(goal:string){
- const words=clean(goal).toLowerCase().replace(/[-.!?]/g,' ').split(/\s+/).filter(Boolean);
- const general='please can could would will you i want need help me give make build draft create prepare design plan my a the for next over 90 ninety days day three 3 month months roadmap strategy'.split(' ');
+ const words=clean(goal).toLowerCase().replace(/[-.,!?]/g,' ').split(/\s+/).filter(Boolean);
+ const general='please can could would will you i want need help me give make build draft create prepare design plan my a the for next over 90 ninety days day three 3 month months roadmap strategy turn that this it into same goal priority'.split(' ');
  return words.every(word=>general.includes(word))
 }
 

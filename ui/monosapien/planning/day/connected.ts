@@ -571,20 +571,56 @@ function planAhead(raw:string){
  const goal=threadGuide.planGoal(planText(raw));
  if(!goal||goal.length>350||/[<>]/.test(goal)||healthIntent(goal)||needsOutcome(goal)||strategyIntent(goal)!=='draft')return;
  preparing?.abort();
- const job=preparing=requestStrategy(api,goal,localDates(zone)(new Date()),focusFor(goal));
+ const job=preparing=requestStrategy(api,goal,localDates(zone)(new Date()),focusFor(goal),needsOutcome(planText(raw))?threadGuide.planNotes(planText(raw)):[]);
  return ()=>{if(preparing===job){preparing=undefined;job.abort()}}
 }
-function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false){
+function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false,observations:string[]=[]){
  const early=answered&&preparing?.goal===goal?preparing:undefined;
  if(early)preparing=undefined;
  const today=()=>localDates(zone)(new Date());
  if(!signals.length)signals=strategySignals({life,events,today:today(),book:{version:'',tasks:[]},seasons:currentPlans});
- endPlanning=strategyPanel({api,life,events,signals,show,escape,today,connect:connectInput,
+ // Keep requests to leave the plan out of its separate AI conversation.
+ // Only an explicit response to the current prompt may discard edits.
+ let switchTo:{run:()=>void,until:number,root:HTMLElement}|undefined;
+ const intercept=(line:string,spoken:boolean,turn:(text:string)=>void)=>{
+  const sheet=dialog.querySelector<HTMLElement>('.strategyPanel');
+  const pending=switchTo;switchTo=undefined;
+  if(!sheet||sheet.dataset.saving)return false;
+  const status=sheet.querySelector<HTMLElement>('.spMessage')!;
+  const tell=(s:string)=>{status.textContent=s;if(spoken)turn(s)};
+  if(/^(?:please )?discard (?:the |this )?draft[.!]*$/i.test(line)){
+   if(pending?.root===sheet&&pending.until>Date.now()&&sheet.hasAttribute('data-unsaved')){
+    pending.run()
+   }else tell('Your draft is still here. Tell me where you’d like to go.');
+   return true
+  }
+  if(pending&&/^(?:stay(?: here)?|cancel|never mind|no(?: thanks)?)[.!]*$/i.test(line)){
+   tell('We’ll stay here. What would you like to change?');return true
+  }
+  const reflect=dailyReflection(line);
+  const calendar=timeView(line)||/^(?:(?:could|can|would) you |please )?(?:open|show(?: me)?) (?:my |the )?calendar[.!?]*$/i.test(line);
+  const block=/^(?:(?:could|can|would|will) you |please |help me )*(?:find|block|reserve|schedule|make) (?:me )?(?:some time|time|half an? hours?|(?:\d+|fifteen|twenty|thirty|forty five|sixty|ninety|an?|one|two) (?:mins?|minutes?|hours?))\b/i.test(line);
+  if(!reflect&&!calendar&&!block)return false;
+  const run=()=>{
+   close();
+   if(reflect){threadGuide.clear();records.handle('rec-journal',true)}
+   else if(block)journey.open('quick',3,line);
+   else openGuidedPillar(3,spoken,false)
+  };
+  if(!sheet.hasAttribute('data-unsaved'))run();
+  else{
+   switchTo={root:sheet,run,until:Date.now()+45000};
+   tell('Your plan isn’t saved. Say “Discard draft” to '+(reflect?'reflect on today':'open your calendar')+', or “Stay here”.')
+  }
+  return true
+ };
+ endPlanning=strategyPanel({api,life,events,signals,show,escape,today,connect:connectInput,intercept,observations,
   refresh:()=>{planChanged=true;void refresh()},
   later:()=>{pauseUntil=Date.now()+4*3600000;close();paint()},
   open:key=>{close();handle(key)},
   calendar:request=>{close();openGuidedPillar(3,false,false,false,request)}
- },goal,index,voice,answered&&!early,fromPillar,early)
+ },goal,index,voice,answered&&!early,fromPillar,early);
+ dialog.querySelector('.strategyPanel')?.addEventListener('input',()=>{switchTo=undefined})
 }
 let currentPlans:Season[]=[],stepPause='',planChanged=false;
 const hasPlan=()=>currentPlans.length>0||tasks.some(t=>t.tags?.includes('focus')&&t.tags.some(tag=>/^season-/.test(tag)));
@@ -753,7 +789,9 @@ function guidedReply(prompt:string,response:string,packet:unknown,spoken:boolean
  if(!item)return false;
  const container=inline?dialog.querySelector<HTMLElement>('.chatGuide'):host.querySelector<HTMLElement>('.answerWrap:not([hidden]) .replyGuide');
  if(!container)return false;
- if(item.index>=0||item.title)threadGuide.remember(item.index,item.title);
+ // Small talk isn't a goal. Keep the last actionable focus until the
+ // user changes it, instead of planning around a generic welcome.
+ if(item.action!=='discuss'&&item.action!=='reflect'&&(item.index>=0||item.title))threadGuide.remember(item.index,item.title,prompt);
  if(!actionLabel(item))return false;
  if(automatic(item,prompt)&&openProposal(item,spoken,response))return true;
  threadGuide.suggest(item);
@@ -825,8 +863,9 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  if(strategy){
   const goal=strategy==='draft'?threadGuide.planGoal(text):'';
   const n=focusFor(goal||text),target=n>=0?n:current??(goal!==text?threadGuide.focus()?.index:undefined)??-1;
-  if(goal)threadGuide.remember(target,goal);
-  advise(goal,target,spoken&&(!liveReply||follow),liveReply);return true
+  const observations=goal!==text&&needsOutcome(text)?threadGuide.planNotes(text):[];
+  if(goal&&!needsOutcome(goal))threadGuide.remember(target,goal);
+  advise(goal,target,spoken&&(!liveReply||follow),liveReply,false,observations);return true
  }
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);

@@ -11,7 +11,7 @@ from pathlib import Path
 LEGACY = "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5"
 # Review any changes to the shared helpers and Hermes selection logic
 # before using a newer version in the legacy runtime.
-HELPERS = "9a6f22dd8ad832097aa1f6d5e88bff500f0e04929cd6fed4d501c17639ef0b68"
+HELPERS = "200d864b06fee0b96768f03377a85bbdb1fd6ed32d4966f0bdecade63c88031c"
 SESSION = "44f2d338b70391ad3c514e3877e5da72d7d0b1d82a708cc55247f4f7df2c2cfd"
 
 
@@ -84,10 +84,11 @@ def generate(legacy: bytes, modern: str) -> bytes:
                 timing.guidance_context = None
             if timing.guidance_context is not None:
                 transcript_sent = transcript
-            # Acknowledge a visible preview only. The cockpit still checks its
-            # pending offer. This server does not submit or approve anything.
+            # Stopping the microphone is always independent of pending approvals.
+            # Acknowledging a preview can never submit or approve a change.
             quick = _guide_offer_reply(timing.guidance_context, transcript, conn.conversation)
-            if quick and not getattr(conn, "pending_approval", None) and not CHAT_APPROVALS.pending():
+            if quick == "Microphone off." or (quick and not getattr(conn, "pending_approval", None)
+                                                and not CHAT_APPROVALS.pending()):
                 timing.response_text = quick
                 timing.llm_provider, timing.llm_model = "local", "quick-reply"
                 timing.first_sentence_monotonic = time.perf_counter()

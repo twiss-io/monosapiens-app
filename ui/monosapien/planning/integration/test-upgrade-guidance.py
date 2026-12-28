@@ -230,7 +230,12 @@ async def exercise(server):
     server.approvals.append({"id": "must-use-approval-path"})
     done, _ = await voice(shown, "Go ahead.")
     assert done["timing"]["llm_provider"] == "hermes" and len(server.approvals) == 1
-    print("PASS spoken preview, muted and device output, no local acceptance with pending approval or unrelated turn")
+    calls = len(model.questions)
+    done, _ = await voice({"version": 1}, "Stop listening.")
+    assert done["timing"]["response_text"] == "Microphone off."
+    assert done["timing"]["llm_provider"] == "local" and len(model.questions) == calls
+    assert len(server.approvals) == 1
+    print("PASS local microphone stop, spoken preview, muted and device output, no accidental approvals")
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ async def legacy(ws: WebSocket):
         assert json.loads((await ws.receive())["text"])["type"] == "stop"
         # The legacy handler forwards raw final speech in timing.transcript.
         heard = start["fixture"]
-        timing = SimpleNamespace(transcript=heard, response_text="")
+        timing = SimpleNamespace(transcript=heard, response_text="", guidance_context=start.get("guidance"))
         conn = SimpleNamespace(spoken_sentences=[])
         await ws.send_json({"type": "transcript", "text": heard})
         await server.PIPELINE.stream_response_audio(ws, "interruption prefix " + heard, timing, conn)
@@ -86,6 +86,31 @@ async def drive(turns, sid="local"):
 
 
 async def run():
+    long = "Review every supplier invoice under $1,500, before deciding who can approve a payment."
+    parts = list(native_voice._speech_phrases(long))
+    assert len(parts) == 2 and "$1,500," in parts[0] and " ".join(parts) == long
+    assert list(native_voice._speech_phrases(goal)) == [goal]
+    calls = []
+    server.record_usage = lambda **kw: None
+    native_voice.win_speech.synthesize = lambda t: calls.append(t) or t.encode()
+    timing = SimpleNamespace(tts_request_start_monotonic=None, first_tts_audio_byte_monotonic=None)
+    audio = server.PIPELINE.tts_chunks_sync(long, timing)
+    assert next(audio).decode() == parts[0] and calls == parts[:1]
+    timing.interrupted = True
+    assert not list(audio) and calls == parts[:1]
+    events = []
+    class Output:
+        async def send_json(self, data):
+            events.append(data)
+        async def send_bytes(self, data):
+            events.append(data)
+    timing = SimpleNamespace(llm_provider="hermes", guidance_context={"version": 1})
+    await server.PIPELINE._send_tts_sentence(Output(), "Hello", timing)
+    assert events == [{"type": "reply_delta", "text": "Hello"}, b"Hello"]
+    timing.speak = True
+    events.clear()
+    await server.PIPELINE._send_tts_sentence(Output(), "Hello", timing)
+    assert events == [b"Hello"]
     flag = {"strategy_planning": True}
     opener = native_voice._strategy_opener(goal)
     assert "14,000" in opener
@@ -105,7 +130,18 @@ async def run():
     assert warmed[2]["text"] == warmed[-1]["answer"] == " ".join(warmed[-1]["spoken"])
     assert warmed[1]["type"] == "strategy_plan"
     assert not server.PIPELINE.model_calls
-    ordinary = [(goal, {}, {}), (goal, dict(flag, dictation=True), {}),
+    follow = "Turn that into a 90-day plan."
+    linked = dict(flag, guidance={"topic": "Delegate routine approvals"})
+    replies = await drive([(follow, linked, {})])
+    assert replies[1]["type"] == "strategy_plan"
+    assert "day ninety" in replies[-1]["answer"]
+    question = await drive([(follow, flag, {})])
+    assert question[1]["type"] == "strategy_plan"
+    assert question[-1]["answer"] == native_voice._PLAN_OUTCOME
+    assert question[-1]["spoken"] == [native_voice._PLAN_OUTCOME]
+    assert not server.PIPELINE.model_calls
+    ordinary = [("Don't turn that into a 90-day plan.", linked, {}),
+                (goal, {}, {}), (goal, dict(flag, dictation=True), {}),
                 (goal, {"strategy_planning": "true"}, {}), ("Plan my day.", flag, {}),
                 ("Review my 90-day plan.", flag, {}), ("Don't create a 90-day plan.", flag, {})]
     messages = await drive([(goal, flag, {"speak": False}), *ordinary])

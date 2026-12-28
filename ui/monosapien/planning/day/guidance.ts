@@ -50,12 +50,26 @@ export function actionLabel(p:Proposal){
 // Short-lived focus supplements Hermes history for actions handled locally.
 // Nothing from a private record or previous signed-in session is persisted.
 export function guideThread(now=()=>Date.now()){
- let last:{index:number,topic:string,until:number}|undefined;
+ let last:{index:number,topic:string,until:number,observations:string[]}|undefined;
  let offer:{item:Proposal,until:number}|undefined;
  function clear(){last=offer=undefined}
- function remember(index:number,topic=''){
+ function remember(index:number,topic='',prompt=''){
   const safe=label(topic);
-  last={index,topic:safe,until:now()+15*60000};
+  const prior=focus(),note=label(prompt);
+  const observations:string[]=[];
+  // A new planning conversation cannot see main chat. Carry at most two
+  // user observations for an explicit follow-up, never an entire thread.
+  if(safe&&index>=0&&note&&shouldOffer(note)&&!/\b(?:journal|diary|confidential|passphrase|otp)\b|\d{7,}/i.test(note)){
+   const terms=(s:string)=>(s.toLowerCase().match(/[\p{L}]{5,}/gu)||[]).map(w=>w.replace(/([^s])s$/,'$1')).filter(
+    word=>!['about','please','could','would','should','every','under','after','before','thing','these','those','their','approach','change','improve','build','create','start','today'].includes(word));
+   const keywords=new Set(terms(safe));
+   if(prior?.index===index&&terms(prior.topic).some(word=>keywords.has(word))){
+    const earlier=prior.observations.at(-1);
+    if(earlier&&earlier!==note)observations.push(earlier)
+   }
+   observations.push(note)
+  }
+  last={index,topic:safe,until:now()+15*60000,observations};
   offer=undefined
  }
  function focus(){
@@ -88,6 +102,9 @@ export function guideThread(now=()=>Date.now()){
   const line=text+' — '+current.topic;
   return line.length<=350?line:text
  }
- return {clear,remember,context,focus,suggest,accept,preview,planGoal,
+ function planNotes(text:string){
+  return planGoal(text)===text?[]:(focus()?.observations||[]).map(line=>'Earlier in this conversation · '+line)
+ }
+ return {clear,remember,context,focus,suggest,accept,preview,planGoal,planNotes,
   dismiss(){offer=undefined},pending:(item:Proposal)=>preview()===item}
 }
