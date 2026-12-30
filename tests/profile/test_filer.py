@@ -107,3 +107,100 @@ def test_links_to_things_filed_in_the_same_message_resolve_in_any_order(vault):
     assert {f["name"] for f in out["filed"]} == {"Lunch with Ben", "Ben", "DBS", "Run"}     # the bad link was dropped, not the habit
     idx = entities.Index(vault)
     assert idx.problems == [] and "05" in [p["id"] for p in idx.context("Lunch with Ben")["pillars"]]
+
+
+def test_voice_receipts_and_grounding(vault, monkeypatch):
+    monkeypatch.setattr(filer.life,"vault_path",lambda:vault)
+    for label in ["first","second"]:
+        filer._enqueue(vault,"voice",{"questions":[label]})
+    receipt=filer.last_filed("voice")
+    assert "first" in receipt and "second" in receipt
+    assert not filer.last_filed("voice")
+    def ground(text,kind,**fields):
+        result=extract.parse({"entries":[dict(type=kind,name="Item",fields=fields)]},SCHEMA)
+        return filer._ground(result,text,D)["entries"][0]["fields"]
+    assert not extract.parse({"entries":[dict(type="person",name="User")]},SCHEMA)["entries"]
+    event=ground("I have a meeting on Friday.","event",date="2026-12-11",start="09:00",duration_min=60)
+    assert "start" not in event and "duration_min" not in event
+    assert event["status"]=="planned"
+    ride=ground("Today I went cycling for 40 minutes.","event",status="planned")
+    assert ride["status"]=="done" and ride["duration_min"]==40
+    assert ground("My monthly rent is 2000 Singapore dollars.","money")["frequency"]=="monthly"
+
+
+def test_fifo_and_promise_after_speech(vault, monkeypatch):
+    monkeypatch.setattr(filer.life, "vault_path", lambda: vault)
+    import threading
+    calls=[]
+    release=threading.Event()
+    done=threading.Event()
+    def slow(session,text,prompt):
+        if text=="first":
+            release.wait(3)
+        calls.append(text)
+        if text=="second":
+            done.set()
+    monkeypatch.setattr(filer,"run",slow)
+    filer.start("serial","first")
+    filer.start("serial","second")
+    release.set()
+    assert done.wait(4)
+    assert calls==["first","second"]
+    result=extract.parse({"entries":[dict(type="person",name="Rachel Lee",fields={"occupation":"","confirmed":"2026-12-30"}),
+                                      dict(type="value",name="promise_to_send_slides")]},SCHEMA)
+    filer._ground(result,"I met Rachel Lee today. I promise to send her my slides.",D)
+    assert len(result["entries"])==1
+    assert result["entries"][0]["fields"]=={"promise":"send my slides"}
+
+
+def test_certificate_application_and_unverified_relationship(vault):
+    transcript = "I earned a certificate in negotiation today. I want to apply it in my sales meeting on Friday."
+    result=extract.parse({"entries":[dict(type="credential",name="Negotiation",fields={"kind":"certificate"})]},SCHEMA)
+    filer.apply(vault,filer._ground(result,transcript,D),said=transcript,today=D)
+    idx=entities.Index(vault)
+    fields=idx.find("Negotiation","credential")["fields"]
+    assert fields["apply"]=="I want to apply it in my sales meeting on Friday"
+    assert not fields.get("takeaway")
+    result=extract.parse({"entries":[dict(type="person",name="Rachel Lee",fields={"circle":"friend"}),
+                      dict(type="event",name="Conference",fields={"date":D.isoformat(),"with":[{"name":"Rachel Lee"}]})]},SCHEMA)
+    out=filer.apply(vault,filer._ground(result,"I met Rachel Lee at the conference today.",D),said="I met Rachel Lee at the conference today.",today=D)
+    assert not out["skipped"]
+    idx=entities.Index(vault)
+    assert not idx.find("Rachel Lee","person")["fields"].get("circle")
+    assert idx.find("Conference","event")["fields"]["with"]==["[[rachel-lee]]"]
+
+
+def test_cockpit_metadata_and_drafts_never_enter_filing():
+    text = ("[Voice turn. Synthetic state. Use tools only to change something or for detail not shown here.]\n\n"
+            "[Your display name in Monosapiens is \"Sam\". Keep your usual role, abilities and approval rules.]\n\n"
+            "[note: your previous spoken reply was cut off by the user after you said: \"Lunch\"]\nSwam today.")
+    assert filer._user_text(text) == "Swam today."
+    for turn in ["Act as my candid personal adviser. Draft a 90-day plan in the language of my request.",
+                 "My thought. Do not invent facts, use tools, save records or schedule anything.",
+                 "Don’t save this. I am changing jobs.", "Off the record, I changed my plan.", "/new"]:
+        assert not filer._user_text(turn)
+
+
+def test_interrupted_turn_notification_and_no_duplicate(vault, monkeypatch):
+    import threading
+    monkeypatch.setattr(filer.life, "vault_path", lambda: vault)
+    filer._enqueue(vault,"s",{"pending":"old"})
+    assert "interrupted" in filer.last_filed("s")
+    assert not filer.last_filed("s")
+    release = threading.Event()
+    def model(*args,**kwargs):
+        assert release.wait(5)
+        return dict(entries=[],notes=[],questions=["Which week?"])
+    monkeypatch.setattr(extract,"extract",model)
+    filer.start("s","Private transcript")
+    assert "Private transcript" not in filer._state(vault).read_text()
+    assert "Still processing" in filer.last_filed("s")
+    release.set()
+    for _ in range(200):
+        if "s" not in filer._PENDING:
+            break
+        threading.Event().wait(.01)
+    assert "s" not in filer._PENDING
+    line = filer.last_filed("s")
+    assert "Which week?" in line and "interrupted" not in line
+    assert not filer.last_filed("s")

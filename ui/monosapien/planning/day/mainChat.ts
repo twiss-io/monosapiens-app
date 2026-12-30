@@ -1,3 +1,4 @@
+import {roomWindow} from './roomWindow'
 import {icon,names} from './craft';
 import {waves} from './composer';
 import {caption,modelLabels} from './modelPicker';
@@ -104,6 +105,9 @@ export function makeMainChat(ui:Context){
   const valid=()=>root.isConnected&&!signal.aborted;
   const {fig,field}=ui;
   let messages=initial,unconfirmed='',historyRevision=0,waiting=false,mode:'idle'|'dictate'|'voice'='idle';
+  // An answer can already be on screen while its history read is pending.
+  // Accept one immediate follow-up, only for this unchanged draft and view.
+  let checkingReply=false,followup='';
   let sent=false,heard='',answered=false,follow=true,lastBar=0;
   let audible=false,answer='',commitVoice:(()=>void)|undefined;
   // Guidance belongs to exactly one locally submitted turn. Editing, changing
@@ -122,7 +126,7 @@ export function makeMainChat(ui:Context){
       field.value.trim()||!approval.hidden||!review.hidden||currentEntry||mode!=='idle'||ui.busy())return false;
    return ui.guidedReply?.(prompt,response,packet,spoken)===true
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)dismissOffer()},{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){followup='';dismissOffer()}},{signal});
   const place=()=>{
    if(small.matches)portrait.append(silk);
    else if(silk.parentNode!==home)home.insertBefore(silk,next?.parentNode===home?next:null)
@@ -170,16 +174,19 @@ export function makeMainChat(ui:Context){
   function journal(item?:JournalEntry){
    currentEntry=item;
    journalLink.onclick=null;journalLink.removeAttribute('data-act');
+   journalRow.querySelector('.roomWindow')?.remove()
    journalLink.replaceChildren();journalRow.hidden=!item||mode!=='idle';
    if(!item)return;
    async function save(entry:JournalEntry){
     if(!valid()||entry!==currentEntry)return;
     journalLink.onclick=null;journalLink.disabled=true;
     journalLink.textContent='Saving to your journal…';
+    const view=roomWindow(journalRow,'Faith','filing','Daily reflection')
     const result=await entry.save().catch(()=>'unknown');
     if(!valid()||entry!==currentEntry)return;
     if(result==='cancelled'){journal();return}
     const saved=result==='saved'||result==='exists';
+    if(view){if(saved)view.dataset.phase='saved';else view.remove()}
     const label=result==='saved'?'Saved to your journal':result==='exists'?'Already in your journal':
      result==='conflict'?'Entry changed · Check journal':'Save unconfirmed · Check journal';
     journalLink.innerHTML=icon(saved?'tick':'pen',16)+label+icon('chev',14);
@@ -213,7 +220,7 @@ export function makeMainChat(ui:Context){
   let passiveFocus=false;
   function controls(){
    const has=!!input.value.trim(),busy=waiting||ui.busy();
-   submit.hidden=!has;submit.disabled=!has||busy;
+   submit.hidden=!has;submit.disabled=!has||busy&&!checkingReply||!!followup;
    mic.hidden=!ui.native()||!has&&(passiveFocus||document.activeElement!==input&&document.activeElement!==mic);mic.disabled=busy;
    voice.hidden=has;voice.disabled=busy;
    entry.hidden=mode!=='idle';
@@ -275,7 +282,7 @@ export function makeMainChat(ui:Context){
   input.onpointerdown=()=>{if(passiveFocus){passiveFocus=false;controls()}};
   input.onblur=()=>{passiveFocus=false};
   form.addEventListener('focusout',()=>setTimeout(()=>{if(valid()&&mode==='idle')controls()},140),{signal});
-  input.oninput=()=>{resetGuide();passiveFocus=false;if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
+  input.oninput=()=>{followup='';resetGuide();passiveFocus=false;if(!waiting&&!ui.busy()){notice();fig.typing()}sync()};
   input.onkeydown=ev=>{
    if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ev.keyCode===229)return;
    if(ev.metaKey||ev.ctrlKey||!matchMedia('(pointer:coarse)').matches){ev.preventDefault();form.requestSubmit()}
@@ -284,7 +291,11 @@ export function makeMainChat(ui:Context){
   form.onsubmit=async e=>{
    e.preventDefault();
    const text=input.value.trim();
-   if(!valid()||mode!=='idle'||!text||waiting||ui.busy())return;
+   if(!valid()||mode!=='idle'||!text||ui.busy())return;
+   if(waiting){
+    if(checkingReply){followup=text;controls()}
+    return
+   }
    if(unconfirmed===text&&!window.confirm('Your message may already have reached Monosapiens. Send it again?'))return;
    resetGuide();
    if(ui.guideRequest(text)){
@@ -295,6 +306,7 @@ export function makeMainChat(ui:Context){
    let suggestion:unknown;
    unconfirmed='';historyRevision++;
    waiting=true;draft('');notice('',true);
+   fig.react('think')
    const pending=window.setTimeout(()=>{if(valid()&&waiting)notice('Thinking…',true)},400);
    paint([...messages,{role:'user',content:text,via:'hud'}]);
    const response=await ui.send(text,draft=>{
@@ -305,10 +317,16 @@ export function makeMainChat(ui:Context){
    clearTimeout(pending);
    if(!valid())return;
    if(response){notice('');paint([...messages,{role:'user',content:text,via:'hud'},{role:'assistant',content:response,via:'hud'}])}
-   else {paint([...messages,{role:'user',content:text,via:'hud'}]);notice('Checking this conversation…',true)}
+   else {fig.react('idle');paint([...messages,{role:'user',content:text,via:'hud'}]);notice('Checking this conversation…',true)}
+   checkingReply=!!response;controls();
    const current=await reconcile(text,response,'hud');
+   checkingReply=false;
    if(!valid())return;
+   const nextText=followup;followup='';
    waiting=false;controls();
+   if(nextText&&current&&input.value.trim()===nextText&&!document.hidden&&!dialog.hidden){
+    form.requestSubmit();return
+   }
    if(current&&response)presentGuide(version,text,response,suggestion,false)
   };
   function trace(value:number){

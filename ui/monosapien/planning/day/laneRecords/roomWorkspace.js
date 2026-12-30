@@ -2,6 +2,7 @@ import {roomScope,summaryMetrics} from './roomScopes.js'
 import {catalog,names} from './roomData.js'
 import {symbol,voiceSession,words} from './contentControls.js'
 import {dashboardRequest} from './dashboardRequest.js'
+import {personPanel,personIndex,personMatches,personQuery,personWhy} from './peopleProfile.js'
 import {roomColumns,searchable,recordIndex} from './roomColumns.js'
 import {pillarBrief} from './pillarBrief.js'
 import {roomBreakdown} from './roomBreakdown.js'
@@ -121,7 +122,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    modal.dataset.room=key
    const top=el('div',modal,null,'wsHead')
    const back=btn(top,'Back to room',close,'wsExit')
-   symbol(back,'back','Back to room',true)
+   symbol(back,'close','Close records',true)
    // Mobile browsers may suppress the click immediately after a swipe.
    // Only accept an actual tap on Back, never a drag across the header.
    let origin
@@ -268,7 +269,10 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    // any loaded bodies and private answers inside this dashboard's lifetime.
    const current=partialIndex()?data.map(row=>({...row})):data
    for(const f of model.filters)if(f.prepare)f.prepare(current.filter(row=>!archived(row)))
-   rows=current.map(row=>({row,search:recordIndex(model,row)}))
+   rows=current.map(row=>{
+     const search=recordIndex(model,row)
+     return {row,search,person:key==='people'?personIndex(row,search):null}
+   })
    resize.disconnect();body.replaceChildren()
    brief?.dispose()
    brief=pillarBrief({key,day:today(),parent:body,pick:pickRow,el,btn})
@@ -280,7 +284,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    const field=el('label',bar,null,'wsFind')
    queryBox=el('input',field)
    queryBox.type='search';queryBox.value=query
-   queryBox.placeholder=partialIndex()?'Search index & loaded text…':key==='people'?'Search people, groups, notes…':key==='learning'?'Find a skill, source or lesson…':'Search '+name.toLowerCase()+'…'
+   queryBox.placeholder=partialIndex()?'Search index & loaded text…':key==='people'?'Name, interest, place or introducer…':key==='learning'?'Find a skill, source or lesson…':'Search '+name.toLowerCase()+'…'
    queryBox.setAttribute('aria-label','Search '+name)
    queryBox.oninput=()=>{query=queryBox.value;filter(true)}
    queryBox.onkeydown=e=>{
@@ -368,14 +372,20 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    facets={};queryBox.value=query='';groupName=null
    for(const select of filters.querySelectorAll('select'))select.value=''
  }
- function matches({row,search}){
-   return (facets.filing==='all'||archived(row)===!!facets.filing)&&terms.every(term=>search.includes(term))&&
+ function matches({row,search,person}){
+   return (facets.filing==='all'||archived(row)===!!facets.filing)&&(person?personMatches(person,terms):terms.every(term=>search.includes(term)))&&
      inPeriod(row,facets.periodYear,facets.quarter?.slice(1))&&
      model.filters.every(f=>!facets[f.id]||f.value(row)===facets[f.id])
  }
  function apply(){
-   terms=searchable(query.trim()).split(/\s+/)
+   terms=key==='people'?personQuery(query):searchable(query.trim()).split(/\s+/)
    items=rows.filter(matches).map(i=>i.row)
+   if(key==='people'&&query.trim()&&!terms.via){
+     const q=searchable(query.trim())
+     const byName=items.filter(r=>searchable(r.title)===q||searchable(r.title).startsWith(q+' '))
+     if(byName.length)items=byName
+     else items.sort((a,b)=>Number(searchable(b.title).startsWith(q))-Number(searchable(a.title).startsWith(q)))
+   }
    breakdown=roomBreakdown(key,items,today())
    const current=breakdown.groups.find(g=>g.name===groupName)
    if(groupName)items=current?current.rows.slice():[]
@@ -515,7 +525,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  function subtitle(row){
    const f=row.fields||{}
    const detail={
-     identity:f.example,health:f.milestone,time:row.text,people:f.promise||row.text,
+     identity:f.example,health:f.milestone,time:row.text,people:personWhy(row,query)||f.promise||row.text,
      learning:row.learnt||row.apply,career:f.step,work:[f.location,f.step].filter(Boolean).join(' · '),
      brand:f.audience,finance:row.text,lifestyle:f.with||f.favourite,legacy:row.text
    }
@@ -718,6 +728,9 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      const photo=el('img',key==='learning'?heading:scroll,null,'wsPhoto')
      photo.src=full.image||full.photo;photo.alt=full.title||name
    }
+   if(key==='people')personPanel(scroll,row,rows.map(x=>x.row),target=>{
+     reset();queryBox.value=query='';filter();pickRow(target)
+   })
    const notes=full.text||full.excerpt
    if(notes&&notes!==full.fields?.promise){
      const note=el('div',scroll,null,'wsNote')
@@ -736,7 +749,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      pairs=pairs.filter(([label])=>!prompts.includes(label))
    }
    const facts=el('dl',scroll)
-   if(key==='people')pairs.sort(([a],[b])=>Number(b==='Promise')-Number(a==='Promise'))
+   if(key==='people')pairs=pairs.filter(([k])=>!['Occupation','Family','Recreation','Dreams','Promise','They promised','Promise due','Met at','Based in','Company','Introduced by'].includes(k))
    for(const [field,value] of pairs){
      el('dt',facts,field);el('dd',facts,value)
    }

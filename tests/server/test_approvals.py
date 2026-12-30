@@ -40,4 +40,23 @@ def test_write_mode_rejects_unknown(tmp_path):
 def test_written_config_is_private(tmp_path):
     f = tmp_path / "config.yaml"
     approvals.write_mode(f, "manual")
-    assert f.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert f.stat().st_mode & 0o777 == 0o600
+        return
+    # Windows st_mode cannot distinguish public files from private ones.
+    # Read the actual DACL and assert only the owner receives access.
+    import ctypes
+    adv = ctypes.windll.advapi32
+    size = ctypes.c_ulong()
+    adv.GetFileSecurityW(str(f), 4, None, 0, ctypes.byref(size))
+    sd = ctypes.create_string_buffer(size.value)
+    assert adv.GetFileSecurityW(str(f), 4, sd, size.value, ctypes.byref(size))
+    sddl = ctypes.c_wchar_p()
+    assert adv.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, ctypes.byref(sddl), None)
+    try:
+        # AI records that inheritance was processed, P keeps the DACL
+        # protected. Both forms have precisely one owner-only permission.
+        assert sddl.value in ("D:P(A;;FA;;;OW)", "D:PAI(A;;FA;;;OW)")
+    finally:
+        ctypes.windll.kernel32.LocalFree(sddl)
+    assert approvals.read_mode(f) == "manual"

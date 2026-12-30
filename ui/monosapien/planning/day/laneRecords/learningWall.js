@@ -63,7 +63,11 @@ export function learningWall({nav,entries,readText,select,add,change}){
   modes.setAttribute('role','group');modes.setAttribute('aria-label','Learning view')
   const view=action(modes,'Gallery','wall',()=>insights(false))
   const lens=action(modes,'Insights','insights',()=>insights(true))
-  element('span',view,null,'Gallery');element('span',lens,null,'Insights')
+  element('span',view,null,'Gallery')
+  const dashboardLabel=element('span',lens,null,'Dashboard')
+  dashboardLabel.id='learningDashboardLabel'
+  lens.setAttribute('aria-labelledby',dashboardLabel.id)
+  lens.title='Open the dashboard'
   const back=action(header,'Back to all rooms','back',()=>$('walk').click())
   back.id='lwReturn'
   const find=action(tools,'Find and filter learning','search',openFinder)

@@ -20,12 +20,12 @@ const pillars=['Faith','Identity','Health','Time','People','Learning','Career','
 });
 
 function setup({muted,mode}){
- const live=mode==='live'||mode==='decline'||mode==='arrival';
+ const live=mode==='first-live'||mode==='live'||mode==='decline'||mode==='arrival';
  if(live){
   localStorage.setItem('ms.voice.options.v1',JSON.stringify({output:'device:fixture'}));
   window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
  }
- if(!mode.startsWith('arrival'))localStorage.setItem('monosapiens.arrival.v1','seen');
+ if(!mode.startsWith('arrival')&&mode!=='first-live')localStorage.setItem('monosapiens.arrival.v1','seen');
  localStorage.setItem('ms.interaction.speak',muted?'off':'on');
  localStorage.setItem('ms.interaction.quick',live?'on':'off');
  const test=window.voiceFixture={tracks:[],output:0,local:0,lines:[],requests:0};
@@ -69,6 +69,8 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
  const plans=[];
  let packet,blocked,unblock;
  const slot={title:'Sketch the handover tomorrow morning for 35 minutes',action:'time',pillar:'Career',why:'Protect one short session to test the handover.',explicit:true};
+ // With Learning available the first session starts directly in Overview.
+ // Also cover the guided voice fallback when the folder is unavailable.
  const snapshot={
   '/api/life':{person:{id:'sample',alias:'Sam',timezone:'Asia/Singapore'},today:'2026-12-23',pillars,activity:[],voice:{eleven:true}},
   '/api/calendar':{events:[],connected:false},'/api/vault/people':{people:[]},
@@ -77,9 +79,9 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
   '/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages},
   '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/vault/projects':{projects:[]},'/api/pillars/measures':{},'/api/pillars/07':{entities:[],links:[],numbers:{}},'/api/pillars/03':{entities:[],links:[],numbers:{}}
  };
- if(arriving){
+ if(arriving||mode==='first-live'){
   snapshot['/api/life'].person.alias='';
-  snapshot['/api/life'].pillars=pillars.map(p=>({...p,answered:0,pct:0,parts:{card:0}}))
+  snapshot['/api/life'].pillars=pillars.map(p=>({...p,folder:arriving&&p.id==='06'?'':p.folder,answered:0,pct:0,parts:{card:0}}))
  }
  if(mode==='plan')snapshot['/api/vault/tasks'].tasks.push({id:1,text:'Confidential supplier decision',tags:['career','blocked'],done:false});
  page.on('pageerror',e=>issues.push(e.message));
@@ -154,14 +156,15 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
   await page.clock.setFixedTime(new Date('2026-12-23T08:00:00Z'));
   await page.goto(origin+entry+(chat?'?open=chat':''));
   await page.locator('#phone[data-source="Vault"]').waitFor({state:'attached'});
-  const input=page.locator(chat?'.mainComposer textarea':'#dcInput');
-  const guide=page.locator(chat?'.chatGuide':'.replyGuide');
-  const bubble=page.locator(chat?'.wfLog':'.answerReading');
+  // Follow Overview's automatic handoff when a reply opens Main chat.
+  const input=page.locator('.mainComposer textarea:visible, #dcInput:visible').last();
+  const guide=page.locator('.chatGuide:visible,.replyGuide:visible').last();
+  const bubble=page.locator('.wfLog:visible,.answerReading:visible').last();
   async function ask(line,text,guidance,wait=true){
    packet={text,guidance};
    const before=queries.length;
    await input.fill(line);
-   await tap(chat?'.mainComposer button[type=submit]':'#dcSend');
+   await tap(await page.locator('.mainComposer').isVisible()?'.mainComposer button[type=submit]':'#dcSend');
    await until(()=>queries.length>before,'No chat request');
    const b=queries.at(-1);
    assert.equal(b.input,line);assert.equal(b.guidance.version,1);
@@ -235,6 +238,13 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
     assert.equal(await input.inputValue(),'My first priority');
     assert.deepEqual(issues,[]);console.log('PASS microphone denial leaves a usable text composer');return
    }
+  }
+  if(mode==='first-live'){
+   await input.waitFor();
+   await page.locator('#dcSpeak').waitFor();
+   assert.equal(await page.evaluate(()=>window.voiceFixture.requests),0);
+   assert.equal(turns.length,0);
+   mode='live';
   }
   if(mode==='live'||mode==='decline'||mode==='arrival'){
    const first='I’m still the one signing every invoice.';
@@ -325,8 +335,18 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
    assert.equal(await page.locator('.jr').count(),0);
    assert.equal(await guide.locator('button').count(),0);
    if(!chat&&!phone){
+    if(await page.locator('.mainComposer').isVisible()){
+     await tap('#dialog .sheetTop button[data-act=close]');
+     await page.locator('.mainComposer').waitFor({state:'hidden'});
+    }
     blocked=new Promise(resolve=>{unblock=resolve});
     await ask('Give the handover a moment in my week.','Here’s an idea.',slot,false);
+    // The automatic chat handoff is already on Chat. Leave the pending
+    // conversation and reopen it so this really tests a new view.
+    if(await page.locator('.mainComposer').isVisible()){
+     await tap('#dialog .sheetTop button[data-act=close]');
+     await page.locator('.mainComposer').waitFor({state:'hidden'});
+    }
     await page.locator('[data-act=chat-main]:visible').first().click();
     await page.locator('.mainComposer').waitFor();
     unblock();await page.waitForTimeout(550);
@@ -350,6 +370,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--dis
 try{
  for(const phone of [false,true])await exercise(browser,phone,phone,true,'workspace');
  if(!process.env.MS_WORKSPACE_ONLY){
+ await exercise(browser,false,false,false,'first-live');
  await exercise(browser,false,false,false,'arrival');
  await exercise(browser,true,false,true,'arrival-denied');
  for(const chat of [false,true])for(const mode of ['live','decline'])await exercise(browser,chat,chat,false,mode);

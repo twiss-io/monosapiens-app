@@ -13,6 +13,8 @@ const types=[
  ['Lifestyle','Lifestyle Lounge','Add experience','What would you love to do again?','Experience or favourite','What made it worth remembering?',[['activity','Collection',['Cycling','Movie nights','Food & dining','Travel','Other hobbies']],['place','Place or route'],['trip','Stage',['Wishlist','Planned','Enjoyed']],['planned','Planned for','date'],['with','Who joined you?'],['favourite','Favourite detail']]],
  ['Legacy','Family Archive','Keep a story','What would make your family smile?','Give this memory a title','A family story, recipe or letter',[['kind','Collection',['Family stories','Recipes','Letters','Lessons']],['to','For'],['revisit','Read again on','date']]]
 ]
+import {profileFields} from './peopleProfile.js'
+types.find(t=>t[0]==='People')[6].push(...profileFields)
 export const catalog=Object.fromEntries(types.map(([name,place,action,prompt,label,description,fields])=>[name.toLowerCase(),{name,place,action,prompt,label,description,fields}]))
 const concept=typeof document!=='undefined'&&document.documentElement?.hasAttribute('data-concept')
 export function roomMapRequest(text){

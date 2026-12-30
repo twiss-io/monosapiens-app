@@ -18,7 +18,7 @@ import logging
 import re
 import threading
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import entities
@@ -29,6 +29,8 @@ import wiki
 
 log = logging.getLogger(__name__)
 _LOCK = threading.Lock()
+_PENDING = {}
+_TURN = contextvars.ContextVar("filing_token", default=None)
 LAST_ASKED: dict[str, str] = {}          # session → the assistant's last message (the question being answered)
 ORDER = ["org", "person", "value", "role", "goal", "habit", "skill", "chapter"]   # targets of links first
 
@@ -59,9 +61,13 @@ def _model() -> tuple[str | None, str | None]:
 def _call(msgs: list, tool: dict) -> dict:
     from agent.auxiliary_client import call_llm          # Hermes's client: the person's sign-in, retries, fallbacks
     prov, mod = _model()
-    r = call_llm(task="monosapiens_extract", provider=prov, model=mod, messages=msgs, tools=[tool], max_tokens=4000,
+    r = call_llm(task="monosapiens_extract", provider=prov, model=mod, messages=msgs, tools=[tool], max_tokens=1800, timeout=75,
                  temperature=0)
-    return extract.tool_args(r)
+    output = extract.tool_args(r)
+    if not isinstance(output, dict) or not any(isinstance(output.get(k), list)
+                                               for k in ("entries", "questions", "notes")):
+        raise ValueError("No structured filing response")
+    return output
 
 
 def _onboarding_question(v: Path, asked: str) -> tuple[Path, int, str, str] | None:
@@ -156,6 +162,7 @@ def apply(v: Path, result: dict, *, said: str, today: date | None = None, onboar
             if not bad:
                 skipped.append(f"{e['type']} {e['name']} ({err})")
                 break
+            skipped.append(f"{e['name']} · {bad} needs review")
             fields.pop(bad)
             err = write(e, fields)
             if not err:
@@ -171,14 +178,142 @@ def apply(v: Path, result: dict, *, said: str, today: date | None = None, onboar
             "answered": onboarding[2] if onboarding else ""}
 
 
+def _ground(result, said, today):
+    """Prevent a guessed appointment or duration from reaching actual activity."""
+    text = said.casefold()
+    days = "monday tuesday wednesday thursday friday saturday sunday".split()
+    weekdays = [i for i, day in enumerate(days) if re.search(r"\b"+day+r"\b", text)]
+    entries = result.get("entries", [])
+    contacts = [r for r in entries if r["type"]=="person" and r["source"]=="you"
+                and r["name"].casefold() in text]
+    if len(contacts)==1:
+        contact = contacts[0]
+        # Preserve actual words when a model invented a "value" for a promise
+        # to the only named person. Ambiguous recipients stay unresolved.
+        recipient = re.escape(contact["name"])+r"|her|him|them"
+        promise = re.search(r"\bi promise(?:d)? to (send|give|show|bring|tell|email) ("+
+                            recipient+r") ([^.!?\n]{1,200})", said, re.I)
+        if promise and not re.search(r"\b(instead|except|unless|if|didn't|not)\b", text):
+            contact["fields"].setdefault("promise",promise[1]+" "+promise[3].strip())
+            entries[:] = [r for r in entries if not (r["type"]=="value" and
+                          re.match(r"promise[ _-]to[ _-]",r["name"],re.I))]
+    if entries:
+        # Don't interrupt a save for optional details like a workout's price.
+        result["questions"] = [q for q in result.get("questions",[]) if
+            not (re.search(r"currency|cost",q,re.I)
+                 and not re.search(r"\b(cost|paid|spent|bought|price|currency|dollars?|rent)\b|[$€£]",text))
+            and not re.search(r"landlord|property management|who were your friends",q,re.I)]
+    for entry in list(entries):
+        f = entry["fields"]
+        # Do not upgrade an introduction into a friendship or invent a deadline.
+        if entry["type"]=="person" and f.get("circle")=="friend" and not re.search(r"\bfriends?\b",text):
+            f.pop("circle")
+        if entry["type"]=="goal" and f.get("horizon")=="year" and not re.search(r"\byear\b|\b20\d\d\b|12 months",text):
+            f.pop("horizon")
+        if entry["type"]=="event" and isinstance(f.get("with"),list):
+            f["with"] = [x.get("name") if isinstance(x,dict) else x for x in f["with"]]
+            f["with"] = [x for x in f["with"] if isinstance(x,str) and x.strip()]
+        # Preserve the relationship when a certificate names a new skill.
+        skill = f.get("skill")
+        if entry["type"]=="credential" and isinstance(skill,str) and skill.strip() and skill.casefold() in text and not any(
+            r["type"]=="skill" and r["name"].casefold()==skill.casefold() for r in entries):
+            entries.append(dict(type="skill",name=skill,fields={},domains=[],source=entry["source"]))
+        if entry["type"] == "credential":
+            if "today" in text and not f.get("date"):
+                f["date"] = today.isoformat()
+            if sum(e["type"]=="credential" for e in entries)==1:
+                application = re.search(r"(?:^|[.!?]\s+)(I (?:want to |will |plan to |intend to )(?:apply|use) (?:it|this)\b[^.!?\n]{1,300})",said,re.I)
+                if application:
+                    f["apply"] = application[1].strip()
+        if entry["type"]=="money" and sum(e["type"]=="money" for e in entries)==1:
+            periods = {key for key,pattern in (
+                ("weekly",r"\b(weekly|(?:every|a|per|each) week)\b"),
+                ("monthly",r"\b(monthly|(?:every|a|per|each) month)\b"),
+                ("yearly",r"\b(yearly|annually|(?:every|a|per|each) year)\b"))
+                if re.search(pattern,text)}
+            if len(periods)==1 and not re.search(r"\b(no longer|not|stopped|cancelled|was)\b", text):
+                f["frequency"] = periods.pop()
+        if entry["type"] != "event":
+            continue
+        missing = []
+        if not f.get("date") and "today" in text and not weekdays:
+            f["date"] = today.isoformat()
+        if f.get("start"):
+            raw = str(f["start"])
+            h, _, m = raw.partition(":")
+            alternatives = [raw]
+            if h.isdigit() and int(h)<24:
+                alternatives += [str(int(h))+":"+m, str(int(h)%12 or 12)+(":"+m if m!="00" else "")+
+                                 ("pm" if int(h)>=12 else "am")]
+            compact = re.sub(r"[\s.]", "", text)
+            if not any(re.search(r"(?<!\d)"+re.escape(s)+r"(?!\d)", compact) for s in alternatives):
+                f.pop("start")
+                if f.get("kind")=="meeting" or f.get("status")=="planned":
+                    missing.append("start time")
+        if f.get("duration_min") or sum(e["type"]=="event" for e in entries)==1:
+            durations = {float(n)*(60 if unit.startswith(("h","hour")) else 1)
+                         for n,unit in re.findall(r"\b(\d+(?:\.\d+)?)[\s‑–-]*(hours?|hrs?|h|minutes?|mins?|m)\b", text)}
+            if "half an hour" in text or "half hour" in text:
+                durations.add(30)
+            if re.search(r"\b(an|one) hour\b",text) and "half an hour" not in text:
+                durations.add(60)
+            if len(durations)==1 and sum(e["type"]=="event" for e in entries)==1 and 0 < next(iter(durations)) <= 1440:
+                f["duration_min"] = int(next(iter(durations)))
+            elif f.get("duration_min") and entities._num(f["duration_min"]) not in durations:
+                f.pop("duration_min")
+                missing.append("duration")
+        if len(weekdays)==1 and len([e for e in result["entries"] if e["type"]=="event"])==1 and re.search(r"\b(want to|will|upcoming|next|going to|plan to)\b",text):
+            gap = (weekdays[0]-today.weekday()) % 7
+            f["date"] = (today+timedelta(days=gap or (7 if "next" in text else 0))).isoformat()
+        if (sum(e["type"]=="event" for e in entries)==1 and "today" in text
+                and not weekdays and f.get("status")!="cancelled"
+                and re.search(r"\b(i|we) (went|finished|completed|spent|ran|cycled|walked|swam|worked out|did)\b",text)
+                and not re.search(r"\b(if|would|could|tomorrow|yesterday|cancelled|skipped|never|not|plan|later|remind)\b",text)):
+            f.update(date=today.isoformat(), status="done")
+        if str(f.get("date",""))>today.isoformat() and f.get("status")!="cancelled":
+            f["status"]="planned"
+        if missing:
+            result.setdefault("questions",[]).append("What "+ " and ".join(missing)+" should I use for "+entry["name"]+"?")
+    # Only one clarification per turn. Prioritize ungrounded timing.
+    if result.get("questions"):
+        result["questions"] = result["questions"][-1:]
+    return result
+
+
+def _enqueue(v, session, out):
+    st = _state(v)
+    st.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(st.read_text(encoding="utf-8")) if st.exists() else {}
+    pending = data.get(session, [])
+    if isinstance(pending, dict):
+        pending = [pending]
+    now = time.time()
+    token = _TURN.get()
+    data[session] = [d for d in pending if now-d.get("at",0)<3600
+                     and not (token and d.get("pending")==token)] + [{**out,"at":now}]
+    entities._atomic_write(st,json.dumps(data,ensure_ascii=False))
+
+
 def run(session_id: str, said: str, asked: str = "") -> dict | None:
     """Extract and file one message. Safe to call from a thread; never raises."""
     try:
         v = life.vault_path()
         ob = _onboarding_question(v, asked)
-        known = [f"{e['type']}: {e['name']}" for e in entities.Index(v).entities][:300]
+        clues = set(re.findall(r"\w+",(said+" "+asked).casefold()))
+        def relevance(e):
+            words = set(re.findall(r"\w+", str(e["name"]).casefold()))
+            return (len(words & clues), str(e["fields"].get("updated","")))
+        existing = entities.Index(v).entities
+        ranked = sorted((e for e in existing if relevance(e)[0] and not e.get("unconfirmed")),key=relevance,reverse=True)
+        known = [f"{e['type']}: {e['name']}" for e in ranked[:24]]
         result = extract.extract(_call, entities.load_schema(), said=said, asked=asked,
                                  creates=ob[3] if ob else "", known=known)
+        # Known names help resolve links, but must not turn into new assertions.
+        prior = {(e["type"],str(e["name"]).casefold()) for e in existing}
+        result["entries"] = [e for e in result["entries"] if
+            (e["type"],e["name"].casefold()) not in prior or
+            (e["source"] != "ai" and bool(set(re.findall(r"\w+",e["name"].casefold())) & clues))]
+        _ground(result, said, date.today())
         with _LOCK:
             out = apply(v, result, said=said, onboarding=ob)
             if out["filed"] or out["notes"] or out["answered"]:
@@ -191,43 +326,114 @@ def run(session_id: str, said: str, asked: str = "") -> dict | None:
                         life.log_event("capture", pillars, "Filed: " + ", ".join(f["name"] for f in out["filed"])[:120])
                     except ValueError:
                         pass
-            st = _state(v)
-            st.parent.mkdir(parents=True, exist_ok=True)
-            data = json.loads(st.read_text()) if st.exists() else {}
-            data[session_id] = {**out, "at": time.time(), "said": said[:200]}
-            st.write_text(json.dumps(data, ensure_ascii=False))
+            _enqueue(v,session_id,out)
         return out
     except Exception:
         log.warning("monosapiens: filing failed", exc_info=True)
+        try:
+            with _LOCK:
+                _enqueue(v,session_id,{"skipped":["Could not verify the last save. Check the original before retrying."]})
+        except Exception:
+            log.warning("Could not record filing error")
         return None
 
 
+def _user_text(said):
+    """Remove only known cockpit envelopes. Preview and private turns stay out of the vault."""
+    if not isinstance(said, str):
+        return ""
+    text = said.strip()
+    for prefix, suffix in (
+        ("[Voice turn. ", "Use tools only to change something or for detail not shown here.]"),
+        ("[Your display name in Monosapiens is ", "Keep your usual role, abilities and approval rules.]"),
+        ("[note: your previous spoken reply was cut off by the user after you said: ", '"]'),
+    ):
+        if text.startswith(prefix):
+            _, sep, text = text.partition(suffix + ("\n" if prefix.startswith("[note:") else "\n\n"))
+            if not sep:
+                return ""
+            text = text.strip()
+    if (text.startswith(("/", "Act as my candid personal adviser. Draft a 90-day plan"))
+            or text.endswith(("Do not invent facts, use tools, save records or schedule anything.",
+                              "Give advice only. Leave scheduling, saving and sending to me."))
+            or re.search(r"\b(?:do not|don['’]?t|never)\s+(?:save|file|remember|store|log|record)\b"
+                         r"|\b(?:off the record|forget what i just said)\b", text, re.I)):
+        return ""
+    return text
+
+
 def start(session_id: str, said: str) -> None:
-    said = (said or "").strip()
+    said = _user_text(said)
     if len(said) < 2:
         return
     asked = LAST_ASKED.get(session_id, "")
     # Carry this turn's context (the gateway's per-profile secret scope lives in context variables) into the thread,
     # so the model call reads this profile's own sign-in.
     ctx = contextvars.copy_context()
-    threading.Thread(target=ctx.run, args=(run, session_id, said, asked), daemon=True, name="monosapiens-filer").start()
+    # Store only receipt markers on disk. If the app restarts during a save,
+    # the user can review the original chat without an automatic duplicate.
+    import uuid
+    marker = uuid.uuid4().hex
+    # A second correction can arrive before extraction of the first sentence
+    # finishes. Keep a FIFO per conversation without blocking the spoken reply.
+    with _LOCK:
+        try:
+            v = life.vault_path()
+            _enqueue(v, session_id, {"pending": marker})
+        except Exception:
+            log.warning("Could not mark filing as pending")
+        pending = _PENDING.setdefault(session_id, [])
+        pending.append((ctx, said, asked, marker))
+        if len(pending)>1:
+            return
+    def drain():
+        while True:
+            context, text, prompt, token = pending[0]
+            try:
+                context.run(_TURN.set, token)
+                context.run(run, session_id, text, prompt)
+            except Exception:
+                log.warning("Filing worker stopped before completing a turn", exc_info=True)
+            with _LOCK:
+                pending.pop(0)
+                if not pending:
+                    del _PENDING[session_id]
+                    return
+    threading.Thread(target=drain, daemon=True, name="monosapiens-filer").start()
 
 
 def last_filed(session_id: str) -> str:
     """One line for the next turn: what was filed from the previous message, and what to ask."""
     try:
-        st = _state(life.vault_path())
-        data = json.loads(st.read_text()) if st.exists() else {}
+        with _LOCK:
+            st = _state(life.vault_path())
+            data = json.loads(st.read_text(encoding="utf-8")) if st.exists() else {}
+            batch = data.pop(session_id, None)
+            if not batch:
+                return ""
+            live = {row[3] for row in _PENDING.get(session_id, [])}
+            if isinstance(batch, list):
+                waiting = [r for r in batch if r.get("pending") in live]
+                if waiting:
+                    data[session_id] = waiting
+                batch = [r for r in batch if r.get("pending") not in live]
+            entities._atomic_write(st,json.dumps(data,ensure_ascii=False))
     except (OSError, ValueError):
         return ""
-    d = data.pop(session_id, None)
-    if not d or time.time() - d.get("at", 0) > 3600:
+    receipt = " ".join(filter(None, (_receipt(d) for d in (batch if isinstance(batch,list) else [batch]))))
+    if live:
+        receipt += " [Filing] Still processing a previous message. Do not claim a save or file it again."
+    return receipt.strip()
+
+
+def _receipt(d):
+    if time.time() - d.get("at", 0) > 3600:
         return ""
-    try:
-        st.write_text(json.dumps(data, ensure_ascii=False))
-    except OSError:
-        pass
+    if d.get("pending"):
+        return "[Filing] A previous save was interrupted. Check the original in Chat before retrying."
     parts = []
+    if d.get("skipped"):
+        parts.append("Needs review: " + "; ".join(d["skipped"]))
     if d.get("filed"):
         parts.append("Filed from their last message: " + "; ".join(
             f"{f['type']} {f['name']} ({', '.join(f['pillars'])}){' [guess, ask to confirm]' if f.get('guess') else ''}"

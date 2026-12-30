@@ -762,13 +762,20 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     # ---------------------------------------------------------- people
     @r.get("/api/vault/people")
     @guarded
-    async def people_list():
+    async def people_list(view: str = ""):
+        if view == "room":
+            return ok(**await run(va.room_people, people_dir(), today()))
         return ok(people=va.list_people(people_dir()), connectionSupported=True)
 
     @r.get("/api/vault/people/{pid}")
     @guarded
-    async def people_get(pid: str):
+    async def people_get(pid: str, view: str = ""):
         text, v = va.read_versioned(person_file(pid))
+        if view == "private":
+            meta, _ = va.split_front(text)
+            return ok(version=v, **{k: meta.get(k, "") for k in va.PRIVATE_TOPICS})
+        if view == "room":
+            return ok(profile=va.room_person(pid, text, v, today()))
         return ok(id=pid, version=v, **va.parse_person(text))
 
     @r.post("/api/vault/people")
@@ -776,8 +783,16 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     async def people_add(request: Request):
         b = await request.json()
         people_dir().mkdir(parents=True, exist_ok=True)
-        f = va.person_path(people_dir(), va.single_line(b.get("name", "")))
-        va.write_cas(f, va.render_person(b, today()), "0")
+        if "room" in b:
+            row = b["room"]
+            if not isinstance(row, dict) or not row.get("title"):
+                raise ValueError("A person needs a name.")
+            f = va.person_path(people_dir(), va.single_line(row["title"]))
+            rendered = va.render_room_person(row, today())
+        else:
+            f = va.person_path(people_dir(), va.single_line(b.get("name", "")))
+            rendered = va.render_person(b, today())
+        va.write_cas(f, rendered, "0")
         touch_pillar("05-people")
         return ok(id=f.stem)
 
@@ -787,7 +802,16 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         b = await request.json()
         f = person_file(pid)
         original, _ = va.read_versioned(f)
-        v = va.write_cas(f, va.render_person(b, today(), original=original), str(b.get("version", "")))
+        if "room" in b:
+            rendered = va.render_room_person(b["room"], today(), original)
+        elif "privateTopics" in b:
+            private = b["privateTopics"]
+            if not isinstance(private, dict) or set(private) != set(va.PRIVATE_TOPICS):
+                raise ValueError("Review both private topics.")
+            rendered = va.set_front(original, private, today())
+        else:
+            rendered = va.render_person(b, today(), original=original)
+        v = va.write_cas(f, rendered, str(b.get("version", "")))
         touch_pillar("05-people")
         return ok(version=v)
 
@@ -1263,6 +1287,12 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         await run(_save_layout, vault_dir(), board)
         return ok()
 
+    @r.get("/api/vault/room-revision")
+    @guarded
+    async def room_revision():
+        import room_sync
+        return ok(revision=await run(room_sync.revision, vault_dir()))
+
     @r.get("/api/vault/notes")
     @guarded
     async def notes_list(view: str = ""):
@@ -1276,7 +1306,11 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
             first = next((l.lstrip("# ").strip() for l in body.split("\n") if l.strip()), "")
             out.append({"id": f"{f.parent.name}/{f.stem}", "folder": f.parent.name, "title": meta.get("title") or first or f.stem,
                         "updated": meta.get("updated", "")})
-        return ok(notes=out)
+        if view == "rooms":
+            import room_sync
+            projected = await run(lambda: room_sync.project(ents.Index(vault_dir())))
+            return ok(notes=out, peopleProfiles=True, roomRows=projected)
+        return ok(notes=out, peopleProfiles=True)
 
     @r.get("/api/vault/notes/{folder}/{name}")
     @guarded

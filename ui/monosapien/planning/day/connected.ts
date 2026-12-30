@@ -98,8 +98,9 @@ phone.setAttribute('aria-label','Monosapiens cockpit');phone.dataset.scene='live
 const destinations=[
  ['home','Overview','rise'],
  ...(release?[['chat-main','Chat','chat']]:[['calendar','Today','calendar'],['rec-tasks','Tasks','check']]),
- ['pillars','Pillars','star'],
- ...(release&&!preview?[['thought-board','Board','note']]:[])
+ // The board is a tool in the attachment menu, including when Atrium
+ // is unavailable. Keep the compact navigation at three destinations.
+ ['pillars','Pillars','star']
 ];
 const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
  btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('')+
@@ -508,7 +509,9 @@ function connections(command='',initial?:string){
  return true
 }
 function laneAvailable(){
- return guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
+ // Partial life responses can still serve Chat. Do not initialise the
+ // Atrium archive until its required Learning folder is available.
+ return /^06-[a-z0-9-]+$/.test(life?.pillars?.[5]?.folder||'')&&guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
 }
 // A session-scoped return cue, independent of calendar events and tasks.
 function updatedRooms(rooms:string[]){
@@ -1475,32 +1478,51 @@ function countRows(rows:any[]){
 }
 function watchVault(){
  stopChecking();showCount();checkButton.hidden=false;
- if(preview||!native||locked)return;
+ if(preview||fixture||locked||(!native&&!macDesktop&&!macPhone&&!isRemote()))return;
+ const source=dialog.hidden?null:dialog.querySelector('.mainComposer');
+ const delays=[1050,2700,5000,8500,12000,18000];
  // A reply is not a save. Check the actual indexes a limited number of times.
  const id=checkId;
  const run=async(round:number)=>{
   if(id!==checkId||locked||document.hidden||(!dialog.hidden&&!dialog.querySelector('.mainComposer'))||brief.active())return;
   const result=await changes.compare();
-  if(id!==checkId||locked)return;
+  if(id!==checkId||locked||document.hidden)return;
   const count=countRows(result.rows);
   showCount(count);
   if(count){
    // Another device can also write to these indexes. Show the destination,
    // never attribute an unrelated change to this message.
-   if(dialog.hidden&&!answer.journaling()){
+   const rooms=result.rows.flatMap(({kind,value})=>kind==='people'?['people']:
+    kind==='notes'?[String(value.folder||'').slice(3)]:
+    kind==='entities'&&!value.unconfirmed?(value.pillars||[]).map((p:string)=>lanePillars[Number(p)-1]):[]);
+   updatedRooms(rooms.filter(Boolean));
+   if(!answer.journaling()){
     const row=result.rows.find(r=>r.kind==='people')||result.rows[0];
     const key=row.value?.id;
     const target=count>1?['Records','changes']:
      row.kind==='people'?['People',key?'rec-person-'+key:'rec-people']:
      row.kind==='notes'?['Notes',key?'rec-note-'+key:'rec-notes']:
      row.kind==='tasks'?['Tasks','rec-tasks']:['Records','changes'];
-    answer.recent(target[0],target[1])
+    if(dialog.hidden)answer.recent(target[0],target[1]);
+    else if(source?.isConnected&&source===dialog.querySelector('.mainComposer')){
+     const log=dialog.querySelector<HTMLElement>('.wfLog');
+     const article=log?.lastElementChild;
+     if(log&&article?.matches('article:not(.wfMe)')&&!article.querySelector('[data-vault-change]')){
+      const follow=log.scrollHeight-log.scrollTop-log.clientHeight<48;
+      const actions=document.createElement('div'),button=document.createElement('button');
+      actions.className='laneActions';button.type='button';button.dataset.vaultChange=target[1];
+      button.textContent=count>1?'Review '+count+' vault changes':target[0]+' · '+(row.label==='New'?'New record':'Updated record')+' ↗';
+      button.onclick=()=>handle(target[1]);
+      actions.append(button);article.append(actions);
+      if(follow)log.scrollTop=log.scrollHeight
+     }
+    }
    }
    void refresh()
   }
-  if(round<2&&result.missing.length<4&&!count)checkTimer=window.setTimeout(()=>void run(round+1),round===0?6300:15500);
+  if(round+1<delays.length&&result.missing.length<4&&!count)checkTimer=window.setTimeout(()=>void run(round+1),delays[round+1]);
  };
- checkTimer=window.setTimeout(()=>void run(0),1450)
+ checkTimer=window.setTimeout(()=>void run(0),delays[0])
 }
 async function checkChanges(){
  stopChecking();
@@ -1678,7 +1700,7 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
  try{
   // Limit the time spent collecting pre-send evidence. A late source is
   // unavailable for this comparison, never treated as an empty index.
-  if(quick)changes.reset();else await changes.begin(native||isRemote()?undefined:100);
+  if(quick)changes.reset();else await changes.begin(isRemote()?250:100);
   if(locked||sessionAtStart!==sessionEpoch)return;
   if(!nativeRemote())poll=window.setTimeout(()=>pollQueue(turn,()=>partial),650);
   const d=await api('/api/chat','POST',{input:text,conversation:'monosapiens-main',guidance},undefined,showPartial);
@@ -2234,6 +2256,6 @@ async function enter(){
 const firstWeek=createFirstWeek({host,field,dialog,local:false,inputState,updated:updatedRooms,refresh,enterLane,laneRequest,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!dismissLane&&!guide.active()&&!glide.active(),
  say,api,showChat:()=>handle('chat-main'),settled:()=>chat.settled(),
- react:()=>fig.react('confirm'),today:()=>life?.today||localDates(zone)(new Date())
+ react:(s:'think'|'confirm'|'idle'='confirm')=>fig.react(s),today:()=>life?.today||localDates(zone)(new Date())
 });
 void enter();

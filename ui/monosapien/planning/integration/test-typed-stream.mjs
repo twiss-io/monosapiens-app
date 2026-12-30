@@ -107,7 +107,7 @@ async function exercise(browser,inline){
    {selector:inline?'.mainComposer textarea':'#dcInput',prompt:questions[2]});
   assert(!(await output.innerText()).includes(unfinished),mode+' retained an unconfirmed reply');
   const posts=await page.evaluate(()=>window.probe.posts);
-  assert.deepEqual(posts.map(p=>p.body),questions.map(input=>({input,conversation:'monosapiens-main'})));
+  assert.deepEqual(posts.map(p=>p.body),questions.map(input=>({input,conversation:'monosapiens-main',guidance:{version:1}})));
   assert(posts.every(p=>p.accept==='application/x-ndjson'));
   if(!inline){
    await page.locator('.dcProfile').click();

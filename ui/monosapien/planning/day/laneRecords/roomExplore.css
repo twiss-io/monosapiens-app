@@ -185,36 +185,205 @@ body #receipt .rvFiled{background:#faefdb;color:#231a12}
 
 /* The review sits alongside the room. The normal mic and text field
    remain available while the user decides what to do next. */
-body:has(#rvReview) :is(.rvBrief,.rvRail,#receipt,.ldReply,.ldCard){display:none!important}
+body.roomExplore header nav #expandDesk,body .rvViews button[aria-pressed=true]{display:none!important}
+body .rvBar .rvViews{padding:0;border-radius:26px}
+body .rvBar .rvViews button{min-height:43px;gap:7px;padding:0 16px}
+body .rvBar .rvViews button:hover{border-radius:25px}
+body.roomInsights.rdActive .rvAdd{display:none}
+body.roomInsights header nav #expandDesk{font-size:13px!important;width:auto;gap:4px!important;padding:0 14px!important}
+body.roomInsights header nav #expandDesk svg{display:none!important}
+#reading .reflectionMic,#page .reflectionMic{
+ display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;align-self:flex-start;
+ background:#ffffff14;border:1px solid #ffeac14d;border-radius:23px;padding:0 11px;gap:6px;color:#ffeac8;font-size:13px;max-width:100%;height:auto
+}
+#reading .reflectionMic svg,#page .reflectionMic svg{width:20px;height:20px}
+#reading .reflectionMic[aria-pressed=true],#page .reflectionMic[aria-pressed=true]{color:#281a14;background:#ffe2ba}
+#page .reflectionMic{margin-block:-5px 2px}
+#roomWorkspace .wsExit{min-height:42px;min-width:42px}
+@media(min-width:851px){
+ body dialog#roomWorkspace[open]{inset:0;margin:auto;width:calc(100% - 44px);height:calc(100dvh - 44px);border-radius:26px;box-sizing:border-box}
+}
+@media(max-width:760px){
+ body .rvBar .rvViews{left:auto;right:57px;transform:none}
+ body.roomInsights .rvBar .rvViews{right:148px}
+ body .rvBar .rvViews button span{display:block}
+ body .rvBar .rvViews button svg{display:none}
+ body .rvBar .rvViews button{font-size:13px;padding-inline:13px}
+ body:is(.roomExplore,.roomInsights) header nav :is(#full,#help){display:none!important}
+ body .rvBar .rvName{max-width:calc(100vw - 296px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ body.roomExplore .rvBar .rvName{max-width:calc(100vw - 242px)}
+ body .rvBar .rvAdd{display:none}
+}
+@media(max-width:389px){
+ body.roomInsights .rvBar .rvViews button span{display:none}
+ body.roomInsights .rvBar .rvViews button svg{display:block}
+ body.roomInsights .rvBar .rvViews button{padding:0 11px}
+ body.roomInsights .rvBar .rvViews{right:136px}
+ body.roomInsights .rvBar .rvName{max-width:calc(100vw - 245px)}
+}
+@media(max-width:850px){
+ body dialog#roomWorkspace[open]{margin:auto;inset:0;width:calc(100% - 12px);height:calc(100dvh - 24px);border-radius:22px;box-sizing:border-box}
+}
+#reviewShade{position:fixed;inset:0;z-index:42;background:linear-gradient(145deg,#0a090835,#0b090783)}
+body:has(#rvReview) :is(.lwAll,#archive,.lwRail,.rvBrief,.rvRail,#receipt,.ldReply,.ldCard,.rvBar,header:not(#rvReview header)){visibility:hidden}
 body #rvReview{
- position:fixed;top:calc(80px + env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));
- max-height:calc(100dvh - 111px - env(safe-area-inset-bottom) - env(safe-area-inset-top));width:min(404px,46vw);
- box-sizing:border-box;z-index:45;border:1px solid #ffedd44d;border-radius:29px;overflow:hidden;
- display:flex;flex-direction:column;background:linear-gradient(136deg,#ffedcc1c,transparent 42%),#151412cb;
- backdrop-filter:blur(32px) saturate(120%);-webkit-backdrop-filter:blur(32px) saturate(120%);
- padding:14px 20px 17px;color:#fff8ed;font:420 14px/1.42 Geist,Inter,sans-serif;box-shadow:0 22px 64px #09060545,inset 0 1px 1px #fff2;
+ --gutter:clamp(18px,2.6vw,32px);position:fixed;top:calc(max(20px,env(safe-area-inset-top)) + 36px);left:50%;transform:translateX(-50%);
+ max-height:calc(100dvh - 164px - env(safe-area-inset-bottom) - env(safe-area-inset-top));width:min(842px,100vw - 56px);
+ box-sizing:border-box;z-index:45;border:1px solid #fff3db55;border-radius:30px;overflow:hidden;
+ display:flex;flex-direction:column;background:radial-gradient(ellipse 25% 2px at 20% 0,#fff8e2ba,transparent),linear-gradient(134deg,#f7ddba24,transparent 36%,#c3d9ef09),#131416cd;
+ backdrop-filter:blur(35px) saturate(1.2);-webkit-backdrop-filter:blur(35px) saturate(1.2);
+ padding:0 var(--gutter);color:#fffaf3;font:420 14px/1.5 Geist,Inter,sans-serif;box-shadow:0 26px 70px #09060567,inset 0 1px 1px #fff2;
  text-align:left;pointer-events:auto
 }
-#rvReview header,#rvReview footer{position:static;inset:auto;padding:0;margin:0;gap:8px;background:none;display:flex;flex-shrink:0;align-items:center;justify-content:space-between;pointer-events:auto;width:100%;height:auto}
-#rvReview h2{font:350 26px/1.16 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0}
-#rvReview p{margin:8px 0 15px}
-#rvReview div{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#rvReview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border-radius:20px;border:1px solid #fff3;background:#fff1;padding:9px 11px;min-height:40px;box-shadow:none}
-#rvReview header button{width:36px;min-height:36px;font-size:20px;line-height:1;padding:0}
-#rvReview small{font:500 11px/1.25 Geist,Inter,sans-serif;letter-spacing:.05em;color:#eed2ac}
-#rvReview div button{align-items:start;flex-direction:column;background:none;border:0;border-top:1px solid #fff2;border-radius:0;gap:4px;padding:14px 2px;text-align:left;width:100%;overflow-wrap:anywhere}
-#rvReview div button span{color:#efece5bf;font-size:13px}
-#rvReview footer{padding-top:12px;flex-direction:row;flex-wrap:nowrap}
-body:has(#rvReview) :is(.lwAll,#archive,.lwRail){visibility:hidden}
-body #rvReview>div{background:none}
-#rvReview footer button{font-size:13px;flex:1}
-#rvReview footer button:first-child{background:#f1e4cd;color:#231e18}
+body #rvReview header,body #rvReview footer{position:static;inset:auto;padding:12px 0;margin:0;gap:10px;background:none;display:flex;flex-shrink:0;align-items:center;justify-content:space-between;pointer-events:auto;width:100%;height:auto;border-bottom:1px solid #fff2;transform:none}
+#rvReview h2{color:#fffaf2;font:350 clamp(26px,3vw,38px)/1.09 Fraunces,Georgia,serif;letter-spacing:-.04em;margin:0 0 20px}
+#rvReview .reviewBody{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(18px,3vw,38px);padding:24px 0;min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;overflow-wrap:anywhere}
+#rvReview .reviewBody>*{min-width:0}
+#rvReview .msWeekChart{margin-bottom:24px}
+#rvReview p{margin:7px 0 0;font-size:16px;line-height:1.54}
+#rvReview small{font:550 11px/1.3 Geist,system-ui;letter-spacing:.1em;color:#f0d8b3}
+#rvReview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border-radius:24px;border:1px solid #fff4;background:#fff1;padding:10px 16px;min-height:44px;box-shadow:none}
+#rvReview header button{width:44px;font-size:22px;line-height:1;padding:0}
+#rvReview .reviewBody div button{display:grid;position:relative;grid-template-columns:1fr;background:none;border:0;border-bottom:1px solid #fff2;border-radius:0;gap:4px;padding:14px 21px 14px 0;text-align:left;width:100%;overflow-wrap:anywhere}
+#rvReview .reviewBody div button:after{content:'›';position:absolute;right:4px;font-size:20px;color:#f2d8ae}
+#rvReview .reviewBody div button span{color:#f3eee6bf;font-size:13px}
+#rvReview .reviewBody div button small{letter-spacing:0;font-weight:450;font-size:12px}
+#rvReview .reviewBody div button strong{font-size:16px;font-weight:530;letter-spacing:-.02em}
+body #rvReview footer{border-top:1px solid #fff2;border-bottom:0;justify-content:flex-end;flex-wrap:nowrap;flex-direction:row}
+#rvReview footer button{font-size:14px}
+#rvReview footer button:last-child{background:#f1e4cd;color:#231e18}
 #rvReview button:hover{background-color:#fff2}
-@media(max-width:860px),(max-height:540px){
- body #rvReview{right:12px;top:calc(78px + env(safe-area-inset-top));max-height:calc(100dvh - 175px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(400px,100vw - 24px);padding:12px 15px}
- #rvReview footer button{font-size:12px;padding:6px}
+@media(max-width:730px){
+ body #rvReview{top:max(18px,env(safe-area-inset-top));width:calc(100vw - 24px);max-height:calc(100dvh - 108px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:24px}
+ #rvReview .reviewBody{grid-template-columns:minmax(0,1fr);padding:16px 0}
+ #rvReview h2{margin-bottom:13px}
+ #rvReview .msWeekChart{margin-bottom:16px}
+ #rvReview footer button{font-size:13px;flex:1;padding:8px}
+ body #rvReview header,body #rvReview footer{padding:8px 0}
 }
 @media(max-height:510px){
- body #rvReview{top:9px;max-height:calc(100dvh - 18px);width:46vw;overflow:auto}
- #rvReview div{overflow:visible}
+ body #rvReview{top:9px;max-height:calc(100dvh - 18px);width:min(680px,94vw)}
+ body #rvReview header,body #rvReview footer{padding:5px 0}
 }
+/* Weekly review in the Atrium */
+#mindOverview::backdrop{background:#09090850}
+#mindOverview{position:fixed;inset:0;margin:auto;padding:0 clamp(18px,3vw,36px);width:min(940px,94vw);height:fit-content;max-height:calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));color:#fff9f0;background:radial-gradient(ellipse 25% 2px at 20% 0,#fff8e2ba,transparent),linear-gradient(134deg,#f7ddba24,transparent 46%,#c3d9ef10),#121417cc;backdrop-filter:blur(34px) saturate(1.12);-webkit-backdrop-filter:blur(34px) saturate(1.12);border:1px solid #fff6e250;border-radius:30px;box-shadow:0 20px 70px #0005;font:440 15px/1.45 Geist,system-ui;text-align:left;overflow:hidden;box-sizing:border-box}
+#mindOverview[open]{display:flex;flex-direction:column}
+#mindHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #fff2}
+#mindOverview small{font:520 11px/1.3 Geist,system-ui;letter-spacing:.11em;color:#f2dbb8}
+#mindDismiss{font-size:23px;width:44px;min-height:44px;padding:0;flex-shrink:0}
+#mindReport{display:grid;grid-template-columns:1fr 1.4fr;gap:4%;padding:26px 0 32px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#mindReport section{min-width:0}
+#mindTitle{font:350 clamp(32px,4vw,46px)/1.12 Fraunces,Georgia;letter-spacing:-.04em;margin:0}
+#mindSub{margin:9px 0 22px;color:#e1ddd7}
+#mindFocus{font-size:16px;margin:20px 0}
+#mindAsk{background:#f2e6d2;color:#18171a;padding:10px 20px;border-radius:30px;min-height:44px}
+#mindMap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+#mindMap button{display:flex;align-items:center;justify-content:space-between;min-height:54px;gap:5px;text-align:left;border:1px solid #ffffff21;background:#ffffff08;box-shadow:none;border-radius:14px;padding:10px 14px;font:460 14px Geist,system-ui;color:#faf6f1}
+#mindMap button.recent{background:linear-gradient(130deg,#e2bd8421,#fff1);border-color:#ecd2a538}
+#mindMap button:hover{border-color:#fff9}
+#mindMap strong{font-weight:500}
+#mindMap span{color:#c4c1bf;font-size:12px}
+#mindMap .recent span{color:#f7dba9}
+@media(max-width:760px){#mindReport{grid-template-columns:1fr;gap:24px;padding:15px 0 22px}#mindMap button{flex-direction:column;align-items:flex-start}#mindOverview{border-radius:23px}#mindHeading{padding:8px 0}#mindSub{margin:6px 0 13px}#mindFocus{margin:14px 0}#mindAsk{width:100%}}
+/* Daylight contrast and receipts */
+body.roomInsights:has(.roomScene.rich[data-key=faith]) #reading{background-color:#161619ab!important}
+body.roomInsights:has(.roomScene.rich[data-key=faith]) #reading textarea{background-color:#17161955!important;font-size:16px}
+body.roomInsights:has(.roomScene.rich[data-key=faith]) #reading .reflectionMic{min-height:44px}
+body #receipt:has(.rvFiled){background:linear-gradient(128deg,#171818d4,#141414bd),var(--reflected-room,linear-gradient(35deg,#463d33,#323337)) center/cover;border-radius:20px}
+body #receipt:has(.rvFiled) span:before{content:"✓  ";color:#d6ecc4}
+@media(prefers-reduced-motion:no-preference){body #receipt:has(.rvFiled) span{animation:entryFiled .36s ease-out}@keyframes entryFiled{from{opacity:.3;transform:translateY(5px)}}}
+body:has(#rvReview) :is(#roomDesk,.learningDesk){z-index:46}
+body:has(#rvReview) #rvReview .reviewBody div{background:none}
+body:has(#rvReview) .reviewBody section{min-width:0}
+/* Review focus */
+body:has(#rvReview) :is(.roomScene,#reading,.rvAdd,.lwViews,.lwTop,.lwBadge){visibility:hidden!important}
+body #rvReview{top:calc(max(18px,env(safe-area-inset-top)) + 4dvh)}
+body #rvReview .reviewBody div button:not(:hover){background:transparent!important}
+body #rvReview .reviewBody div button:hover{background-color:#fff1!important}
+body #reading button.reflectionMic,body #page button.reflectionMic{border:1px solid #fff5;min-height:44px;background:#f4e9d120;box-shadow:inset 0 1px #fff2;color:white;padding-inline:10px}
+body #reading button.reflectionMic[aria-pressed=true],body #page button.reflectionMic[aria-pressed=true]{color:#281a14;background:#ffe2ba}
+body #reading button.reflectionMic:focus-visible,body #page button.reflectionMic:focus-visible{outline:2px solid #ffeabd}
+@media(max-width:730px),(max-height:510px){body #rvReview{top:max(12px,env(safe-area-inset-top))}}
+@media(prefers-reduced-transparency:reduce){body #rvReview,body #mindOverview{background:#201f1e}}
+/* Room and record clearances */
+/* Keep the room identity in one place, and reserve the assistant's full
+   footprint below both rows, including on shorter laptop windows. */
+@media(min-width:851px) and (min-height:611px){
+ body.roomInsights:has(.roomScene.rich) .rvBar .rvName{display:none}
+ body:has(.roomScene.rich){--deck-foot:max(clamp(94px,12.5dvh,138px),calc(74px + env(safe-area-inset-bottom)))}
+ body.learningInsights>.learningDesk{bottom:max(14px,env(safe-area-inset-bottom))}
+}
+@media(min-width:851px) and (min-height:611px) and (max-height:749px){
+ body:has(.roomScene.rich){--deck-foot:max(86px,calc(72px + env(safe-area-inset-bottom)))}
+ body.roomInsights>.rvBar,body.roomInsights:not(.talking,.looking,.touring,.resting,.writing,.details,.hasWindows) header{top:max(12px,env(safe-area-inset-top))}
+}
+@media(max-width:850px),(max-height:610px){
+ body.roomInsights .roomScene .sTitle:has(.sPager)>div:not(.sPager){display:none}
+ body.roomInsights .roomScene .sTitle:has(.sPager)>span{display:block;font:500 13px/1.3 Geist,system-ui;margin:0;letter-spacing:0;text-shadow:0 1px 5px #121116}
+ body.roomInsights .roomScene .sTitle:has(.sPager){gap:6px}
+ body.roomInsights .roomScene .sTitle .sPager{gap:6px}
+ body.roomInsights .roomScene .sTitle .sPager small{color:#fff;text-shadow:0 1px 4px #151515}
+ body.roomInsights .roomScene .sTitle .sPager .sFlip{background-color:#17171799}
+}
+@media(max-width:700px) and (min-height:561px){
+ body.roomInsights:has(#reading textarea:focus) .roomScene.rich[data-key=faith]{visibility:hidden}
+ body.roomInsights:has(.roomScene[data-key=faith]) #reading:focus-within{max-height:calc(100dvh - 172px - env(safe-area-inset-bottom))}
+ body.roomInsights:has(.roomScene[data-key=faith]) #reading:not(:has(textarea:focus)){max-height:calc(60dvh - 102px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ body.roomInsights .roomScene.rich[data-key=faith]:has(.sPager){bottom:calc(78px + env(safe-area-inset-bottom));gap:10px}
+}
+body.learningWallActive .lwViews button[aria-pressed=true]{display:none}
+body.learningWallActive .lwViews{padding:2px}
+body.learningWallActive .lwViews button{min-height:40px}
+body.learningWallActive .lwViews button:hover{background-color:#ffffff14}
+body.learningInsights:has(>.learningDesk:not([hidden]) .ldCard:not([hidden])) .roomScene{visibility:hidden}
+body:has(#page[open]) :is(.roomScene,#reading,.companies,.galleryControls){visibility:hidden}
+/* Pin the table labels on a solid surface so moving text never shows
+   through them. The sheet, charts and stationary cells retain their glass. */
+body #roomWorkspace[open] .wsGrid th{background:linear-gradient(#242933,#1c222c);background-clip:border-box}
+body #roomWorkspace[open] .wsGrid.scrolled tr:not(.chosen):not(:hover) td:first-child{background-color:#20252b}
+body #roomWorkspace[open] .wsGrid.scrolled tr:not(.chosen):hover td:first-child{background-color:#30353c}
+body #roomWorkspace[open] .wsGrid.scrolled tr td:first-child{transition:none}
+body #roomWorkspace[open] .wsGrid{isolation:isolate}
+body #roomWorkspace[open] .wsBottom .learningDesk button.ldTalk{padding:0;flex:0 0 40px}
+body #roomWorkspace[open] .wsBottom .learningDesk button.ldTalk svg{flex:none;width:20px;height:20px}
+@media(max-width:760px){
+ body #roomWorkspace[open] .wsFind input{font-size:16px}
+ body #roomWorkspace[open] .wsBottom:has(.learningDesk:focus-within) :is(.wsPager,.wsColumns){visibility:hidden}
+}
+@media(max-width:370px){
+ body #roomWorkspace[open] .wsBottom .wsPager:not(:has(button)){display:none}
+ body #roomWorkspace[open] .wsColumns .wsJump{max-width:90px}
+ body #roomWorkspace[open] .wsBottom:has(.wsPager button) .wsColumns .wsJump{max-width:66px}
+}
+body.learningInsights .roomScene[data-key=learning] .sPanel{--room-lens:blur(11px) saturate(.9) contrast(.88) brightness(.52)}
+@media(min-width:851px) and (max-width:1060px) and (min-height:611px){
+ body .roomScene.rich[data-key=health] .sHealthLog :is(.sLogHead,.sLogRow){font-size:12px;column-gap:5px}
+ body.learningInsights .roomScene.rich[data-key=learning] .sLeft .sLabel{font-size:11px;letter-spacing:.01em}
+}
+/* Records and the assistant */
+body #roomWorkspace[open] .wsDock .wsAsk,
+body #roomWorkspace[open] .wsDock .wsAsk:hover,
+body #roomDesk .rdStrip .rdPortrait{background:transparent;box-shadow:none;border-color:transparent}
+body .ldBar img,body #roomDesk .rdPortrait img,body #roomWorkspace .wsAsk img,body #host img{mask-image:none;-webkit-mask-image:none}
+@media(max-width:990px),(pointer:coarse){
+ html[data-concept] body #host:not(:hover){background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* People: readable sections even when the room photo changes. */
+.peopleBrief{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0;margin:14px 0 16px;text-align:left}
+.peopleBrief .ppSection,.peopleBrief .ppPrivate{grid-column:1/-1;min-width:0;padding:14px 15px;border-radius:16px;background:linear-gradient(125deg,#ffffff12,#ffffff04),#10161f65;box-shadow:inset 0 1px #ffffff24,inset 0 0 0 1px #ffffff12;font-size:14px;line-height:1.46;color:#f7f6f3;overflow-wrap:anywhere}
+.peopleBrief .ppPromise{background:linear-gradient(120deg,#4e638470,#34466248),#10172383}
+.peopleBrief .ppSection small,.peopleBrief .ppCaption{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ebd4b3;margin-bottom:5px;font-weight:550}
+.peopleBrief .ppPromise small{color:#d5e5ff}
+.peopleBrief .ppTopic{grid-column:auto}
+.peopleBrief .ppCaption + .ppTopic:not(:has(~ .ppTopic)),.peopleBrief .ppCaption + .ppTopic + .ppTopic + .ppTopic:not(:has(~ .ppTopic)){grid-column:1/-1}
+@media(max-width:600px){.wsDetails .peopleBrief{gap:8px;margin-top:10px}.wsDetails .peopleBrief .ppSection{padding:11px 12px}.wsDetails .peopleBrief .ppCaption{margin-top:4px}}
+.peopleBrief .ppCaption,.peopleBrief .ppFoot{grid-column:1/-1}
+.peopleBrief .ppCaption{margin:8px 0 0}
+.peopleBrief .ppFoot{color:#d8d6d5;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.peopleBrief .ppButton{border-radius:22px;border:1px solid #ffffff35;padding:9px 12px;font:inherit;color:#f8f3ea;max-width:100%;height:auto;min-height:42px;white-space:normal;overflow-wrap:anywhere;background:#ffffff0b;margin:3px 4px 0 0}
+.peopleBrief .ppButton:hover{background:#ffffff21}
+.peopleBrief .ppPrivate label{display:grid;gap:6px;margin:10px 0}
+.peopleBrief .ppPrivate input{min-width:0;width:100%;border:1px solid #ffffff40;border-radius:12px;padding:10px;color:inherit;background:#12151caf;font-size:16px}
+@media(max-width:375px){.peopleBrief .ppTopic{grid-column:1/-1}}

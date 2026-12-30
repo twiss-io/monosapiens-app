@@ -34,7 +34,7 @@ top of it, and you can use any of them, or several at once: they share the same 
 
 | Piece | What it is | Where it lives | How you run it |
 |---|---|---|---|
-| **Backend** | The engine. **Hermes Agent** (the AI: model, tools, memory, scheduled jobs) with the **Monosapiens profile** (its personality, 9 skills, the plugin with 12 tools), the **voice server** (FastAPI: speech in and out, the settings and data API, live updates), and **your vault** (plain Markdown files). | `server/`, `profile/`; installed to `~/.monosapiens/app`, `~/.hermes`, `~/monosapiens` | Runs by itself in the background and starts at login (three launchd services). Nothing to open. |
+| **Backend** | The engine. **Hermes Agent** (the AI: model, tools, memory, scheduled jobs) with the **Monosapiens profile** (its personality, 10 skills, the plugin with 13 tools), the **voice server** (FastAPI: speech in and out, the settings and data API, live updates), and **your vault** (plain Markdown files). | `server/`, `profile/`; installed to `~/.monosapiens/app`, `~/.hermes`, `~/monosapiens` | Runs by itself in the background and starts at login (three launchd services). Nothing to open. |
 | **Web HUD** (the "dashboard") | The main app: Home, Chat, Life OS and the 12 pillar pages, Chronicle, Business, Projects, Calendar, Tasks, People, Knowledge, Automations, Plugins, Agent Guild, Settings. Plain HTML/JS, no build step. | `server/hud/` on **`main`** | Served by the voice server: open `http://localhost:8765/hud/` (or `https://<this-mac>:8766/` from another device) and enter your HUD code. |
 | **Unity app** | A native Mac app with the same screens in a game-style look (Unity 6, UI Toolkit). Optional; a second front end on the same backend. | `unity/` on the **`v1-unity`** branch only (`v1-unity` = `main` + `unity/`) | Build `unity/` with Unity 6000.3 (`Monosapiens.EditorTools.Setup.BuildMac`) → `unity/Builds/Monosapiens.app`, then open it. Needs the backend running. |
 | **Hermes dashboard** | Hermes's own settings pages (models, keys, MCP, channels, skills, plugins, jobs, logs…). | part of Hermes | Settings → Everything in Hermes in either front end opens it (through the HUD's :9443 proxy). |
@@ -79,7 +79,7 @@ like. They're interchangeable views of one Monosapiens.
 ```
  Web HUD (browser)  ──┐                                   ┌── Hermes Agent (127.0.0.1:8642, profile "monosapiens")
  Unity app (v1-unity) ┼─► voice server (FastAPI, :8765,  ─┤     model, tools, memory, skills, scheduled jobs
- push-to-talk client ─┘    HUD on https :8766 / :443)      │     + the Monosapiens plugin (12 tools)
+ push-to-talk client ─┘    HUD on https :8766 / :443)      │     + the Monosapiens plugin (13 tools)
                             STT · TTS · settings · proxy   └── Hermes dashboard (:9119, via the :9443 proxy)
  Telegram ────────────────────────────────────────────────► Hermes gateway
                                    │
@@ -129,7 +129,7 @@ install/         install.sh (stages), update.sh, uninstall.sh, restart.sh, and t
                  Settings call (models, providers, Google, Telegram, computer use)
 server/          voice server: FastAPI, speech, the settings API, the entity model (entities.py,
                  schema.json), the wiki (wiki.py), forget (forget.py); server/hud/ is the web HUD
-profile/         the Hermes profile: SOUL.md, 9 skills, the plugin (12 tools), scheduled jobs,
+profile/         the Hermes profile: SOUL.md, 10 skills, the plugin (13 tools), scheduled jobs,
                  scripts, and the vault template
 tests/           pytest: server/ and profile/
 docs/            install guide, visuals guide, explainers, architecture, troubleshooting

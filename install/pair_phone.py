@@ -63,10 +63,12 @@ SUPPORTED = {
     },
     # Install the companion before publishing the page which opens it.
     LANE: {None,
+        "32eae84241bb5c38ca1078354581f65064beb42bbfe095481265a8a1b65aaa4f",  # a38b2d7
         "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472",  # 5d7c424
         "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",  # ece866e
     },
     PAGE: {
+        "e2fc6cd38c9189e946a7631fd85378ae39063a7d586b2c97e5e560cc4c6bf677",  # a38b2d7
         "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322",  # ece866e
         "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",  # 5d7c424
         "5fb958058662133bdd41a54e6a70c5479d1ddb6948383f144071ff0073e5a7b0",  # 7406ba6
@@ -185,6 +187,121 @@ NEW_HOOKS = {
 }
 
 
+# Known releases only. A local code change stops the whole transaction.
+for _name, _pins in {
+    "vault_api.py": [
+        "622251ac8af7af12c61fa5f5cdf2e721ca4dc906700c0f32cf86bad0c81883c5",
+        "ea54e728d600b8b11f8f925a7e2b445f738ef8d7aea0e098adc6331375dcd46d"
+    ],
+    "entities.py": [
+        "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2"
+    ],
+    "pages_api.py": [
+        "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
+        "7a540689b03bbfd1a71d371272473be6cbae4c1cfced164cd842c2ecbf990332",
+        "a4c9d654a9bbb62971d36850c854995fcfb2327b7caac0aa30315e21c7ac0e06"
+    ],
+    "server.py": [
+        "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",
+        "6430737f57fce68c73b4528b5bf6b5855186cca797e423a9b4be7788c34949c7",
+        "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",
+        "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05"
+    ],
+    "hud/cockpit/index.html": [
+        "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",
+        "9d32c737b30a8198c6acd4e901cb0a78b6a2ef82e71c1134081ce81413260209",
+        "c3a2bfb1f6ae8655b1023f4dbb0d136261e2d33239e7d5b85632b68a2e8f6c82",
+        "e2fc6cd38c9189e946a7631fd85378ae39063a7d586b2c97e5e560cc4c6bf677",
+        "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322"
+    ],
+    "hud/cockpit/memory-lane.html": [
+        "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",
+        "32eae84241bb5c38ca1078354581f65064beb42bbfe095481265a8a1b65aaa4f",
+        "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472"
+    ]
+}.items():
+    SUPPORTED[_name].update(_pins)
+
+EXTRA = {
+    "server/schema.json": [
+        "7167050c3bc919f195e7a5d90d15b2ea8fa588b697b6914b6b61b32278d140c7"
+    ],
+    "server/extract.py": [
+        "9f496d87b26f54c64c9398c958e59a5f7cc892c5ecada57f55176407627004a3"
+    ],
+    "server/forget.py": [
+        "84278f486acb8d696e8f8ccf4bca3b49661cc5cd21b3685782df7b7f8b9ddfb6"
+    ],
+    "server/room_sync.py": [],
+    "profile/plugins/monosapiens/entities.py": [
+        "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2"
+    ],
+    "profile/plugins/monosapiens/extract.py": [
+        "9f496d87b26f54c64c9398c958e59a5f7cc892c5ecada57f55176407627004a3"
+    ],
+    "profile/plugins/monosapiens/filer.py": [
+        "c87e80b13d4b1a2c27578fc0b16ffcadf1f1365278a6d059c4002d92fa313459"
+    ],
+    "profile/plugins/monosapiens/forget.py": [
+        "84278f486acb8d696e8f8ccf4bca3b49661cc5cd21b3685782df7b7f8b9ddfb6"
+    ],
+    "profile/plugins/monosapiens/plugin.yaml": [
+        "b4de6a7b59d172ab309b307e9c6f730248dc3f0c4a7a40273d5b009c2c18019b"
+    ],
+    "profile/plugins/monosapiens/schema.json": [
+        "7167050c3bc919f195e7a5d90d15b2ea8fa588b697b6914b6b61b32278d140c7"
+    ],
+    "profile/plugins/monosapiens/schemas.py": [
+        "89a99cee51a67a9002f08ee61895ae869cbc2e06c37e5e5c0cecdc38ac298df2"
+    ],
+    "profile/plugins/monosapiens/tools.py": [
+        "6914c824ae6b052582c2f7bdf07d4a40d2e9473e53f10eee589a6053bc532149"
+    ],
+    "profile/plugins/monosapiens/room_sync.py": [],
+    "profile/SOUL.md": [
+        "7047be1917fc7e53770aa82374b25be5fbe3e1bb0cd729a01191f8f787d0b046"
+    ],
+    "profile/skills/monosapiens/ms-people/SKILL.md": [
+        "72489498959ba660e55e4e184eea54e3c996fa049b1ee9040d910d562b801b78"
+    ]
+}
+
+
+def _regular_path(root, relative):
+    result = root
+    for part in Path(relative).parts:
+        result /= part
+        if result.is_symlink():
+            raise UpdateError("Linked upgrade path. No changes made.")
+    return result
+
+
+def extra_changes(base, source, result):
+    # A missing profile payload must never produce a half-upgraded entity reader.
+    if b"from room_sync import" not in read_file(source / "entities.py"):
+        return
+    for key, known in EXTRA.items():
+        new = read_file(_regular_path(source.parent, key))
+        if not new:
+            raise UpdateError("Missing update module " + key)
+        if key.startswith("profile/") and not hook_path(base):
+            continue
+        dest = destination(base, key)
+        if not dest.parent.is_dir():
+            if key.endswith(".md"):
+                continue
+            raise UpdateError("Incomplete Hermes installation. Run Setup first.")
+        old = read_file(dest)
+        if old == new:
+            continue
+        if old is not None and hashlib.sha256(old.replace(b"\r\n",b"\n")).hexdigest() not in known:
+            if key.endswith(".md"):
+                print("Kept your custom " + key)
+                continue
+            raise UpdateError("Custom or unsupported " + key + ". Your installation is unchanged.")
+        result[key] = old, new
+
+
 def hook_path(base):
     folder = base.parent
     for part in (".hermes", "profiles", "monosapiens", "plugins", "monosapiens"):
@@ -195,6 +312,10 @@ def hook_path(base):
 
 
 def destination(base, name):
+    if name in EXTRA:
+        if name.startswith("profile/"):
+            return _regular_path(base.parent, ".hermes/profiles/monosapiens/" + name[8:])
+        return _regular_path(base / "app", name)
     if name != HOOK:
         return base / "app/server" / name
     target = hook_path(base)
@@ -231,6 +352,7 @@ def changes(base, source):
             if not new or hashlib.sha256(new).hexdigest() not in NEW_HOOKS:
                 raise UpdateError("The filing hook is missing or changed. Extract the complete update first.")
             result[HOOK] = old, new
+    extra_changes(base, source, result)
     return result
 
 
@@ -318,8 +440,8 @@ def main(action):
     if action in {"--interactive", "--voice"}:
         print("This updates the local service, voice and dashboard" + (" and adds phone pairing" if not ready else "") + ".")
         print("Monosapiens may restart briefly. Your vault and sign-in settings stay in place.")
-        if HOOK in files:
-            print("The filing update takes effect when Hermes next starts. Other profiles stay running.")
+        if any(name.startswith("profile/") for name in files):
+            print("Restart the Monosapiens Hermes profile after the update to load its new tools. Other profiles stay running.")
         if input("Continue? [y/N] ").strip().lower() not in {"y", "yes"}:
             print("Nothing changed.")
             return 2

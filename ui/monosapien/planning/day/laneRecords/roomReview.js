@@ -1,3 +1,4 @@
+import {weekChart,weekSeries} from './weekBrief.js'
 import {names} from './roomData.js'
 import {listenOnly} from './roomContext.js'
 import {validDay} from './roomUtilities.js'
@@ -82,7 +83,7 @@ export function rememberSave(key,row){
  return ()=>{if(saved.get(key)===row.id)saved.delete(key)}
 }
 function hide(){
- panel?.remove();panel=null;plan=null;epoch++
+ panel?.remove();document.getElementById('reviewShade')?.remove();panel=null;plan=null;epoch++
 }
 export function installReview(api){
  ui=api
@@ -101,9 +102,11 @@ async function snapshot(key,mode,text,selected){
  const others=specified.length?specified:routes[key]||[]
  const keys=[key,...(key==='finance'?[]:others.filter(k=>!['finance','faith'].includes(k)))]
  const groups={}
+ let localRows=[]
  for(const k of keys){
    if(ui.open()!==key)return []
    const rows=k==='learning'?ui.entries():k==='faith'?ui.days():await ui.rooms.dashboardRows(k)
+   if(k===key)localRows=rows.filter(r=>r.fields?.filedAway!=='yes')
    groups[k]=rows.filter(r=>r.fields?.filedAway!=='yes').map(r=>outline(k,r))
    if(k==='learning'&&rows.length){
      // The archive index omits the application and reflection. Read only
@@ -114,7 +117,9 @@ async function snapshot(key,mode,text,selected){
      if(i>=0)groups[k][i]=outline(k,lesson)
    }
  }
- return reviewItems(groups,key,selected,ui.today(),text,mode==='week')
+ const day=ui.today()
+ return {refs:reviewItems(groups,key,selected,day,text,mode==='week'),
+    bins:key==='finance'?[]:weekSeries(day,localRows,key==='health'?'energy':null)}
 }
 function schedule(key,ref){
  const day=datePlus(ui.today(),7)
@@ -136,26 +141,35 @@ export function reviewContext(key,close=false){
  if(close)hide()
  return {selected:data[0],rows:data.slice(1)}
 }
-function present(key,refs){
+function present(key,refs,bins){
  hide()
  plan={key,refs}
  const root=panel=document.createElement('section')
  root.id='rvReview';root.setAttribute('aria-label','Weekly review')
- document.body.append(root)
+ const shade=document.createElement('div')
+ shade.id='reviewShade';shade.onclick=hide
+ document.body.append(shade,root)
  const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  const action=(parent,text,fn)=>{const button=add(parent,'button',text);button.type='button';button.onclick=fn;return button}
  const head=add(root,'header','')
  add(head,'small','WEEKLY REVIEW')
  action(head,'×',hide).setAttribute('aria-label','Close weekly review')
- add(root,'h2',title(key)+' this week')
+ const content=add(root,'section','');content.className='reviewBody'
+ const lead=add(content,'section','')
+ add(lead,'h2',title(key)+' this week')
+ weekChart(lead,bins,'Room entries')
  const primary=refs[0]
- const followup=primary?.apply?'You wrote “'+primary.apply+'” Have you tried it yet? What changed?':question[key]
- const intro=add(root,'p',followup)
+ const followup=key==='health'&&bins[0]?.average?'Your average energy was '+bins[0].average+' out of 10. What helped on your best day, and could you repeat it next week?':primary?.apply?'You wrote “'+primary.apply+'” Have you tried it yet? What changed?':question[key]
+ add(lead,'small','FOR DISCUSSION')
+ const intro=add(lead,'p',followup)
  intro.setAttribute('role','status')
- const list=add(root,'div','')
+ const list=add(content,'div','')
+ add(list,'small','RECORDS TO REVIEW  ·  '+refs.length)
  for(const r of refs){
    const row=action(list,'',()=>{hide();ui.visit(r.key,r.id)})
-   add(row,'small',join(title(r.key),r.review?'Review '+r.review:r.date))
+   const date=r.review||r.date
+   const stamp=validDay(date)?new Date(date+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):date
+   add(row,'small',join(title(r.key),r.review?'Review '+stamp:stamp))
    add(row,'strong',r.title)
    if(r.summary)add(row,'span',r.summary)
  }
@@ -203,8 +217,9 @@ export async function reviewCommand({text,key,current,form}){
  const turn=++epoch
  const selected=current||{id:saved.get(key)}
  try{
-   const refs=await snapshot(key,week?'week':'board',line,selected)
-   if(turn!==epoch||ui.open()!==key)return ''
+   const result=await snapshot(key,week?'week':'board',line,selected)
+   if(turn!==epoch||ui.open()!==key||!result.refs)return ''
+   const {refs,bins}=result
    if(!refs.length||follow&&refs[0].id!==selected.id){
      const message='Select or save a '+title(key)+' entry first.'
      ui.notify(message);return message
@@ -212,7 +227,7 @@ export async function reviewCommand({text,key,current,form}){
    if(follow){schedule(key,refs[0]);return ''}
    if(week){
      if(ui.workspace.open)ui.workspace.close()
-     const prompt=present(key,refs)
+     const prompt=present(key,refs,bins)
      return document.querySelector('#roomDesk[data-voice="working"],.learningDesk[data-voice="working"]')?prompt:''
    }
    hide();ui.openBoard('',null,false,refs);return ''

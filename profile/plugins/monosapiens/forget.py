@@ -95,6 +95,8 @@ def forget(vault: str | Path, *, entities: list | None = None, fields: list | No
         if not e:
             missing.append(f"{spec.get('type', '')} {spec.get('name') or spec.get('id')}".strip())
             continue
+        if e.get("room"):
+            raise ValueError("Manage the original room entry in the Atrium.")
         targets.append(e)
     target_keys = {idx.key(e) for e in targets}
     for e in targets:
@@ -128,7 +130,7 @@ def forget(vault: str | Path, *, entities: list | None = None, fields: list | No
     for spec in fields or []:
         e = idx.find(spec.get("name") or "", spec.get("type") or None)
         fname = spec.get("field")
-        if not e or not fname or e in targets:
+        if not e or e.get("room") or not fname or e in targets:
             missing.append(f"{spec.get('field')} on {spec.get('name')}")
             continue
         path = vault / e["path"]

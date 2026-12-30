@@ -34,6 +34,10 @@ class PhoneUpdate(unittest.TestCase):
                 file = root / key
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(contents)
+        for key in phone.EXTRA:
+            part = self.source.parent / key
+            part.parent.mkdir(parents=True, exist_ok=True)
+            part.write_bytes((ROOT / key).read_bytes())
         # Replace only the installer fixture's allowlist. Production has no test override.
         known = {name: values.copy() for name, values in phone.SUPPORTED.items()}
         for name, contents in self.old.items():
@@ -47,6 +51,42 @@ class PhoneUpdate(unittest.TestCase):
         self.status = self.enterContext(patch.object(phone, "probe", return_value=False))
         self.qr = self.enterContext(patch.object(phone, "ensure_qr"))
         self.restart = self.enterContext(patch.object(phone, "restart"))
+
+    def test_hermes_bundle_upgrade_preserves_custom_files_and_rolls_back(self):
+        # Recreate an actual older checkout plus an independently installed Hermes profile.
+        self.status.return_value = True
+        profile = self.home / ".hermes/profiles/monosapiens"
+        for key in [*phone.EXTRA, phone.HOOK]:
+            old = subprocess.run(["git","show","a38b2d7:"+key], cwd=ROOT,capture_output=True)
+            if old.returncode and not key.endswith("/room_sync.py"):
+                self.skipTest("Reference checkout unavailable")
+            if old.returncode:
+                continue
+            dest = profile/key[8:] if key.startswith("profile/") else self.server/key[7:]
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            dest.write_bytes(old.stdout)
+        original = profile/"plugins/monosapiens/filer.py"
+        previous = original.read_bytes()
+        (self.source/"entities.py").write_bytes((ROOT/"server/entities.py").read_bytes())
+        (profile/"SOUL.md").write_bytes(b"personal voice")
+        original.write_bytes(b"local code")
+        with self.assertRaisesRegex(phone.UpdateError,"unsupported"):
+            phone.main("--install")
+        self.assertEqual(original.read_bytes(),b"local code")
+        original.write_bytes(previous)
+        self.restart.side_effect = [phone.UpdateError("restart failed"),None,None]
+        with self.assertRaisesRegex(phone.UpdateError,"previous files"):
+            phone.main("--install")
+        self.assertEqual(original.read_bytes(),previous)
+        self.assertFalse((self.server/"room_sync.py").exists())
+        self.assertEqual(phone.main("--install"),0)
+        self.assertEqual(phone.main("--check"),0)
+        self.assertEqual((profile/"SOUL.md").read_bytes(),b"personal voice")
+        for key in phone.EXTRA:
+            if key=="profile/SOUL.md":
+                continue
+            dest = profile/key[8:] if key.startswith("profile/") else self.server/key[7:]
+            self.assertEqual(dest.read_bytes(),(ROOT/key).read_bytes())
 
     def test_update_and_repeat(self):
         self.assertEqual(phone.main("--check"), 3)
@@ -289,7 +329,7 @@ class PhoneUpdate(unittest.TestCase):
         self.assertEqual({hashlib.sha256(payload).hexdigest() for payload in (lf, lf.replace(b"\n", b"\r\n"))},
                          phone.NEW_HOOKS)
         packaged = self.source.parent / phone.HOOK
-        packaged.parent.mkdir(parents=True)
+        packaged.parent.mkdir(parents=True, exist_ok=True)
         packaged.write_bytes(b"changed")
         with self.assertRaisesRegex(phone.UpdateError, "filing hook"):
             phone.main("--install")
@@ -390,7 +430,7 @@ class MacEntry(unittest.TestCase):
     def test_archive_installer_covers_exact_update_inputs(self):
         script = (ROOT / "Update Monosapiens.command").read_text(encoding="utf8")
         files = script.split("files=(", 1)[1].split(")", 1)[0].split()
-        self.assertCountEqual(files, ["install/pair_phone.py"] + ["server/" + key for key in phone.SUPPORTED])
+        self.assertCountEqual(files, ["install/pair_phone.py", phone.HOOK, *phone.EXTRA] + ["server/" + key for key in phone.SUPPORTED])
         self.assertTrue(VAULT_MODULES <= phone.SUPPORTED.keys())
         self.assertTrue(all(None not in phone.SUPPORTED[name] for name in VAULT_MODULES))
         pin = (ROOT / "app/update.sha256").read_text(encoding="utf8")
@@ -411,7 +451,7 @@ class MacEntry(unittest.TestCase):
         self.assertNotIn("open=devices", voice)
         self.assertNotIn("#code", voice)
         checked = shared.split("for file in ", 1)[1].split("; do", 1)[0].split()
-        self.assertEqual(set(checked), {"install/pair_phone.py"} | {"server/" + key for key in phone.SUPPORTED})
+        self.assertEqual(set(checked), {"install/pair_phone.py", phone.HOOK, *phone.EXTRA} | {"server/" + key for key in phone.SUPPORTED})
         self.assertIn('exec "$python" -I -B -X utf8 install/pair_phone.py --voice', shared)
         self.assertLess(shared.index('git hash-object --no-filters -- "$file"'), shared.index("--voice"))
 

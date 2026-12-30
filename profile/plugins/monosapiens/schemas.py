@@ -62,6 +62,14 @@ ALL = {
         "parameters": {"type": "object", "properties": {}},
     },
 
+    "people_search": {
+        "name": "people_search",
+        "description": ("Find contacts by remembered details even without a name. Use short literal keywords "
+                        "and a separate introducer. Return matching evidence. Ask before acting on ambiguous results."),
+        "parameters": {"type": "object", "properties": {
+            "terms": {"type": "array", "items": {"type": "string"}, "description": "All must match, e.g. cycling and KL."},
+            "introduced_by": {"type": "string", "description": "Who introduced the user to them."}}}
+    },
     "entity_get": {
         "name": "entity_get",
         "description": ("Look up any entity (person, org, role, goal, project, opportunity, habit, event, skill, money…) BEFORE "

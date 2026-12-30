@@ -37,7 +37,7 @@ echo "== agent profile"
 [ "$(hermes -p monosapiens config get tools.tool_search.enabled 2>&1 | tail -1)" = off ]; ok "plugin tools visible every turn" $?
 n=$(hermes -p monosapiens curator status 2>&1 | grep -oE "locked \(([0-9]+)\)" | grep -oE "[0-9]+"); [ "${n:-0}" -ge 9 ]; ok "Monosapiens skills locked" $? "(${n:-0})"
 [ -f ~/.hermes/profiles/monosapiens/skills/personal/ms-learned/SKILL.md ]; ok "ms-learned exists" $?
-cd ~/.hermes/profiles/monosapiens/plugins/monosapiens 2>/dev/null && python3 -c "import sys;sys.path.insert(0,'.');import schemas;sys.exit(0 if len(schemas.ALL)==12 else 1)"; ok "plugin registers 12 tools" $?; cd ~
+cd ~/.hermes/profiles/monosapiens/plugins/monosapiens 2>/dev/null && python3 -c "import sys;sys.path.insert(0,'.');import schemas;sys.exit(0 if set('hud_open hud_close hud_display hud_dismiss log_event life_status people_search entity_get entity_upsert entity_link wiki_note forget pillar_view'.split()).issubset(schemas.ALL) else 1)"; ok "plugin declares the required tools including People search" $?; cd ~
 for j in ms-calendar-sync ms-wiki ms-noticed ms-nightly-sweep; do hermes -p monosapiens cron list 2>&1 | grep -B1 -A1 "Name:      $j" | grep -q "\[active\]"; ok "job $j active" $?; done
 for id in ca1e5c000001 3c1f0e000001; do last=$(hermes -p monosapiens cron list 2>&1 | grep -A9 "$id" | grep "Last run"); [ -z "$last" ] || echo "$last" | grep -q " ok"; ok "job $id: last run ok (or not run yet)" $?; done
 

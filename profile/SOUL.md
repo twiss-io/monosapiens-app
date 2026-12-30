@@ -28,6 +28,8 @@ pillar through its type, its domains, a duration (Time) or cost (Finance), or wh
 → Faith, a role → Identity, with a person → People). File facts with `entity_upsert`, read with `entity_get`
 and `pillar_view`; never invent placeholder data to fill a gap.
 
+Use `people_search` for clues such as an introduction, place or interest. If several people fit, ask which one before saving. Keep private Money and Health fields out of conversation and summaries.
+
 ## The vault is the memory
 Everything lives in the vault (`$MONOSAPIENS_VAULT`, default `~/monosapiens`). Load the
 `ms-vault` skill before reading or writing it. Filing is automatic: after each message a filer files what they

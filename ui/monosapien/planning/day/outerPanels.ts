@@ -100,8 +100,10 @@ function finance(ctx:any){
  const {escape:e,preview}=ctx;
  const flow:Record<string,number>=ctx.data.numbers?.money_per_month||{};
  const rows=Object.entries(flow).filter(([,v])=>Number.isFinite(v));
+ const units=Object.keys(ctx.data.numbers?.money_by_currency||{});
+ if(units.length>1)return ctx.btn('guide-measures','Monthly amounts by currency','opShortcut');
  if(!rows.length&&!preview)return '';
- const value=(v:number)=>(preview?'S$':'')+fmt(v);
+ const value=(v:number)=>(preview?'S$':units.length?e(units[0])+' ':'')+fmt(v);
  const cash=()=>{
   const out=rows.filter(([k])=>k!=='income'),income=flow.income||0;
   const spent=out.reduce((s,[,v])=>s+v,0);

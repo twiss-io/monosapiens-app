@@ -30,6 +30,71 @@ def client(vault):
     return TestClient(app)
 
 
+def test_people_room_round_trip(client, vault):
+    import entities
+    import extract
+    path = "/api/vault/people"
+    assert client.get("/api/vault/notes").json()["peopleProfiles"]
+    sample = dict(title="Alex Tan", date="2026-12-01", text="KL dinner",
+                  fields=dict(company="Northstar", introducedBy="Maya", occupation="Founder",
+                              family="Brother", dreams="Open a school", recreation="Cycling",
+                              promise="Send deck", promiseDue="2026-12-08", region="Singapore"))
+    created = client.post(path, json={"room": sample}).json()
+    pid = created["id"]
+    profile = path + "/" + pid
+    def read():
+        return client.get(profile+"?view=room").json()["profile"]
+    first = read()
+    assert first["fields"]["occupation"] == "Founder"
+    assert first["text"].strip() == "KL dinner"
+    private = dict(money="Private goal", health="Private accommodation")
+    assert client.put(profile, json={"privateTopics": private, "version": first["version"]}).status_code == 200
+    assert client.put(profile, json={"room": sample, "version": first["version"]}).status_code == 409
+    sample["fields"]["recreation"] = "Cycling and tennis"
+    assert client.put(profile, json={"room": sample, "version": read()["version"]}).status_code == 200
+    assert client.get(profile+"?view=private").json()["money"] == private["money"]
+    assert "Private" not in client.get(path+"?view=room").text
+    idx = entities.Index(vault)
+    assert idx.people_search(["cycling", "Northstar"], "Maya")[0]["id"] == pid
+    assert idx.people_search(["cyclist"], "Maya")[0]["id"] == pid
+    assert not idx.people_search(["cycling"], "Ben")
+    assert "Private" not in str(idx.context(pid, "person"))
+    assert not idx.people_search(["Private"])
+    fields = extract.parse({"entries": [{"type": "person", "name": "Ray", "fields": private}]}, idx.schema)
+    assert fields["entries"][0]["fields"] == {}
+    entities.upsert(vault, "person", pid, {"dreams": "Launch a school"})
+    assert read()["fields"]["dreams"] == "Launch a school"
+    assert client.post(path, json={"name": "Alex Tan"}).status_code == 200
+    with pytest.raises(entities.EntityError):
+        entities.upsert(vault, "person", "Alex Tan", {"dreams": "Wrong Alex"})
+    assert read()["fields"]["dreams"] == "Launch a school"
+    idx = entities.Index(vault)
+    assert idx.find("Alex Tan", "person") is None
+    assert idx.find(pid, "person")["id"] == pid
+    sample["fields"].update(filedAway="yes", cadence="weekly")
+    client.put(profile, json={"room": sample, "version": read()["version"]})
+    assert not entities.Index(vault).people_search(["cycling"])
+    assert read()["fields"]["filedAway"] == "yes"
+    assert not any(r["id"] == pid for r in entities.Index(vault).measures()["people_overdue"])
+
+
+def test_contact_book_and_hermes_edits_are_visible_in_room(client, vault):
+    import entities
+    import json
+    path = "/api/vault/people"
+    pid = client.post(path, json={"name": "Cora Lee"}).json()["id"]
+    profile = path + "/" + pid
+    entities.upsert(vault, "person", pid, {"favourite": "Laksa"})
+    card = client.get(profile).json()
+    assert json.loads(card["connection"])["dish"] == "Laksa"
+    card["connection"] = json.dumps({"dish": "Sushi", "birthday": "05-15"})
+    assert client.put(profile, json=card).status_code == 200
+    fields = client.get(profile+"?view=room").json()["profile"]["fields"]
+    assert fields["favourite"] == "Sushi"
+    assert fields["birthday"] == "05-15"
+    assert entities.Index(vault).people_search(["Sushi"])[0]["id"] == pid
+
+
 def test_task_crud_via_api(client, vault):
     r = client.get("/api/vault/tasks").json()
     v, tid = r["version"], r["tasks"][0]["id"]
@@ -647,3 +712,62 @@ def test_ai_provider_routes(vault):
     assert c.delete("/api/providers/xai/accounts/1").json()["message"] == "no such account"
     assert c.put("/api/providers/fallbacks", json={"chain": [{"provider": "openrouter", "model": "x"}]}).status_code == 200
     assert c.put("/api/providers/fallbacks", json={"chain": [{}] * 7}).status_code == 400
+
+
+def test_all_pillars_use_current_room_sources(client, vault):
+    import entities
+    import room_sync
+    rev = "/api/vault/room-revision"
+    original = client.get(rev).json()["revision"]
+    for pid, name in entities.load_schema()["pillars"].items():
+        if name in ("People", "Faith"):
+            continue
+        folder = pid+"-"+name.lower()
+        directory = vault/"pillars"/folder
+        directory.mkdir(exist_ok=True)
+        (directory/"README.md").write_text("---\nupdated: 2026-12-30\n---\n")
+        title = name+" · 2026-12-30 · Example "+name
+        if name=="Learning":
+            title = "Certificate · 2026-12-30 · Certificate · Frame 1 · Negotiation"
+        response = client.post("/api/vault/notes",json=dict(folder=folder,title=title,
+                               body="Memory Lane · 1798603200000\n\n> example"))
+        assert response.status_code==200, response.text
+    entities.upsert(vault,"person","Jess Lee",{},source="you")
+    (vault/"journal").mkdir(exist_ok=True)
+    (vault/"journal/2026-12-30.md").write_text("A private reflection")
+    assert client.get(rev).json()["revision"]!=original
+    idx = entities.Index(vault)
+    assert len([r for r in idx.entities if r.get("room")])==11
+    for pid in entities.load_schema()["pillars"]:
+        assert idx.pillar(pid),pid
+    assert "A private reflection" not in repr(idx.entities)
+    assert "A private reflection" not in client.get("/api/vault/notes?view=rooms").text
+    with pytest.raises(entities.EntityError):
+        entities.upsert(vault,"credential","Negotiation",{})
+    assert len(entities.Index(vault).entities)==len(idx.entities)
+    entities.upsert(vault,"credential","Public certificate",dict(kind="certificate",date="2026-12-30"),source="you")
+    entities.upsert(vault,"credential","Guess",dict(kind="certificate",date="2026-12-30"))
+    rows=client.get("/api/vault/notes?view=rooms").json()["roomRows"]
+    assert not any(row["title"]=="Guess" for row in rows)
+    certs=[r for r in rows if r["title"]=="Public certificate"]
+    assert {r["pillar"] for r in certs}=={"Career","Learning"}
+    assert len({r["sourceId"] for r in certs})==1
+    season=vault/"pillars/00-core/current-season.md"
+    season.write_text("""<!-- monosapien-strategy -->
+## Work · 90-day plan
+- Goal: First pilot
+- Start: 2026-12-30
+- Measure: 3 clients
+- Phase 1: Explore
+- Phase 2: Test
+- Phase 3: Review
+- First action: Call Alex
+- Action date: 2026-12-31
+- Minutes: 30
+- Review: 2027-01-06
+- Task tag: strategy-work-abc-xyz
+<!-- /monosapien-strategy -->""",encoding="utf-8")
+    plans=[r for r in room_sync.project(entities.Index(vault)) if r["title"]=="First pilot"]
+    assert any(r["pillar"]=="Work" and r["fields"]["review"]=="2027-01-06" for r in plans)
+    season.write_text("")
+    assert not entities.Index(vault).find("First pilot","goal")

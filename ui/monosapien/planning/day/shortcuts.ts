@@ -1,3 +1,4 @@
+import {portraitImage} from './laneRecords/portraitImage.js'
 import {icon} from './craft';
 import {pulse} from './feedback';
 import {release} from './release';
@@ -69,7 +70,7 @@ export function makeShortcuts({show,btn,escape,launch,assets,remote,windowsSetti
      '<input aria-label="Shortcut link" id="wUrl" readonly hidden><small id="wStatus" role="status"></small></div>'+
      '<p class="wHint">'+(isRemote?'The PC must be awake and the private session active. Open your link in a signed-in browser.':'This link works on this PC. For another device, copy a shortcut from your private remote session.')+'</p>';
    if(!release){
-    content.querySelector<HTMLImageElement>('.wSculpt img')!.src=assets['F-home.png'];
+    portraitImage(content.querySelector<HTMLImageElement>('.wSculpt img')!).src=assets['F-home.png'];
     content.querySelectorAll<HTMLButtonElement>('[data-device]').forEach((node,n)=>node.onclick=()=>{
      if(n===index)return;
      pulse('step');index=n;render();content.querySelector<HTMLButtonElement>('[data-device="'+n+'"]')!.focus({preventScroll:true});

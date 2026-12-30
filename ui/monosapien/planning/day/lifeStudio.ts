@@ -91,7 +91,7 @@ export function makeLifeStudio(ctx){
     links(d.links,'Links to')+links(d.linked_from,'Mentioned in')+
     (v.type==='person'?small('rec-person-'+e(v.id),'Open contact','note'):'')+
     (isTrial()?'':small(key(()=>compose('Please correct the record “'+v.name+'”. The change is ')),'Prepare a correction','edit'))+
-    error+small(forget,'Forget this record','close')
+    error+(d.room?tone('Manage the original entry in '+e(d.room)+'.'):small(forget,'Forget this record','close'))
   })
  }
  function doc(kind:string){
@@ -182,7 +182,7 @@ export function makeLifeStudio(ctx){
     }).join('')+'</div>'+tone('Only timed activities count. A single activity can appear in several pillars.')+
     (Object.keys(plan).length?title('Weekly time budget')+rows(plan,' h'):'')+
     (Object.keys(categories).length?title('Hours by category')+rows(categories,' h'):'')+
-    title('Monthly cash flow')+(rows(d.money_per_month||{})||tone('No recurring amounts recorded.'))+small('pillar-9','View finance','next')
+    title('Monthly cash flow')+(Object.entries(d.money_by_currency||{}).map(([currency,values])=>title(e(currency))+rows(values)).join('')||rows(d.money_per_month||{})||tone('No recurring amounts recorded.'))+small('pillar-9','View finance','next')
   })
  }
  function chronicle(){

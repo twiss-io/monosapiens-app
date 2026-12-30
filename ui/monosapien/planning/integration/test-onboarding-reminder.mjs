@@ -22,7 +22,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--dis
 try{
  for(const [width,height] of [[1338,870],[390,844],[320,650],[1024,720]]){
   const remote=width<500,entry=remote?'/':'/hud/cockpit/';
-  const html=await readFile(new URL('../release-review/Monosapiens-'+(remote?'Remote':'Connected')+'.html',import.meta.url));
+  const html=await readFile(new URL('Monosapiens-'+(remote?'Remote':'Connected')+'.html',new URL(process.env.MS_TEST_DIR||'../release-review/',import.meta.url)));
   const page=await browser.newPage({viewport:{width,height},isMobile:remote,hasTouch:remote,
    reducedMotion:'reduce',timezoneId:'UTC',serviceWorkers:'block'});
   page.setDefaultTimeout(8000);

@@ -102,7 +102,7 @@ def test_one_event_reaches_every_pillar_it_touches(vault):
     E.upsert(vault, "habit", "Badminton", {"domains": ["health.movement", "lifestyle.play"], "per_week": 1}, today=D)
     E.upsert(vault, "event", "Badminton with Renae", {"kind": "workout", "date": "2026-12-08", "duration_min": 120,
              "with": ["Renae"], "habit": "Badminton", "cost": 15, "currency": "SGD", "category": "health",
-             "serves": ["Health is the foundation"]}, today=D)
+             "serves": ["Health is the foundation"]}, source="you", today=D)
     i = E.Index(vault)
     ev = i.context("Badminton with Renae", "event")
     why = {p["id"]: p["why"] for p in ev["pillars"]}
@@ -116,12 +116,13 @@ def test_one_event_reaches_every_pillar_it_touches(vault):
 
 def test_time_budget_people_rhythm_and_money_tiers(vault):
     E.upsert(vault, "time_budget", "Final semester", {"season": "Aug-Dec 2026", "status": "active",
-             "hours": {"sleep": 49, "health": 6, "family": 8, "work_delivery": 50}}, today=D)
-    E.upsert(vault, "person", "Mum", {"circle": "family", "cadence": "weekly"}, today=D)
+             "hours": {"sleep": 49, "health": 6, "family": 8, "work_delivery": 50}}, source="you", today=D)
+    E.upsert(vault, "person", "Mum", {"circle": "family", "cadence": "weekly"}, source="you", today=D)
+    E.upsert(vault, "person", "Unverified", {"circle": "family", "cadence": "weekly"}, source="ai", today=D)
     p = vault / "library" / "people" / "renae.md"
     p.write_text(p.read_text().replace("last_met: ", "last_met: 2026-12-05\ncadence: monthly"))
-    E.upsert(vault, "money", "Rent", {"kind": "expense", "tier": "needs", "amount": 1200, "frequency": "monthly"}, today=D)
-    E.upsert(vault, "money", "Gym", {"kind": "expense", "tier": "lifestyle", "amount": 30, "frequency": "weekly"}, today=D)
+    E.upsert(vault, "money", "Rent", {"kind": "expense", "tier": "needs", "amount": 1200, "frequency": "monthly"}, source="you", today=D)
+    E.upsert(vault, "money", "Gym", {"kind": "expense", "tier": "lifestyle", "amount": 30, "frequency": "weekly"}, source="you", today=D)
     m = E.Index(vault).measures(today=date(2026, 12, 9))
     assert m["budget"] == {"name": "Final semester", "hours": {"sleep": 49, "health": 6, "family": 8, "work_delivery": 50}, "total": 113}
     assert [x["name"] for x in m["people_overdue"]] == ["Mum"]
@@ -197,3 +198,21 @@ def test_a_whole_life_fills_all_twelve_pillars_from_the_real_template(tmp_path):
     snap = life.snapshot(v, today=D)
     assert all(p["entries"] > 0 for p in snap["pillars"]) and all(p["placeholders"] == 0 for p in snap["pillars"])
     assert [p["title"] for p in snap["pillars"]][6] == "Professional & Career Architecture"
+
+
+def test_separate_occurrences_verified_minutes_and_currencies(vault):
+    for i in range(6):
+        fields=dict(kind="workout",status="done",date=f"2026-12-{9-i:02}",duration_min=10)
+        for _ in range(2):
+            E.upsert(vault,"event","Morning swim",fields,source="you")
+    E.upsert(vault,"event","Cancelled",dict(fields,status="cancelled",duration_min=60),source="you")
+    E.upsert(vault,"event","Possible",dict(fields,duration_min=60))
+    for unit in ("SGD","USD"):
+        E.upsert(vault,"money","Rent "+unit,dict(kind="expense",tier="needs",frequency="monthly",
+                                                amount=100,currency=unit),source="you")
+    idx=E.Index(vault)
+    assert len([e for e in idx.entities if e["name"]=="Morning swim"])==6
+    m=idx.measures(D)
+    assert m["hours_by_pillar"]["03"]==m["hours_by_pillar"]["04"]==1
+    assert m["money_per_month"]=={}
+    assert m["money_by_currency"]=={"SGD":{"needs":100},"USD":{"needs":100}}

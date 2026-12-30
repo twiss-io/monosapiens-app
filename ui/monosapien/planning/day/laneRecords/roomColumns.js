@@ -173,8 +173,12 @@ export function roomColumns(key,today){
    return table([title('Name'),col('group','Group',135),date('lastContact','Last in touch'),date('next','Reach out on'),
      col('birthday','Birthday',155,row=>birthdayLabel(field('birthday')(row)),'date',upcoming),
      col('promise','Promise',275),col('favourite','Favourite dish',186),numeric('hoursTogether','Hours / year'),col('budget','Budget / year',155),
-     col('nextBirthday','Next birthday',155,row=>day(upcoming(row)),'date',upcoming),recorded,notes],
-     ['group',filter('due','Reach out',due('next')),birthdayMonth,attachment],rows=>[
+     col('nextBirthday','Next birthday',155,row=>day(upcoming(row)),'date',upcoming),
+     col('company','Company',170),col('region','Based in',136),col('introducedBy','Introduced by',160),col('metAt','Met at',170),
+     col('cadence','Keep in touch',144),date('promiseDue','Promise due'),col('promiseFrom','They promised',210),
+     col('tags','Circles & tags',180),col('aliases','Other names',164),col('occupation','Occupation',208),col('recreation','Recreation',197),
+     col('family','Family',196),col('dreams','Dreams',212),recorded,notes],
+     ['group',filter('due','Reach out',due('next')),birthdayMonth,attachment,'company','region','introducedBy','cadence',filter('pledges','Promises',row=>row.fields?.promise?'I promised':row.fields?.promiseFrom?'They promised':'')],rows=>[
        ['People',rows.length],['Groups',unique(rows,field('group'))],['Birthdays in 30 days',rows.filter(r=>offset(upcoming(r))<30).length]
      ])
  case 'learning': {

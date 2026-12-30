@@ -13,6 +13,7 @@ The Hermes plugin carries a copy (profile/plugins/monosapiens/entities.py); edit
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -195,6 +196,14 @@ def load(vault: str | Path, schema: dict | None = None) -> list[dict]:
     ents = []
     for tname, tdef in schema["types"].items():
         ents += _project_entities(vault, tdef) if tdef.get("storage") == "section" else _file_entities(vault, tname, tdef)
+    # A room note stays authoritative. Recompute its index entry on every
+    # snapshot so edits, moves, archive and undo cannot leave stale copies.
+    from room_sync import from_rooms
+    seen = {(e["type"],e["id"]) for e in ents}
+    for row in from_rooms(vault, _read, split_front):
+        if (row["type"],row["id"]) not in seen and row["type"] in schema["types"]:
+            ents.append(row)
+            seen.add((row["type"],row["id"]))
     return ents
 
 
@@ -208,9 +217,12 @@ class Index:
         self.entities = load(self.vault, self.schema)
         self.by_key = {(e["type"], e["id"]): e for e in self.entities}
         self._names = {}
+        self._ambiguous_people = set()
         for e in self.entities:
             for alias in {e["id"], slug(e["name"]), e["name"].lower()}:
-                self._names.setdefault((e["type"], alias), e)
+                prior = self._names.setdefault((e["type"], alias), e)
+                if e["type"] == "person" and prior is not e:
+                    self._ambiguous_people.add(alias)
         self.problems: list[str] = []
         self.links: dict[tuple, list[tuple[str, tuple]]] = {}
         self.backlinks: dict[tuple, list[tuple[str, tuple]]] = {}
@@ -229,6 +241,11 @@ class Index:
         """By id, slug or name (case-insensitive); `tname` narrows the type."""
         n = LINK.sub(lambda m: m.group(1), str(name)).strip()
         for t in ([tname] if tname else list(self.schema["types"])):
+            if t == "person":
+                if (t, n) in self.by_key:
+                    return self.by_key[t, n]
+                if n.lower() in self._ambiguous_people or slug(n) in self._ambiguous_people:
+                    return None
             for alias in (n, slug(n), n.lower()):
                 e = self._names.get((t, alias))
                 if e:
@@ -290,6 +307,66 @@ class Index:
                         seen[p].append(why)
         return [{"id": p, "name": self.schema["pillars"][p], "why": whys} for p, whys in sorted(seen.items())]
 
+    @staticmethod
+    def _active_connection(fields):
+        if fields.get("cadence") == "archive":
+            return None
+        try:
+            link = json.loads(fields.get("connection") or "{}")
+        except (TypeError, ValueError):
+            return None
+        return link if isinstance(link, dict) and not link.get("archived") else None
+
+    def people_search(self, terms, introduced_by="", limit=8):
+        """Return evidence for each match. Never search private FORM HD fields."""
+        def key(value):
+            normalized = "".join(c for c in unicodedata.normalize("NFKD", str(value)).casefold()
+                                 if not unicodedata.combining(c))
+            normalized = re.sub(r"\bkuala lumpur\b", "kl", normalized)
+            return re.sub(r"\b(?:cyclists?|biking|cycle|bike)\b", "cycling", normalized)
+        words = [key(w).strip() for w in terms if isinstance(w, str) and w.strip()]
+        by = key(introduced_by).strip()
+        if not words and not by:
+            return []
+        hits = []
+        for person in self.entities:
+            if person["type"] != "person":
+                continue
+            f = person["fields"]
+            link = self._active_connection(f)
+            if link is None:
+                continue
+            values = {k: str(f[k]) for k in (
+                "name", "aliases", "company", "orgs", "region", "circle", "role", "tags",
+                "occupation", "metAt", "introducedBy", "recreation", "dreams", "favourite",
+                "promise", "promiseDue", "promiseFrom", "next", "family", "birthday") if f.get(k)}
+            if link.get("dish") and "favourite" not in values:
+                values["favourite"] = str(link["dish"])
+            source = self.by_key.get(("person", str(link.get("by"))))
+            if source:
+                values["introducedBy"] = source["name"]
+            if by and by not in key(values.get("introducedBy", "")):
+                continue
+            # Include the linked event or company that explains the match.
+            for edge, target in self.backlinks.get(self.key(person), []) + self.links.get(self.key(person), []):
+                entity = self.by_key[target]
+                if entity["type"] in ("org", "event"):
+                    values[entity["type"]+"/"+entity["id"]] = entity["name"]
+            evidence = {}
+            if by:
+                evidence["introducedBy"] = values["introducedBy"]
+            for word in words:
+                match = next((k for k, v in values.items() if word in key(v)), None)
+                if match is None:
+                    break
+                evidence[match] = values[match][:160]
+            else:
+                hits.append({"id": person["id"], "name": person["name"],
+                             "company": values.get("company") or values.get("orgs", ""),
+                             "matched": evidence, "unconfirmed": person["unconfirmed"]})
+        hits.sort(key=lambda r: (key(r["name"]) not in words, key(r["name"]), r["id"]))
+        return hits[:limit]
+
     # -------- views
     def brief(self, e: dict) -> dict:
         return {"type": e["type"], "id": e["id"], "name": e["name"], "pillars": [p["id"] for p in e["pillars"]],
@@ -301,7 +378,10 @@ class Index:
         if not e:
             return None
         k = self.key(e)
-        return {**self.brief(e), "fields": e["fields"], "path": e["path"], "pillars": e["pillars"],
+        fields = e["fields"]
+        if e["type"] == "person":
+            fields = {k: v for k, v in fields.items() if k not in ("money", "health", "connection", "room_profile")}
+        return {**self.brief(e), **({"room": e["room"]} if e.get("room") else {}), "fields": fields, "path": e["path"], "pillars": e["pillars"],
                 "links": [{"field": f, **self.brief(self.by_key[t])} for f, t in self.links.get(k, [])],
                 "linked_from": [{"field": f, **self.brief(self.by_key[s])} for f, s in self.backlinks.get(k, [])]}
 
@@ -326,19 +406,23 @@ class Index:
                 return None
         hours_by_pillar, hours_by_cat = {}, {}
         for e in self.entities:
-            if e["type"] == "event" and day(e["fields"].get("date")) in week and e["fields"].get("status", "done") != "planned":
-                h = (_num(e["fields"].get("duration_min")) or 0) / 60
+            if e["type"] == "event" and day(e["fields"].get("date")) in week and e["fields"].get("status", "done") == "done" and not e.get("unconfirmed"):
+                h = _num(e["fields"].get("duration_min")) or 0
+                if not math.isfinite(h) or h < 0:
+                    continue
                 for p in e["pillars"]:
-                    hours_by_pillar[p["id"]] = round(hours_by_pillar.get(p["id"], 0) + h, 1)
+                    hours_by_pillar[p["id"]] = hours_by_pillar.get(p["id"], 0) + h
                 c = e["fields"].get("category")
                 if c:
-                    hours_by_cat[c] = round(hours_by_cat.get(c, 0) + h, 1)
-        budget = next((e for e in self.entities if e["type"] == "time_budget" and e["fields"].get("status", "active") == "active"), None)
+                    hours_by_cat[c] = hours_by_cat.get(c, 0) + h
+        hours_by_pillar = {k: round(v / 60, 1) for k, v in hours_by_pillar.items()}
+        hours_by_cat = {k: round(v / 60, 1) for k, v in hours_by_cat.items()}
+        budget = next((e for e in self.entities if e["type"] == "time_budget" and not e.get("unconfirmed") and e["fields"].get("status", "active") == "active"), None)
         plan = {k: float(v) for k, v in ((budget or {}).get("fields", {}).get("hours") or {}).items() if isinstance(v, (int, float))}
         cadence = {"weekly": 7, "monthly": 31, "quarterly": 92, "yearly": 366}
         last = {}
         for e in self.entities:
-            if e["type"] == "event" and e["fields"].get("status", "done") == "done":
+            if e["type"] == "event" and e["fields"].get("status", "done") == "done" and not e.get("unconfirmed"):
                 d = day(e["fields"].get("date"))
                 for f, tk in self.links.get(self.key(e), []):
                     if f == "with" and d:
@@ -346,22 +430,28 @@ class Index:
         overdue = []
         for e in self.entities:
             limit = cadence.get(e["fields"].get("cadence", "")) if e["type"] == "person" else None
-            if limit:
-                seen = max(filter(None, [last.get(self.key(e)), day(e["fields"].get("last_met"))]), default=None)
+            if limit and not e.get("unconfirmed") and self._active_connection(e["fields"]) is not None:
+                seen = max(filter(None, [last.get(self.key(e)), day(e["fields"].get("last_met")),
+                                         day(e["fields"].get("lastContact"))]), default=None)
                 gap = today.toordinal() - seen if seen else None
                 if gap is None or gap > limit:
                     overdue.append({"id": e["id"], "name": e["name"], "cadence": e["fields"]["cadence"], "days": gap})
         per_month = {"monthly": 1, "weekly": 52 / 12, "yearly": 1 / 12}
-        flow: dict = {}
+        currencies: dict = {}
         for e in self.entities:
             f = e["fields"]
             amount = _num(f.get("amount"))
-            if e["type"] == "money" and f.get("frequency") in per_month and amount is not None:
+            if e["type"] == "money" and f.get("frequency") in per_month and amount is not None and math.isfinite(amount) and not e.get("unconfirmed"):
+                currency = str(f.get("currency") or "").strip().upper() or "Unspecified"
+                flow = currencies.setdefault(currency, {})
                 key = "income" if f.get("kind") == "income" else f.get("tier") or f.get("kind")
-                flow[key] = round(flow.get(key, 0) + amount * per_month[f["frequency"]], 2)
+                flow[key] = flow.get(key, 0) + amount * per_month[f["frequency"]]
+        currencies = {c: {k: round(v, 2) for k, v in rows.items()} for c, rows in currencies.items()}
+        # Older dashboards can only handle a single currency safely.
+        flow = next(iter(currencies.values())) if len(currencies) == 1 else {}
         return {"today": today.isoformat(), "hours_by_pillar": hours_by_pillar, "hours_by_category": hours_by_cat,
                 "budget": {"name": budget["name"], "hours": plan, "total": sum(plan.values())} if budget else None,
-                "people_overdue": overdue, "money_per_month": flow,
+                "people_overdue": overdue, "money_per_month": flow, "money_by_currency": currencies,
                 "count_by_pillar": {pid: sum(1 for x in self.pillar(pid) if not x.get("unconfirmed")) for pid in self.schema["pillars"]},
                 "unconfirmed": [self.brief(e) for e in self.entities if e.get("unconfirmed")]}
 
@@ -391,7 +481,7 @@ class Index:
                 "numbers": {"hours_this_week": m["hours_by_pillar"].get(pid, 0),
                              **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
                              **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
-                             **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}}
+                             **({"money_per_month": m["money_per_month"], "money_by_currency": m["money_by_currency"]} if pid == "10" else {})}}
 
     def summary(self) -> dict:
         return {"entities": [{**self.brief(e), "why": {p["id"]: p["why"] for p in e["pillars"]},
@@ -497,6 +587,20 @@ def upsert(vault: str | Path, tname: str, name: str, fields: dict | None = None,
     clean = _check(schema, idx, tname, {k: v for k, v in (fields or {}).items() if k not in ("name", "updated")})
     stamp = (today or date.today()).isoformat()
     existing = idx.find(name, tname)
+    # A habit's name repeats. Only an explicit record ID may move a previous
+    # occurrence to another date. Replaying the same day remains idempotent.
+    if tname == "event" and clean.get("date") and (not existing or existing["id"] != name):
+        existing = next((e for e in idx.entities if e["type"] == tname
+                         and e["name"].casefold() == name.casefold()
+                         and str(e["fields"].get("date")) == clean["date"]), None)
+    if tname == "person":
+        matches = [e for e in idx.entities if e["type"] == "person" and e["name"].casefold() == name.casefold()]
+        if len(matches) > 1:
+            raise EntityError("Several people share that name. Ask which person and use their exact record ID.")
+        if len(matches) == 1:
+            existing = matches[0]
+        elif (existing and existing["id"] != name) or (not existing and slug(name) in idx._ambiguous_people):
+            raise EntityError("That name resembles an existing person. Confirm their identity and use the record ID.")
     tdef = schema["types"][tname]
     kv = clean.pop(tdef["body_kv"], None) if tdef.get("body_kv") else None
     if not existing:
@@ -505,6 +609,8 @@ def upsert(vault: str | Path, tname: str, name: str, fields: dict | None = None,
             raise EntityError(f"a new {tname} needs {', '.join(missing)}")
     if tdef.get("storage") == "section":
         return _upsert_project(vault, tdef, existing, name, clean, schema["pillars"])
+    if existing and existing.get("room"):
+        raise EntityError("This record belongs to the Atrium. Edit its original room entry.")
     if existing:
         path = vault / existing["path"]
         text = _merge_front(_read(path), {**clean, "updated": stamp}, append_lists)
@@ -582,6 +688,8 @@ def confirm(vault: str | Path, tname: str, name: str, *, today: date | None = No
     e = Index(vault, schema).find(name, tname)
     if not e:
         raise EntityError(f"no {tname} called '{name}'")
+    if e.get("room"):
+        raise EntityError("This room entry is already confirmed.")
     if schema["types"][tname].get("storage") == "section":
         return {"id": e["id"], "type": tname, "created": False}
     path = vault / e["path"]

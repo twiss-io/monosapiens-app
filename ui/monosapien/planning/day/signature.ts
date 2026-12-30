@@ -240,9 +240,11 @@ export function signatureStudio(ctx){
       display(extra?'No open projects':'Open your project list'))+earn('tools-business','Business')
    }
    case 9:{
+    const units=Object.keys(nums.money_by_currency||{});
+    if(units.length>1)return lead('Monthly cash flow')+line('Amounts in '+units.length+' currencies are shown separately.')+earn('guide-measures','See breakdown');
     const flow=nums.money_per_month||{},income=Number(flow.income||0),spend=Object.entries(flow).filter(([key])=>key!=='income').reduce((s,[,v])=>s+Number(v),0);
     const any=Object.keys(flow).length>0;
-    return lead('Monthly cash flow')+'<div class="psCash">'+[income,spend].map((v,i)=>'<div>'+metric(any?amount(v):'—',i?'Outflow':'Income')+track(Math.abs(v)/Math.max(1,Math.abs(income),Math.abs(spend)))+'</div>').join('')+'</div>'+
+    return lead('Monthly cash flow'+(units.length?' · '+(/^[A-Z]{3}$/.test(units[0])?units[0]:'Unspecified'):''))+'<div class="psCash">'+[income,spend].map((v,i)=>'<div>'+metric(any?amount(v):'—',i?'Outflow':'Income')+track(Math.abs(v)/Math.max(1,Math.abs(income),Math.abs(spend)))+'</div>').join('')+'</div>'+
      (any?earn('guide-measures','See breakdown'):line('Recurring amounts will appear here when recorded.'))
    }
    case 10:{

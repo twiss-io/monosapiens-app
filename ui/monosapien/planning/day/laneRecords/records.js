@@ -121,13 +121,13 @@ async function localRecords(){
 }
 
 import {desktopRequest} from './request.js'
-async function vaultAPI(suffix='',method='GET',payload){
+async function vaultAPI(suffix='',method='GET',payload,base='/api/vault/notes'){
   const options={method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store'}
   if(payload){
     options.headers={'Content-Type':'application/json'}
     options.body=JSON.stringify(payload)
   }else if(AbortSignal.timeout)options.signal=AbortSignal.timeout(18000)
-  const res=await desktopRequest('/api/vault/notes'+suffix,options)
+  const res=await desktopRequest(base+suffix,options)
   if(res.status===409)throw Error(conflict)
   const value=await res.json().catch(()=>null)
   check(res.ok&&value?.ok===true,value?.message||'Could not reach your vault. Reopen the room and try again.')
@@ -171,7 +171,12 @@ function unpack(note,pillar,date){
   }catch{}
   return fallback
 }
+export const profileAPI=(id,view='room',payload)=>{
+  if(id&&!/^people\/[a-z0-9-]{1,80}$/.test(id))throw Error('Reopen this person.')
+  return vaultAPI((id?'/'+id.slice(7):'')+'?view='+view,payload?(id?'PUT':'POST'):'GET',payload,'/api/vault/people')
+}
 function vaultRecords(config){
+  let profiles=false
   const api=config?.api||vaultAPI
   const known=new Map()
   for(const [pillar,folder] of Object.entries(folders)){
@@ -189,14 +194,15 @@ function vaultRecords(config){
   async function list(name,projection){
     if(name)check(known.has(name),'This room is not connected to the vault.')
     const byFolder=new Map([...known].filter(([k])=>!name||name===k).map(([k,v])=>[v,k]))
-    const {notes}=projection||await api()
+    const {notes,peopleProfiles,roomRows=[]}=projection||await api(config?.api?'':'?view=rooms')
+    if(!projection)profiles=!!peopleProfiles
     const todo=notes.filter(n=>byFolder.has(n.folder)&&valid(n.id,n.folder))
     // These summaries are read-only. Saves always resolve the original and its version.
     if(projection)return todo.filter(n=>!n.map?.archived).map(n=>({
       id:n.id,pillar:byFolder.get(n.folder),title:n.map?.title||n.title,
       date:n.map?.date||(validDay(n.updated)?n.updated:''),fields:n.map?.fields||{},readOnly:true
     }))
-    const rows=[]
+    const rows=roomRows.filter(r=>r.readOnly&&known.has(r.pillar)&&(!name||r.pillar===name))
     let at=0
     // Bound I/O while a large archive opens. Never send requests for a
     // different room when a single room was requested.
@@ -208,6 +214,11 @@ function vaultRecords(config){
       }
     }
     await Promise.all(Array.from({length:Math.min(4,todo.length)},loadNext))
+    if(profiles&&byFolder.has('05-people')){
+      const result=await profileAPI('')
+      if(result.unreadable)throw Error('Some people have unreadable profile fields. Review them in your contact book.')
+      rows.push(...result.profiles)
+    }
     return rows.sort(newest)
   }
   async function commit(data,expected){
@@ -221,6 +232,16 @@ function vaultRecords(config){
     const upload=saved.photo&&!saved.attachment
     if(upload)saved.attachment=await uploadPhoto(saved.photo)
     try{
+      if(profiles&&data.pillar==='People'&&(old?old.id.startsWith('people/'):data.fields.profileKind==='person')){
+        const room={...saved,priorIntroducer:old?.fields.introducedBy}
+        delete room.photo
+        const result=await profileAPI(old?.id,'room',{room,version:old?.version})
+        const id=old?.id||'people/'+result.id
+        const {profile}=await profileAPI(id)
+        check(profile.id===id&&profile.title===saved.title&&(!old||result.version===profile.version),conflict)
+        if(saved.photo)profile.photo=saved.photo
+        return {saved:profile,old}
+      }
       const payload={title:heading(saved),body:content(saved)}
       const result=old?await api('/'+old.id,'PUT',{...payload,version:old.version})
                       :await api('','POST',{...payload,folder})

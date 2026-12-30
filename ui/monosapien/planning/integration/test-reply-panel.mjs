@@ -89,7 +89,7 @@ for(const [width,height] of [[1338,841],[390,844],[320,620],[1024,680]]){
  await el('.answerReading#sentence').waitFor();
  await page.evaluate(()=>document.fonts.ready);
  const nav=el(phone?'.liveDock':'.dcHeader nav');
- assert.deepEqual(await nav.locator('button').allTextContents(),['Overview','Chat','Pillars']);
+ assert.deepEqual(await nav.locator('button:visible').allTextContents(),['Overview','Chat','Pillars']);
  assert(await nav.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  assert.equal(await el('#sentence').innerText(),short);
  assert(await el('#checkChanges').isHidden());

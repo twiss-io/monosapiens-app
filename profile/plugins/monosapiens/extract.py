@@ -43,6 +43,12 @@ def _domain_help(schema: dict) -> str:
 
 
 RULES = """Rules:
+For person entries, keep family, occupation, recreation, dreams, company, region, metAt, introducedBy,
+favourite, promise, promiseDue, promiseFrom and next separate. Preserve direction of promises.
+Do not infer where somebody lives from an encounter. Never file the speaker as a contact.
+Never put sensitive money or health details in a person's profile. Use the speaker's own event or money
+record for their own activity or spending. Store recurring payments with frequency and currency if stated.
+For a completed activity use status "done". If the speaker made a promise, capture it on the named contact.
 1. Only what the person said or clearly confirmed. Their words, lightly tidied. Never invent details; never copy an
    example or a question's wording as their answer. Something you infer (not said) gets source "ai"; stated gets "you".
 2. One answer often holds several entries: "honesty, loyalty, honour" is three values; "prayer every morning,
@@ -63,7 +69,7 @@ RULES = """Rules:
    add `time.planning` to its domains, besides the pillars of what it is.
 7. Anything worth remembering with no type (a preference, a story, a detail about someone) → a note with its pillars
    and the people it's about. Small talk, thanks and commands to you → nothing.
-8. Ambiguous or missing info you need → a question, not a guess.
+8. Only ask about missing information essential to filing correctly. Do not ask for optional personal details.
 Return everything in ONE call to file_entries."""
 
 
@@ -104,8 +110,8 @@ def messages(schema: dict, *, said: str, asked: str = "", creates: str = "", kno
     if creates:
         ctx.append(f"That question is meant to create: {creates}")
     if known:
-        ctx.append("Known (type: name): " + "; ".join(known[:300]))
-    user = ("\n".join(ctx) + "\n\n" if ctx else "") + f"The person said:\n{said}"
+        ctx.append("Reference names for resolving links only. Never file them again unless explicitly updated in this turn. " + "; ".join(known[:300]))
+    user = ("\n".join(ctx) + "\n\n" if ctx else "") + f"The person said:\n{said}\n\nOnly extract facts asserted in THIS message. Do not invent times, durations, amounts or appointments. Leave unknown fields out. Use today's ISO date for events that happened today. Ask at most one important clarifying question."
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
@@ -124,6 +130,14 @@ def parse(args, schema: dict) -> dict:
             continue
         doms = [d for d in (e.get("domains") or []) if d in schema["domains"]]
         fields = e.get("fields") if isinstance(e.get("fields"), dict) else {}
+        # An extraction is incremental. Blank defaults must never clear a
+        # previously recorded fact or act as a confirmation on the user's behalf.
+        fields = {k:v for k,v in fields.items() if k not in ("confirmed","updated","source","sources")
+                  and v not in (None, "", [], {})}
+        if e["type"] == "person":
+            if str(e["name"]).strip().casefold() in {"user","the user","myself","me","i","speaker","you","self"}:
+                continue
+            fields = {k: v for k, v in fields.items() if k not in ("money", "health")}
         out["entries"].append({"type": e["type"], "name": str(e["name"]).strip(), "fields": fields, "domains": doms,
                                "source": "ai" if e.get("source") == "ai" else "you"})
     for n in args.get("notes") or []:

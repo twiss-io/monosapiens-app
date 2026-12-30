@@ -1,3 +1,6 @@
+import {peopleQuestion} from './laneRecords/peopleProfile.js'
+import {roomWindow} from './roomWindow'
+import {weekChart} from './laneRecords/weekBrief.js'
 import {openRecords} from './laneRecords/records.js'
 import {openArchive} from './laneRecords/archive.js'
 import {createDailyMemory,memoryQuestion} from './laneRecords/dailyMemory.js'
@@ -81,7 +84,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
  // An explicit tool command still uses the original navigation and editors.
  function handles(text){
   if(!memory||laneRequest(text))return false
-  if(local&&memoryQuestion(text,today()))return true
+  if(peopleQuestion(text)||local&&memoryQuestion(text,today()))return true
   if(memory.pending||last?.plan&&/^save|^review for career/i.test(text))return true
   if(/^(?:review my week|what does .+ like|what did I save|show my .+ notes|remember that|save in |undo my last save)/i.test(text))return true
   if(local&&nativeVoice&&/\b(?:90|ninety)[ -]?days?\b/i.test(text))return true
@@ -123,7 +126,9 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   articles.forEach((article,j)=>{
    const index=offset+j,m=items[index]
    if(!m||m.role!=='assistant')return
-   const live=index===items.length-1&&last?.message===m.content?last:null
+   // Keep the destination in view during the write, even as the pending user turn is appended.
+   const submitting=last?.preview&&index===items.length-2&&items[index+1]?.role==='user'
+   const live=(index===items.length-1||submitting)&&last?.message===m.content?last:null
    const row=article.querySelector('.laneActions')
    if(row&&row.hasAttribute('data-live')===!!live)return
    row?.remove()
@@ -131,7 +136,12 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    if(!links.length&&!live?.actions?.length&&!live?.entries?.length)return
    const buttons=el(article,'div','','laneActions')
    if(live)buttons.dataset.live=''
-   if(live?.preview?.length){
+   if(live?.week){
+    buttons.classList.add('filingGlass','weeklyChat')
+    el(buttons,'strong','Weekly review','filingHead')
+    weekChart(buttons,live.week)
+    el(buttons,'span','Recent records','weekCaption')
+   }else if(live?.preview?.length){
     buttons.classList.add('filingGlass')
     const banner=el(buttons,'div','','filingHead')
     el(banner,'span','Review before saving')
@@ -139,12 +149,8 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     const contents=el(buttons,'div','','filingContents')
     for(const item of live.preview){
      const piece=el(contents,'section')
-     const n=names.indexOf(item.pillar)
-     const icon=(window as any).pictures?.signatures?.[n]
-     const heading=el(piece,'div','','filingDestination')
-     if(icon){const img=document.createElement('img');img.src=icon;img.alt='';heading.append(img)}
-     el(heading,'span','Atrium  ›  '+item.pillar)
-     el(piece,'strong',item.title)
+     if(item===live.preview[0])roomWindow(piece,item.pillar,'draft',item.title)
+     else{el(piece,'div','Atrium  ›  '+item.pillar,'filingDestination');el(piece,'strong',item.title)}
      const fields=el(piece,'dl')
      for(const [k,v] of item.details){el(fields,'dt',k);el(fields,'dd',String(v))}
     }
@@ -181,7 +187,8 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
      if(!active){pause();enterLane(dest.pillar.toLowerCase(),'',dest)}
     },'laneLink')
     const title=dest.title||'Daily reflection'
-    el(b,'span','Atrium  ›  '+dest.pillar);el(b,'strong',title)
+    if(live?.saved&&dest===links[0])roomWindow(b,dest.pillar,'saved',title)
+    else{el(b,'span','Atrium  ›  '+dest.pillar);el(b,'strong',title)}
     b.setAttribute('aria-label','Open in '+dest.pillar+' · '+title)
    }
    for(const action of live?.actions||[])button(buttons,action,()=>{
@@ -242,9 +249,17 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     localStorage.setItem('lane.nickname',name);void refresh()
     result={message:'Good to meet you, '+name+'. '+question}
    }else{
-    const state=dialog.querySelector<HTMLElement>('.filingGlass[data-live] .filingHead small')
-    if(state&&last?.preview)state.textContent=/^(save|file|confirm|yes|keep|go ahead)\b/i.test(text)?'Saving…':'Updating…'
-    result=await memory.handle(text)
+    const pendingCard=dialog.querySelector<HTMLElement>('.filingGlass[data-live]')
+    const state=pendingCard?.querySelector<HTMLElement>('.filingHead small')
+    if(state&&last?.preview){
+     state.textContent=/^(save|file|confirm|yes|keep|go ahead)\b/i.test(text)?'Saving…':'Updating…'
+     pendingCard.setAttribute('aria-busy','true')
+    }
+    react('think')
+    try{result=await memory.handle(text)}finally{
+     pendingCard?.removeAttribute('aria-busy')
+     if(id===epoch)react('idle')
+    }
     if(state?.isConnected&&last?.preview)state.textContent=result?.saved?'Saved':result?.preview?'Draft':'Closed'
    }
    if(id!==epoch)return
@@ -270,7 +285,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     if(result.entries?.length)updated(result.entries.map(r=>r.pillar.toLowerCase()))
     void refresh()
    }
-   react()
+   react(result.saved||result.preview?'confirm':'idle')
    return result.message
   }catch{
    if(id!==epoch)return

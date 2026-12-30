@@ -112,6 +112,14 @@ def _ents_call(fn, *a, **kw) -> str:
                       ensure_ascii=False)
 
 
+def people_search(args: dict, **kw) -> str:
+    terms = args.get("terms", [])
+    if not isinstance(terms, list) or len(terms) > 12:
+        return json.dumps({"error": "Use up to twelve clues."})
+    hits = entities.Index(life.vault_path()).people_search(terms, args.get("introduced_by") or "")
+    return json.dumps({"people": hits}, ensure_ascii=False)
+
+
 def entity_get(args: dict, **kw) -> str:
     c = entities.Index(life.vault_path()).context(args.get("name", ""), args.get("type") or None)
     return json.dumps({"entity": c} if c else {"error": f"Nothing called '{args.get('name')}' yet. Create it with entity_upsert if it's real."},
@@ -127,6 +135,8 @@ def entity_upsert(args: dict, **kw) -> str:
     """Write through the schema. Every write cites a source (today's chat transcript unless one is given)
     and is recorded in .system/log.md."""
     fields = dict(args.get("fields") or {})
+    if args.get("type") == "person" and {"health", "money"}.intersection(fields):
+        return json.dumps({"error": "Private details require a deliberate save in that person's profile."})
     if not args.get("restated"):
         why = fg.blocked(life.vault_path(), args.get("type", ""), args.get("name", ""), fields)
         if why:
@@ -186,7 +196,7 @@ def pillar_view(args: dict, **kw) -> str:
                        "hours_this_week": m["hours_by_pillar"].get(pid, 0),
                        **({"budget": m["budget"], "hours_by_category": m["hours_by_category"]} if pid == "04" else {}),
                        **({"people_overdue": m["people_overdue"]} if pid == "05" else {}),
-                       **({"money_per_month": m["money_per_month"]} if pid == "10" else {})}, ensure_ascii=False)
+                       **({"money_per_month": m["money_per_month"], "money_by_currency": m["money_by_currency"]} if pid == "10" else {})}, ensure_ascii=False)
 
 
 def forget(args: dict, **kw) -> str:

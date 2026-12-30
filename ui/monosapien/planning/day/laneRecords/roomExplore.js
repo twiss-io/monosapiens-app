@@ -26,6 +26,11 @@ export function roomExplore({nav,rooms,today,timezone,btn,el,reflect,quiet,journ
  const tabs=el('div',bar,null,'rvViews')
  const scene=make(tabs,'Explore',compass+'<span>Explore</span>',()=>inspect(false))
  const data=make(tabs,'Insights',graph+'<span>Insights</span>',()=>inspect(true))
+ scene.title='Return to the room'
+ data.title='Open the dashboard'
+ data.querySelector('span').textContent='Dashboard'
+ data.setAttribute('aria-labelledby','roomDashboardLabel')
+ data.querySelector('span').id='roomDashboardLabel'
  const add=make(bar,'Add',plus,create)
  add.className='rvAdd'
  const rail=el('section',body,null,'rvRail')
@@ -99,11 +104,13 @@ export function roomExplore({nav,rooms,today,timezone,btn,el,reflect,quiet,journ
    if(!key)return
    if(!on&&body.matches('.dashboard:not(.spatial)'))byId('compass')?.querySelector('.unfold')?.click()
    if(insights!==on)byId('receipt').hidden=true
+   const focused=tabs.contains(document.activeElement)
    insights=on
    body.classList.toggle('roomExplore',!on)
    body.classList.toggle('roomInsights',on)
    scene.setAttribute('aria-pressed',String(!on))
    data.setAttribute('aria-pressed',String(on))
+   if(focused)(on?scene:data).focus({preventScroll:true})
    if(on){
      nav.stopTour()
      if(!['career','work','faith'].includes(key))rooms.showDashboard(true)
@@ -229,6 +236,23 @@ export function roomExplore({nav,rooms,today,timezone,btn,el,reflect,quiet,journ
  new MutationObserver(()=>{
    if(key&&!insights&&body.matches('.roomExplore.dashboard:not(.spatial)'))inspect(true)
  }).observe(body,{attributes:true,attributeFilter:['class']})
+ // Consume an outside tap without walking the camera behind the dashboard.
+ let away
+ const space=byId('space')
+ const clearArea=target=>target===space||target.matches('.roomScene,.sPanels')
+ window.addEventListener('pointerdown',e=>{
+   away=null
+   if(!body.matches('.roomInsights')||!clearArea(e.target)||!e.isPrimary||e.button!==0||
+      document.querySelector('dialog[open],#rvReview')||body.matches('.writing,.talking,.looking,.details'))return
+   away={x:e.clientX,y:e.clientY}
+   e.stopPropagation()
+ },true)
+ window.addEventListener('pointercancel',()=>away=null,true)
+ window.addEventListener('click',e=>{
+   const start=away;away=null
+   if(!start||!clearArea(e.target)||Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)return
+   e.stopPropagation();inspect(false)
+ },true)
  installGlassDepth()
  // This is the same path used by the on-screen rail. Never treat words
  // spoken inside a draft as navigation and never write the selected record.

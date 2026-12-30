@@ -3,6 +3,7 @@ import {studio,isPortfolio} from './studio.js'
 import {photoCopy} from './capture.js'
 import {loadPhoto} from './archive.js'
 import {dashboard,prefill,relevant,lensLabel} from './dashboard.js'
+import {personPanel,personIndex,personMatches,personQuery} from './peopleProfile.js'
 import {openRecords} from './records.js'
 import {rememberSave} from './roomReview.js'
 import {catalog,names,seed} from './roomData.js'
@@ -312,15 +313,30 @@ export function createRooms(ui){
    el('summary',optional,({career:'Company, year & next step',work:'Company, location & review',health:'Sleep, energy & training',lifestyle:'Collection & details',legacy:'Collection & family',people:'Birthday, plans & personal details',finance:'Savings & review date',brand:'Audience, channel & review',identity:'Chapter & next step'})[key]||c.fields.map(x=>x[1].split(' ·')[0]).join('  ·  '))
    optional.open=['career','work','health','time','finance','lifestyle','legacy'].includes(key)||!!old||!!proposal
    const fields={},initial={}
+   const groups={}
+   function personGroup(id){
+     const group=['family','occupation','recreation','dreams'].includes(id)?'FORM HD · Personal context':
+       ['hoursTogether','budget','cadence','promise','promiseDue','promiseFrom','next','lastContact'].includes(id)?'Promises & staying in touch':
+       ['company','region','introducedBy','metAt','aliases','tags'].includes(id)?'Work, places & introductions':''
+     if(!group)return optional
+     if(!groups[group]){
+       const d=groups[group]=el('details',form,null,'tile')
+       el('summary',d,group)
+       if(group.startsWith('FORM'))el('small',d,'Money and Health are kept separately. Open a connected profile to manage them.','fine')
+     }
+     if(data.fields[id])groups[group].open=true
+     return groups[group]
+   }
    for(const [id,label,type,lo,hi] of c.fields){
+     const section=key==='people'?personGroup(id):optional
      const original=data.fields[id]||''
      if(Array.isArray(type)){
-       const wrap=el('label',optional,label)
+       const wrap=el('label',section,label)
        const options=original&&!type.includes(original)?[original,...type]:type
        fields[id]=selectBox(wrap,label,Object.fromEntries([['','Choose…'],...options.map(x=>[x,x])]),original)
        fields[id].name=id
      }else{
-       const input=fields[id]=field(optional,label,id,original,type)
+       const input=fields[id]=field(section,label,id,original,type)
        if(type==='number'){
          input.min=lo;if(hi!=null)input.max=hi
          input.step=['hours','hoursTogether','amount','target'].includes(id)?'any':'1'
@@ -351,6 +367,7 @@ export function createRooms(ui){
      if(key==='career'&&!f.kind)f.kind='Milestone'
      if(key==='time'&&data.fields?.checkIn)f.checkIn=date.value
      if(key==='time'&&(f.start||f.minutes)&&!timedBlock(f)&&(!old||old.fields.start!==f.start||old.fields.minutes!==f.minutes))throw Error('Add a start and a length in minutes, or leave both blank for a flexible plan.')
+     if(key==='people'&&!old)f.profileKind='person'
      if(key==='people'&&f.birthday&&f.birthday!==old?.fields.birthday&&!nextBirthday(f.birthday,today())){
        optional.open=true;fields.birthday.focus()
        throw Error('Enter a birthday like 3 May, so I can show it each year.')
@@ -403,11 +420,13 @@ export function createRooms(ui){
      }
      im.onclick=()=>im.classList.toggle('large')
    }
-   if(row.text)el('p',body,row.text,'written')
+   if(key==='people')personPanel(body,row)
+   if(row.text&&!(key==='people'&&row.text===fields.promise))el('p',body,row.text,'written')
    const info=el('dl',body,null,'roomFacts')
    const readLabels={group:'Relationship',birthday:'Birthday',budget:'Yearly budget',hoursTogether:'Hours together per year',currency:'Currency'}
    for(const [id,label] of [...c.fields,['lastRead','Last revisited'],['from','Planned from']]){
      const value=fields[id]
+     if(key==='people'&&['family','occupation','recreation','dreams','metAt','introducedBy','company','region','promise','promiseFrom','promiseDue'].includes(id))continue
      if(!value||value===row.text&&['promise','favourite','example','step'].includes(id))continue
      el('dt',info,readLabels[id]||label)
      el('dd',info,id==='birthday'?birthdayLabel(value):when(value,fmt))
@@ -511,7 +530,7 @@ export function createRooms(ui){
        year.value=years.includes(previous)?previous:''
      }
      const filtered=mode==='upcoming'?upcoming:rows.filter(r=>!mode||(mode.startsWith('field:')?r.fields[fieldName]===mode.slice(6):relevant(key,r,mode))).map(row=>({row}))
-     const matches=filtered.filter(({row,date})=>inPeriod(date?{date}:row,year.value,q.value)&&(!query||values(row).includes(query)||date?.includes(query)))
+     const matches=filtered.filter(({row,date})=>inPeriod(date?{date}:row,year.value,q.value)&&(!query||(key==='people'?personMatches(personIndex(row,values(row)),personQuery(query)):values(row).includes(query))||date?.includes(query)))
      if(offset>=matches.length)offset=0
      const list=el('div',results,null,'list')
      if(!matches.length)el('p',list,rows.length?'No matches for those filters.':c.prompt)

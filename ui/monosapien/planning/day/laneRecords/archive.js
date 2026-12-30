@@ -265,15 +265,20 @@ function desktop(folder){
   const receipts=new WeakMap()
   check(typeof folder==='string'&&/^06-[a-z0-9-]+$/.test(folder),'Learning folder unavailable.')
   const validID=id=>typeof id==='string'&&id.startsWith(folder+'/')&&/^[a-z0-9-]{1,80}$/.test(id.slice(folder.length+1))
+  const linked=new Map()
   async function list(projection){
-    const [{days},{notes}]=await Promise.all([api('journal'),projection||api('notes')])
+    const [{days},{notes,roomRows=[]}]=await Promise.all([api('journal'),projection||api('notes?view=rooms')])
+    if(!projection){
+      linked.clear()
+      for(const r of roomRows)if(r.readOnly&&r.id.startsWith('hermes/')&&['Faith','Learning'].includes(r.pillar))linked.set(r.id,r)
+    }
     check(Array.isArray(days)&&Array.isArray(notes),'The journal or learning archive is unavailable.')
     const learning=notes.filter(n=>n.folder===folder&&validID(n.id)&&!n.map?.archived).map(n=>{
       const row=metadata(n)
       if(row&&n.map?.fields){row.skill=n.map.fields.skill;row.issuer=n.map.fields.issuer}
       return row
     }).filter(Boolean)
-    return [...days.filter(validDay).map(reflection),...learning]
+    return [...days.filter(validDay).map(reflection),...learning,...(projection?[]:linked.values())]
   }
   async function load(id){
     check(validID(id))
@@ -282,6 +287,7 @@ function desktop(folder){
     return parseNote(note)
   }
   async function readBody(row){
+    if(linked.has(row.id))return {...linked.get(row.id)}
     if(row.kind==='reflection'){
       check(validDay(row.date))
       const day=reflection(row.date)
@@ -320,6 +326,7 @@ function desktop(folder){
   }
   async function readText(row,signal){
     signal?.throwIfAborted()
+    if(linked.has(row.id))return {...linked.get(row.id)}
     const id=row.kind==='reflection'?reflection(row.date).id:row.id
     check(row.kind==='reflection'?validDay(row.date)&&(!row.id||row.id===id):validID(id))
     if(!pending.has(id)){
@@ -347,6 +354,7 @@ function desktop(folder){
     return data
   }
   async function save(row){
+    check(!row.readOnly,'Open the original record to edit this entry.')
     const data=clean(row)
     if(data.kind==='reflection'){
       const prior=row.version&&row.version!=='0'?await readBody(data):null

@@ -29,6 +29,32 @@ def read_mode(path: Path) -> str:
     return mode if mode in MODES else DEFAULT
 
 
+def _private_windows_file(path: Path) -> None:
+    """Restrict the empty temporary file before writing any configuration."""
+    import ctypes
+    from ctypes import wintypes
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    convert = adv.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convert.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    apply = adv.SetNamedSecurityInfoW
+    apply.argtypes = [wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                      ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    descriptor = ctypes.c_void_p()
+    # Protected DACL, full control only for the object's owner (OWNER RIGHTS).
+    if not convert("D:P(A;;FA;;;OW)", 1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        present, defaulted, acl = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
+        if not adv.GetSecurityDescriptorDacl(descriptor, ctypes.byref(present), ctypes.byref(acl),
+                                             ctypes.byref(defaulted)) or not present.value or not acl.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        error = apply(str(path), 1, 0x80000004, None, None, acl, None)
+        if error:
+            raise ctypes.WinError(error)
+    finally:
+        ctypes.windll.kernel32.LocalFree(descriptor)
+
+
 def write_mode(path: Path, mode: str) -> None:
     if mode not in MODES:
         raise ValueError(f"approval mode must be one of {', '.join(MODES)}")
@@ -45,11 +71,15 @@ def write_mode(path: Path, mode: str) -> None:
             lines.insert(start + 1, value)
         else:
             lines[hit] = value
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.unlink(missing_ok=True)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # private from the first byte
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
+    import tempfile
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".approval-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            if os.name == "nt":
+                _private_windows_file(Path(tmp))
+            fh.write("\n".join(lines) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)

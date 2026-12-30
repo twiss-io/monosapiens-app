@@ -32,6 +32,11 @@ with tempfile.TemporaryDirectory() as folder:
     with TestClient(app) as api:
         for line in sys.stdin:
             p=json.loads(line)
+            if p['method']=='SEED':
+                import entities
+                entities.upsert(root,p['body']['type'],p['body']['name'],p['body']['fields'],source='you')
+                print(json.dumps({'ok': True}))
+                continue
             if p['path']=='/api/life':
                 for _,name,_,_ in life.PILLARS:
                     (root/'pillars'/name).mkdir(exist_ok=True,parents=True)
@@ -64,7 +69,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--ena
 try{
  for(const mac of [true,false]){
   const platform=mac?'Mac':'Windows'
-  const page=await browser.newPage({offline:true,viewport:{width:1360,height:860},reducedMotion:'reduce'})
+  const page=await browser.newPage({offline:true,viewport:{width:1360,height:860},reducedMotion:!mac&&process.argv.includes('--filing')?'no-preference':'reduce'})
   page.setDefaultTimeout(13500)
   const errors=[],notes=[],attempts=[],unexpected=[],boards=[]
   let vault=process.argv.includes('--real-vault')?temporaryVault():null
@@ -143,10 +148,73 @@ try{
    const frame=page.frameLocator('#memoryLane iframe')
    const laneBoard=frame.locator('#ideaBoard[open]')
    await page.locator('.dcHeader [data-act="memory-lane"]').waitFor()
+   if(process.argv.includes('--sync')){
+    assert(vault)
+    const earn=async name=>vault.send('SEED','certificate',{type:'credential',name,fields:{kind:'certificate',date:'2026-12-30'}})
+    await earn('Negotiation certificate')
+    await command('Show my certificates')
+    await page.locator('.laneLink:has-text("Negotiation certificate")').last().click()
+    await frame.locator('#page[open]:has-text("Negotiation certificate")').waitFor()
+    await frame.locator('#page .close').click()
+    await frame.getByRole('button',{name:'Dashboard',exact:true}).click()
+    await frame.locator('#expandDesk').click()
+    await frame.locator('.wsSelect:has-text("Negotiation certificate")').waitFor()
+    await frame.locator('.wsSelect:has-text("Negotiation certificate")').click()
+    await earn('New live certificate')
+    await frame.locator('.wsSelect:has-text("New live certificate")').waitFor({timeout:21000})
+    assert.deepEqual(errors,[])
+    console.log('PASS simulated',platform,'Hermes certificate → Chat → wall → live directory update')
+    continue
+   }
+   if(process.argv.includes('--people')){
+    assert(vault)
+    const prompt="At the KL founders dinner, Maya Lim introduced me to Alex Tan from Northstar. He's into cycling and wants to open a design school. I promised to send him the deck by Friday."
+    const draft=page.locator('.filingGlass[data-live]')
+    const profiles=async()=> (await vault.send('GET','/api/vault/people?view=room')).data.profiles
+    await command(prompt)
+    await draft.locator('.filingContents:has-text("Northstar")').waitFor()
+    assert.equal((await profiles()).length,0)
+    await draft.getByText('Save',{exact:true}).click()
+    await page.locator('.filingSaved').waitFor()
+    const people=await profiles()
+    assert.equal(people.length,1)
+    const [person]=people
+    assert.equal(person.title,'Alex Tan')
+    assert.equal(person.fields.introducedBy,'Maya Lim')
+    assert.equal(person.fields.recreation,'cycling')
+    assert.match(person.fields.promise,/deck/)
+    const ask=async text=>{
+     const input=page.locator('.mainComposer textarea')
+     await input.fill(text)
+     await input.press('Enter')
+    }
+    await ask('Who was the cyclist Maya introduced me to in KL?')
+    await page.getByText(/Alex Tan · Via Maya Lim/).first().waitFor()
+    await ask('What did I owe him?')
+    await page.getByText(/Alex Tan · send him the deck by Friday/).first().waitFor()
+    await page.locator('.wfLog .laneLink').last().click()
+    const brief=frame.locator('#page[open] .peopleBrief')
+    await brief.waitFor()
+    await brief.locator('.ppPrivate button').first().click()
+    await brief.locator('[name=health]').fill('Private test detail')
+    await brief.locator('.ppPrivate form button').click()
+    await brief.locator('.ppPrivate button:has-text("Saved")').waitFor()
+    assert(!JSON.stringify(await profiles()).includes('Private test detail'))
+    await brief.locator('.ppPrivate button').first().click()
+    assert.equal(await brief.locator('[name=health]').inputValue(),'Private test detail')
+    assert.deepEqual(errors,[])
+    assert.deepEqual(unexpected,[])
+    console.log('PASS simulated',platform,'Overview → confirmed introduction → person → private details')
+    continue
+   }
    if(process.argv.includes('--filing')){
     const prompt='Save in Learning: workshop on Delegation. I learned to listen first. I will let Amir lead the next review.'
     const draft=page.locator('.filingGlass[data-live]')
     await command(prompt)
+    const camera=draft.locator('.roomWindow video')
+    await camera.waitFor()
+    if(mac)assert(await camera.evaluate(v=>v.poster.startsWith('data:image/')&&!v.hasAttribute('src')))
+    else await page.waitForFunction(()=>document.querySelector('.filingGlass[data-live] video')?.currentTime>0)
     await draft.getByText('Discard',{exact:true}).click()
     await draft.waitFor({state:'hidden'})
     assert.equal(attempts.length,0)
@@ -213,8 +281,14 @@ try{
     const changed=await vault.send('GET','/api/vault/notes/'+notes[0].id)
     assert.match(changed.data.body,/Photo copy · inbox\/files\/study-[0-9a-f]{32}\.jpg/)
    }else await frame.locator('#page .close').click()
+   await frame.getByRole('button',{name:'Dashboard',exact:true}).click()
    await frame.locator('#expandDesk').click()
    await frame.locator('.wsSelect:has-text("Nina Lim")').waitFor()
+   // No text from moving rows may be visible through a sticky heading.
+   assert(await frame.locator('.wsGrid th').first().evaluate(el=>{
+     const style=getComputedStyle(el)
+     return style.position==='sticky'&&(style.backgroundImage!=='none'||style.backgroundColor.startsWith('rgb('))
+   }))
    await frame.locator('.wsMap').click()
    await laneBoard.locator('.ibHistory').selectOption({index:1})
    await laneBoard.locator('.ibCard:has-text("7 hours")').waitFor()

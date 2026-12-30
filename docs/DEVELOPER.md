@@ -37,7 +37,7 @@ Three ideas carry the design:
    friend lands in Health, People and Time at once.
 3. **Hermes does the thinking.** [Hermes Agent](https://github.com/NousResearch/hermes-agent) provides the model
    connection, tools, memory, sessions, approvals, scheduling and channels. Monosapiens is a Hermes **profile**
-   (personality, skills, a plugin with 12 tools, jobs) plus a **voice server** that serves the HUD and the API.
+   (personality, skills, a plugin with 13 tools, jobs) plus a **voice server** that serves the HUD and the API.
 
 ### The 12 pillars
 
@@ -120,7 +120,7 @@ flowchart TB
     VS["Voice server (FastAPI)<br/>:8765 http/ws · :8766 + :443 https HUD · :9443 dashboard proxy"]
     subgraph Hermes["Hermes Agent"]
       GW["Gateway + API server<br/>127.0.0.1:8642 /p/monosapiens"]
-      PROF["Profile 'monosapiens'<br/>SOUL.md · 9 skills · plugin (12 tools) · jobs · memory · sign-ins"]
+      PROF["Profile 'monosapiens'<br/>SOUL.md · 10 skills · plugin (13 tools) · jobs · memory · sign-ins"]
       CRON[Scheduler]
       DASH["Dashboard :9119"]
     end
@@ -479,7 +479,7 @@ edit gets 409 "Updated elsewhere").
 | Skills (`skills/monosapiens/`, locked by Hermes's curator so self-improvement can't rewrite them) | `ms-capture` (what to keep, routing to types, take-backs), `ms-people` (cadence, what to know), `ms-pillars` (coaching), `ms-onboarding` (the framework order), `ms-vault` (layout and rules), `ms-sweep` (the nightly pass), `ms-rhythms` (brief, check-in), `ms-calendar`, `ms-xp` |
 | `skills/personal/ms-learned` | Where Hermes's own learning goes (lessons about working with this person), outside the product skills |
 | Also installed | Hermes's Apple Notes, Reminders, iMessage, Find My, Maps, computer-use and google-workspace skills (its other bundled skills are opted out) |
-| Plugin tools | `entity_get`, `entity_upsert`, `entity_link`, `pillar_view`, `wiki_note`, `forget`, `log_event`, `life_status`, `hud_open`, `hud_close`, `hud_display`, `hud_dismiss` |
+| Plugin tools | `people_search`, `entity_get`, `entity_upsert`, `entity_link`, `pillar_view`, `wiki_note`, `forget`, `log_event`, `life_status`, `hud_open`, `hud_close`, `hud_display`, `hud_dismiss` |
 | Plugin hooks | `pre_llm_call`: today's date and time, active habits, quiet hours, and the shared thread for HUD/voice/Telegram turns; `post_llm_call`: records Telegram exchanges in the thread |
 | Profile config | `tools.tool_search.enabled: off` (plugin tools always visible), `platform_toolsets.api_server` adds `computer_use`, approvals mode (manual / smart / off) |
 

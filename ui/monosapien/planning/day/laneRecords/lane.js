@@ -1,3 +1,4 @@
+import {symbol} from './contentControls.js'
 import {atriumDock} from './atrium.js'
 import {roomExplore} from './roomExplore.js'
 import {roomDesk} from './roomDesk.js'
@@ -70,6 +71,7 @@ export function createLane(nav){
  }
  const storage=embedded?'your connected vault':'this browser'
  let context,db,rows=[],available=false,room='lane',walking=false,dirty=false,saving=false,readings
+ let wallDeferred=false
  let wall=Array(9).fill(null),pageNumber=0,generation=0,timer,loadError,selectedYear='',selectedQuarter=''
  const meditation=quietSession({el,btn,notify,reflect,nav})
  const entries=()=>rows.filter(x=>x.kind!=='reflection')
@@ -186,6 +188,36 @@ export function createLane(nav){
    }
  },{passive:false})
  window.addEventListener('touchcancel',()=>{touch=null})
+ // Refresh a connected view without replacing an editor or a recording.
+ if(embedded){
+   let revision='',checking=false
+   const reconcile=async()=>{
+     if(checking||!available||document.hidden||walking||page.open||document.querySelector('form:focus-within, [data-voice="working"], [data-voice="listening"]'))return
+     checking=true
+     try{
+       const res=await fetch('/api/vault/room-revision',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+       if(!res.ok)return
+       const next=(await res.json()).revision
+       if(!next||next===revision||page.open||walking)return
+       {
+         const target=room
+         if(!['lane','learning','faith'].includes(target))await rooms.load(target)
+         const fresh=await db.list()
+         if(page.open||target!==room)return
+         rows=fresh.sort(newest)
+         bloom();nav.book.display(days());header()
+         if(room==='learning')await renderWall()
+         if(workspace.open)await workspace.refresh()
+         explorer.sync()
+       }
+       revision=next
+     }catch{/* A temporary disconnect never discards the last good view. */}
+     finally{checking=false}
+   }
+   const timer=setInterval(reconcile,5000)
+   document.addEventListener('visibilitychange',reconcile)
+   window.addEventListener('pagehide',()=>{clearInterval(timer);document.removeEventListener('visibilitychange',reconcile)},{once:true})
+ }
  function openBoard(initial='',anchor,speaking=false,references){
    if(page.open&&!references||walking)return
    if(!available)return notify(loadError||'Your rooms are still opening. Please try again.')
@@ -248,6 +280,27 @@ export function createLane(nav){
    }else closePage()
  }
  page.oncancel=e=>{e.preventDefault();dismiss()}
+ // A backdrop tap follows the same close path as Escape, including dirty
+ // draft checks. Never interpret the end of a scroll or drag as dismissal.
+ let outside=null
+ function backdrop(e){
+   const d=e.target
+   if(!(d instanceof HTMLDialogElement)||!d.open)return
+   const box=d.getBoundingClientRect()
+   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return d
+ }
+ document.addEventListener('pointerdown',e=>{
+   outside=e.isPrimary&&e.button===0&&backdrop(e)?{d:e.target,x:e.clientX,y:e.clientY}:null
+ },true)
+ document.addEventListener('pointercancel',()=>outside=null,true)
+ document.addEventListener('click',e=>{
+   const tap=outside;outside=null
+   if(!tap||tap.d!==backdrop(e)||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>9)return
+   e.preventDefault();e.stopPropagation()
+   const d=tap.d
+   if(d.requestClose)d.requestClose()
+   else if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()
+ },true)
  function openPage(label,title){
    pilot.release()
    tour.suspend()
@@ -351,6 +404,10 @@ export function createLane(nav){
    if(next!==room||busy)workspace.close()
    if(next!==room){workspace.remember(null,null);setCards(true)}
    room=next;walking=busy;header()
+   if(room==='learning'&&available&&wallDeferred){
+     wallDeferred=false
+     void renderWall().catch(()=>{wallDeferred=true;notify('Couldn’t load the gallery.','Retry',init)})
+   }
    tour.room(next,busy)
    if(meditation.active&&!document.body.classList.contains('resting')&&!walking)stopTimer()
  }
@@ -360,6 +417,7 @@ export function createLane(nav){
      (!search||[v.date,v.title,v.skill,v.kind,v.issuer,v.excerpt].join(' ').toLowerCase().includes(search.toLowerCase())))
  }
  async function renderWall(focus){
+   wallDeferred=false
    const id=++generation
    const walls=wallsFor(gallery.filter(filtered('learning',selectedYear,selectedQuarter),focus))
    if(focus)pageNumber=Math.max(0,walls.findIndex(p=>p.some(x=>x?.id===focus)))
@@ -448,7 +506,10 @@ export function createLane(nav){
          if(localStorage.getItem('lane.recent')===focus)localStorage.removeItem('lane.recent')
        }catch{}
      }
-     await renderWall(focus)
+     // Avoid fetching and decoding up to nine private scans when the
+     // visitor only needs another room. Keep the lightweight index loaded.
+     wallDeferred=room!=='learning'
+     if(!wallDeferred)await renderWall(focus)
      if(weekly&&room===destination&&room!=='lane'&&!page.open&&!walking)await reviewCommand({text:'review my week',key:room})
      const index=focus?wall.findIndex(item=>item?.id===focus):-1
      if(index>=0&&room==='learning'&&!walking&&(!page.open||id)){
@@ -608,7 +669,8 @@ export function createLane(nav){
      area.value+=(area.value?' ':'')+t
      area.dispatchEvent(new Event('input',{bubbles:true}));area.focus()
    },msg=>warn(body,new Error(msg))),'link')
-   mic.setAttribute('aria-label','Dictate '+area.name)
+   mic.classList.add('reflectionMic')
+   symbol(mic,'mic','Dictate '+area.name,true)
  }
  function bind(form,button,save){
    form.oninput=()=>dirty=true
@@ -748,7 +810,7 @@ export function createLane(nav){
  async function detail(row,back){
    const faith=row.kind==='reflection'
    workspace.remember(faith?'faith':'learning',row.id)
-   const body=openPage(faith?'Faith  /  Daily Journal':'Learning  /  '+kinds[row.kind],faith?fmt(row.date):row.title)
+   const body=openPage(faith&&row.readOnly?'Faith  /  Hermes':faith?'Faith  /  Daily Journal':'Learning  /  '+kinds[row.kind],faith?fmt(row.date):row.title)
    const progress=el('p',body,'Opening…')
    let data
    try{data=await db.read(row)}catch(e){progress.remove();warn(body,e);return}
@@ -757,7 +819,7 @@ export function createLane(nav){
    if(faith){
      body.roomRecord=data
      el('p',body,data.text,'written')
-     btn(body,'Add a thought',()=>reflect('',data.date),'primary')
+     if(!data.readOnly)btn(body,'Add a thought',()=>reflect('',data.date),'primary')
      if(data.version)btn(body,'Edit reflection',()=>reflect('',data.date,data.version),'link')
    }else{
      pilot.attach(data)
@@ -854,6 +916,8 @@ export function createLane(nav){
  const voice=btn(actions,'Dictate',()=>dictate(voice,t=>{
     input.value+=(input.value?' ':'')+t;input.dispatchEvent(new Event('input'))
  },msg=>notify(msg)),'link')
+ voice.classList.add('reflectionMic')
+ symbol(voice,'mic','Dictate reflection',true)
  btn(actions,'Meditate',quiet,'link')
  const save=el('button',actions,'Save reflection','primary')
  save.disabled=true

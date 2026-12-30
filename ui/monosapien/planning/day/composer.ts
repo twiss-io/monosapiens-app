@@ -45,7 +45,7 @@ export function makeComposer({phone,field,api,fig,canDictate,available,submit,gu
   if(input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight;else input.scrollTop=y
  }
  function update(){
-  const has=input.value.trim().length>0,editing=enabled||wide||input.value.length>0;
+  const has=input.value.trim().length>0,editing=wide||input.value.length>0||(enabled&&matchMedia('(pointer:coarse)').matches);
   form.classList.toggle('hasText',has);form.classList.toggle('dcEditing',editing);
   form.classList.toggle('isWide',wide);
   phone.classList.toggle('dcWriting',(enabled||wide)&&!active);

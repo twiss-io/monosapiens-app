@@ -36,6 +36,7 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
  const index=[];
  for(const p of pillars){
   const onboarding=['What would you like to make more room for?','What gets in the way?'].map(q=>({q,a:'',options:[],example:''}));
+  data['/api/pillars/'+p.id]={entities:[],links:[],numbers:{}};
   data['/api/vault/pillars/'+p.folder]={id:p.folder,version:'doc-1',goals:'',why:'',current_state:'',onboarding_version:'q1',onboarding};
   index.push(...onboarding.map(q=>({pillar:p.folder,q:q.q,answered:false})))
  }
@@ -80,7 +81,9 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
      if(body.input.includes('Maya')){
       data['/api/vault/people'].people.push({id:'maya',name:'Maya Lee'});
       data['/api/vault/people/maya']={id:'maya',name:'Maya Lee',orgs:['Fern Studio'],last_met:day};
-      return ok({text:'I’ve made a note of Maya Lee.'})
+      const text='I’ve made a note of Maya Lee.';
+      data['/api/chats/main/messages'].messages.push({role:'user',content:body.input,via:'hud'},{role:'assistant',content:text,via:'hud'});
+      return ok({text})
      }
      const text='Start with ten minutes. Leave your phone in your bag and take the quiet route home. What would you like to notice along the way?';
      data['/api/chats/main/messages'].messages.push({role:'user',content:body.input,via:'hud'},{role:'assistant',content:text,via:'hud'});
@@ -109,7 +112,15 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
  const tools=async()=>{await el('.dcHeader [data-act=tools-all]').click();await el('.ltCatalog').waitFor()};
  try{
  await page.goto(origin+entry);
+ // Atrium installations start in Overview. Verify that entry before
+ // exercising the separate guided profile route on the same device.
+ if(!await el('#arrivalNext').isVisible()){
+  await page.getByText('What’s one thing you’d like off your mind this week?',{exact:true}).first().waitFor();
+  assert.deepEqual(calls,[]);
+  await page.goto(origin+entry+'?open=welcome');
+ }
  await el('#arrivalNext').waitFor();
+ await page.evaluate(()=>history.replaceState(null,'',location.pathname));
  if(interaction){
   const room=page.locator('.journeySheet .jr');
   const button=id=>room.locator('[data-j="'+id+'"]');
@@ -344,16 +355,18 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
  await page.locator('.wfLog article').filter({hasText:'Start with ten minutes'}).waitFor();
  await shot('chat');await close();
  await el('#dcInput').fill('Remember Maya Lee from Fern Studio.');await el('#dcSend').click();
- await el('.answerRecent[data-act=rec-person-maya]').waitFor();
- await shot('filed','.answerRecent');
- await el('.answerRecent').click();
+ const savedPerson='.wfLog [data-vault-change="rec-person-maya"],.answerRecent[data-act=rec-person-maya]';
+ await el(savedPerson).waitFor();
+ await shot('filed',savedPerson);
+ await el(savedPerson).click();
  await el('.recIdentity').waitFor();assert.match(await el('#sheetTitle').innerText(),/Maya Lee/);
  await close();
  await el('#dcInput').fill('Show me my calendar.');await el('#dcSend').click();
  await el('#dialog:not([hidden])').waitFor();
- assert.match(await el('#dialog').innerText(),/calendar/i);
+ await page.locator('#dialog .timePlanner .tpGrid').waitFor();
+ assert(!issues.length,issues.join(', '));
  await close();
- await el('.returnToday').click();
+ if(await el('.returnToday').isVisible())await el('.returnToday').click();
  await tools();await shot('tools','.ltTile[data-act=rec-journal]');
  await chooseTool(page,'rec-journal');
  const journal='The morning got busy and I kept putting my break off. Tomorrow I want to give myself those ten minutes.';

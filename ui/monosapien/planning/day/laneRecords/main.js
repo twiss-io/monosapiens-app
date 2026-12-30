@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {portraitImage} from './portraitImage.js'
 import { plantOlive } from './olive.js'
 import {mindOverview} from './mindOverview.js'
 import { hangSilk } from './silk.js'
@@ -120,6 +121,7 @@ function roomItinerary(room,concept,entry){
  }
  return [welcome,...interiors[key]]
 }
+portraitImage($('host').querySelector('img'))
 const canvas=$('space')
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)')
 const reduced=motionPreference.matches
@@ -133,7 +135,12 @@ const destination=names.find(n=>n.toLowerCase()===requested)
 if(destination)$('loading').querySelector('p').textContent=destination
 async function main(){
  const host=connectHost()
- await Promise.all([document.fonts.load('300 16px Fraunces'),document.fonts.load('14px Inter')])
+ // Start independent decoding before requesting the graphics context.
+ const loader=new T.TextureLoader()
+ const assets=Promise.all([
+   Promise.all([$('valley').content.textContent,...JSON.parse($('marks').content.textContent)].map(src=>loader.loadAsync(src))),
+   document.fonts.load('300 16px Fraunces'),document.fonts.load('14px Inter')
+ ])
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
  const context=renderer.getContext(),info=context.getExtension('WEBGL_debug_renderer_info')
  const low=matchMedia('(pointer:coarse)').matches||/swiftshader|llvmpipe/i.test(info&&context.getParameter(info.UNMASKED_RENDERER_WEBGL))
@@ -157,17 +164,26 @@ async function main(){
  }
  newSize()
  renderer.toneMapping=T.NeutralToneMapping
- const loader=new T.TextureLoader()
- const [valley,...marks]=await Promise.all([$('valley').content.textContent,...JSON.parse($('marks').content.textContent)].map(src=>loader.loadAsync(src)))
+ const [[valley,...marks]]=await assets
  valley.colorSpace=T.SRGBColorSpace
  const light=illumination(scene,renderer,low)
- const floor=reflectingFloor(scene,low)
- const doors=architecture(scene,marks)
  const concept=document.documentElement.hasAttribute('data-concept')
- const olive=plantOlive(scene)
+ // A direct record link can spend its entire visit inside one room.
+ // Build the courtyard once, only when its camera will actually be used.
+ let floor,doors,olive,bloomLevel
+ function prepareCourt(){
+   if(doors)return
+   floor=reflectingFloor(scene,low)
+   doors=architecture(scene,marks)
+   olive=plantOlive(scene)
+   hangSilk(scene)
+   if(bloomLevel!=null)olive.userData.bloom(bloomLevel,reduced)
+   renderer.shadowMap.needsUpdate=true
+ }
  const overview=concept?mindOverview({go:jump,ask:()=>lane?.chat(),emit:()=>emit()}):null
- hangSilk(scene)
- const wall=addExhibits(scene),art=wall.pages
+ const gallery=new T.Group()
+ scene.add(gallery)
+ const wall=addExhibits(gallery),art=wall.pages
  const render=optics(renderer,camera,scene,low)
  const garden=sanctuary(scene,valley)
  const book=zenBook(garden.room)
@@ -501,6 +517,7 @@ async function main(){
    release();clear();lane?.hideGuide();auto=targetAngle=null;seated=false;sit=0;dismiss()
    if(extra){extra.dispose();extra=null}
    renderer.shadowMap.needsUpdate=true
+   if(['faith','learning','lane'].includes(key))prepareCourt()
    if(key==='faith'){
      Object.assign(p,sanctuaryEntrance);[yaw,pitch]=faithView()
    }else if(key==='learning'){
@@ -532,6 +549,7 @@ async function main(){
    overview.show()
  }
  function showDirectory(body){
+   prepareCourt()
    const page=$('page')
    const here=!extra&&!inFaith()&&!inHall()&&!passage()&&hypot(p.x,p.z)>6.9
    const from=here?{x:p.x,y:camera.position.y,z:p.z,yaw,pitch,fov:baseFov}
@@ -903,7 +921,8 @@ async function main(){
    },
    bloom({level,reason},records,today){
      if(!embedded&&target==='#bloom'){level=2;reason='The Atrium  ·  Bloom preview'}
-     olive.userData.bloom(level,reduced)
+     bloomLevel=level
+     olive?.userData.bloom(level,reduced)
      overview?.update(records,today)
      bloomReason=reason||''
      if(!extra&&!auto&&!looking&&!details&&!inHall()&&!inFaith())courtHint()
@@ -940,7 +959,7 @@ async function main(){
    get place(){return extra?.key||(inFaith()?'faith':inHall()?'learning':'lane')}
  })
  if(Object.hasOwn(catalog,target.slice(1)))jump(target.slice(1))
- else{hud();arrive(startInGallery?'learning':startInFaith?'faith':'lane')}
+ else{prepareCourt();hud();arrive(startInGallery?'learning':startInFaith?'faith':'lane')}
  // The dashboard sees a slow sideways camera move. Navigation keeps its own
  // position and angles, so returning to a room never accumulates offsets.
  const pointer=new T.Vector2()
@@ -988,10 +1007,16 @@ async function main(){
    camera.translateY(scale*.024*sin(.46*phase))
    camera.translateZ(-scale*.062*sin(.24*phase))
  }
- let area=''
+ // The room stays visible through glass. Reuse the settled frame under
+ // a full sheet instead of repainting a hidden 3D scene on every tick.
+ let area='',covered=false
  function frame(now){
    requestAnimationFrame(frame)
    if(!active)return
+   if(!extra&&!doors)prepareCourt()
+   const sheet=!directory&&!!document.querySelector('#roomWorkspace[open],#ideaBoard[open],#mindOverview[open]')
+   if(covered&&!sheet)emit()
+   covered=sheet
    const dt=previous?min(.105,(now-previous)*.001):.016;previous=now
    if(relative&&lastMouseX!=null&&!auto){
      // Embedded readers can block pointer lock. Continue to turn at the
@@ -1005,7 +1030,7 @@ async function main(){
    sit=settling&&!reduced?sit+(Number(seated)-sit)*(1-exp(-dt*4.2)):Number(seated)
    const zooming=!!directory?.duration&&(directory.start==null||now-directory.start<directory.duration)
    const activeMotion=zooming||!!arrival?.duration||!!landing||!!fly||walking||!!pan||settling||hanging||now-lastInput<100
-   if(!activeMotion&&!dirty&&!moving&&(reduced||now-drawn<(low?69:33)))return
+   if(!activeMotion&&!dirty&&!moving&&(covered||reduced||now-drawn<(low?69:33)))return
    const d=local().d
    const place=extra?extra.key+(cos(yaw)<-.68?'Return':''):inFaith()?'faith':inHall()?'gallery':passage()?'corridor':'court'
    const orientation=(place==='gallery'&&cos(yaw)<-.48||place==='faith'&&cos(yaw-FAITH)<-.5)?place+'Return':place
@@ -1082,7 +1107,14 @@ async function main(){
    camera.rotation.set(tilt,-heading,0,'YXZ')
    roomDrift(now,activeMotion)
    const roomKey=directory?'':extra?.key||(inHall()?'learning':inFaith()?'faith':'')
-   if(!extra||directory)doors.update(camera.position)
+   if(!extra||directory){
+     doors.update(camera.position)
+     // Both passages are sealed at this distance. Keep the objects and
+     // their state ready, but omit hidden geometry from all render passes.
+     const eye=camera.position
+     gallery.visible=-eye.z>5.6
+     garden.room.visible=faithLocal(eye.x,eye.z).d>5.6
+   }
    render(roomKey,activeMotion,directory?scene:extra?.scene,!directory&&sectional)
    drawn=now;moving=activeMotion;dirty=false
    if($('loading').style.opacity!=='0'){

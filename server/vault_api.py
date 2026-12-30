@@ -211,13 +211,32 @@ def split_front(text: str) -> tuple[dict, str]:
     return meta, text[match.end():]
 
 
+_CONTACT_ATTRIBUTES = {"birthday": "birthday", "dish": "favourite", "reminder": "next"}
+
+
+def _display_connection(meta):
+    """Keep legacy contact views current after Hermes edits a structured field."""
+    import json
+    raw = meta.get("connection", "")
+    try:
+        link = _object(raw)
+    except ValueError:
+        return raw
+    updates = {k: meta[v] for k, v in _CONTACT_ATTRIBUTES.items()
+               if v in meta and meta[v] != link.get(k, "")}
+    if updates:
+        return json.dumps({**link, **updates}, ensure_ascii=False, separators=(",", ":"))
+    return raw
+
+
 def parse_person(text: str) -> dict:
     meta, body = split_front(text)
     lines = body.split("\n")
     if lines and lines[0].startswith("# "):
         lines = lines[1:]
+    connection = _display_connection(meta)
     return {"name": meta.get("name", ""), "circle": meta.get("circle", ""), "last_met": meta.get("last_met", ""),
-            "updated": meta.get("updated", ""), **({"connection": meta["connection"]} if "connection" in meta else {}),
+            "updated": meta.get("updated", ""), **({"connection": connection} if connection else {}),
             "orgs": link_names(meta.get("orgs", "")), "role": meta.get("role", ""),
             "notes": "\n".join(lines).lstrip("\r\n")}
 
@@ -250,6 +269,14 @@ def render_person(p: dict, today: date, keep: dict | None = None, *, original: s
     if original is not None:
         prior = parse_person(original)
         changes = {k: v for k, v in {**vals, **extra}.items() if k == "type" or (k in p and p[k] != prior.get(k))}
+        if "connection" in changes:
+            previous = _object(prior.get("connection"))
+            edited = _object(changes["connection"])
+            for k, attr in _CONTACT_ATTRIBUTES.items():
+                if edited.get(k, "") != previous.get(k, ""):
+                    changes[attr] = single_line(edited.get(k, ""))
+            if edited.get("by") != previous.get("by"):
+                changes["introducedBy"] = ""
         text = set_front(original, changes, today)
         _, body = split_front(text)
         nl = ents.FRONT.match(text)["nl"]
@@ -266,6 +293,119 @@ def render_person(p: dict, today: date, keep: dict | None = None, *, original: s
     notes = str(p.get("notes") or "## Notes from meetings\n")
     return f"---\n{front}\n---\n# {name}\n\n{notes.lstrip(chr(10))}" + ("" if notes.endswith("\n") else "\n")
 
+
+
+# One person file serves the contact book, Hermes and the Atrium. Never send
+# private topics in list projections, room indexes or board snapshots.
+PERSON_PUBLIC = ("family", "occupation", "recreation", "dreams", "company", "region",
+                 "introducedBy", "metAt", "promise", "next", "aliases", "cadence", "tags",
+                 "promiseDue", "promiseFrom", "lastContact", "favourite")
+ROOM_EXTRAS = ("hoursTogether", "budget", "checkIn", "filedAway", "profileDate", "attachment")
+PRIVATE_TOPICS = ("money", "health")
+
+
+def _object(raw):
+    import json
+    value = json.loads(raw or "{}")
+    if not isinstance(value, dict):
+        raise ValueError("Check this person's original profile before editing.")
+    return value
+
+
+def room_person(pid, text, version, today):
+    meta, _ = split_front(text)
+    person = parse_person(text)
+    link = _object(meta.get("connection"))
+    extras = _object(meta.get("room_profile"))
+    fields = {k: meta[k] for k in PERSON_PUBLIC if meta.get(k)}
+    fields.update({k: extras[k] for k in ROOM_EXTRAS if isinstance(extras.get(k), str) and extras[k]})
+    for k, value in (("group", meta.get("circle")), ("birthday", meta.get("birthday") or link.get("birthday")),
+                     ("favourite", meta.get("favourite", link.get("dish"))), ("next", meta.get("next") or link.get("reminder"))):
+        if isinstance(value, str) and value:
+            fields[k] = value
+    if link.get("archived") or meta.get("cadence") == "archive":
+        fields["filedAway"] = "yes"
+    for k, value in (("occupation", person["role"]), ("company", ", ".join(person["orgs"]))):
+        if value and not fields.get(k):
+            fields[k] = value
+    fields["profileKind"] = "person"
+    stamp = fields.pop("profileDate", "") or meta.get("updated", "")
+    try:
+        day = date.fromisoformat(stamp)
+    except ValueError:
+        day = today
+    result = dict(id="people/"+pid, version=version, pillar="People", date=day.isoformat(),
+                  title=person["name"] or pid, fields=fields, text=person["notes"],
+                  updated=(day-date(1970, 1, 1)).days*86400000)
+    attachment = fields.pop("attachment", "")
+    if re.fullmatch(r"study-[0-9a-f]{32}\.jpg", attachment):
+        result["attachment"] = attachment
+    if extras.get("removed"):
+        result["archived"] = True
+    if link.get("by") and isinstance(link["by"], str):
+        result["introducedId"] = link["by"]
+    return result
+
+
+def room_people(folder, today):
+    rows, skipped = [], 0
+    for f in sorted(folder.glob("*.md")):
+        if not re.fullmatch(r"[a-z0-9-]{1,80}", f.stem):
+            continue
+        try:
+            rows.append(room_person(f.stem, *read_versioned(f), today))
+        except ValueError:
+            skipped += 1
+    names = {r["id"][7:]: r["title"] for r in rows if not r.get("archived")}
+    for row in rows:
+        if row.get("introducedId") in names:
+            row["fields"]["introducedBy"] = names[row["introducedId"]]
+    return {"profiles": [r for r in rows if not r.get("archived")], "unreadable": skipped}
+
+
+def render_room_person(row, today, original=None):
+    import json
+    fields = row.get("fields", {})
+    if not isinstance(fields, dict):
+        raise ValueError("Check the profile fields.")
+    meta = split_front(original)[0] if original else {}
+    link = _object(meta.get("connection"))
+    extras = _object(meta.get("room_profile"))
+    def value(key):
+        v = fields.get(key, "")
+        if not isinstance(v, str) or len(v) > 2000 or any(ch in v for ch in "\r\n\0"):
+            raise ValueError("Use a single short line for each profile detail.")
+        return v.strip()
+    payload = dict(name=row["title"], notes=row.get("text", ""), circle=value("group"),
+                   last_met=meta.get("last_met", ""))
+    changes = {}
+    for key in PERSON_PUBLIC:
+        v = value(key)
+        if key == "cadence" and v not in ("", "weekly", "monthly", "quarterly", "yearly", "archive"):
+            raise ValueError("Choose how often to catch up.")
+        if v or key in meta:
+            changes[key] = v
+    if link.get("by") and value("introducedBy") != row.get("priorIntroducer"):
+        link.pop("by", None)
+    for key in ROOM_EXTRAS:
+        if key not in ("attachment", "profileDate"):
+            extras[key] = value(key)
+    extras["profileDate"] = date.fromisoformat(row["date"]).isoformat()
+    attachment = row.get("attachment") or ""
+    if attachment and not re.fullmatch(r"study-[0-9a-f]{32}\.jpg", attachment):
+        raise ValueError("Invalid photo reference.")
+    extras["attachment"] = attachment
+    extras["removed"] = bool(row.get("archived"))
+    link["archived"] = bool(extras["removed"] or value("filedAway") == "yes")
+    if not link["archived"] and changes.get("cadence") == "archive":
+        changes["cadence"] = ""
+    bday = value("birthday")
+    changes["birthday"] = bday
+    link.update(birthday=bday, dish=value("favourite"), reminder=value("next"))
+    payload["connection"] = json.dumps(link, ensure_ascii=False, separators=(",", ":"))
+    changes["room_profile"] = json.dumps(extras, ensure_ascii=False, separators=(",", ":"))
+    rendered = render_person(payload, today, original=original)
+    return set_front(rendered, changes, today)
 
 def list_people(folder: Path) -> list[dict]:
     rows = []

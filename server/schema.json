@@ -1317,6 +1317,54 @@
     "health": {
      "kind": "text"
     },
+    "company": {
+     "kind": "text",
+     "about": "Company name as stated. Link existing organisations via orgs."
+    },
+    "region": {
+     "kind": "text",
+     "about": "Where they are based. Do not infer from a visit."
+    },
+    "metAt": {
+     "kind": "text",
+     "about": "Where or on what occasion you met."
+    },
+    "introducedBy": {
+     "kind": "text",
+     "about": "Person who made the introduction, if stated."
+    },
+    "tags": {
+     "kind": "text",
+     "about": "Shared groups and circles."
+    },
+    "aliases": {
+     "kind": "text",
+     "about": "Also known as."
+    },
+    "favourite": {
+     "kind": "text",
+     "about": "Favourite dish or food."
+    },
+    "promise": {
+     "kind": "text",
+     "about": "What the user promised this person."
+    },
+    "promiseDue": {
+     "kind": "date",
+     "about": "Due date of the promise."
+    },
+    "promiseFrom": {
+     "kind": "text",
+     "about": "What this person promised the user."
+    },
+    "next": {
+     "kind": "date",
+     "about": "Agreed date for reaching out."
+    },
+    "lastContact": {
+     "kind": "date",
+     "about": "Last confirmed conversation date."
+    },
     "dreams": {
      "kind": "text",
      "about": "Their dreams and desires."
@@ -2289,6 +2337,18 @@
      "kind": "link",
      "to": "skill",
      "carries": true
+    },
+    "apply": {
+     "kind": "text",
+     "about": "How the person says they will use this learning."
+    },
+    "takeaway": {
+     "kind": "text",
+     "about": "What the person actually learnt."
+    },
+    "changed": {
+     "kind": "text",
+     "about": "What the person said changed for them."
     }
    }
   },

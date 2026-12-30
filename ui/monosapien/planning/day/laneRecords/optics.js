@@ -184,7 +184,7 @@ export function optics(renderer,camera,scene,low){
  let ratio=1
  function resize(moving){
    const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight
-   const dpr=Math.min(Math.max(1.26,devicePixelRatio),Math.sqrt((low?1420000:2400000)/(w*h)),1.68)
+   const dpr=Math.min(Math.max(low?1:1.26,devicePixelRatio),Math.sqrt((low?1420000:2400000)/(w*h)),1.68)
    ratio=moving?dpr*(low?.65:.87):dpr
    const width=Math.max(1,Math.floor(w*ratio)),height=Math.max(1,Math.floor(h*ratio))
    if(image.width!==width||image.height!==height){

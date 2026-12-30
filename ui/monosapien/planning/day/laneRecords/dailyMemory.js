@@ -1,5 +1,7 @@
 // The daily composer and the immersive rooms use the same records. A proposal
 // stays in memory until confirmed. Unrecognised requests go back to chat.
+import {weekSeries} from './weekBrief.js'
+import {personQuery,personMatches,personIndex,peopleQuestion,personCapture,personWhy} from './peopleProfile.js'
 import {catalog,names,parseRoom,seed} from './roomData.js'
 import {suggestRoom} from './roomDraft.js'
 import {savePiece} from './capture.js'
@@ -62,6 +64,8 @@ function single(line,date){
 async function propose(raw,date,rooms,company=''){
  const text=tidy(raw).replace(/^(?:please |remember (?:that )?|make a note (?:that )?)+/i,'').replace(/\bi also (?=(?:need|don'?t|want)\b)/ig,'I ')
  if(!text||text.length>2400||/[?？]/.test(text)||external.test(text))return null
+ const contact=personCapture(text,date)
+ if(contact)return {rows:[contact]}
  const direct=parseRoom(text)
  if(direct?.action==='save'){
    if(direct.name==='Work'||direct.name==='Career'){
@@ -122,8 +126,9 @@ function preview({rows},prefix=''){
  return {message:prefix+message+'.'+count+note+extra+' Save '+(rows.length===2?'both':rows.length>2?'all':'this')+'?',
    preview:rows.map(r=>{
      const f=r.fields||{}
-     const details=[['Date',dateLabel(r.date)],['Company',f.company],['Owner',f.owner],['Review',f.review],
-       ['Start',f.start],['Length',f.minutes&&f.minutes+' min'],['Favourite',f.favourite],['Birthday',f.birthday],
+     const fields=catalog[pillar(r).toLowerCase()]?.fields||[]
+     const details=[['Date',dateLabel(r.date)],['Type',r.kind],
+       ...fields.map(([key,label])=>[label,f[key]]),
        ['Skill',r.skill||f.skill],['Learned',r.learnt],['Reflection',r.changed],['Application',r.apply],
        ['Note',r.title!==r.text?r.text:''],['Check-in',followable(r)?'Tomorrow':'']]
      return {pillar:pillar(r),title:r.title,details:details.filter(([,v])=>v!=null&&String(v).trim())}
@@ -136,6 +141,7 @@ function preview({rows},prefix=''){
 function query(input,day){
  const text=norm(input).replace(/[?？]$/,'').replace(/^(?:(?:can|could|would) you |please )+/,'')
  if(/^(?:review my week|weekly review|show (?:me )?my week|how was my week|what happened this week|what did i do this week|my week)$/.test(text))return {week:true,from:shift(day,-6),to:day}
+ if(peopleQuestion(text))return {name:'People',term:text,context:true}
  const person=text.match(/^(?:what (?:does|did) (.+?) (?:like|love|enjoy|prefer)|what(?:'s| is) (.+?)'s favou?rite (?:food|dish)|when(?:'s| is) (.+?)'s birthday)$/)
  if(person)return {name:'People',term:person[1]||person[2]||person[3],field:person[3]?'birthday':'favourite'}
  let q=text.replace(/^(?:show(?: me)?|find|recall|read(?: back)?|list|what did i (?:say|save|log|record|write|tell you)|what do you (?:know|remember)|tell me)(?: about)? /,'')
@@ -164,16 +170,28 @@ async function lookup(q,rooms,archive){
    archiveRoom(q.name)?[]:rooms.then(db=>db.list(q.name)),
    q.name&&!archiveRoom(q.name)?[]:archive.then(db=>db.list())
  ])
- const rows=[...regular,...special].filter(r=>{
+ const search=q.context?personQuery(q.term):null
+ const matches=[...regular,...special].filter(r=>{
    if(q.name&&pillar(r)!==q.name||q.kind&&r.kind!==q.kind)return false
    if(q.week&&(!r.date||r.date<q.from||r.date>q.to)||q.when&&q.when!==r.date)return false
+   if(r.fields?.filedAway==='yes')return false
+   if(q.context)return personMatches(personIndex(r),search)
    if(q.field)return norm(r.title)===q.term||norm(r.title).split(' ')[0]===q.term
    return !q.term||[r.title,r.text,r.skill,r.issuer,r.excerpt,...Object.values(r.fields||{})].some(v=>norm(v).includes(q.term))
  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0))
+ // A credential can be visible in Learning and Career but was earned once.
+ const rows=q.week?[...new Map(matches.map(r=>[r.sourceId||r.id,r])).values()]:matches
  if(!rows.length)return {message:q.week?'Nothing is dated this week yet. What would you like to remember?':'I couldn’t find a matching entry'+(q.name?' in '+q.name:'')+'.',follow:true}
+ if(q.context){
+   const hits=rows.slice(0,5)
+   const entries=hits.map(r=>({...entry(r),detail:short(personWhy(r,q.term)||r.text||r.fields.group||r.title,150)}))
+   const line=entries.length===1?entries[0].title+' · '+entries[0].detail:rows.length+' matches in People. Choose a profile to see how you know them.'
+   return {message:line,entries,follow:true,personId:rows.length===1?rows[0].id:null}
+ }
  if(q.field){
    const found=rows.filter(r=>r.fields?.[q.field])
    const choices=[...new Set(rows.map(r=>r.title))]
+   if(choices.length===1&&rows.length>1)return {message:'Several people share that name. Check the profile before using these details.',entries:rows.slice(0,5).map(r=>entry(r,true)),follow:true}
    if(choices.length>1)return {message:'Which one did you mean? '+choices.slice(0,4).join(' or ')+'?',entries:rows.slice(0,4).map(r=>entry(r,true)),follow:true,choices}
    if(found.length){
      const r=found[0]
@@ -189,11 +207,11 @@ async function lookup(q,rooms,archive){
  }))
  const top=entries[0]
  if(q.week){
-   const count=new Set(rows.map(pillar)).size
+   const count=new Set(matches.map(pillar)).size
    const due=rows.filter(r=>r.fields?.review&&r.fields.review>=q.to&&r.fields.review<=shift(q.to,7)&&!['Closed','Decided','Published'].includes(r.fields.status)&&r.fields.stage!=='Achieved').sort((a,b)=>a.fields.review.localeCompare(b.fields.review))[0]
    const lead=due?'Coming up, '+due.title+' · '+dateLabel(due.fields.review)+'.':short(top.title)+' was your latest entry.'
    const message=rows.length+(rows.length===1?' entry':' entries')+' across '+count+(count===1?' pillar':' pillars')+' in the last seven days. '+lead+' What deserves time next week?'
-   return {message,entries,follow:true}
+   return {message,entries,follow:true,week:weekSeries(q.to,rows)}
  }
  const count=rows.length>1?' I found '+rows.length+' entries.':''
  const words=top.pillar==='Faith'?top.detail:top.title+(top.detail?' · '+top.detail:'')
@@ -213,8 +231,8 @@ export function recallEntries(q,rooms,archive){
 export function createDailyMemory({rooms,archive,today}){
  rooms=Promise.resolve(rooms)
  archive=Promise.resolve(archive)
- let draft,receipt,reminder,clarify,busy=false,version=0
- function cancel(){version++;draft=clarify=reminder=null}
+ let draft,receipt,reminder,clarify,personFocus,busy=false,version=0
+ function cancel(){version++;personFocus=draft=clarify=reminder=null}
  async function commit(offer){
    const {rows}=draft
    const db=await (rows[0].pillar?rooms:archive)
@@ -222,8 +240,13 @@ export function createDailyMemory({rooms,archive,today}){
    let saved,undo
    if(rows[0].pillar){
      const group=rows.map(r=>offer&&followable(r)?{...r,fields:{...r.fields,checkIn:tomorrow}}:r)
-     saved=await db.addGroup(group)
-     undo=()=>db.undoGroup(saved)
+     if(group.length===1&&group[0].id){
+       const item=await db.save(group[0])
+       saved=[item];undo=()=>db.undo(item)
+     }else{
+       saved=await db.addGroup(group)
+       undo=()=>db.undoGroup(saved)
+     }
    }else if(rows[0].kind==='reflection'){
      const row=rows[0],before=await db.read({kind:'reflection',date:row.date})
      const text=[before.text,row.text].filter(Boolean).join('\n\n')
@@ -297,6 +320,16 @@ export function createDailyMemory({rooms,archive,today}){
        return {message:later?'I’ll ask again here tomorrow.':cmd==='dismiss'?'Check-in dismissed.':'Marked as reviewed.',actions:['Undo'],saved:true}
      }
      reminder=null
+     if(clarify?.people){
+       const c=clarify
+       const match=c.people.find((r,i)=>cmd===norm(c.labels[i]))
+       if(!match&&cmd!=='new person')return c.question
+       clarify=null
+       const original=c.result.rows[0]
+       const row=match?{...match,text:[match.text,original.text].filter(Boolean).join('\n'),fields:{...match.fields,...original.fields}}:original
+       draft={raw:c.source,date:c.date,rows:[row]}
+       return preview(draft,match?'Update '+match.title+'? ':'')
+     }
      if(clarify?.choices){
        const {choices,q}=clarify
        clarify=null
@@ -311,7 +344,8 @@ export function createDailyMemory({rooms,archive,today}){
        if(correction){
          const [,old,value]=correction
          const revised=draft.raw.replace(new RegExp('(?<![\\p{L}\\d])'+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\d])','iu'),()=>value)
-         const result=revised!==draft.raw&&await propose(revised,draft.date,rooms,draft.company)
+         if(draft.rows[0]?.id)return preview(draft,'Discard this draft and select the correct person before changing it. ')
+       const result=revised!==draft.raw&&await propose(revised,draft.date,rooms,draft.company)
          if(token!==version)return null
          if(!result?.rows||result.rows.length!==draft.rows.length)return preview(draft,'I couldn’t make that change. ')
          draft={...draft,raw:revised,rows:result.rows}
@@ -325,9 +359,18 @@ export function createDailyMemory({rooms,archive,today}){
        }
        return preview(draft,'Nothing saved yet. Say “change” followed by the old and new words, or discard to start over. ')
      }
+     const prior=personFocus
+     personFocus=null
+     if(/^what (?:do|did) i (?:owe|promise) (?:him|her|them)\??$/.test(cmd)){
+       if(!prior)return {message:'Who do you mean? Tell me their name or where you met.',follow:true}
+       const person=(await (await rooms).list('People')).find(r=>r.id===prior)
+       if(person&&person.fields.filedAway!=='yes')return {message:person.title+' · '+(person.fields.promise||'No promise recorded.'),entries:[entry(person,true)]}
+       return {message:'I couldn’t find that profile in your active contacts.',follow:true}
+     }
      const q=query(raw,today())
      if(q){
        const answer=await lookup(q,rooms,archive)
+       if(token===version)personFocus=answer.personId
        if(answer.choices&&token===version){
          clarify={choices:answer.choices,q}
          answer.actions=answer.choices.slice(0,3)
@@ -351,6 +394,17 @@ export function createDailyMemory({rooms,archive,today}){
        return {message:result.question,actions:['Discard'],follow:true}
      }
      if(result.rows.some(r=>!r.title||r.title.length>320))return {message:'Please give me a shorter title to file this.',follow:true}
+     if(result.rows.length===1&&result.rows[0].fields?.profileKind==='person'){
+       const people=(await (await rooms).list('People')).filter(r=>!r.readOnly&&norm(r.title)===norm(result.rows[0].title))
+       if(token!==version)return null
+       if(people.length){
+         const pick=people.slice(0,4)
+         const labels=pick.map((r,i)=>(i+1)+' · '+short(r.fields.company||r.fields.group||r.title,32))
+         const question={message:'Which '+result.rows[0].title+' do you mean? No changes yet.',entries:pick.map(r=>entry(r,true)),actions:[...labels,'New person','Discard'],follow:true}
+         clarify={people:pick,question,labels,result,source,date}
+         return question
+       }
+     }
      draft={raw:source,date,company,rows:result.rows}
      return preview(draft)
    }catch(error){

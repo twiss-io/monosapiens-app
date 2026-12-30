@@ -1,4 +1,5 @@
 // Local suggestions only. A matching sentence is never permission to save.
+import {personCapture} from './peopleProfile.js'
 import {catalog,seed} from './roomData.js'
 
 const unsafe=/[?？]|\b(?:not|never|no|cannot|cancel|ignore|undo|forget|delete|remove|maybe|perhaps|might|unless|whether|if|instead|either|or)\b|n['’]t\b|^(?:could|should|would|can|will|may|do|does|did|am|is|are|was|were|what|when|where|why|how|who|which)\b/i
@@ -50,7 +51,7 @@ function matchLine(line,date){
      if(!m[5]&&(/\b(?:to|and|but|\w+ing)\b/i.test(food)||food.length>60))return
      if(m[5]||meal.test(food))fields.favourite=food
    }
-   return {key:'people',title:m[1],fields}
+   return {key:'people',title:m[1],fields:{...fields,profileKind:'person'}}
  }
  if(/^block /i.test(line))return timeBlock(line,date)
  if(/^(?:i slept \d|(?:my )?energy(?: is| was| at)? \d)/i.test(line)){
@@ -81,6 +82,8 @@ function matchLine(line,date){
 }
 export function suggestRoom(text,todayISO){
  if(typeof text!=='string'||text.length>1200||!/^\d{4}-\d\d-\d\d$/.test(todayISO)||!Number.isFinite(Date.parse(todayISO)))return null
+ const contact=personCapture(text,todayISO)
+ if(contact)return contact
  const full=text.trim()
  if(!full||unsafe.test(full)||/[\r\n;]|[.!]\s|\band (?:i|we|my)\b(?! energy)/i.test(full))return null
  const line=full.replace(/[.!]+$/,'').replace(/\s+/g,' ')
