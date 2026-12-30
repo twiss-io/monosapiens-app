@@ -34,7 +34,7 @@ type Options={
  context:()=>{today:string,goal:string,name:string,workspace:string,folders:Record<string,string>,returnChat?:boolean,focus?:{key:LaneRoom,id:string},dashboard?:{room:string,query:string}}
  resumeVoice?:boolean
  send:(text:string,guidance?:object)=>Promise<string|undefined>
- exit:(changed:boolean,failed:boolean)=>void
+ exit:(changed:boolean,failed:boolean,rooms:string[])=>void
 }
 export function visitLane(room:LaneRoom,options:Options){
  const holder=document.createElement('dialog'),frame=document.createElement('iframe');
@@ -51,6 +51,7 @@ export function visitLane(room:LaneRoom,options:Options){
   {duration:370,easing:'cubic-bezier(.23,.78,.32,1)'}
  );
  const origin=location.origin,seen=new Set<string|number>();
+ const changes=new Set<string>();
  let ready=false,changed=false,closed=false,sending=false;
  // Only the single frame opened by a completed hands-free turn may
  // continue. A reload, timeout or visibility change cancels the handoff.
@@ -65,7 +66,7 @@ export function visitLane(room:LaneRoom,options:Options){
   window.clearTimeout(timeout);
   window.removeEventListener('message',receive);
   document.removeEventListener('visibilitychange',cancelHandoff);
-  holder.close();holder.remove();options.exit(changed,failed)
+  holder.close();holder.remove();options.exit(changed,failed,[...changes].reverse())
  }
  function active(){
   return !closed&&holder.open&&options.valid()&&frame.contentWindow?.location.pathname===base
@@ -85,7 +86,12 @@ export function visitLane(room:LaneRoom,options:Options){
    return
   }
   if(!ready)return;
-  if(type==='ms-lane:changed'){changed=true;return}
+  if(type==='ms-lane:changed'){
+   changed=true;
+   const key=event.data.room;
+   if(lanePillars.includes(key)){changes.delete(key);changes.add(key)}
+   return
+  }
   if(type!=='ms-lane:ask'||document.hidden||typeof text!=='string'||!text.trim()||
      !(typeof id==='string'&&id.length<=100||Number.isSafeInteger(id))||seen.has(id))return;
   seen.add(id);

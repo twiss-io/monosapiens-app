@@ -62,8 +62,12 @@ SUPPORTED = {
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     # Install the companion before publishing the page which opens it.
-    LANE: {None, "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472"},  # 5d7c424
+    LANE: {None,
+        "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472",  # 5d7c424
+        "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",  # ece866e
+    },
     PAGE: {
+        "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322",  # ece866e
         "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",  # 5d7c424
         "5fb958058662133bdd41a54e6a70c5479d1ddb6948383f144071ff0073e5a7b0",  # 7406ba6
         "c28841dacd65b60c73838eacdef1b89154d668ef804ca31c7dc5a640b544d1f0",  # 573e679

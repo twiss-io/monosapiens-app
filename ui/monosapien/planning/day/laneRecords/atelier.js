@@ -37,7 +37,7 @@ export function privateRooms(scene,key,garden,valley){
    const lit=new T.PointLight(color,power,d,2);lit.position.set(x,y,z);scene.add(lit)
  }
  const wallX=isClub?5.75:5.25,backZ=6,frontZ=isClub?-12:-5.8
- const entry=isClub?{x:-1.53,z:4.4,yaw:.18,pitch:-.082}:isClock?{x:0,z:4.9,yaw:0,pitch:.101}:{x:.86,z:4.38,yaw:-.14,pitch:.024}
+ const entry=isClub?{x:-1.53,z:4.4,yaw:.18,pitch:-.082}:isClock?{x:0,z:4.9,yaw:0,pitch:.101}:{x:.27,z:5.09,yaw:-.038,pitch:.048}
  const hemi=new T.HemisphereLight(isClock?0xb9d3ff:isClub?0xdaf1ff:0xfff0dd,isClub?0x789e9c:0xa78060,isClock?1.05:1.47)
  const sun=new T.DirectionalLight(isClock?0xeacfb1:0xffedcf,isClock?1.36:2.38)
  sun.position.set(isClub?6:-5,6,-4.4);sun.castShadow=true
@@ -305,6 +305,19 @@ function observatory({scene,box,add,mesh,loop,ball,disc,hit,lamp,blocks,clear,ti
 
 function fitting({scene,box,add,mesh,disc,loop,ball,hit,lamp,clear,blocks,walnut,metal,slate,plaster,glow,dark,tread,trim}){
  const cloth=solid(0xd9c5aa,.89),suede=solid(0x684433,.83)
+ const lining=solid(0xf5eddb,.84),seam=solid(0x463427,.78)
+ function flannel(mat){
+   mat.onBeforeCompile=shader=>{
+     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+       #include <color_fragment>
+       vec2 grain=vViewPosition.xy;
+       float weave=fract(sin(dot(floor(grain*890.),vec2(24.77,21.8)))*8778.9);
+       diffuseColor.rgb*=.91+.15*weave+.08*cos(grain.x*90.+grain.y*5.);
+     `)
+   }
+   return mat
+ }
+ flannel(cloth);flannel(suede)
  // Spill follows the exact ellipse of the illuminated mirror surround.
  const halo=surface(`
    float d=abs(length((P.xy-vec2(0.,2.31))*vec2(1.,.666667))-1.374);
@@ -330,53 +343,44 @@ function fitting({scene,box,add,mesh,disc,loop,ball,hit,lamp,clear,blocks,walnut
  }
  // Gilded elliptical full-height mirror reflecting the actual atelier.
  const brass=new T.MeshStandardMaterial({color:0xce993a,metalness:.72,roughness:.3})
- const mirror=new Reflector(new T.CircleGeometry(1,120),{textureWidth:680,textureHeight:952,multisample:0,clipBias:.002,color:0xbfb2a9})
+ const mirror=new Reflector(new T.CircleGeometry(1,120),{textureWidth:860,textureHeight:1140,multisample:0,clipBias:.002,color:0xbfb2a9})
  mirror.scale.set(1.31,1.97,1);mirror.position.set(0,2.31,-5.28)
  scene.add(mirror);clear.push(()=>mirror.dispose())
  for(const [r,g,mat] of [[1.305,.044,metal],[1.374,.019,glow],[1.415,.026,metal],[1.472,.007,trim]])add(new T.TorusGeometry(r,g,10,112).scale(1,1.5,1),mat,0,2.31,-5.22)
  hit('archive',0,2.27,-5.24,2.57,3.76,.1)
- const drape=surface(`
-   float q=P.z+.02*sin(P.y+P.z*2.);
-   float v=.51+.36*cos(12.*q)+.13*cos(24.*q+.78);
-   float light=.31+.69*smoothstep(.05,.67,P.y)+.11*N(P.yz*263.);
-   float silk=.74+.26*gauss((P.y-2.47)*.54);
-   float weave=.87+.13*sin(18.*q+.38*sin(clock*.31));
-   gl_FragColor=vec4(light*silk*weave*(.35+.66*v)*vec3(1.11,.923,.692),1.);`)
- box(drape,-5.14,2.21,-1.02,.17,4.42,7.28)
- for(const i of [-1,1])box(metal,-4.99,2.24,-1.02+i*3.68,.27,4.48,.13)
  const carpet=surface(`
    float r=length(P.xz+vec2(0.,.4));
    float band=gauss((r-2.19)*180.)+gauss((r-2.27)*114.);
    float shade=smoothstep(.69,1.64,length(P.xz));
    gl_FragColor=vec4((.2+.8*shade)*(.69+.32*N(P.xz*320.))*vec3(.145,.105,.073)+warm*band*.08,1.);`)
  disc(carpet,0,.003,-.4,2.38,.012)
- disc(dark,0,.096,0,1.09,.17)
- disc(metal,0,.173,0,1.12,.029)
- disc(suede,0,.332,0,1.145,.279)
- for(let i=0;i<47;i++){
-   const a=tau*i/47
-   disc(suede,1.065*cos(a),.34,1.065*sin(a),.084,.294)
- }
- loop(suede,0,.47,0,1.117,.039,PI/2)
- disc(suede,0,.484,0,1.115,.052)
- blocks.push([0,0,1.43])
  // Garments are lofted from non-circular sections at hem, waist, shoulder and neck.
  function jacket(x,y,z,angle,mat){
    const geo=new T.LatheGeometry([[.325,0],[.338,.046],[.305,.32],[.286,.53],[.344,.78],[.348,.95],[.322,.974],[.143,1.048],[.123,1.12],[.004,1.121]].map(p=>new T.Vector2(...p)),44)
    const put=(g,material)=>add(g.rotateY(angle),material,x,y,z)
    put(geo.scale(1,1,.575),mat)
+   const bib=new T.Shape()
+   bib.moveTo(-.122,1.08);bib.lineTo(.122,1.08);bib.lineTo(0,.57);bib.closePath()
+   put(new T.ShapeGeometry(bib).translate(0,0,.201),lining)
+   const tie=new T.Shape()
+   tie.moveTo(-.046,1.05);tie.lineTo(.046,1.05);tie.lineTo(.018,.985);tie.lineTo(.038,.774)
+   tie.lineTo(0,.596);tie.lineTo(-.038,.774);tie.lineTo(-.018,.985);tie.closePath()
+   put(new T.ShapeGeometry(tie).translate(0,0,.205),mat===cloth?seam:navy)
+   put(new T.BoxGeometry(.11,.012,.022).rotateZ(.11).translate(.201,.693,.16),mat===cloth?suede:dark)
    for(const side of [-1,1]){
+     put(new T.BoxGeometry(.145,.043,.021).rotateY(side*.28).rotateZ(side*.077).translate(.187*side,.289,.139),mat)
+     put(new T.BoxGeometry(.14,.006,.022).rotateY(side*.28).rotateZ(side*.077).translate(.187*side,.307,.14),mat===cloth?suede:dark)
      const path=new T.CatmullRomCurve3([[.252,.888],[.346,.881],[.396,.514],[.415,.126]].map(([a,h])=>vector(a*side,h,0)))
      put(new T.TubeGeometry(path,19,.091,16),mat)
      put(new T.BoxGeometry(.086,.013,.049).translate(.415*side,.126,.053),metal)
      const shape=new T.Shape()
      shape.moveTo(side*.11,1.1);shape.lineTo(side*.19,.963);shape.lineTo(side*.108,.918)
      shape.lineTo(side*.201,.93);shape.lineTo(.005,.429);shape.closePath()
-     put(new T.ShapeGeometry(shape).translate(0,0,.197),mat===cloth?suede:dark)
+     put(new T.ShapeGeometry(shape).translate(0,0,.209),mat===cloth?suede:mat===navy?dark:mat)
    }
    for(let i=0;i<3;i++)put(new T.SphereGeometry(.014,16,12).translate(.011,.408-i*.092,.184),metal)
  }
- const navy=solid(0x24313a,.71)
+ const navy=flannel(solid(0x273443,.71))
  for(const s of [-1,1]){
    const x=s*2.16,z=-2.49
    disc(walnut,x,.127,z,.84,.236)
@@ -389,23 +393,134 @@ function fitting({scene,box,add,mesh,disc,loop,ball,hit,lamp,clear,blocks,walnut
    hit(s===1?'archive':'add',x,1.59,z,.96,1.17,.5)
    blocks.push([x,z,1.11])
    lamp(x,3.19,z+.7,6.5,4.6)
-   disc(metal,x,4.42,z,.176,.26)
-   disc(glow,x,4.28,z,.14,.028)
+   disc(metal,x,4.42,z,.134,.26)
+   disc(glow,x,4.28,z,.107,.028)
  }
- // Backlit wardrobe with hung pieces, brushed brass rail and leather drawers.
- for(const y of [.55,2.92]){
-   box(walnut,4.65,y,-1.46,1.26,.16,5.13)
-   box(glow,4.14,y-.085,-1.46,.032,.021,5.07)
+ // Four tall lacquered bays flank the mirror, with grazing illumination
+ // integrated into each door stile. Recesses are in real room coordinates.
+ const backing=surface(`
+  vec2 uv=vec2(P.x+P.z,P.y);
+  float h=fract(P.y*1.03);
+  float wash=.13+.62*fall((1.-h)*4.)+.25*gauss((P.y-2.16)*1.7);
+  vec3 linen=vec3(.41,.267,.144)*wash*(.74+.24*N(uv*385.)+.12*cos(uv.x*131.));
+  gl_FragColor=vec4(linen,1.);`)
+ const stone=surface(`
+  vec2 q=vec2(P.x+P.z,P.y);
+  float streak=fb(q*vec2(.8,2.4)+fb(q*2.1)*1.5);
+  float marble=gauss((streak-.47)*52.)+.3*gauss((streak-.65)*41.);
+  gl_FragColor=vec4((vec3(.29,.243,.184)+warm*marble*.14)*(.64+.68*streak+.08*N(q*95.)),1.);`)
+ const glaze=surface(`
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 r=reflect(-V,n);
+  float edge=fres(dot(n,V));
+  float window=gauss((r.x+.35*r.z+.07)*7.)*.18+gauss((r.y-.19)*10.)*.1;
+  gl_FragColor=vec4(mix(cool,warm,.43),.013+.10*edge+.33*window);`,{},{transparent:true,depthWrite:false,side:T.DoubleSide})
+ const silk=solid(0xc6b294,.83),ox=solid(0x431e19,.53),smoke=solid(0x504947,.83)
+ const leather=solid(0x271f19,.61)
+ const palette=[cloth,silk,silk,suede,smoke,navy,navy,leather]
+ // A saddle bag with inset flap, handle, clasp and fine piping.
+ function bag(x,y,z,w,mat,rotation){
+  const part=(g,m)=>add(g.rotateY(rotation),m,x,y,z)
+  const body=new T.Shape()
+  body.moveTo(-w*.51,.01);body.lineTo(-w*.43,w*.53);body.quadraticCurveTo(-w*.43,w*.6,-w*.33,w*.6)
+  body.lineTo(w*.33,w*.6);body.quadraticCurveTo(w*.43,w*.6,w*.43,w*.53);body.lineTo(w*.51,.01);body.closePath()
+  part(new T.ExtrudeGeometry(body,{depth:w*.32,bevelSegments:3,bevelSize:.009,bevelThickness:.01}).translate(0,0,-.16*w),mat)
+  part(new T.BoxGeometry(w*.855,w*.24,.025).translate(0,.463*w,.18*w),mat)
+  part(new T.BoxGeometry(.112,.044,.035).translate(0,.355*w,.204*w),metal)
+  part(new T.TorusGeometry(.19*w,.016,8,32,PI).translate(0,.59*w,0),mat)
+  for(const s of [-1,1])part(new T.SphereGeometry(.021,10,8).translate(s*.19*w,.59*w,.01),metal)
  }
- box(walnut,4.68,.272,-1.46,1.18,.55,5.1)
- for(const z of [-4.03,1.09])box(walnut,4.64,1.72,z,1.27,2.39,.122)
- box(metal,4.57,2.49,-1.46,.047,.047,5.12)
- for(let i=0;i<11;i++){
-   const z=-3.67+i*.425
-   jacket(4.55,1.217,z,-1.14,[navy,navy,dark,dark,suede,suede,suede,cloth,cloth,cloth,cloth][i])
-   box(metal,4.55,2.397,z,.018,.19,.02)
-   blocks.push([4.45,z,.95])
+ for(const s of [-1,1]){
+   const mid=s*3.12
+   box(backing,mid,2.16,-5.07,2,4.18,.09)
+   for(const edge of [2.09,4.13]){
+    box(walnut,s*edge,2.12,-4.75,.103,4.25,.77)
+    box(metal,s*edge,2.12,-4.35,.035,4.25,.02)
+    box(glow,s*(edge===2.09?2.152:4.068),2.33,-4.58,.017,3.62,.017)
+   }
+   for(const h of [.43,1.22,2.05,3.04,4.11]){
+    box(walnut,mid,h,-4.74,2,.062,.73)
+    box(metal,mid,h,-4.367,2,.016,.016)
+    box(glow,mid,h-.038,-4.46,1.91,.018,.025)
+   }
+   for(const h of [1.255,2.085,3.075])bag(mid,h,-4.67,h>3?.97:.83,h>3?leather:h>2?s===1?ox:cloth:s===1?suede:navy,-s*.15)
+   for(let k=0;k<2;k++){
+    box(k===0?leather:suede,mid,.56+.24*k,-4.72,1.24-.26*k,.23,.48)
+    box(metal,mid,.56+.24*k,-4.47,.16,.045,.02)
+   }
+   box(glaze,mid,2.24,-4.32,1.97,3.77,.009)
+   hit('archive',mid,2.16,-4.31,1.98,4,.08)
+   blocks.push([mid,-4.79,1.29])
+   for(const z of [-2.78,.09,2.96]){
+    if(s===1&&z>2)continue
+    const x=s*4.6
+    box(backing,s*5.116,2.23,z,.09,4.15,2.84)
+    for(const h of [.23,.91,3.11,4.13]){
+     box(walnut,x,h,z,1.15,.088,2.85)
+     box(metal,s*4.014,h,z,.023,.019,2.81)
+     box(glow,s*4.21,h-.05,z,.024,.02,2.74)
+    }
+    for(const end of [-1,1]){
+     box(walnut,x,2.16,z+end*1.41,1.16,4.23,.09)
+     box(metal,s*4.01,2.15,z+end*1.41,.024,4.2,.048)
+     box(glow,s*4.14,2.53,z+end*1.355,.022,3.06,.018)
+    }
+    for(let d=0;d<2;d++){
+     box(walnut,x,.405+d*.327,z,1.13,.31,2.71)
+     box(metal,s*4.012,.46+d*.327,z,.04,.019,.51)
+    }
+    box(metal,x,2.85,z,.044,.044,2.8)
+    for(let i=0;i<8;i++){
+     const at=z-1.09+.31*i
+     jacket(x,1.533-.026*cos(3*i+z),at,-s*(1.29+.04*sin(i)),palette[(s===1?i:7-i)+(z>0&&i>1&&i<6?1:0)])
+     box(metal,x,2.718,at,.025,.26,.025)
+     loop(metal,x,2.824,at,.046,.009,0)
+    }
+    bag(x,3.176,z-.59,.85,z<0?suede:leather,-s*1.51)
+    bag(x,3.176,z+.55,.72,z<0?navy:silk,-s*1.36)
+    for(const t of [-1,1])box(glaze,s*3.994,2.49,z+t*.69,.006,3.21,1.365)
+    hit('archive',s*4,2.18,z,.16,3.9,2.8)
+    for(const d of [-.92,0,.92])blocks.push([x,z+d,.96])
+   }
+   lamp(s*3.71,2.78,-1.8,3.7,5)
+   lamp(s*3.1,3.2,-4,2.2,4)
  }
- hit('archive',4.23,1.55,-1.46,.94,2.57,5.12)
- lamp(3.86,2.56,-1.67,2.6)
+ // A suspended oval of satin glass rods, each catching a different
+ // highlight in the mirror. A continuous cove lights the outer cabinets.
+ const crystal=surface(`
+   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+   vec3 r=reflect(-V,n);
+   float q=.23+.47*gauss(r.x*5.)+.45*fall((r.z-.58)*9.)+.05*sin(53.*P.x);
+   gl_FragColor=vec4(white*q+warm*.52*fall((P.y-3.58)*9.),.78);`,{},{transparent:true,depthWrite:false})
+ for(const side of [-1,1]){
+   box(metal,side*3.85,4.43,0,.06,.28,11.7)
+   box(glow,side*3.79,4.43,0,.027,.067,11.7)
+   for(const z of [-.43,.43])disc(metal,side*.83,4.2,z,.009,.84)
+ }
+ for(const y of [3.65,3.78])add(new T.TorusGeometry(1.29,.032,8,96).scale(1,.64,1),metal,0,y,-.06,PI/2)
+ add(new T.TorusGeometry(1.28,.059,10,112).scale(1,.64,1),glow,0,3.703,-.06,PI/2)
+ for(let i=0;i<86;i++){
+   const a=i*tau/86,h=.228+.073*cos(a*4)+.064*cos(13*a)
+   add(new T.CylinderGeometry(.03,.024,h,8),crystal,1.328*cos(a),3.781-h*.5,.847*sin(a)-.06)
+ }
+ lamp(0,3.43,0,6.3,6)
+ // Marble valet island. Bronze rails frame velvet trays and a gilt timepiece.
+ for(const [y,r,h,mat] of [[.094,1.09,.18,dark],[.176,1.122,.032,metal],[.544,1.105,.70,walnut],[.896,1.13,.022,metal],[.958,1.175,.108,stone],[1.009,1.172,.012,metal]]){
+   add(new T.CylinderGeometry(r,r,h,100).scale(1.18,1,.72),mat,0,y,0)
+ }
+ for(let i=0;i<104;i++){
+   const a=tau*i/104
+   add(new T.CylinderGeometry(.021,.021,.675,7),walnut,1.31*cos(a),.54,.794*sin(a))
+ }
+ box(leather,0,1.037,.03,1.81,.045,.76)
+ for(let i=0;i<4;i++){
+   const x=-.67+i*.45
+   box(suede,x,1.069,.03,.418,.022,.69)
+   box(i%2?navy:leather,x,1.095,.03,.095,.022,.48)
+   disc(metal,x,1.113,.03,.108,.037)
+   disc(i%2?cloth:dark,x,1.135,.03,.089,.008)
+   box(metal,x+.026,1.144,.03,.064,.005,.008,.76)
+ }
+ hit('archive',0,.58,0,2.68,1.15,1.49)
+ blocks.push([0,0,1.58])
 }

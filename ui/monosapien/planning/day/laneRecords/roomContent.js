@@ -211,7 +211,7 @@ export function createRooms(ui){
      if(saved&&(saved.fields.filedAway==='yes')===(target===filed))next.push(saved)
      target.set(key,next.sort(sort))
    }
-   post({type:'ms-lane:changed'})
+   post({type:'ms-lane:changed',room:key})
    if(key===current||isPortfolio(key)&&isPortfolio(current)){
      if(saved&&key==='time')lens=saved.date
      else if(saved&&lens&&!relevant(key,saved,lens))lens=''
@@ -559,6 +559,6 @@ export function createRooms(ui){
  return {show,showDashboard,count,visit,touch,browse,directory,edit,detail,dashboardRows,db,entries,load,office,
    mask(){if(current==='finance'){privacy=true;paint()}},
    refreshPortfolio:async()=>{
-   await load('career');post({type:'ms-lane:changed'})
+   await load('career');post({type:'ms-lane:changed',room:'career'})
  }}
 }

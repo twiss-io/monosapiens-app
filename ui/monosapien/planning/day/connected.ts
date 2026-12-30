@@ -1,7 +1,7 @@
 import {laneNote,mountLane,panelTyping,progressArea} from './workspaceLane';
 import {lanePillars,laneRequest,dashboardRequest,visitLane,companyCandidate,reviewPortfolio,createFirstWeek,type LaneRoom} from './memoryLane';
 import {ideaBoard,openArchive,openRecords,desktopRequest,noteRequest} from './memoryLane';
-import {connectionMark,connectionsCommand,openConnections} from './connections';
+import {connectionsCommand,openConnections} from './connections';
 import type {ReflectionEditor} from './liveRecords';
 import {hasGrowth} from './growthEvidence';
 import {makeBriefStage} from './briefStage';
@@ -102,7 +102,6 @@ const destinations=[
  ...(release&&!preview?[['thought-board','Board','note']]:[])
 ];
 const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
- (key==='pillars'&&release&&!preview?btn('connections',connectionMark+(mobile?'Map':'Connections'),mobile?'liveTab cnLaunch':'dcTab cnLaunch','Connections','hidden aria-haspopup="dialog" title="Connections"'):'')+
  btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('')+
  (release&&!preview?btn('memory-lane',mobile?'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M4 20V10a8 8 0 0 1 16 0v10M8 20V10a4 4 0 0 1 8 0v10M2 21h20M11 17h2"/></svg>'+'Atrium':'Atrium',mobile?'liveTab':'dcTab','Enter the Atrium','hidden'):'');
 host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapiens</span></div><nav aria-label="Workspace">'+
@@ -344,6 +343,7 @@ function login(signingOut=false){
  session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
  dismissBoard?.();dismissBoard=undefined;
  firstWeek.reset();
+ delete host.dataset.updatedRooms;delete host.dataset.updatedDay;
  sessionEpoch++;identityVersion++;applyName('');
  if(locked&&session){session.gate();return}
  ready();guide.interrupt();composer.stop();speech.clear();
@@ -510,6 +510,13 @@ function connections(command='',initial?:string){
 function laneAvailable(){
  return guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
 }
+// A session-scoped return cue, independent of calendar events and tasks.
+function updatedRooms(rooms:string[]){
+ if(!life||!rooms.length)return;
+ const previous=host.dataset.updatedDay===life.today?(host.dataset.updatedRooms||'').split(','):[];
+ const keys=[...new Set([...rooms,...previous])].filter(k=>lanePillars.some(name=>name===k));
+ host.dataset.updatedRooms=keys.join(',');host.dataset.updatedDay=life.today
+}
 function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string,review?:string},returnConnections?:string,follow=false){
  if(!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||dismissLane||composer.active()||
     meeting?.busy||approveSpeech||intake.busy()||document.querySelector('dialog[open]')||!canLeave())return false;
@@ -535,13 +542,16 @@ function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},da
    if(!valid()||voiceActive||typed||approvals.length||document.hidden)throw Error('Busy');
    return sendText(text,true,undefined,undefined,true,guidance)
   },
-  exit(changed,failed){
+  exit(changed,failed,rooms){
    dismissLane=undefined;fig.pause(false);
    if(!valid())return;
    if(returnConnections&&!failed)whenVisibleForIntro(()=>{if(valid())connections('',returnConnections)});
    else if(returnChat&&dialog.hidden&&!typed)handle('chat-main');
    if(failed)say('I couldn’t open the Atrium. Check that the latest desktop files are installed.');
-   if(changed&&!typed)queueMicrotask(()=>{if(valid())void refresh()})
+   if(changed){
+    updatedRooms(rooms);paint();
+    if(!typed)queueMicrotask(()=>{if(valid())void refresh()})
+   }
   }
  });
  return true
@@ -1294,6 +1304,10 @@ function paint(){
  const insight=guidedSetup()&&!starting()&&Date.now()>=pauseUntil&&signals[0]?.priority>=3?signals[0]:undefined;
  const introduce=starting()&&setup?.firstChoice()&&!pending;
  const birthday=release&&!preview&&!starting()&&Date.now()>=pauseUntil?circleReminder(people,life.today):'';
+ if(location.protocol==='file:'&&laneAvailable())try{
+  const recent=sessionStorage.getItem('lane.changed');
+  if(recent){updatedRooms(recent.split(','));sessionStorage.removeItem('lane.changed')}
+ }catch{}
  const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Explore your 12 pillars':undefined));
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
  $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
@@ -1923,6 +1937,10 @@ function handle(k:string){
  if(session&&locked&&k!=='refresh')return;
  if(k==='thought-board'){board(field.value.trim(),true);return}
  if(k==='connections'){connections();return}
+ if(k.startsWith('updated-room-')){
+  const key=lanePillars[Number(k.slice('updated-room-'.length))];
+  if(key&&laneAvailable())enterLane(key);return
+ }
  if(k==='memory-lane'){enterLane('lane');return}
  if(k==='sheet-back'){goBack();return}
  if(k==='strategy'||/^strategy-(?:[0-9]|1[01])$/.test(k)){
@@ -2213,7 +2231,7 @@ async function enter(){
  }
  if(!release||!forwardHudBookmark())await refresh()
 }
-const firstWeek=createFirstWeek({host,field,dialog,local:false,inputState,refresh,enterLane,laneRequest,
+const firstWeek=createFirstWeek({host,field,dialog,local:false,inputState,updated:updatedRooms,refresh,enterLane,laneRequest,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!dismissLane&&!guide.active()&&!glide.active(),
  say,api,showChat:()=>handle('chat-main'),settled:()=>chat.settled(),
  react:()=>fig.react('confirm'),today:()=>life?.today||localDates(zone)(new Date())

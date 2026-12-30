@@ -120,6 +120,14 @@ function preview({rows},prefix=''){
  const note=rows.some(r=>r.pillar==='Time')?' This stays in Time. No calendar events will be added.':''
  const extra=check?' I’ll check back here tomorrow.':''
  return {message:prefix+message+'.'+count+note+extra+' Save '+(rows.length===2?'both':rows.length>2?'all':'this')+'?',
+   preview:rows.map(r=>{
+     const f=r.fields||{}
+     const details=[['Date',dateLabel(r.date)],['Company',f.company],['Owner',f.owner],['Review',f.review],
+       ['Start',f.start],['Length',f.minutes&&f.minutes+' min'],['Favourite',f.favourite],['Birthday',f.birthday],
+       ['Skill',r.skill||f.skill],['Learned',r.learnt],['Reflection',r.changed],['Application',r.apply],
+       ['Note',r.title!==r.text?r.text:''],['Check-in',followable(r)?'Tomorrow':'']]
+     return {pillar:pillar(r),title:r.title,details:details.filter(([,v])=>v!=null&&String(v).trim())}
+   }),
    entries:rows.map(r=>entry(r,true)),actions:[rows.length===2?'Save both':rows.length>2?'Save all':'Save',...(check?['Save without check-in']:[]),'Discard'],follow:true}
 }
 

@@ -133,7 +133,14 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
  }
  function paint(snapshot:Parameters<typeof dailyInsight>[0],planQuestion?:string){
   voices();const data=current=dailyInsight(snapshot);
-  const {detail,pillars,period,question}=data;
+  const {detail,period,question}=data;
+  const updates=host.dataset.updatedDay===snapshot.life?.today?(host.dataset.updatedRooms||'').split(',').filter(Boolean):[];
+  const recent=updates.map(k=>names.findIndex(n=>n.toLowerCase()===k)).filter(n=>n>=0);
+  const pillars=Array.from(new Set([...recent.slice(0,2).map(n=>'pillar-'+n),...data.pillars])).slice(0,4);
+  for(const tab of host.querySelectorAll<HTMLElement>('[data-act="memory-lane"]')){
+   tab.toggleAttribute('data-updated',!!recent.length);
+   tab.title=recent.length?'Updated in the Atrium · '+recent.map(n=>names[n]).join(', '):'Enter the Atrium'
+  }
   const alias=String((snapshot.life?.person as any)?.alias||'');
   let hash=0;for(const letter of alias)hash=(Math.imul(hash,31)+letter.charCodeAt(0))|0;
   const day=snapshot.life?.today||$('date').textContent;
@@ -160,7 +167,8 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
   if(gauge){
    const entries=pillars.map(k=>{
     const n=Number(k.slice(7)),src=(window as any).pictures.signatures[n];
-    return btn(k,'<img src="'+src+'" alt=""><span>'+names[n]+'</span>','dayPillar')
+    const updated=recent.includes(n);
+    return btn(updated?'updated-room-'+n:k,'<img src="'+src+'" alt=""><span>'+names[n]+(updated?'<small>Updated</small>':'')+'</span>','dayPillar')
    }).join('');
    const empty=btn('recall-history',icon('time',21)+'<span>Our conversations</span>'+icon('chev',15),'dayResume')+
     btn('brief-gallery',icon('star',20)+'<span>Explore the pillars</span>'+icon('chev',15),'dayResume');

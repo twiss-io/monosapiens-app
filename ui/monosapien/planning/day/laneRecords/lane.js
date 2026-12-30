@@ -475,7 +475,7 @@ export function createLane(nav){
      const {kind,slot,skill,issuer,date,title,updated}=row
      rows=[{id,kind,slot,skill,issuer,date,title,updated,excerpt:row.text?.slice(0,106)},...rows].sort(newest)
    }
-   post({type:'ms-lane:changed'})
+   post({type:'ms-lane:changed',room:(row?.kind==='reflection'||String(id).startsWith('journal/'))?'faith':'learning'})
    bloom()
    header();nav.book.display(days());nav.emit()
  }

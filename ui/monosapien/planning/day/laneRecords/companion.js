@@ -10,7 +10,16 @@ import {roomContext,listenOnly} from './roomContext.js'
 const $=id=>document.getElementById(id)
 export const embedded=window.parent!==window && /^https?:$/.test(location.protocol) && !document.documentElement.hasAttribute('data-demo')
 const shared=nativeVoice&&!embedded?localChats(askLocal):null
-export const post=data=>{if(embedded)parent.postMessage(data,location.origin)}
+export const post=data=>{
+ if(embedded)parent.postMessage(data,location.origin)
+ else if(data.type==='ms-lane:changed'&&data.room&&location.protocol==='file:'){
+   // The offline preview uses full page navigation. Only carry room names.
+   try{
+     const last=(sessionStorage.getItem('lane.changed')||'').split(',').filter(Boolean)
+     sessionStorage.setItem('lane.changed',[...new Set([data.room,...last])].slice(0,12).join(','))
+   }catch{}
+ }
+}
 const pending=new Map()
 export function connectHost(){
  if(!embedded)return Promise.resolve(null)

@@ -8,7 +8,7 @@ import {nativeVoice,voiceLoop,askLocal} from './laneRecords/voiceLoop.js'
 // The regular Main chat owns the draft, log, routing, keyboard and voice controls.
 // Memory adds actions to a specific reply, never a second conversation surface.
 export function createFirstWeek({host,field,dialog,local,turn,history,refresh,enterLane,laneRequest,
- available,react,today,api,showChat,say,settled}:any){
+ available,react,today,api,showChat,say,settled,updated=()=>{}}:any){
  const style=document.createElement('style')
  style.textContent=[
  '.cockpit [data-act="memory-lane"][hidden]{display:none!important}',
@@ -47,6 +47,10 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   active=false;last=reminder=null;historySize=0;sessionTurns=[];delete host.dataset.weekMic
  }
  function prepare(ctx){
+  const scope='lane.first.v1.'+(local?'browser':ctx.workspace||'desk')
+  // Polling Overview must not replace an in-flight draft or its undo receipt.
+  if(memory&&seenKey===scope)return
+  if(memory)reset()
   const db=local?null:ctx
   memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today})
   seenKey='lane.first.v1.'+(local?'browser':ctx.workspace||'desk')
@@ -127,7 +131,48 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    if(!links.length&&!live?.actions?.length&&!live?.entries?.length)return
    const buttons=el(article,'div','','laneActions')
    if(live)buttons.dataset.live=''
-   if(!links.length&&live?.entries?.length>1){
+   if(live?.preview?.length){
+    buttons.classList.add('filingGlass')
+    const banner=el(buttons,'div','','filingHead')
+    el(banner,'span','Review before saving')
+    el(banner,'small','Draft').setAttribute('role','status')
+    const contents=el(buttons,'div','','filingContents')
+    for(const item of live.preview){
+     const piece=el(contents,'section')
+     const n=names.indexOf(item.pillar)
+     const icon=(window as any).pictures?.signatures?.[n]
+     const heading=el(piece,'div','','filingDestination')
+     if(icon){const img=document.createElement('img');img.src=icon;img.alt='';heading.append(img)}
+     el(heading,'span','Atrium  ›  '+item.pillar)
+     el(piece,'strong',item.title)
+     const fields=el(piece,'dl')
+     for(const [k,v] of item.details){el(fields,'dt',k);el(fields,'dd',String(v))}
+    }
+    const editor=el(buttons,'div','','filingEdit')
+    editor.hidden=true
+    const field=(text)=>{const label=el(editor,'label',text);const box=document.createElement('input');box.autocomplete='off';label.append(box);return box}
+    const before=field('Original words'),after=field('Replace with')
+    const apply=()=>{
+     if(!before.value.trim()||!after.value.trim()){(!before.value.trim()?before:after).focus();return}
+     if(!submit('Change '+before.value.trim()+' to '+after.value.trim()))input()?.focus()
+    }
+    button(editor,'Update draft',apply)
+    editor.addEventListener('keydown',event=>{
+     if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(event.target===before)after.focus();else apply()}
+    })
+    const toggle=button(buttons,'Change',()=>{
+     if(active||last!==live)return
+     editor.hidden=!editor.hidden
+     toggle.textContent=editor.hidden?'Change':'Cancel edit'
+     buttons.querySelectorAll('button.primary,button[data-file]').forEach(b=>{b.hidden=!editor.hidden})
+     if(!editor.hidden){before.focus();editor.scrollIntoView({block:'nearest'})}
+    },'filingChange')
+   }else if(live?.saved&&links.length){
+    buttons.classList.add('filingGlass','filingSaved')
+    const banner=el(buttons,'div','','filingHead')
+    el(banner,'span','Open record')
+    el(banner,'small','✓ Saved').setAttribute('role','status')
+   }else if(!links.length&&live?.entries?.length>1){
     for(const e of live.entries)el(buttons,'p',e.pillar+' · '+e.title+(e.detail?'\n'+e.detail:''))
    }
    for(const dest of links){
@@ -142,7 +187,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    for(const action of live?.actions||[])button(buttons,action,()=>{
     if(last!==live||active)return
     if(!submit(action))input()?.focus()
-   },/^(Save(?! without)|Review for|Mark reviewed)/.test(action)?'primary':'')
+   },/^(Save(?! without)|Review for|Mark reviewed)/.test(action)?'primary':'').toggleAttribute('data-file',/^Save/.test(action))
   })
  }
  function mount(original,root,initial,updateLog){
@@ -196,7 +241,12 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     const name=text.replace(/^(?:my name is|call me) /i,'').replace(/[.!]$/,'').trim()
     localStorage.setItem('lane.nickname',name);void refresh()
     result={message:'Good to meet you, '+name+'. '+question}
-   }else result=await memory.handle(text)
+   }else{
+    const state=dialog.querySelector<HTMLElement>('.filingGlass[data-live] .filingHead small')
+    if(state&&last?.preview)state.textContent=/^(save|file|confirm|yes|keep|go ahead)\b/i.test(text)?'Saving…':'Updating…'
+    result=await memory.handle(text)
+    if(state?.isConnected&&last?.preview)state.textContent=result?.saved?'Saved':result?.preview?'Draft':'Closed'
+   }
    if(id!==epoch)return
    if(!result&&memory.pending)result={...last,message:'Your draft is still here. Say “save”, “discard” or tell me what to change.'}
    if(!result&&local&&nativeVoice){
@@ -216,7 +266,10 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     const ts=new Date().toISOString()
     sessionTurns.push({at:historySize,pair:[{role:'user',content:text,via,ts},{role:'assistant',content:result.message,via,ts,links}]})
    }
-   if(result.saved)void refresh()
+   if(result.saved){
+    if(result.entries?.length)updated(result.entries.map(r=>r.pillar.toLowerCase()))
+    void refresh()
+   }
    react()
    return result.message
   }catch{
