@@ -88,6 +88,12 @@ def companion_route(method, path):
     if method == "GET" and path in ("/api/life", "/api/sources", "/api/thread", "/api/usage", "/api/vault/study-image",
                                      "/api/onboarding/questions", "/api/chat/approvals", "/api/voice/options"):
         return True
+    if path == "/api/vault/boards" and method in ("GET", "PUT"):
+        return True
+    if method == "GET" and path == "/api/vault/room-revision":
+        return True
+    if method == "POST" and path in ("/api/learning/hear", "/api/learning/say", "/api/learning/coach"):
+        return True
     if method == "PUT" and path == "/api/assistant-name":
         return True
     if method == "POST" and path in ("/api/chat", "/api/voice/sample"):
@@ -375,6 +381,8 @@ class MacPairing:
                 return failure("Manage this on your Mac.")
             if path == "/api/chat/approvals":
                 return reply(dict(ok=True, approvals=[]))
+            # An internal request attribute, never a header supplied by the browser.
+            request.state.paired_workspace = True
             response = await call_next(request)
             if await self.device(request) != device:
                 return failure("This phone is no longer paired.", 401)

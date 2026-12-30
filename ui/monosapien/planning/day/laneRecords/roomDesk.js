@@ -114,7 +114,8 @@ export function roomDesk({rooms,workspace,expand,today,reflect,detail,entries,em
    const writing=!!input.value.trim(),name=catalog[key]?.name||'Faith'
    title(portrait,page.open?'Type a message':workspace.open?'Back to records':body.classList.contains('roomInsights')?'Type a message':'Open chat')
    input.placeholder=({starting:'Opening mic…',listening:'Listening…',recognising:'Transcribing…',reply:'Preparing voice…',working:'Working…',speaking:'Speaking…'})[phase]||
-     (form?'Change a field or save…':editButton?'Edit this entry…':'Ask about '+name+'…')
+     (matchMedia('(max-width:480px)').matches&&page.open?(form||editButton?'Edit here…':'Ask here…'):
+       form?'Change a field or save…':editButton?'Edit this entry…':'Ask about '+name+'…')
    input.setAttribute('aria-label','Ask Monosapiens in '+name)
    title(mic,writing?'Send':voice.active?'Stop voice':'Talk to Monosapiens')
    mic.innerHTML=icon(writing?'send':voice.active?'stop':'mic')

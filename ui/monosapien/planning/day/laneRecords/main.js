@@ -670,6 +670,9 @@ async function main(){
    return true
  }
  function pointAt(e){
+   // A tap on the scene dismisses the compact dashboard without walking
+   // to the object behind it. Pan and pinch never reach this branch.
+   if(lane?.dismissInsights())return
    if(extra){
      if(pick(e))return
      if(sectional){view(false);return}
@@ -759,7 +762,8 @@ async function main(){
    }
  }
  canvas.addEventListener('pointerdown',e=>{
-   if(pan||e.button!==0)return
+   if(pan){if(pan.id!==e.pointerId)pan.cancel=true;return}
+   if(e.button!==0||!e.isPrimary)return
    if(!$('guide').hidden){lane?.hideGuide();return}
    if(e.pointerType==='mouse'&&looking){useCentre();return}
    const wasBusy=!!auto||details||!!fly?.guided

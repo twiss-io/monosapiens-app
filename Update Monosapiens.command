@@ -37,4 +37,4 @@ fi
 printf '%s\n' 'Keep Monosapiens running and finish any active voice conversation first.'
 "$python" -I -B -X utf8 install/pair_phone.py --voice
 printf '%s\n' 'Update complete. Sign in on this Mac if asked. To replay the tour, say "Show me around."'
-open 'http://localhost:8765/hud/cockpit/'
+open 'http://localhost:8765/hud/cockpit/?open=devices&setup=phone'

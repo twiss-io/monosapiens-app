@@ -22,6 +22,7 @@ SUPPORTED = {
     # New helper. Never replace a different, locally supplied module.
     "mac_actions.py": {None},
     "mac_pairing.py": {
+        "b12a4251740680d624fa6126676b7edaf36228c2044e0cb61289216673d78744",  # 603c2fa
         None,
         "81a826250d713475d7f74b9d78aa0985fdaf2dacd38797e2109df70badb9615d",  # 58296d6
         "dd3bbd7ae90cef87d7bc73f580d6249441291031330662f22f4cc29b293f06b4",  # 551351b
@@ -46,6 +47,7 @@ SUPPORTED = {
         "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
     },
     "server.py": {
+        "6430737f57fce68c73b4528b5bf6b5855186cca797e423a9b4be7788c34949c7",  # 603c2fa
         "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05",  # 5d7c424
         "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",  # 7406ba6
         "b68bd045a1a18fc3d26d9c278225f98aaa7c53f13e81ea9afab6a122f91b5317",  # 573e679
@@ -63,11 +65,13 @@ SUPPORTED = {
     },
     # Install the companion before publishing the page which opens it.
     LANE: {None,
+        "9efc4ce856b8e56dbbcca4d08503907e80a9dc19486f87731ee93c40539b3a87",  # 603c2fa
         "32eae84241bb5c38ca1078354581f65064beb42bbfe095481265a8a1b65aaa4f",  # a38b2d7
         "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472",  # 5d7c424
         "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",  # ece866e
     },
     PAGE: {
+        "decaea7d790fe0439604544ccc3315a3054ab456003e370f2f2294b8e9a3ba60",  # 603c2fa
         "e2fc6cd38c9189e946a7631fd85378ae39063a7d586b2c97e5e560cc4c6bf677",  # a38b2d7
         "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322",  # ece866e
         "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",  # 5d7c424

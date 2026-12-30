@@ -46,10 +46,17 @@ try{
  const iphoneAudio=await exercise('iPhone 14','iPhone',safari||browser);
  if(!iphoneAudio)await exercise('iPhone 14','iPhone',browser);
  await exercise('Pixel 7','Android phone',browser)
+ if(process.argv.includes('--sizes')){
+  for(const [width,height] of [[320,568],[375,667],[430,932]])
+   await exercise('iPhone 14','iPhone',safari||browser,{width,height})
+  for(const [width,height] of [[344,882],[360,740],[540,720],[720,540],[768,1024],[1114,720]])
+   await exercise('Pixel 7','Android phone',browser,{width,height})
+ }
 }finally{await safari?.close();await browser.close()}
 
-async function exercise(model,expectedName,engine){
- const {userAgent,viewport,screen,deviceScaleFactor}=presets[model];
+async function exercise(model,expectedName,engine,dimensions){
+ const {userAgent,deviceScaleFactor}=presets[model];
+ const viewport=dimensions||presets[model].viewport,screen=dimensions||presets[model].screen;
  console.log(model,viewport.width+'x'+viewport.height,engine===browser?'Chrome emulation':'WebKit emulation');
  const errors=[],actions=[],claims=[],phoneReads=[];
  let disconnected=false;
@@ -172,7 +179,11 @@ async function exercise(model,expectedName,engine){
    assert.equal((await phone.locator('#companionMatch').innerText()).trim(),match);
    assert.equal((await mac.locator('#deviceMatch:visible').innerText()).trim(),match)
   };
-  await mac.goto(desktop+entry+'?open=devices');
+  await mac.goto(desktop+entry+'?open=devices&setup=phone');
+  await mac.locator('#continueOnMac').click();
+  await mac.waitForURL(desktop+entry);
+  assert.deepEqual(actions,[]);
+  await mac.goto(desktop+entry+'?open=devices&setup=phone');
   await button('get').waitFor();
   assert.deepEqual(actions,[],'Remote access was turned on automatically');
   assert.match(await mac.locator('#pairedDevices').innerText(),/Tailscale/i);
@@ -200,6 +211,11 @@ async function exercise(model,expectedName,engine){
   assert.equal((await mac.locator('.dpRequest bdi').innerText()).trim(),label);
   assert.equal(await mac.locator('.dpRequest bdi b').count(),0);
   await click('approve');await ready();assert(phoneReads.includes('/api/life'));
+  await mac.locator('#continueOnMac').filter({hasText:'Open Overview'}).waitFor();
+  await mac.goto(desktop+entry+'?open=devices&setup=phone');
+  await mac.waitForURL(desktop+entry);
+  await mac.goto(desktop+entry+'?open=devices');
+  await button('revoke').waitFor();
   await phone.reload();await ready();
   await phone.locator('.dcProfile').tap();
   await phone.locator('.personalSpace').waitFor();

@@ -1,5 +1,5 @@
 import {laneNote,mountLane,panelTyping,progressArea} from './workspaceLane';
-import {lanePillars,laneRequest,dashboardRequest,visitLane,companyCandidate,reviewPortfolio,createFirstWeek,type LaneRoom} from './memoryLane';
+import {lanePillars,laneRequest as roomShortcut,dashboardRequest,visitLane,companyCandidate,reviewPortfolio,createFirstWeek,type LaneRoom} from './memoryLane';
 import {ideaBoard,openArchive,openRecords,desktopRequest,noteRequest} from './memoryLane';
 import {connectionsCommand,openConnections} from './connections';
 import type {ReflectionEditor} from './liveRecords';
@@ -486,7 +486,7 @@ function connections(command='',initial?:string){
  const epoch=sessionEpoch,workspace=session?.workspace()||'';
  const valid=()=>sessionEpoch===epoch&&!locked&&!!life&&laneAvailable()&&workspace===(session?.workspace()||'');
  const folders=Object.fromEntries(lanePillars.map((key,index)=>[key,life.pillars?.[index]?.folder||'']));
- const context=(macDesktop||native)&&/^https?:$/.test(location.protocol)?{desktop:true,workspace,folders}:null;
+ const context=(macDesktop||native||macPhone)&&/^https?:$/.test(location.protocol)?{desktop:true,workspace,folders}:null;
  handsFree=false;guide.end();composer.release();speech.stop();
  if(command&&field.value.trim()===command.trim()){field.value='';inputState()}
  if(!dialog.hidden)close();
@@ -511,7 +511,8 @@ function connections(command='',initial?:string){
 function laneAvailable(){
  // Partial life responses can still serve Chat. Do not initialise the
  // Atrium archive until its required Learning folder is available.
- return /^06-[a-z0-9-]+$/.test(life?.pillars?.[5]?.folder||'')&&guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
+ return /^06-[a-z0-9-]+$/.test(life?.pillars?.[5]?.folder||'')&&guidedSetup()&&!isRemote()&&
+  (macPhone ? authorized&&location.protocol==='https:' : !companion&&(macDesktop||native)&&/^https?:$/.test(location.protocol))
 }
 // A session-scoped return cue, independent of calendar events and tasks.
 function updatedRooms(rooms:string[]){
@@ -550,7 +551,7 @@ function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},da
    if(!valid())return;
    if(returnConnections&&!failed)whenVisibleForIntro(()=>{if(valid())connections('',returnConnections)});
    else if(returnChat&&dialog.hidden&&!typed)handle('chat-main');
-   if(failed)say('I couldn’t open the Atrium. Check that the latest desktop files are installed.');
+   if(failed)say(macPhone?'Check the connection to your Mac and try opening the Atrium again.':'I couldn’t open the Atrium. Check that the latest desktop files are installed.');
    if(changed){
     updatedRooms(rooms);paint();
     if(!typed)queueMicrotask(()=>{if(valid())void refresh()})
@@ -558,6 +559,16 @@ function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},da
   }
  });
  return true
+}
+// Room titles in the vault are longer than the labels in the Atrium.
+function laneRequest(text:string):LaneRoom|undefined{
+ const short=roomShortcut(text);
+ if(short||!life?.pillars)return short;
+ const normal=(s:string)=>s.toLowerCase().replace(/&/g,' and ').replace(/[,?!.-]/g,' ').replace(/\s+/g,' ').trim();
+ const full=normal(text).match(/^(?:(?:could|can) you )?(?:please )?(?:visit|enter|take me to|go to|show me|open) (?:my |the )?(.+?) room(?: please)?$/);
+ if(!full)return;
+ const idx=life.pillars.findIndex(p=>normal(p.title||'')===full[1]);
+ return lanePillars[idx]
 }
 function specialSpace(text:string,voice=false,follow=false){
  if(connectionsCommand(addressed(text)))return connections(voice?'':text);
@@ -2025,7 +2036,7 @@ function handle(k:string){
   return
  }
  if(k==='devices'){
-  if(canPair())openDevices(macDesktop);
+  if(canPair())openDevices(macDesktop,macDesktop&&wanted==='devices'&&new URLSearchParams(location.search).get('setup')==='phone');
   else say(native?'Open Monosapiens from the launcher on your PC to pair a phone.':'Open Paired devices on your Mac at localhost:8765. If it’s missing, run Pair a Phone.command on that Mac.');
   return
  }

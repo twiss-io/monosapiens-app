@@ -329,6 +329,24 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.phone.put(url, json={"name": ""})).status_code, 401)
             self.assertEqual((await self.desktop.get("/api/life")).json()["assistantName"], name)
 
+    async def test_room_access_follows_device_approval(self):
+        routes = ["/api/learning/" + action for action in ("coach", "hear", "say")]
+        for path in routes:
+            response = await self.phone.post(path, json={}, headers={"paired_workspace":"true"})
+            self.assertEqual(response.status_code, 401)
+        key = await self.paired()
+        for path in routes:
+            # Invalid media reaches validation without launching AI or audio.
+            response = await self.phone.post(path, content=b"", headers={"content-type":"text/plain"})
+            self.assertEqual(response.status_code, 415)
+            self.assertEqual(response.headers[ROLE], "phone")
+            self.assertEqual((await self.phone.get(path)).status_code, 403)
+        for path in ["/api/learning/admin", "/api/vault/room-revision", "/api/vault/boards"]:
+            self.assertEqual((await self.phone.post(path, json={})).status_code, 403)
+        await self.action("revoke", id=key)
+        for path in routes:
+            self.assertEqual((await self.phone.post(path, json={})).status_code, 401)
+
     async def test_grant_scope_restart_revoke(self):
         key = await self.paired()
         r = await self.phone.get("/api/life")

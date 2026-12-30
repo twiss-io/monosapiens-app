@@ -1296,8 +1296,9 @@ def _learning_error(status, message):
 
 
 async def _learning_body(request, limit, media=("application/json",)):
-    if not (hud_token() and on_mac(request, PHONE.port) and _request_authed(request)):
-        return _learning_error(403, "Use Learning on the signed-in desktop.")
+    if not (getattr(request.state, "paired_workspace", False)
+            or (hud_token() and on_mac(request, PHONE.port) and _request_authed(request))):
+        return _learning_error(403, "Open this room on your Mac or an approved phone.")
     if request.headers.get("content-type", "").partition(";")[0].strip().lower() not in media:
         return _learning_error(415, "Check the format of your Learning request.")
     data = bytearray()
@@ -1310,7 +1311,7 @@ async def _learning_body(request, limit, media=("application/json",)):
 
 @app.post("/api/learning/coach")
 async def learning_coach(request: Request) -> Response:
-    """One read-only, local desktop proposal. Never mutate the vault or chat."""
+    """One read-only proposal for the owner or an approved phone. Never mutate the vault or chat."""
     data = await _learning_body(request, 32768)
     if isinstance(data, Response):
         return data

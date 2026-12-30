@@ -122,3 +122,17 @@ body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
  #companionGate.pairMac:has(form:not([hidden])) .pairPortrait{display:none}
  #companionGate.pairMac h1{font-size:32px}
 }
+
+/* Keep the code and approval action together on a spanned foldable. */
+@media (horizontal-viewport-segments:2) {
+ #companionGate .pairFrame{max-width:none;padding-inline:0}
+ #companionGate header{padding-inline:24px}
+ #companionGate .pairBody{
+   display:grid;grid-template-columns:env(viewport-segment-width 0 0) env(viewport-segment-width 1 0);
+   column-gap:calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0))
+ }
+ #companionGate section{width:calc(100% - 40px);justify-self:center}
+}
+#companionGate .pairBody,#companionGate input,#companionGate button{font-family:Geist,Manrope,system-ui,sans-serif}
+#companionGate form input{font-size:max(16px,1em)}
+#companionGate #companionMatch{letter-spacing:clamp(.06em,1.25vw,.14em)}

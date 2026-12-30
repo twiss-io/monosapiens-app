@@ -143,12 +143,18 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_7406ba6_and_repeat(self):
         self.check_voice_upgrade("7406ba6", {"server.py", phone.PAGE}, has_actions=True)
 
+    def test_phone_upgrade_from_last_beta(self):
+        self.check_atrium_upgrade("603c2fa")
+
     def test_atrium_upgrades_unmodified_5d7c424_without_dashboard_history(self):
-        if subprocess.run(["git", "rev-parse", "--verify", "5d7c424^{commit}"], cwd=ROOT, capture_output=True).returncode:
+        self.check_atrium_upgrade("5d7c424")
+
+    def check_atrium_upgrade(self, revision):
+        if subprocess.run(["git", "rev-parse", "--verify", revision+"^{commit}"], cwd=ROOT, capture_output=True).returncode:
             self.skipTest("Full Git history unavailable")
         self.status.return_value = True
         for name in phone.SUPPORTED:
-            old = subprocess.check_output(["git", "cat-file", "blob", f"5d7c424:server/{name}"], cwd=ROOT)
+            old = subprocess.check_output(["git", "cat-file", "blob", f"{revision}:server/{name}"], cwd=ROOT)
             (self.server / name).write_bytes(old)
             (self.source / name).write_bytes((ROOT / "server" / name).read_bytes())
         page = self.server / phone.PAGE

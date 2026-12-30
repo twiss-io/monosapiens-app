@@ -282,6 +282,14 @@ export function createLane(nav){
  page.oncancel=e=>{e.preventDefault();dismiss()}
  // A backdrop tap follows the same close path as Escape, including dirty
  // draft checks. Never interpret the end of a scroll or drag as dismissal.
+ function dismissInsights(){
+   if(page.open||workspace.open||document.querySelector('dialog[open],#rvReview')||!$('guide').hidden)return false
+   if(document.body.classList.contains('learningInsights'))gallery.insights(false)
+   else if(document.body.classList.contains('roomInsights'))explorer.inspect(false)
+   else return false
+   settle=performance.now()+420;travel=0
+   return true
+ }
  let outside=null
  function backdrop(e){
    const d=e.target
@@ -291,6 +299,9 @@ export function createLane(nav){
  }
  document.addEventListener('pointerdown',e=>{
    outside=e.isPrimary&&e.button===0&&backdrop(e)?{d:e.target,x:e.clientX,y:e.clientY}:null
+ },true)
+ document.addEventListener('pointermove',e=>{
+   if(outside&&Math.hypot(e.clientX-outside.x,e.clientY-outside.y)>9)outside=null
  },true)
  document.addEventListener('pointercancel',()=>outside=null,true)
  document.addEventListener('click',e=>{
@@ -990,5 +1001,5 @@ export function createLane(nav){
      if(room==='lane'&&!page.open&&$('guide').hidden)tour.start()
    })
  })
- return {room:changeRoom,directory:rooms.directory,chat,hideGuide,exit:leaveLane,fromOverview,reflect,add,select,journal,touch:rooms.touch,get speaking(){return guide.speaking}}
+ return {dismissInsights,room:changeRoom,directory:rooms.directory,chat,hideGuide,exit:leaveLane,fromOverview,reflect,add,select,journal,touch:rooms.touch,get speaking(){return guide.speaking}}
 }

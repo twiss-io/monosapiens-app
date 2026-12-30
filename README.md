@@ -1,5 +1,7 @@
 # Monosapiens
 
+[Browse the private beta on your phone](docs/beta/README.md) · [Watch the 63-second preview](docs/beta/preview.mp4)
+
 [Pair an iPhone or Android phone with your Mac](docs/PAIR-PHONE.md) · [Set up spoken replies](docs/PAIR-PHONE.md#have-a-conversation)
 
 **A private AI chief of staff for your whole life, running on your own Mac.**

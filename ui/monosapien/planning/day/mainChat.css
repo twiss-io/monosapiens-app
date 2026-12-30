@@ -28,7 +28,7 @@
 .mainComposer [data-voice],.mainComposer [data-start]{background:var(--iris);color:#121215}
 .mainComposer [type=submit],.mainComposer [data-stop]{background:linear-gradient(138deg,#d2eeff,#8ac5f1);color:#091827}
 .mainComposer [data-stop] svg,.mainComposer [type=submit] svg{stroke-width:2}
-.mainComposer [data-latest]{position:absolute;left:50%;bottom:calc(100% + 16px);transform:translateX(-50%);padding:0 14px;background:#242428;box-shadow:0 3px 14px #0009;border:1px solid #ffffff30;border-radius:22px;height:36px;font-size:13px}
+.mainComposer [data-latest]{position:static;align-self:center;margin:0 auto;padding:0 14px;background:#242428;box-shadow:0 3px 14px #0009;border:1px solid #ffffff30;border-radius:22px;height:36px;font-size:13px}
 .mainComposer [data-latest] svg{transform:rotate(180deg)}
 .mainComposer [data-approval]{color:var(--accent);border-radius:14px;background:#ffffff0b}
 .wfBody .mainComposer .chatStatus[role=status]{max-width:100%;max-height:min(14vh,84px);overflow:auto;text-align:left;margin-inline:9px;user-select:text}

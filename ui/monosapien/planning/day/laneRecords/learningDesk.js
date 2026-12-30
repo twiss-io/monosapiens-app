@@ -83,7 +83,7 @@ export function learningDesk({nav,gallery,workspace,entries,rooms,embedded,today
  function refresh(){
    const on=voice.active,writing=input.value.trim().length>0
    const captions={starting:'Starting microphone…',listening:'Listening…',recognising:'Transcribing…',reply:'Preparing voice…',speaking:'Speaking…',working:'Working…'}
-   input.placeholder=captions[voiceState]||(draft?'Tell me what to change…':prompt)
+   input.placeholder=captions[voiceState]||(matchMedia('(max-width:480px)').matches?(draft?'Change…':'Ask here…'):draft?'Tell me what to change…':prompt)
    talk.innerHTML=icon(writing?'send':on?'stop':'mic')
    talk.setAttribute('aria-pressed',String(on))
    talk.title=writing?'Send':on?'Stop voice':'Talk to Monosapiens'

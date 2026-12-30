@@ -83,6 +83,7 @@ final class Installer: ObservableObject {
     @Published var hudCode = ""
     // Your preferences (saved through the voice server's settings API; all editable later in Settings)
     // Offer the six optional connections from Ready, after the required setup.
+    private var offerPhone = false
     @Published var guided = false
     let flow: [Phase] = [.signin, .google, .telegram, .apps, .remote, .prefs]
     var stepIndex: Int? { guided ? flow.firstIndex(of: phase) : nil }
@@ -463,7 +464,7 @@ final class Installer: ObservableObject {
             if !result.ok { phase = .failed; return }
         }
         hudCode = readHudCode()
-        if !dryRun { rememberSetupPath() }
+        if !dryRun { rememberSetupPath(); offerPhone = true }
         guided = false
         phase = .finished
     }
@@ -780,7 +781,9 @@ final class Installer: ObservableObject {
         if dryRun { NSApp.terminate(nil); return }
         if !hudCode.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(hudCode, forType: .string) }
         let index = appDir.appendingPathComponent("server/hud/cockpit/index.html")
-        let path = FileManager.default.fileExists(atPath: index.path) ? "/hud/cockpit/" : "/hud/"
+        let dashboard = offerPhone ? "/hud/cockpit/?open=devices&setup=phone" : "/hud/cockpit/"
+        offerPhone = false
+        let path = FileManager.default.fileExists(atPath: index.path) ? dashboard : "/hud/"
         NSWorkspace.shared.open(URL(string: "http://localhost:8765" + path)!)
         if ProcessInfo.processInfo.environment["MS_AUTOSTART"] == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }

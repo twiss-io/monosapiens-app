@@ -2,10 +2,12 @@
 
 Your Mac runs Monosapiens and holds your records. Each phone connects to the same workspace through its browser. Keep the Mac awake and connected. You can pair more than one phone.
 
+[See the screens for each step](beta/pairing.md) · [Browse all twelve rooms](beta/README.md)
+
 ## Get the update on your Mac
 
-- **Already installed** — Finish your current conversation. With Monosapiens running, open **app → Pair a Phone.command** in a separate Git checkout of the updated feature branch. Type **y** when asked. It backs up the files it changes, adds the QR dependency if needed, briefly restarts the voice service and opens the pairing screen. It leaves the vault, account configuration and agent in place. The dashboard-only updater cannot add server features.
-- **Installing for the first time** — Use Monosapiens Setup built from this branch. Finish the desktop setup and select **Pair a phone**. A previously downloaded Setup app does not include this change.
+- **Already installed** — Finish your current conversation. With Monosapiens running, open **Update Monosapiens.command** from a separate, updated checkout of the feature branch or a fully extracted branch ZIP. Type **y** when asked. It backs up the files it changes, adds the QR dependency if needed, briefly restarts the voice service and opens the pairing screen. It leaves the vault, account configuration and agent in place. The dashboard-only updater cannot add server features.
+- **Installing for the first time** — Use Monosapiens Setup built from this branch. After installation, choose **Open Monosapiens**. On a Mac without a paired device the browser offers phone setup automatically. Choose **Continue on Mac without pairing** to skip. To add another phone later, use **Pair a phone**. A previously downloaded Setup app does not include this change.
 - **Already updated** — Open [Paired devices on this Mac](http://localhost:8765/hud/cockpit/?open=devices) or select your initials → **Paired devices** in the local cockpit. Sign in on your Mac if prompted.
 
 The updater checks the server and dashboard before replacing anything. It recognizes the original server and dashboards from `38a0490`, `6adccb5`, `c5a29ca`, `58296d6`, `551351b`, `2777b40` and matching managed dashboard installs. If it reports local edits, keep your changes and review them with the person who set up your Mac. The original files are backed up under `~/.monosapiens/cockpit-versions/before-phone-…`.
@@ -79,6 +81,12 @@ Tap your initials and look under **On this device**. Turn on **Spoken replies** 
 Return to Overview or Chat. Leave the message box empty, tap the **waveform**, allow microphone access and start talking. Pause at the end of your thought. Monosapiens sends it, reads the answer on this device, then listens again. End the voice session when finished. The controls apply separately to each browser. With manual voice mode, choose **Voice & text** before starting.
 
 If you only see text, check the media volume, Bluetooth output, browser microphone permission and the speaker test. Keep the conversation in the foreground. Check whether typed chat works to rule out an account or connectivity problem. If configured, the voice service tries ElevenLabs first. For spoken cockpit replies it can render speech locally using [the Mac’s built-in voice](https://www.manpagez.com/man/1/say/). When no audio arrives, the browser tries an installed local voice. Text remains available in Chat.
+
+## Open your rooms on a paired phone
+
+Use the browser in which you approved the request. From Overview, choose **Atrium** or say “Visit my Learning room.” Tap the dashboard control to see insights. Tap the scene outside the panels to go back. **Records** opens the searchable list. Tap the surrounding room or use the close control. Moving your finger to scroll or pan keeps the dashboard open.
+
+Approve your phone only if you trust it with the whole personal workspace, including private contact details, room attachments, conversation boards, and voice. Account settings, permission grants and pairing other devices stay on the Mac. On a foldable, try a single pane if the browser places its hinge across the view. If the QR scanner opens an in-app browser, use the manual entry option in your preferred browser.
 
 ## Disconnect a browser
 

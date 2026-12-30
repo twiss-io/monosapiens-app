@@ -67,13 +67,15 @@ const pillars='Faith Identity Health Time People Learning Career Brand Work Fina
 })
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--enable-webgl']})
 try{
- for(const mac of [true,false]){
-  const platform=mac?'Mac':'Windows'
-  const page=await browser.newPage({offline:true,viewport:{width:1360,height:860},reducedMotion:!mac&&process.argv.includes('--filing')?'no-preference':'reduce'})
+ const phone=process.argv.includes('--phone')
+ const origin=phone?'https://test.example.ts.net:8443':'http://localhost'
+ for(const mac of phone?[true]:[true,false]){
+  const platform=phone?'paired phone':mac?'Mac':'Windows'
+  const page=await browser.newPage({offline:true,hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?1.5:1,viewport:phone?{width:390,height:844}:{width:1360,height:860},reducedMotion:!mac&&process.argv.includes('--filing')?'no-preference':'reduce'})
   page.setDefaultTimeout(13500)
   const errors=[],notes=[],attempts=[],unexpected=[],boards=[]
   let vault=process.argv.includes('--real-vault')?temporaryVault():null
-  const headers=mac
+  const headers=phone?{'X-Monosapiens-Pairing':'phone'}:mac
    ?{'X-Monosapiens-Pairing':'desktop','X-Monosapien-Workspace':'mac-v1-'+'a'.repeat(64)}
    :{'X-Monosapiens-Native':'windows','X-Monosapien-Session':'local','X-Monosapien-Workspace':'a'.repeat(24),
      'X-Monosapien-Settings':'local','X-Monosapien-Expires':String(Date.now()+3600000)}
@@ -81,7 +83,8 @@ try{
   await page.addInitScript(()=>localStorage.setItem('monosapiens.arrival.v1','seen'))
   await page.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method()
-   if(url.origin!=='http://localhost'){unexpected.push(url.origin);return route.abort()}
+   if(url.origin!==origin){unexpected.push(url.origin);return route.abort()}
+   if(phone&&path==='/api/pairing/status')return route.fulfill({json:{ok:true,status:'paired'}})
    if(path==='/hud/cockpit/')return route.fulfill({contentType:'text/html',body:shell})
    if(path==='/hud/cockpit/memory-lane.html')return route.fulfill({contentType:'text/html',body:room})
    const responseHeaders=path==='/api/life'?headers:mac?{}:{'X-Monosapiens-Native':'windows'}
@@ -126,7 +129,7 @@ try{
     }
    }
    if(method!=='GET'){unexpected.push(method+' '+path);return reply({},405)}
-   if(path==='/api/life')return reply({person:{alias:'Test',timezone:'Asia/Singapore'},today:'2026-12-29',pillars,activity:[]})
+   if(path==='/api/life')return reply({person:{alias:'Sam',timezone:'Asia/Singapore'},today:'2026-12-29',pillars,activity:[]})
    if(path==='/api/vault/notes')return reply({notes:notes.map(({id,folder,title})=>({id,folder,title,updated:'2026-12-29'}))})
    if(path.startsWith('/api/vault/notes/')){
     const row=notes.find(note=>path==='/api/vault/notes/'+note.id)
@@ -138,16 +141,50 @@ try{
    return reply()
   })
   try{
-   await page.goto('http://localhost/hud/cockpit/')
+   await page.goto(origin+'/hud/cockpit/')
    const composer=page.locator('#dcInput')
    const command=async text=>{
     await composer.fill(text)
-    await composer.press('Enter')
+    if(phone)await page.locator('#dcSend').tap();else await composer.press('Enter')
    }
    const board=page.locator('#ideaBoard[open]')
    const frame=page.frameLocator('#memoryLane iframe')
    const laneBoard=frame.locator('#ideaBoard[open]')
-   await page.locator('.dcHeader [data-act="memory-lane"]').waitFor()
+   await page.locator('[data-act="memory-lane"]:visible').first().waitFor()
+   if(phone&&process.argv.includes('--room-taps')){
+    for(const {title,id} of pillars){
+     await command('Visit my '+title+' room')
+     const views=id==='06'?'.lwViews':'.rvViews'
+     const toggle=frame.locator(views+' [aria-label="Insights"]')
+     await frame.locator('#loading').waitFor({state:'hidden'})
+     await toggle.tap()
+     await frame.locator('body.roomInsights,body.learningInsights').waitFor({state:'attached'})
+     if(id==='01')await frame.locator('#reading').waitFor()
+     const scene=frame.locator('#space')
+     const point=await scene.evaluate(canvas=>{
+      for(let y=100;y<690;y+=18)for(const x of [195,90,295]){
+       if(document.elementFromPoint(x,y)===canvas)return {x,y}
+      }
+     })
+     assert(point,'Dashboard needs a clear path back to '+title)
+     await scene.tap({position:point})
+     await frame.locator(views+' [aria-label="Insights"][aria-pressed=false]').waitFor({state:'attached'})
+     await toggle.tap()
+     await frame.locator('#expandDesk').tap()
+     const sheet=frame.locator('#roomWorkspace[open]')
+     await sheet.waitFor()
+     const box=await sheet.boundingBox()
+     assert(box.y>=24,'Room backdrop too small')
+     await page.touchscreen.tap(160,box.y/2)
+     await sheet.waitFor({state:'hidden'})
+     await frame.locator('#home').tap()
+     await page.locator('#memoryLane').waitFor({state:'hidden'})
+     console.log('PASS paired phone dashboard and Records dismissal',title)
+    }
+    assert.deepEqual(errors,[])
+    assert.deepEqual(unexpected,[])
+    continue
+   }
    if(process.argv.includes('--sync')){
     assert(vault)
     const earn=async name=>vault.send('SEED','certificate',{type:'credential',name,fields:{kind:'certificate',date:'2026-12-30'}})
@@ -161,6 +198,11 @@ try{
     await frame.locator('.wsSelect:has-text("Negotiation certificate")').waitFor()
     await frame.locator('.wsSelect:has-text("Negotiation certificate")').click()
     await earn('New live certificate')
+    if(phone){
+     // A live update must not force a reader back to the list.
+     await frame.locator('.wsSelect:has-text("New live certificate")').waitFor({state:'attached',timeout:21000})
+     await frame.locator('.wsReturn:visible').tap()
+    }
     await frame.locator('.wsSelect:has-text("New live certificate")').waitFor({timeout:21000})
     assert.deepEqual(errors,[])
     console.log('PASS simulated',platform,'Hermes certificate → Chat → wall → live directory update')
@@ -186,7 +228,7 @@ try{
     const ask=async text=>{
      const input=page.locator('.mainComposer textarea')
      await input.fill(text)
-     await input.press('Enter')
+     if(phone)await page.locator('.mainComposer [type=submit]').tap();else await input.press('Enter')
     }
     await ask('Who was the cyclist Maya introduced me to in KL?')
     await page.getByText(/Alex Tan · Via Maya Lim/).first().waitFor()
@@ -220,7 +262,7 @@ try{
     assert.equal(attempts.length,0)
     const input=page.locator('#dialog textarea:visible, #dialog input:visible').last()
     await input.fill(prompt)
-    await input.press('Enter')
+    if(phone)await page.locator('.mainComposer [type=submit]').tap();else await input.press('Enter')
     await draft.locator('.filingChange').click()
     await draft.getByLabel('Original words').fill('Amir')
     await draft.getByLabel('Replace with').fill('Mia')
@@ -340,7 +382,7 @@ try{
    notes.length=boards.length=0
    if(vault){vault.close();vault=temporaryVault()}
    await page.reload()
-   await page.locator('.dcHeader [data-act="memory-lane"]').waitFor()
+   await page.locator('[data-act="memory-lane"]:visible').first().waitFor()
    await command('Open Miro board')
    await board.locator('.ibHistory option').first().waitFor({state:'attached'})
    assert.equal(await board.locator('.ibHistory option').count(),1)

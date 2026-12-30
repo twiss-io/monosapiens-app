@@ -90,3 +90,6 @@
  #pairedDevices .dpSteps li{gap:4px;font-size:12px}
  #pairedDevices .dpSteps li span{width:20px;height:20px}
 }
+
+#pairedDevices #continueOnMac{display:block;width:100%;margin:14px 0 0;padding:12px;border:1px solid #ffffff28;background:#ffffff08;border-radius:22px;color:#f6f4ef;font:inherit;cursor:pointer}
+#pairedDevices #continueOnMac:hover{background:#ffffff15}

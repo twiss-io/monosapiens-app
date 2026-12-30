@@ -221,8 +221,35 @@ body.roomInsights header nav #expandDesk svg{display:none!important}
  body.roomInsights .rvBar .rvViews{right:136px}
  body.roomInsights .rvBar .rvName{max-width:calc(100vw - 245px)}
 }
+/* Backlight from the sanctuary window can wash out the calendar. */
+body dialog#roomWorkspace[open][data-room=faith] .wsBrief{
+ background-color:rgba(14,22,28,.44)
+}
+body dialog#roomWorkspace[open] .wsBottom{column-gap:clamp(4px,1.2vw,14px)}
+@media(max-width:390px){
+ body dialog#roomWorkspace[open] .wsBottom{column-gap:3px}
+ body dialog#roomWorkspace[open] .wsDock{gap:3px}
+}
+/* Keep an exposed strip of the room for an easy tap back, including
+   when the browser places a notch or home indicator over the canvas. */
+body dialog#roomWorkspace[open]{
+ --edgeX:max(clamp(24px,3vw,56px),env(safe-area-inset-left),env(safe-area-inset-right));
+ --edgeTop:max(30px,env(safe-area-inset-top));--edgeBase:max(26px,env(safe-area-inset-bottom));
+ width:calc(100% - 2 * var(--edgeX));height:calc(100dvh - var(--edgeTop) - var(--edgeBase));
+ inset:var(--edgeTop) var(--edgeX) var(--edgeBase);margin:auto;box-sizing:border-box
+}
 @media(max-width:850px){
- body dialog#roomWorkspace[open]{margin:auto;inset:0;width:calc(100% - 12px);height:calc(100dvh - 24px);border-radius:22px;box-sizing:border-box}
+ body dialog#roomWorkspace[open]{
+  --edgeX:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --edgeTop:calc(env(safe-area-inset-top) + clamp(24px,5.4dvh,54px));
+  --edgeBase:max(10px,env(safe-area-inset-bottom));border-radius:22px
+ }
+}
+@media(max-height:480px){
+ body dialog#roomWorkspace[open]{
+  --edgeTop:max(9px,env(safe-area-inset-top));--edgeBase:max(9px,env(safe-area-inset-bottom));
+  --edgeX:max(26px,env(safe-area-inset-left),env(safe-area-inset-right))
+ }
 }
 #reviewShade{position:fixed;inset:0;z-index:42;background:linear-gradient(145deg,#0a090835,#0b090783)}
 body:has(#rvReview) :is(.lwAll,#archive,.lwRail,.rvBrief,.rvRail,#receipt,.ldReply,.ldCard,.rvBar,header:not(#rvReview header)){visibility:hidden}
@@ -351,7 +378,7 @@ body #roomWorkspace[open] .wsBottom .learningDesk button.ldTalk svg{flex:none;wi
  body #roomWorkspace[open] .wsFind input{font-size:16px}
  body #roomWorkspace[open] .wsBottom:has(.learningDesk:focus-within) :is(.wsPager,.wsColumns){visibility:hidden}
 }
-@media(max-width:370px){
+@media(max-width:389px){
  body #roomWorkspace[open] .wsBottom .wsPager:not(:has(button)){display:none}
  body #roomWorkspace[open] .wsColumns .wsJump{max-width:90px}
  body #roomWorkspace[open] .wsBottom:has(.wsPager button) .wsColumns .wsJump{max-width:66px}

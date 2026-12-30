@@ -59,7 +59,7 @@ function setupCard(remote:Status['remote'],restarting:boolean){
   button(action,label+icon(action==='refresh'?'reset':'next',17),'','dpPrimary')+'</div>'
 }
 
-export function openDevices(mac=false){
+export function openDevices(mac=false,onboarding=false){
  if((window as any).trialFetch||document.getElementById('pairedDevices'))return;
  const panel=document.createElement('dialog');
  panel.id='pairedDevices';panel.setAttribute('aria-labelledby','devicesTitle');
@@ -69,6 +69,12 @@ export function openDevices(mac=false){
   '<h2 id="devicesTitle">Your <em>devices.</em></h2><p id="deviceSession"></p>'+
   '<p id="deviceNotice" role="status" aria-live="polite">Checking your private link…</p>'+
   '<div id="deviceStep"></div><div id="deviceList"></div></section>';
+ if(onboarding){
+  const next=document.createElement('button');
+  next.type='button';next.id='continueOnMac';next.textContent='Continue on Mac';
+  next.onclick=()=>dismiss();
+  panel.querySelector('section')!.append(next)
+ }
  panel.append(style);document.body.append(panel);
  const el=(id:string)=>panel.querySelector<HTMLElement>('#'+id)!;
  const session=el('deviceSession'),notice=el('deviceNotice'),step=el('deviceStep'),list=el('deviceList'),close=el('closeDevices');
@@ -79,9 +85,11 @@ export function openDevices(mac=false){
   if(notice.textContent!==text)notice.textContent=text;
   notice.classList.toggle('dpError',error)
  }
- function dismiss(){
+ let pairedBefore=false;
+ function dismiss(leaving?:Event){
   life.abort();request?.abort();clearTimeout(poll);clearInterval(clock);
-  panel.close();panel.remove();data=undefined
+  panel.close();panel.remove();data=undefined;
+  if(onboarding&&leaving?.type!=='pagehide')location.replace('/hud/cockpit/')
  }
  panel.onkeydown=e=>e.stopPropagation(); // Keep Escape and Tab inside the native modal.
  panel.oncancel=e=>{
@@ -217,6 +225,11 @@ export function openDevices(mac=false){
    if(restarting&&result.online)restarting=0;
    else if(restarting&&restarting<=now()){
     restarting=0;announce('Still offline. Check that Tailscale is on. If you just enabled HTTPS, try turning on private access again.',true)
+   }
+   if(onboarding&&!data&&result.devices.length&&!result.pending&&!result.invite){dismiss();return}
+   if(onboarding){
+    pairedBefore=pairedBefore||!!result.devices.length;
+    el('continueOnMac').textContent=pairedBefore?'Open Overview':'Continue on Mac without pairing'
    }
    data=result
   }catch(error){
