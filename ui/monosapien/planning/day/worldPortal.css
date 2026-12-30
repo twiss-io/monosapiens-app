@@ -1,0 +1,72 @@
+.msWorld.stOverlay,.worldCard.stOverlay,.boardDesk{font-family:Manrope,system-ui,sans-serif;--display:Manrope,system-ui,sans-serif;color:#f3eadd;box-sizing:border-box;line-height:1.5}
+:is(.msWorld,.worldCard,.boardDesk) *{box-sizing:border-box}
+:is(.msWorld,.worldCard,.boardDesk) button{background:none;appearance:none;border:none;padding:0;margin:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font:500 14px/1.4 Manrope,sans-serif}
+:is(.worldCard,.boardDesk) button:focus-visible{outline:2px solid #f0d5ae;outline-offset:2px}
+.msWorld.stOverlay{background:#131210;border:0;border-radius:0;padding:0;inset:0;margin:0;height:100dvh;width:100%;max-width:none;max-height:none;overflow:hidden}
+.worldCard.stOverlay{width:min(354px,33vw);padding:17px 26px 15px;overflow:auto;border:1px solid #fff3;background:linear-gradient(138deg,#393630e8,#171718ed);backdrop-filter:blur(25px);box-shadow:0 22px 68px #1a130c52,inset 0 1px #fff1;border-radius:26px;margin:auto clamp(20px,4.6vw,88px) auto auto}
+.worldCard::backdrop{background:#0c080510;backdrop-filter:none}
+.worldCard .wTop,.worldCard .wBy,.worldCard .wFoot{display:flex;align-items:center;gap:9px;color:#e3c49c;font:500 13px/1.5 Manrope,sans-serif}
+.worldCard .wTop{justify-content:space-between;border-bottom:1px solid #ffffff24;padding:0 0 10px}
+.worldCard .wFoot{justify-content:space-between;flex-wrap:wrap;gap:0 10px;margin-top:9px}
+.worldCard .wFoot button{font-size:13px}
+.worldCard .wBy span{overflow-wrap:anywhere}
+.worldCard .wBy>svg{width:26px;height:26px;flex:none}
+.worldCard .wListen,.worldCard .worldClose{margin-left:auto;border-radius:50%;width:40px;min-width:40px;margin-right:-9px}
+.worldCard h2{font:400 clamp(28px,2.8vw,38px)/1.14 Georgia,serif;letter-spacing:-.035em;color:#fffaef;text-align:left;margin:24px 0 19px;overflow-wrap:anywhere;text-wrap:balance}
+.worldCard .worldLine{margin:6px 0 24px;color:#faf6ee;font:400 16px/1.55 Manrope,sans-serif;text-align:left}
+.worldCard .worldEnter{width:100%;border-radius:40px;background:linear-gradient(130deg,#f9ebd6,#dfc39c);color:#191715;min-height:46px;font-weight:600}
+.worldCard button:hover{filter:brightness(1.17)}
+@media(max-width:880px){
+ .worldCard.stOverlay{width:min(92vw,450px);margin:auto auto max(16px,env(safe-area-inset-bottom));padding:10px 21px 12px}
+ .worldCard h2{font-size:26px;margin:16px 0 7px}
+ .worldCard .worldLine{margin:0 0 17px;font-size:15px}
+ .worldCard .wTop{padding-bottom:5px}
+ .worldCard .wFoot{margin-top:5px}
+}
+.boardDesk.stOverlay{max-height:92dvh;width:min(1040px,95vw);max-width:100vw;padding:0 clamp(16px,3.6vw,40px) clamp(18px,4vw,40px);border:1px solid #ffffff25;background:radial-gradient(ellipse at 5% -20%,#322d26,transparent 55%),#151517;isolation:isolate;overscroll-behavior:contain}
+.boardDesk::backdrop{background:#090807ae;backdrop-filter:blur(10px)}
+.boardDesk>header{display:flex;align-items:center;gap:12px;min-width:0;border-bottom:1px solid #ddc49733;padding:18px 0;margin-bottom:19px}
+.boardDesk>header h2{flex:1;margin:0;line-height:1.1;font:400 clamp(22px,3.4vw,36px)/1.14 Georgia,serif;letter-spacing:-.03em;color:#f6e9d4}
+.boardDesk>header .boardSpeak{border:1px solid #dab17d54;border-radius:26px;padding:0 15px;color:#efd3a7;white-space:nowrap}
+.boardDesk>header .boardClose{width:40px;flex:none}
+.boardDesk .boardState:not(:empty){padding-bottom:16px;font-size:14px;color:#efd3a7}
+.boardDesk [hidden]{display:none!important}
+@media(max-width:530px){.boardDesk.stOverlay{width:100%;max-height:100dvh;border-radius:0;min-height:100dvh}.boardDesk>header{gap:4px}.boardDesk>header .boardSpeak{padding:0 9px}.boardDesk>header h2{font-size:20px}}
+.peopleRoom{min-width:0;max-width:100%}
+
+#phone #dialog .psSheet .psRail .psVisit{
+ position:absolute;top:20px;right:26px;z-index:2;display:inline-flex;align-items:center;justify-content:center;
+ gap:8px;min-height:42px;padding:0 16px;border-radius:26px;border:1px solid rgba(var(--shine),.34);
+ font:500 13px Manrope,sans-serif;background:#110f10ad;backdrop-filter:blur(12px);color:rgb(var(--shine))
+}
+#phone #dialog .psSheet .psVisit:hover{background:#1e1b19df}
+#phone #dialog .psSheet .psVisit svg{width:17px;height:17px}
+#phone #dialog .psSheet[data-art-open] .psRail .psVisit{display:none}
+@media(max-width:980px){#phone #dialog .psSheet .psRail .psVisit{inset:12px auto auto var(--gutter,18px)}}
+.msWorld .msInterior{position:absolute;inset:0;background:#151310;isolation:isolate}
+.msWorld .msLens{position:absolute;inset:0;display:block;touch-action:none;outline:none;width:100%;height:100%;cursor:grab}
+.msWorld .msInterior:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0b0909ae,transparent 22%,transparent 66%,#0b0909c9)}
+.msWorld .msInterior>header,.msWorld .msInterior>footer{position:absolute;z-index:1;left:0;right:0;display:flex;align-items:center;gap:10px}
+.msWorld .msInterior>header{top:0;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) clamp(15px,3vw,48px) 0}
+.msWorld .msInterior>header span{font:400 clamp(19px,3vw,32px) Georgia,serif;letter-spacing:-.025em;color:#fff7ed;text-align:center;text-shadow:0 2px 8px #17141288}
+.msWorld .msInterior>footer{bottom:0;justify-content:center;flex-wrap:wrap;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+.msWorld .msInterior button{padding:0 17px;border-radius:40px;background:#141412c4;color:#f9eddc;border:1px solid #ead1ae50;backdrop-filter:blur(14px)}
+.msWorld .msInterior .msRead{background:#faead5;color:#221d17}
+.msWorld .msInterior button:hover{filter:brightness(1.16)}
+.msWorld .msInterior .msHint{width:100%;font:500 13px/1.4 Manrope,sans-serif;color:#fff3dc;text-align:center;text-shadow:0 1px 4px #000}
+.worldCard .msFacts{padding:0;list-style:none;color:#e0d6c7;font-size:14px;line-height:1.5}
+.worldCard .msFacts li{padding:8px 0;border-top:1px solid #ffffff24;overflow-wrap:anywhere}
+.worldCard .worldChat{width:100%;color:#ecd1aa}
+.worldCard.stOverlay{max-height:90dvh}
+@media(max-width:600px){
+ .msWorld .msInterior>header{align-items:flex-start;gap:5px}
+ .msWorld .msInterior>header span{padding-top:8px;font-size:20px}
+ .msWorld .msInterior button{font-size:13px;padding-inline:13px}
+ .msWorld .msInterior>header button{font-size:0;gap:0;width:44px;flex:none}
+ .msWorld .msInterior .msHint{max-width:30ch;margin:0 8%;text-wrap:balance}
+}
+.boardDesk .tbBoard .tbFoot{position:sticky;bottom:0;z-index:4;margin:16px 0 0;background:#161617f7;backdrop-filter:blur(12px);border-top:1px solid #fff2;padding:12px 0}
+.boardDesk.stOverlay{padding-bottom:0;scroll-padding-bottom:115px}
+.boardDesk .tbBoard .tbSource{padding:6px 9px;margin-top:9px;min-height:85px;field-sizing:content;max-height:165px;line-height:1.4}
+.boardDesk .tbBoard .tbEdit fieldset label:nth-child(6):not(.tbWide){grid-column:1/-1}
+@media(max-height:580px){.boardDesk .tbBoard .tbFoot{position:static}}

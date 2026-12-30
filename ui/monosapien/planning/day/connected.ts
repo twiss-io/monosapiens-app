@@ -1,3 +1,8 @@
+import {laneNote,mountLane,panelTyping,progressArea} from './workspaceLane';
+import {lanePillars,laneRequest,dashboardRequest,visitLane,companyCandidate,reviewPortfolio,createFirstWeek,type LaneRoom} from './memoryLane';
+import {ideaBoard,openArchive,openRecords,desktopRequest,noteRequest} from './memoryLane';
+import type {ReflectionEditor} from './liveRecords';
+import {hasGrowth} from './growthEvidence';
 import {makeBriefStage} from './briefStage';
 import {makeSampleVoice} from './sampleVoice';
 import {release} from './release';
@@ -35,13 +40,15 @@ import {nextStep,reviewStep} from './nextStep';
 import {careerIntent,careerPlan} from './careerPlan';
 import {pillarIntent,pillarDraft} from './pillarDraft';
 import {layoutIntent,setPillarLayout,configurePillarLayouts} from './pillarLayout';
-import {growthIntent,growthInvitation} from './growthView';
+import {growthIntent,growthInvitation,currentInvitation,type GrowthHint} from './growthView';
 import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
 import {strategyIntent,focusFor} from './strategyReason';
 import {strategyPanel} from './strategyPanel';
 import {actionLabel,automatic,guideThread,proposal,shouldOffer,type Proposal} from './guidance';
 import {guideSignals,strategySignals,type Signal} from './strategySignals';
 import {readStrategies,type StrategyPlan} from './strategyExecute';
+import {circleReminder} from './peopleTree';
+import {deskBoard,boardWords,worldWords} from './deskBoard';
 import {guideInput} from './guideInput';
 import {dailyReflection,firstAction,timedPriority} from './dailyIntent';
 import {healthIntent,healthConversation} from './healthConversation';
@@ -56,7 +63,7 @@ import {narrator} from './narrator';
 import {macSetup,reviewMac} from './macControl';
 import {makeLiveVoice} from './liveVoice';
 import {makeLifeStudio} from './lifeStudio';
-import {timeInstruction,timeView,prefillTime,type TimeDraft} from './timePlanner';
+import {timeInstruction,timeView,timeRequest,prefillTime,type TimeDraft} from './timePlanner';
 import {makeWorkflows} from './workflows';
 import {setGuideProvider} from './guideVoice';
 import {makeMainChat} from './mainChat';
@@ -90,10 +97,12 @@ phone.setAttribute('aria-label','Monosapiens cockpit');phone.dataset.scene='live
 const destinations=[
  ['home','Overview','rise'],
  ...(release?[['chat-main','Chat','chat']]:[['calendar','Today','calendar'],['rec-tasks','Tasks','check']]),
- ['pillars','Pillars','star']
+ ['pillars','Pillars','star'],
+ ...(release&&!preview?[['thought-board','Board','note']]:[])
 ];
 const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
- btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('');
+ btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('')+
+ (release&&!preview?btn('memory-lane',mobile?i('dusk',19)+'Lane':'Memory Lane',mobile?'liveTab':'dcTab','Memory Lane','hidden'):'');
 host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapiens</span></div><nav aria-label="Workspace">'+
  workspaceNav(false)+
  '</nav><div class="dcTools">'+(release?'':btn('refresh',i('reset',18),'dcIcon','Refresh'))+toolbar+btn(release?'personal':'guide-profile',face('M'),release?'dcProfile cmSwitch':'dcProfile',release?'Profile and settings':'My profile',release?'aria-haspopup="dialog" title="Profile and settings"':'')+'</div></header>'+
@@ -216,6 +225,7 @@ function drawerTabs(){
  const position=()=>{
   const r=spacer.getBoundingClientRect(),d=dialog.getBoundingClientRect();
   const s=dialog.querySelector('.sheet')?.getBoundingClientRect();
+  if(s)phone.style.setProperty('--work-width',s.width+'px');
   tabs.hidden=!r.width||!r.height||phone.classList.contains('inBrief')||!matchMedia('(min-width:981px)').matches||!!s&&s.width>=d.width*.8;
   Object.assign(tabs.style,{left:r.left-d.left+'px',top:r.top-d.top+'px',width:r.width+'px',height:r.height+'px'});
  };
@@ -317,6 +327,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  drawerTabs();guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ dismissLane?.();
  threadGuide.clear();voiceGuide=undefined;
  backTo=[];clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
  growthHint=null;growthDay='';
@@ -328,6 +339,8 @@ function login(signingOut=false){
  plan.close();modelLabels({});
  localSettings=false;
  session?.pause(signingOut,field.value,signingOut?undefined:records.holdJournal());
+ dismissBoard?.();dismissBoard=undefined;
+ firstWeek.reset();
  sessionEpoch++;identityVersion++;applyName('');
  if(locked&&session){session.gate();return}
  ready();guide.interrupt();composer.stop();speech.clear();
@@ -357,7 +370,7 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal,
  const started=sessionEpoch;
  if(preview)throw Error('This is a read-only sample day.');
  if(!path.startsWith('/api/'))throw Error('Unavailable endpoint.');
- const r=await fetch(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
+ const r=await desktopRequest(path,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',
   ...(path==='/api/native/focus-activity'&&method==='POST'&&(payload as any)?.action==='stop'?{keepalive:true}:{}),
   ...(signal?{signal}:method==='GET'?{signal:AbortSignal.timeout(18000)}:path==='/api/chat'?{signal:AbortSignal.timeout(185000)}:{}),
   ...(payload===undefined?{}:payload instanceof Blob?{body:payload}:{headers:{'Content-Type':'application/json',...(stream?{Accept:streamType}:{})},body:JSON.stringify(payload)})}).catch(err=>{
@@ -391,7 +404,14 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal,
  if(path==='/api/connections/models'&&method==='POST')void refresh();
  if(path===seasonPath&&method==='PUT')planChanged=true;
  if(release&&path==='/api/life'){
-  if(Array.isArray(body.pillars))session.connected(r.headers);
+  if(Array.isArray(body.pillars)){
+   const workspace=session.workspace();
+   session.connected(r.headers);
+   if(workspace!==session.workspace()||!laneAvailable()){
+    dismissLane?.();dismissBoard?.();dismissBoard=undefined;
+    if(dialog.querySelector('.portfolioCapture'))close()
+   }
+  }
   // Treat the profile's day as canonical for journal, tasks and the overview.
   // Preserve the server date for any history already aggregated by that host.
   body.serverDay=body.today;
@@ -417,19 +437,117 @@ function filed(label:string,action=''){
 const components={api,show,escape,btn,item,main,small,tone,filed,refresh,handle,compose,
  guidedSetup:()=>guidedSetup(),hasPlan:()=>hasPlan(),
  isTrial:()=>localTrial,isRemote,isNative:()=>native,windowsSettings,macDesktop:()=>macDesktop,macPhone:()=>macPhone,profileZone:()=>zone};
-const intake=makeIntake({...components,icon:i,field});
+const intake=makeIntake({...components,icon:i,field,memoryLane:laneAvailable,
+ learning:()=>laneAvailable()&&!locked&&life?{folder:life.pillars?.[5]?.folder||'',day:life.today,workspace:session?.workspace()||''}:undefined});
 const coach=makeCoach({api,show,escape,handle,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,
  begin:(n?:number)=>journey.open('goal',n),voiceAvailable:()=>native});
 const journey=makeConversation({api,show,escape,refresh,local:windowsSettings,zone:()=>zone,name:()=>firstName(),fig,speech,spoken:spokenReplies,planned:()=>trail.planReady(),
  later:()=>setup?.later(),voiceAvailable:()=>native,link:k=>{close();handle(k)},
  manual:n=>coach.open(n,true),details:n=>studio.action('guide-'+String(n+1).padStart(2,'0')),finish:()=>{close();void refresh()}});
+let dismissBoard:(()=>void)|undefined;
+function board(initial:string,readDraft=false,speaking=false){
+ if(!life||locked||typed||voiceActive||preview||document.querySelector('.boardDesk[open]')||!canLeave())return false;
+ const original=field.value;
+ guide.end();composer.release();handsFree=false;
+ if(!dialog.hidden)close();
+ speech.stop();
+ if(laneAvailable()&&/^https?:$/.test(location.protocol)){
+  const workspace=session?.workspace(),epoch=sessionEpoch;
+  const valid=()=>!locked&&epoch===sessionEpoch&&workspace===session?.workspace()&&laneAvailable();
+  const context={desktop:true,workspace,folders:Object.fromEntries(lanePillars.map((k,j)=>[k,life.pillars?.[j]?.folder||'']))};
+  const today=life.today;
+  dismissBoard=ideaBoard({connected:true,today:()=>today,valid,speaking,rooms:openRecords(context),
+   get archive(){return openArchive(context)},
+   clearSource(){if(original===field.value){field.value='';inputState()}},
+   refresh:()=>valid()&&refresh(),
+   visit(key:LaneRoom,record:{id:string}){if(valid())enterLane(key,'',{id:record.id,pillar:key})}
+  },initial,readDraft);
+  return true
+ }
+ dismissBoard=deskBoard({api,native,speech,life:()=>life,refresh,
+  clearSource(){if(original===field.value){field.value='';inputState()}},
+  openSavedNote(id:string){
+   const key=savedNoteAction(id);
+   if(key&&!locked)handle(key)
+  }
+ },initial,readDraft);
+ return true
+}
+let dismissLane:(()=>void)|undefined;
+function laneAvailable(){
+ return guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
+}
+function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string}){
+ if(!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||dismissLane||composer.active()||
+    meeting?.busy||approveSpeech||intake.busy()||document.querySelector('dialog[open]')||!canLeave())return false;
+ if(approvals.length){queue();return true}
+ const returnChat=!!dialog.querySelector('.mainComposer')&&!dialog.hidden;
+ const epoch=sessionEpoch,workspace=session?.workspace()||'';
+ const valid=()=>sessionEpoch===epoch&&!locked&&!!life&&laneAvailable()&&workspace===(session?.workspace()||'');
+ handsFree=false;guide.end();composer.release();
+ if(command&&field.value.trim()===command.trim()){field.value='';inputState()}
+ if(!dialog.hidden)close();
+ speech.stop();fig.pause(true);
+ dismissLane=visitLane(room,{
+  valid,
+  context:()=>({
+   workspace,name:assistant(),today:life.today,returnChat,dashboard,
+   focus:record?.id&&record.pillar.toLowerCase()===room?{key:room,id:record.id}:undefined,
+   goal:savedStrategies.find(plan=>plan.index===5)?.goal||currentPlans.find(plan=>plan.pillar==='Learning')?.goal||'',
+   folders:Object.fromEntries(lanePillars.map((key,index)=>[key,life.pillars?.[index]?.folder||'']))
+  }),
+  async send(text){
+   if(!valid()||voiceActive||typed||approvals.length||document.hidden)throw Error('Busy');
+   return sendText(text,true,undefined,undefined,true)
+  },
+  exit(changed,failed){
+   dismissLane=undefined;fig.pause(false);
+   if(!valid())return;
+   if(returnChat&&dialog.hidden&&!typed)handle('chat-main');
+   if(failed)say('I couldn’t open Memory Lane. Check that the latest desktop files are installed.');
+   if(changed&&!typed)queueMicrotask(()=>{if(valid())void refresh()})
+  }
+ });
+ return true
+}
+function specialSpace(text:string,voice=false){
+ const note=life&&laneAvailable()?noteRequest(addressed(text),life.today):undefined;
+ if(note!==undefined)return board(note,!voice,voice);
+ const requested=dashboardRequest(addressed(text));
+ if(requested&&laneAvailable())return enterLane(requested.room as LaneRoom,voice?'':text,undefined,requested);
+ const room=laneRequest(addressed(text));
+ if(room&&laneAvailable())return enterLane(room,voice?'':text);
+ const match=boardWords(text);
+ if(match!==undefined)return board(match,!voice,voice);
+ const area=worldWords(text);
+ if(area===undefined||!canLeave()||typed||locked||voiceActive||!life||preview)return false;
+ if(!dialog.hidden)close();
+ handsFree=false;if(!voice){field.value='';inputState()}
+ if(area<0)return brief.present('Open gallery');
+ // Enter the actual pillar first. A voice shortcut uses the very same
+ // button as a visit from the dashboard, with the same return path.
+ const selector='.psSheet[data-pillar="'+area+'"] '+(area===5?'.stEnter':'.psVisit');
+ const epoch=sessionEpoch;
+ const watch=new MutationObserver(ready);
+ const timer=window.setTimeout(stop,10000);
+ function stop(){clearTimeout(timer);watch.disconnect()}
+ function ready(){
+  if(locked||epoch!==sessionEpoch){stop();return}
+  const enter=dialog.querySelector<HTMLButtonElement>(selector);
+  if(!enter)return;
+  stop();if(!dialog.hidden&&!dialog.querySelector('.stWalk'))enter.click()
+ }
+ watch.observe(dialog,{childList:true,subtree:true});
+ handle('pillar-'+area);ready();return true
+}
 const brief=makeBriefStage({...components,host,phone,dialog,field,fig,close,
  available:()=>!!life&&!locked&&!typed&&!voiceActive&&!meeting&&!approveSpeech&&!phone.classList.contains('inArrival'),
- snapshot:()=>({life,tasks,activity,events,people,fixture,timeFor,clock})
+ snapshot:()=>({life,tasks,activity,events,people,fixture,timeFor,clock,signals,strategies:savedStrategies,seasons:currentPlans,calendarState})
 });
 const tour=preview?makeTour({...components,close,field,life:()=>life,fig}):null;
 const walkthrough=guided?makeWalkthrough({...components,close,field,fig,host,assets}):null;
-const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
+const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,speech,
+ roomSnapshot:()=>({life,tasks,events,people,timeFor,signals,strategies:savedStrategies,seasons:currentPlans,calendarState}),
  strategyFor:(n:number)=>guidedSetup()?savedStrategies.find(p=>p.index===n):undefined,
  growthTasks:()=>taskState?life?.tasks:tasks,
  canDiscussGrowth:()=>!locked&&!typed&&!voiceActive&&canLeave(),
@@ -437,14 +555,16 @@ const studio=makeLifeStudio({...components,life:()=>life,hud,tour,brief,
  findTime:(request:TimeDraft)=>{if(!locked&&!typed&&!voiceActive&&canLeave())openGuidedPillar(3,false,false,false,request)}
 });
 let voiceGuide:unknown;
-const chat=makeMainChat({
+const conversation=makeMainChat({
  hasOffer:()=>!!threadGuide.preview(),dismissOffer,
  planAhead,guidance:guideContext,
  guidedReply:(prompt,response,packet,voice)=>guidedReply(prompt,response,packet,voice,true),
- api,field,fig,inputState,refresh,native:()=>native,remote:isRemote,
- busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active(),
- send:(text:string,preview:(draft:string)=>void,receive?:(packet:unknown)=>void)=>sendText(text,true,preview,receive),assistantName:receivedName,
+ api:(...args)=>firstWeek.chatApi(...args),field,fig,inputState,refresh,native:()=>native,remote:isRemote,
+ busy:()=>typed||locked||voiceActive||!life||composer.active()||brief.active()||firstWeek.busy(),
+ send:(text:string,preview:(draft:string)=>void,receive?:(packet:unknown)=>void)=>firstWeek.send(text,()=>sendText(text,true,preview,receive)),assistantName:receivedName,
  guideRequest(text,voice=false,follow=false){
+  if(specialSpace(text,voice))return true;
+  if(firstWeek.handles(text))return false;
   if(guidedSetup()&&!locked&&!typed&&!voiceActive&&!document.hidden&&!dialog.hidden&&(!field.value.trim()||!voice&&field.value.trim()===text)&&
      planRequest(text,voice,undefined,false,voice,follow))return true;
   const target=guidedSetup()&&tourRoute(text);
@@ -463,9 +583,10 @@ const chat=makeMainChat({
  heard(text){lastQuestion=text;say('Thinking…');beginReply(text,true)},
  answered(text){reply=text;say(text);watchVault()}
 });
-const workflows=makeWorkflows({...components,chat}),controls=makeControlCenter(components);
+const chat={...conversation,mount(...args:Parameters<typeof conversation.mount>){firstWeek.mount(conversation,...args)}};
+const workflows=makeWorkflows({...components,api:(...args)=>firstWeek.chatApi(...args),chat}),controls=makeControlCenter(components);
 let changes=vaultChanges(api);
-const records=makeRecords(components),tools=makeTools(components);
+const records=makeRecords({...components,onReflectionReady:reflectionReady}),tools=makeTools(components);
 const recorder=memo({...components,fig,connected:true});
 type Meeting={text:string;source:string;audio?:Blob;path?:string;title?:string;busy?:boolean};
 let meeting:Meeting|null=null;
@@ -474,7 +595,10 @@ function unsavedMeeting(){
   (!dialog.querySelector('.memoSheet')&&!!(meeting.audio||meeting.text)))
 }
 function canLeave(){
+ if(dialog.querySelector('.portfolioCapture[aria-busy=true]'))return false;
  if(dialog.querySelector('.strategyPanel[data-saving]'))return false;
+ const pending=dialog.querySelector<HTMLInputElement>('.workLane .guideEntry input')?.value.trim();
+ if(pending&&!confirm('Leave without sending your answer?'))return false;
  if(dialog.querySelector('.strategyPanel[data-unsaved]')&&!confirm('Leave this plan? Your unsaved draft will be lost.'))return false;
  if(dialog.querySelector('.careerPanel[aria-busy=true]'))return false;
  if(dialog.querySelector('.careerPanel[data-unsaved]')&&!confirm('Leave this draft? Unsaved changes will be lost.'))return false;
@@ -490,7 +614,7 @@ function canLeave(){
 // Keep private edits in memory. Browsers that support this prompt can warn
 // before reload, Back or closing the tab without storing anything on disk.
 window.addEventListener('beforeunload',event=>{
- if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||unsavedMeeting()||intake.unsaved()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||studio.unsaved()||dialog.querySelector('.nextStep[aria-busy=true],.strategyPanel[data-unsaved]'))))return;
+ if(preview||!(session?.hasDraft()||!locked&&(field.value.trim()||dialog.querySelector<HTMLInputElement>('.workLane input')?.value.trim()||unsavedMeeting()||intake.unsaved()||records.unsaved()||coach.dirty()||journey.dirty()||workflows.unsaved()||studio.unsaved()||dialog.querySelector('.nextStep[aria-busy=true],.strategyPanel[data-unsaved]'))))return;
  event.preventDefault();event.returnValue=true
 });
 function openMeeting(draft:Meeting){
@@ -587,7 +711,7 @@ function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false,obs
   const pending=switchTo;switchTo=undefined;
   if(!sheet||sheet.dataset.saving)return false;
   const status=sheet.querySelector<HTMLElement>('.spMessage')!;
-  const tell=(s:string)=>{status.textContent=s;if(spoken)turn(s)};
+  const tell=(s:string)=>{status.textContent=s;const lane=sheet.querySelector('.workLane');if(lane)laneNote(lane,s);if(spoken)turn(s)};
   if(/^(?:please )?discard (?:the |this )?draft[.!]*$/i.test(line)){
    if(pending?.root===sheet&&pending.until>Date.now()&&sheet.hasAttribute('data-unsaved')){
     pending.run()
@@ -600,10 +724,14 @@ function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false,obs
   const reflect=dailyReflection(line);
   const calendar=timeView(line)||/^(?:(?:could|can|would) you |please )?(?:open|show(?: me)?) (?:my |the )?calendar[.!?]*$/i.test(line);
   const block=/^(?:(?:could|can|would|will) you |please |help me )*(?:find|block|reserve|schedule|make) (?:me )?(?:some time|time|half an? hours?|(?:\d+|fifteen|twenty|thirty|forty five|sixty|ninety|an?|one|two) (?:mins?|minutes?|hours?))\b/i.test(line);
-  if(!reflect&&!calendar&&!block)return false;
+  if(!sheet.hasAttribute('data-unsaved')&&/^find time[.!]?$/i.test(line))return false;
+  const priorStep=sheet.querySelector('.spProof strong')?.textContent?.split(' · ').slice(1).join(' · ');
+  const requested=timeRequest(line,today(),sheet.hasAttribute('data-unsaved')?'Focus time':priorStep||'Focus time');
+  if(!reflect&&!calendar&&!block&&!requested)return false;
   const run=()=>{
    close();
-   if(reflect){threadGuide.clear();records.handle('rec-journal',true)}
+   if(reflect)startReflection(spoken);
+   else if(requested)openGuidedPillar(3,spoken,false,false,requested);
    else if(block)journey.open('quick',3,line);
    else openGuidedPillar(3,spoken,false)
   };
@@ -618,7 +746,7 @@ function advise(goal='',index=-1,voice=false,answered=false,fromPillar=false,obs
   refresh:()=>{planChanged=true;void refresh()},
   later:()=>{pauseUntil=Date.now()+4*3600000;close();paint()},
   open:key=>{close();handle(key)},
-  calendar:request=>{close();openGuidedPillar(3,false,false,false,request)}
+  calendar:(request,spoken=false)=>{close();openGuidedPillar(3,spoken,false,false,request)}
  },goal,index,voice,answered&&!early,fromPillar,early);
  dialog.querySelector('.strategyPanel')?.addEventListener('input',()=>{switchTo=undefined})
 }
@@ -671,9 +799,72 @@ function tryMac(){
  if(canMac()&&!typed&&!voiceActive&&dialog.hidden&&!field.value.trim())void sendText('Open Calculator',false)
  else if(field.value.trim())field.focus()
 }
+function progressTarget(text:string,current?:number){
+ const area=current??threadGuide.focus()?.index;
+ const explicit=growthIntent(text,area);
+ return explicit>=0?explicit:progressArea(text,area,signals.find(s=>hasGrowth(s.index)&&s.priority>0)?.index)
+}
+function startReflection(spoken:boolean){
+ threadGuide.clear();
+ records.handle('rec-journal',true);
+ const sheet=dialog.querySelector<HTMLElement>('.isReflection');
+ if(sheet&&spoken)sheet.dataset.aloud='1'
+}
+function reflectionReady(editor:ReflectionEditor){
+ if(!editor.active()||locked)return;
+ const slot=editor.mount,voice=slot.closest<HTMLElement>('.isReflection')?.dataset.aloud==='1';
+ let pending='',busy=false;
+ const guide=connectInput(slot,receive);
+ function tell(text:string,said:boolean){
+  if(!editor.active()||document.hidden)return;
+  laneNote(slot,text);
+  if(said)guide.read(text);else guide.ready()
+ }
+ async function receive(line:string,said:boolean){
+  if(!editor.active()||busy)return;
+  const text=addressed(line).trim().replace(/[.!?]+$/,'');
+  if(/^(?:stay here|keep editing|never mind|cancel that)$/i.test(text)){
+   pending='';tell('We’ll stay here. What else would you like to add?',said);return
+  }
+  // Commands can move between tools, but the reflection itself stays
+  // local to this editor. Never forward journal contents as chat context.
+  const move=/^(?:go back|back|exit|close|go to overview)$/i.test(text)?'back':
+   (timeRequest(text,localDates(zone)(new Date()))||timeView(text)||strategyIntent(text)==='draft'||
+    progressTarget(text)>=0||names.some(n=>['open ','show me '].some(p=>p+n.toLowerCase()===text.toLowerCase())))?text:'';
+  function navigate(destination:string){
+   if(destination==='back'){handle('close');return true}
+   return planRequest(destination,said)
+  }
+  if(move){
+   if(records.unsaved()){
+    pending=move;tell('Your reflection is still a draft. Say “Save this reflection” to save it and move on, or “Stay here”.',said);
+   }else if(!navigate(move))tell('Your entry is still here. Try “Open Time” or “Go back”.',said);
+   return
+  }
+  busy=true;
+  const form=slot.querySelector('form')!;
+  form.inert=true;
+  try{
+   const result=await editor.submit(line);
+   if(!editor.active()||document.hidden||result.status==='closed')return;
+   if(result.status==='saved'&&pending){
+    const next=pending;pending='';
+    if(navigate(next))return
+   }
+   if(result.status==='draft')pending='';
+   form.inert=false;
+   tell(result.reply,said)
+  }finally{busy=false;form.inert=false}
+ }
+ endPlanning=()=>guide.stop();
+ if(voice){(document.activeElement as HTMLElement)?.blur();guide.read(editor.prompt)}
+ else tell(editor.prompt,false)
+}
 function connectInput(root:HTMLElement,receive:(text:string,voice:boolean)=>void,interrupt?:()=>void){
- return guideInput(root,receive,{api,fig,native,speech,interrupt,aloud:spokenReplies,
+ const guide=guideInput(root,(line,said)=>{laneNote(root,line,'you');receive(line,said)},{api,fig,native,speech,interrupt,aloud:spokenReplies,
   available:()=>guidedSetup()&&(!isRemote()||native)&&!!navigator.mediaDevices?.getUserMedia})
+ mountLane(root);
+ return {...guide,read:(text:string)=>{laneNote(root,text);guide.read(text)}}
 }
 // Typed and spoken answers share the same destinations and review steps.
 // No dashboard action follows from arbitrary model output.
@@ -691,7 +882,6 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
   const sheet=dialog.querySelector<HTMLElement>('.psSheet[data-pillar="'+target+'"]');
   if(!sheet){if(!dialog.hidden)stop();return}
   stop();
-  if(request)prefillTime(sheet,request);
   if(growth){
    sheet.setAttribute('data-request-growth','');
    sheet.querySelector<HTMLButtonElement>('[data-growth][aria-pressed=false]')?.click()
@@ -704,7 +894,7 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    const text=addressed(line).replace(/[.!?]+$/,'');
    if(/^(?:go back|back|exit|close|go to overview|done)$/i.test(text)){handle('close');return}
    if(/^(?:continue|resume)(?: the)? tour$/i.test(text)){handle('tour-continue');return}
-   if(growthIntent(text,target)===target){
+   if(progressTarget(text,target)===target){
     const toggle=sheet.querySelector<HTMLButtonElement>('[data-growth]');
     if(toggle?.getAttribute('aria-pressed')==='false')toggle.click();
     else if(!toggle)sheet.setAttribute('data-request-growth','');
@@ -720,25 +910,99 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
    }
    if(planRequest(line,said,target,fromTour))return;
    if(threadGuide.focus()?.index!==target)threadGuide.remember(target);
-   if(!canLeave())return;
-   close();field.value=line;inputState();void submit()
+   if(journalIntent(line)){
+    if(canLeave()){close();field.value=line;inputState();void submit()}
+    return
+   }
+   void askHere(line,said)
   });
+  async function askHere(line:string,said:boolean){
+   if(typed||voiceActive||field.value.trim()||approvals.length){
+    say('Please finish the current message first.',false);return
+   }
+   const form=reply.querySelector('form')!;
+   let packet:unknown,follow=said,away=false;
+   const stop=document.createElement('button');
+   stop.type='button';stop.className='wlStop';stop.textContent='Stay in text';
+   stop.onclick=()=>{follow=false;stop.remove()};
+   if(said)box.append(stop);
+   const leave=()=>{away=true;follow=false;stop.remove()};
+   document.addEventListener('visibilitychange',leave,{once:true});
+   const active=()=>box.isConnected&&run===sessionEpoch&&!locked&&!document.hidden;
+   function preview(draft:string){
+    if(!active())return;
+    notice.textContent=draft;
+    laneNote(reply,draft,'guide',true)
+   }
+   form.inert=true;
+   try{
+    preview('Thinking…');
+    const response=await sendText(line,true,preview,item=>{packet=item});
+    if(!active())return;
+    form.inert=false;
+    if(!response){
+     if(field.value===line){field.value='';inputState()}
+     const input=form.querySelector('input')!;
+     if(!input.value){input.value=line;input.dispatchEvent(new Event('input'))}
+     say('No reply received. Check your chat before trying again.',false);return
+    }
+    const item=proposal(packet);
+    const editing=sheet.contains(document.activeElement)&&document.activeElement?.matches('input,select,textarea,[contenteditable="true"]');
+    // Only an explicit change of view may replace this work. Never move
+    // away from a draft because of a late answer or an inferred suggestion.
+    if(!away&&!editing&&item&&shouldOffer(line)&&automatic(item,line)&&actionLabel(item)&&
+       (item.action!=='open'||item.index!==target)&&!field.value.trim()&&!approvals.length&&
+       !studio.unsaved()&&!records.unsaved()&&!brief.active()&&canLeave()){
+     close();
+     if(openProposal(item,follow,response,line))return
+    }
+    say(response,follow&&!editing);
+    if(!away&&!follow&&!editing)chat.ready()
+   }finally{
+    form.inert=false;stop.remove();document.removeEventListener('visibilitychange',leave)
+   }
+  }
+  const nextLabel=['Welcome','Maya’s proposal','Time','Growth',...names][resumeStop];
+  const cue=nextLabel?'Up next · '+nextLabel:'Last stop.';
   function say(line:string,aloud:boolean){
-   notice.textContent=line;
+   notice.textContent='';
+   if(!fromTour||line!==cue){
+    const message=document.createElement('span');
+    message.className='wlMessage';message.textContent=line;
+    notice.append(message);laneNote(reply,line)
+   }
    if(fromTour){
+    const label=document.createElement('span');
+    label.className='wlNext';label.textContent=cue;
+    notice.append(label);
     const next=document.createElement('button');next.type='button';next.className='psContinue';
     next.textContent=resumeStop>=16?'Finish tour':'Continue tour';
     next.onclick=()=>handle('tour-continue');notice.append(next)
    }
    if(aloud)chat.read(line)
   }
+  if(growth){
+   const select=document.createElement('select');
+   select.className='wlArea';select.setAttribute('aria-label','Growth area');
+   names.forEach((name,n)=>{if(hasGrowth(n))select.add(new Option(name+' growth',String(n),false,n===target))});
+   select.onchange=()=>{
+    if(!canLeave()){select.value=String(target);return}
+    const n=Number(select.value);close();openGuidedPillar(n,false,fromTour,false,undefined,true)
+   };
+   box.insertBefore(select,notice)
+  }
   if(!voice&&!request)chat.ready();
   endPlanning=()=>chat.stop();
-  const nextLabel=['Welcome','Maya’s proposal','Time','Growth',...names][resumeStop];
-  say(lead||(fromTour?(nextLabel?'Up next · '+nextLabel:'Last stop.'):target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.'),false);
+  if(request){
+   notice.textContent='Checking your calendar…';
+   laneNote(reply,notice.textContent,'guide',true);
+   prefillTime(sheet,request,message=>{if(box.isConnected&&!document.hidden)say(message,voice)});
+   return
+  }
+  say(lead||(growth?'Here’s your '+names[target]+' growth review.':fromTour?cue:target===3?'Try “tomorrow” or “block 45 minutes for writing”.':'Try “activity first”, “open '+names[(target+1)%12]+'” or “go back”.'),false);
   if(voice&&spokenReplies()){
    if(alreadySpoken)chat.listen();
-   else chat.read(target===3?'Here’s your day. What would you like to make time for?':'Here’s '+names[target]+'. What would you like to see next?')
+   else chat.read(growth?'Here’s your '+names[target]+' growth review. Which part should we explore?':target===3?'Here’s your day. What would you like to make time for?':'Here’s '+names[target]+'. What would you like to see next?')
   }
  }
  observer.observe(dialog,{childList:true,subtree:true});
@@ -748,9 +1012,13 @@ function openGuidedPillar(target:number,voice:boolean,fromTour:boolean,alreadySp
 // No raw calendar, journal, task or vault text is added to the model request.
 function guideContext(){
  if(!guidedSetup()||!life||locked||isRemote())return;
- return threadGuide.context(Date.now()<pauseUntil?[]:guideSignals(signals))
+ const sheet=dialog.querySelector<HTMLElement>('.sheet');
+ const view=sheet?.classList.contains('strategyPanel')?'plan':sheet?.classList.contains('isReflection')?'reflect':
+  sheet?.querySelector('[data-growth][aria-pressed=true]')?'growth':sheet?.dataset.pillar==='3'?'time':
+  sheet?.classList.contains('psSheet')?'open':undefined;
+ return {...threadGuide.context(Date.now()<pauseUntil?[]:guideSignals(signals)),...(view?{view}:{})}
 }
-function openProposal(item:Proposal,_spoken:boolean,response:string,accepting=''){
+function openProposal(item:Proposal,spoken:boolean,response:string,accepting=''){
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||brief.active()||
     (field.value.trim()&&field.value.trim()!==accepting)||approvals.length||approveSpeech||
     (!dialog.hidden&&sourcePage()!=='chat-main')||!canLeave())return false;
@@ -758,19 +1026,26 @@ function openProposal(item:Proposal,_spoken:boolean,response:string,accepting=''
  if(!actionLabel(item))return false;
  handsFree=false;field.value='';inputState();clearForGuide();guide.quiet();
  if(action==='reflect'){
-  threadGuide.clear();records.handle('rec-journal',true);return true
+  startReflection(spoken);return true
  }
- threadGuide.remember(index,title);
- if(action==='open'){
+ if(index>=0)threadGuide.remember(index,title);
+ if(action==='open'||action==='growth'){
   if(!dialog.hidden){
    const prior=backTo;close();backTo=[...prior,'chat-main']
   }
-  openGuidedPillar(index,false,false,false,undefined,false,why||response.slice(0,180));
+  const target=index>=0?index:progressTarget('growth');
+  openGuidedPillar(target,spoken,false,spoken,undefined,action==='growth',why||response.slice(0,180));
  }else if(action==='time'){
-  journey.open('quick',index>=0?index:3,title)
+  const draft=timeRequest(accepting,localDates(zone)(new Date()))||timeRequest(title,localDates(zone)(new Date()));
+  if(draft){if(!dialog.hidden)close();openGuidedPillar(3,spoken,false,false,draft)}
+  else journey.open('quick',index>=0?index:3,title)
  }else if(action==='goal'){
   endPlanning=pillarDraft(index,title,{api,show,refresh,escape,fig,close,spoken:false,connect:connectInput,
-   handle:key=>{if(canLeave()){close();handle(key)}},
+   handle:key=>{
+    if(!canLeave())return;
+    close();
+    if(key==='pillar-'+index)openGuidedPillar(index,false,false);else handle(key)
+   },
    route:(line,said,n)=>planRequest(line,said,n)});
   const body=dialog.querySelector('.pdBody');
   if(why&&body){
@@ -778,7 +1053,7 @@ function openProposal(item:Proposal,_spoken:boolean,response:string,accepting=''
    explanation.className='guideRationale';explanation.textContent=why;
    body.querySelector('.pdLabel')?.before(explanation)
   }
- }else if(action==='plan')advise(title,index,false,false);
+ }else if(action==='plan')advise(title,index,spoken,false);
  return true
 }
 function guidedReply(prompt:string,response:string,packet:unknown,spoken:boolean,inline=false){
@@ -791,7 +1066,7 @@ function guidedReply(prompt:string,response:string,packet:unknown,spoken:boolean
  if(!container)return false;
  // Small talk isn't a goal. Keep the last actionable focus until the
  // user changes it, instead of planning around a generic welcome.
- if(item.action!=='discuss'&&item.action!=='reflect'&&(item.index>=0||item.title))threadGuide.remember(item.index,item.title,prompt);
+ if(item.action!=='discuss'&&item.action!=='growth'&&item.action!=='reflect'&&(item.index>=0||item.title))threadGuide.remember(item.index,item.title,prompt);
  if(!actionLabel(item))return false;
  if(automatic(item,prompt)&&openProposal(item,spoken,response))return true;
  threadGuide.suggest(item);
@@ -824,7 +1099,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
   if(!spoken){field.value='';inputState()}
   return !spoken
  }
- if(chosen&&(!field.value.trim()||field.value.trim()===raw.trim()))return openProposal(chosen,spoken,'',raw.trim());
+ if(chosen&&(!field.value.trim()||field.value.trim()===raw.trim()))return openProposal(chosen,spoken&&(!liveReply||follow),'',raw.trim());
  const reflection=dailyReflection(text),health=healthIntent(text),quick=firstAction(text),timed=timedPriority(text);
  if(reflection||health||quick||timed){
   if(!dialog.hidden&&!canLeave())return true;
@@ -833,7 +1108,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
   // Replace the sheet in place so Back returns to its real source.
   if(reflection)threadGuide.clear();
   else if(quick!=='first-help')threadGuide.remember(health?2:timed?.index??Number(quick.slice(6)),health?'':text);
-  if(reflection)records.handle('rec-journal',true);
+  if(reflection)startReflection(spoken&&(!liveReply||follow));
   else if(health)healthConversation(text,{api,show,escape,handle,compose,refresh,voice:spoken&&!liveReply,canDictate:native,canLeave});
   else if(timed)journey.open('quick',timed.index,text);
   else if(quick==='first-help'&&signals[0]?.priority>=3&&Date.now()>=pauseUntil)advise('',signals[0].index);
@@ -847,8 +1122,9 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  const draft=pillarIntent(text);
  const direct=text.match(/^(?:please )?(?:show(?: me)?|open|go to|take me to|bring up) (?:(?:the|my) )?([a-z]+)(?: pillar)?[.!?]*$/i);
  const index=direct?names.findIndex(name=>name.toLowerCase()===direct[1].toLowerCase()):-1;
- const growth=growthIntent(text,current);
- const target=growth>=0?growth:layout?.index??(timeView(text)?3:index);
+ const growth=progressTarget(text,current);
+ const slot=timeRequest(text,today);
+ const target=growth>=0?growth:layout?.index??(timeView(text)||slot?3:index);
  if(!strategy&&!plan&&!draft&&target<0)return false;
  if(spoken&&dialog.querySelector('.careerPanel[data-unsaved]'))return false;
  if(!dialog.hidden&&!canLeave())return true;
@@ -869,7 +1145,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
  }
  if(target>=0){
   if(layout)setPillarLayout(target,layout.mode);
-  openGuidedPillar(target,spoken&&(!liveReply||follow),fromTour,liveReply,undefined,growth>=0);return true
+  openGuidedPillar(target,spoken&&(!liveReply||follow),fromTour,liveReply,slot,growth>=0);return true
  }
  const options={api,show,refresh,escape,fig,close,spoken,connect:connectInput,
   handle:(key:string,voice=false)=>{
@@ -954,12 +1230,12 @@ function timeFor(ev:any){
  if(/^\d\d:\d\d/.test(t))return t.slice(0,5);
  return isNaN(Date.parse(t))?'–':clock(new Date(t))
 }
-let growthDay='',growthHint:{n:number,label:string}|null=null;
+let growthDay='',growthHint:GrowthHint|null=null;
 function checkGrowth(snap:any){
  if(!guidedSetup()||firstVisit()||starting()||growthDay===snap.today||!dialog.hidden||!snap.today||guide.active()||glide.active())return;
  const at=sessionEpoch;
  growthDay=snap.today;growthHint=null;
- void growthInvitation(snap,api).then(hint=>{
+ void growthInvitation(snap,api,signals).then(hint=>{
   if(!hint||sessionEpoch!==at||life!==snap||locked||typed||voiceActive||field.value.trim()||reply||
      !dialog.hidden||brief.active()||guide.active()||glide.active()||document.hidden||composer.active())return;
   growthHint=hint;paint()
@@ -980,6 +1256,7 @@ function paint(){
  });
  const insight=guidedSetup()&&!starting()&&Date.now()>=pauseUntil&&signals[0]?.priority>=3?signals[0]:undefined;
  const introduce=starting()&&setup?.firstChoice()&&!pending;
+ const birthday=release&&!preview&&!starting()&&Date.now()>=pauseUntil?circleReminder(people,life.today):'';
  const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Explore your 12 pillars':undefined));
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
  $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
@@ -990,8 +1267,9 @@ function paint(){
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
+  else if(birthday)say(birthday,'pillar-4');
   else if(insight)say(names[insight.index]+' · '+insight.headline,'strategy');
-  else if(growthHint&&!starting())say('A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
+  else if(growthHint&&!starting()&&Date.now()>=pauseUntil&&currentInvitation(growthHint,life,signals,Number(clock(sceneTime()).slice(0,2))))say(growthHint.revisit?growthHint.label:'A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
   else if(introduce&&!trail.step())say('Plan a different goal','goal');
   else if(starting())say('','compose');
@@ -1052,6 +1330,9 @@ async function refresh(){
   const galleryRequested=!tourRequested&&!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
   if(!life){
    life=snap;activity=snap.activity||[];updateClock();ready();
+   host.querySelectorAll<HTMLElement>('[data-act="memory-lane"]').forEach(el=>el.hidden=!laneAvailable());
+   host.classList.toggle('hasLane',laneAvailable());
+   if(laneAvailable())firstWeek.prepare({desktop:true,workspace:session?.workspace()||'',folders:Object.fromEntries(lanePillars.map((k,j)=>[k,life.pillars?.[j]?.folder||'']))});
    const directoryRequested=!tourRequested&&!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars';
    if(directoryRequested)handle('pillar-directory');
    if(tourRequested){
@@ -1066,6 +1347,10 @@ async function refresh(){
     })
    }
    else if(recovering)launched=true;
+   else if(!companion&&!macPhone&&!galleryRequested&&!directoryRequested&&!fixture&&!wanted&&!preview&&laneAvailable()&&!location.search){
+    launched=true;
+    void firstWeek.start(firstVisit());
+   }
    else if(!companion&&!macPhone&&!galleryRequested&&!directoryRequested&&!fixture&&!wanted&&firstVisit())whenVisibleForIntro(()=>guide.start(firstName()));
    else if(wanted==='welcome'){launched=true;whenVisibleForIntro(()=>guide.start(firstName(),true))}
    else if(wanted&&dialog.hidden&&!field.value.trim()&&!voiceActive&&!typed&&wanted!=='today'&&wanted!=='gallery'){launched=true;launch(wanted)}
@@ -1263,6 +1548,7 @@ async function pollQueue(turn:number,partial:()=>string){
   if(!typed||locked||turn!==turnNumber)return;
   approvals=d.approvals||[];queueState='';paint();
   chat.approval(approvals.length>0);
+  if(approvals.length&&dismissLane){dismissLane();queue()}
   if(approvals.length)say('An action needs your approval.','queue')
   else if(partial())answer.progress(partial(),true)
   else say('Thinking…')
@@ -1273,6 +1559,7 @@ async function submit(){
  const text=field.value.trim();
  if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
  guide.end();composer.release();
+ if(firstWeek.handles(text)&&firstWeek.open(text))return;
  if(walkthrough?.question(text))return;
  if(guidedSetup()&&!journalIntent(text)&&showRequest(text,false))return;
  if(guidedSetup()&&/^(?:help me )?plan my (?:day|season)[.!?]?$/i.test(text.trim())){
@@ -1281,7 +1568,7 @@ async function submit(){
  if(!journalIntent(text)&&brief.present(addressed(text))){field.value='';inputState();return}
  if(preview){tour.ask();return}
  if(fixture){show('Test vault',tone('The agent is offline in this test. You can file a real record in the temporary vault.')+main('rec-addNote','Create note'),'Conversation');return}
- await sendText(text,false)
+ if(!firstWeek.open(text))await sendText(text,false)
 }
 // Only newly submitted words can start a write. Never replay this from
 // history, partial speech, a cancelled recording or an assistant's response.
@@ -1299,7 +1586,7 @@ function beginReply(text:string,inline=false){
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
-async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void,receiveGuide?:(packet:unknown)=>void){
+async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void,receiveGuide?:(packet:unknown)=>void,fromLane=false){
  threadGuide.dismiss();
  const guidance=journalIntent(text)||text.startsWith('/')?undefined:guideContext();
  let next:unknown;
@@ -1323,7 +1610,7 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
  const quick=canName()&&simpleTurn(text);
  const submittedFrom=inline?dialog.querySelector('.mainComposer'):null;
  stopChecking();savedAction='';pulse('sent');
- via='hud';lastQuestion=text;reply='';field.value='';typed=true;field.disabled=true;inputState();
+ via='hud';lastQuestion=text;reply='';if(!fromLane)field.value='';typed=true;field.disabled=true;inputState();
  $('checkChanges').hidden=true;fig.react('think');
  beginReply(text,inline);
  say('Thinking…');
@@ -1358,7 +1645,7 @@ async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>
    fig.react('idle');reply='No reply received. Check the conversation before resending.';
    // An open chat checks saved history before offering a retry. If that
    // sheet closed, preserve its draft on Overview or in a reopened chat.
-   if(!field.value&&(!inline||!submittedFrom?.isConnected)){
+   if(!fromLane&&!field.value&&(!inline||!submittedFrom?.isConnected)){
     field.value=text;
     const reopened=dialog.querySelector<HTMLTextAreaElement>('.mainComposer textarea');
     if(reopened&&!reopened.value){reopened.value=text;reopened.dispatchEvent(new Event('input'))}
@@ -1448,7 +1735,7 @@ function microphone(state:string){
    // opened from speech must leave the composer available when it closes.
    const handled=macTurn||tourAcknowledgement||guidedSetup()&&showRequest(lastQuestion,true,follow);
    const candidate=!handled&&voiceGuide&&!voiceViews.length?proposal(voiceGuide):undefined;
-   if(candidate)guidedReply(lastQuestion,reply,voiceGuide,true);
+   if(candidate)guidedReply(lastQuestion,reply,voiceGuide,follow);
    if(!handled&&!candidate&&brief.present(addressed(lastQuestion),voiceViews))phone.classList.add('voiceReveal')
   }
   if(voiceInText){voiceInText=false;$('dcNotice').hidden=true;$('dcComposer').removeAttribute('aria-busy');inputState()}
@@ -1527,9 +1814,33 @@ function tourRoute(text:string){
  if(/^(?:show|open)(?: me)? (?:my |the )?(?:twelve |12 )?pillars$/i.test(clean))return 'brief-gallery';
  return ''
 }
+// Only a new Overview submission or the completed user side of a live voice
+// turn can offer a review. Never send that transcript to Chat a second time.
+function reviewCompanies(text:string,voice:boolean,follow:boolean){
+ if(!/^https?:$/.test(location.protocol)||!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||
+    dismissLane||composer.active()||meeting?.busy||approveSpeech||approvals.length||intake.busy()||
+    !dialog.hidden||brief.active()||guide.active()||trail.step()||document.querySelector('dialog[open]')||
+    voice&&(voiceViews.length||journalIntent(text)))return false;
+ const line=addressed(text).trim(),day=life.today;
+ if(!companyCandidate(line,day))return false;
+ const epoch=sessionEpoch,workspace=session?.workspace()||'';
+ const valid=()=>epoch===sessionEpoch&&!locked&&!!life&&laneAvailable()&&workspace===(session?.workspace()||'');
+ handsFree=false;speech.stop();
+ show('Your companies','<div data-company-review></div>','Career &amp; Work','portfolioCapture');
+ const sheet=dialog.querySelector<HTMLElement>('.portfolioCapture')!;
+ endPlanning=reviewPortfolio(sheet,{
+  line,day,voice,follow,valid,api,connect:connectInput,
+  career:life.pillars?.[6]?.folder||'',work:life.pillars?.[8]?.folder||'',
+  clear:()=>{if(!voice&&field.value.trim()===text){field.value='';inputState()}},
+  refresh:()=>{if(valid())void refresh()},
+  open:room=>enterLane(room),close
+ });
+ return true
+}
 function showRequest(text:string,voice:boolean,follow=false){
  if(!dialog.hidden||brief.active()||!life||locked)return false;
  const clean=addressed(text).replace(/[.!?]+$/,'');
+ if(specialSpace(text,voice))return true;
  const take=()=>{if(!voice){field.value='';inputState()}};
  const target=tourRoute(text);
  if(target){
@@ -1561,11 +1872,13 @@ function showRequest(text:string,voice:boolean,follow=false){
    /\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|minutes?|mins?|hours?|am|pm)\b/i.test(clean)){
   take();journey.open('quick',undefined,addressed(text));return true
  }
- return false
+ return reviewCompanies(text,voice,follow)
 }
 function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
+ if(k==='thought-board'){board(field.value.trim(),true);return}
+ if(k==='memory-lane'){enterLane('lane');return}
  if(k==='sheet-back'){goBack();return}
  if(k==='strategy'||/^strategy-(?:[0-9]|1[01])$/.test(k)){
   if(guidedSetup()&&!typed&&!voiceActive&&!locked&&life&&canLeave()){
@@ -1577,8 +1890,8 @@ function handle(k:string){
  }
  if(k==='growth-review'){
   if(!growthHint||typed||voiceActive||locked||!life||!canLeave())return;
-  const target=growthHint.n;growthHint=null;paint();
-  openGuidedPillar(target,false,false,false,undefined,true);return
+  const {n:target,revisit}=growthHint;growthHint=null;paint();
+  openGuidedPillar(target,false,false,false,undefined,!revisit,revisit?.lead||'');return
  }
  if(dialog.querySelector(':is(.timePlanner,.paTool)[data-draft]')&&k!=='close'&&!studio.canLeave())return;
  if(k==='plan-career-year'){
@@ -1801,6 +2114,7 @@ document.addEventListener('click',ev=>{
  if(b.closest('.workspaceJump')){
   if(locked||!life||voiceActive||meeting?.busy||approveSpeech)return;
   if(key==='chat-main'&&dialog.querySelector('.mainComposer')){dialog.querySelector<HTMLElement>('.mainComposer textarea')?.focus();return}
+  if(key==='memory-lane'){enterLane('lane');return}
   if(!canLeave())return;
   close();
   // Opening a gallery never sends or clears a pending chat draft.
@@ -1810,11 +2124,18 @@ document.addEventListener('click',ev=>{
  handle(key)
 });
 document.addEventListener('keydown',e=>{
- if(e.defaultPrevented||plan.active()||document.querySelector('#growthDemo[open]'))return;
+ if(e.defaultPrevented||dismissLane||plan.active()||document.querySelector('#growthDemo[open],.stOverlay[open]'))return;
+ panelTyping(e,dialog);
+ if(dialog.hidden&&!locked&&life&&!typed&&!voiceActive&&!guide.active()&&!glide.active()&&!brief.active()&&
+   !composer.active()&&!field.disabled&&field.getClientRects().length&&!document.querySelector('dialog[open]')&&
+   !e.defaultPrevented&&!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key.length===1&&e.key!==' '&&
+   !(e.target as Element)?.closest('input,textarea,select,[contenteditable],[role="textbox"],[role="menu"]')){
+  field.focus({preventScroll:true})
+ }
  if(e.code==='Space'&&(e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&!e.isComposing){
   if(e.repeat){e.preventDefault();return}
   if(locked||!life||document.hidden||guide.active()||brief.active()||typed||composer.active())return;
-  const shortcut=document.querySelector<HTMLButtonElement>(!dialog.hidden?'.mainComposer .chatRecording:not([hidden]) [data-cancel].toChat:not([hidden]),.mainComposer .chatEntry:not([hidden]) [data-voice]:not([hidden])':voiceActive?'#micCue [data-act=cancel]':'#dcSpeak');
+  const shortcut=document.querySelector<HTMLButtonElement>(!dialog.hidden?'.workLane .geStop:not([hidden]),.workLane .geMic:not([hidden]),.mainComposer .chatRecording:not([hidden]) [data-cancel].toChat:not([hidden]),.mainComposer .chatEntry:not([hidden]) [data-voice]:not([hidden])':voiceActive?'#micCue [data-act=cancel]':'#dcSpeak');
   if(shortcut&&!shortcut.disabled&&shortcut.getClientRects().length){e.preventDefault();shortcut.click()}
   return
  }
@@ -1847,4 +2168,9 @@ async function enter(){
  }
  if(!release||!forwardHudBookmark())await refresh()
 }
+const firstWeek=createFirstWeek({host,field,dialog,local:false,inputState,refresh,enterLane,laneRequest,
+ available:()=>!!life&&!locked&&!typed&&!voiceActive&&!dismissLane&&!guide.active()&&!glide.active(),
+ say,api,showChat:()=>handle('chat-main'),settled:()=>chat.settled(),
+ react:()=>fig.react('confirm'),today:()=>life?.today||localDates(zone)(new Date())
+});
 void enter();

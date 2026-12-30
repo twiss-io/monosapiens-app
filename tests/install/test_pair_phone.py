@@ -100,6 +100,38 @@ class PhoneUpdate(unittest.TestCase):
     def test_dashboard_upgrade_from_c3aa67a_and_repeat(self):
         self.check_voice_upgrade("c3aa67a", {phone.PAGE}, has_actions=True)
 
+    def test_voice_upgrade_from_7406ba6_and_repeat(self):
+        self.check_voice_upgrade("7406ba6", {"server.py", phone.PAGE}, has_actions=True)
+
+    def test_shipped_payload_upgrades_7406ba6_and_repairs_missing_lane(self):
+        if subprocess.run(["git", "rev-parse", "--verify", "7406ba6^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            self.skipTest("Full Git history unavailable")
+        self.status.return_value = True
+        for name in phone.SUPPORTED:
+            if name != phone.LANE:
+                released = subprocess.check_output(["git", "cat-file", "blob", f"7406ba6:server/{name}"], cwd=ROOT)
+                (self.server / name).write_bytes(released)
+            (self.source / name).write_bytes((ROOT / "server" / name).read_bytes())
+        self.assertEqual(phone.main("--check"), 3)
+        self.assertEqual(phone.main("--install"), 0)
+        for name in phone.SUPPORTED:
+            self.assertEqual((self.server / name).read_bytes(), (self.source / name).read_bytes())
+        self.assertEqual(phone.main("--check"), 0)
+        (self.server / phone.LANE).unlink()
+        self.assertEqual(phone.main("--check"), 3)
+        self.assertEqual(phone.main("--install"), 0)
+        self.assertEqual((self.server / phone.LANE).read_bytes(), (self.source / phone.LANE).read_bytes())
+        self.assertEqual(phone.main("--check"), 0)
+        self.restart.assert_called_once_with(True)
+
+    def test_incomplete_lane_package_preserves_previous_dashboard(self):
+        (self.source / phone.LANE).unlink()
+        with self.assertRaisesRegex(phone.UpdateError, "incomplete"):
+            phone.main("--install")
+        self.assertEqual((self.server / phone.PAGE).read_bytes(), self.old[phone.PAGE])
+        self.assertFalse((self.base / "cockpit-versions").exists())
+        self.restart.assert_not_called()
+
     def test_voice_upgrade_from_573e679_and_repeat(self):
         self.check_voice_upgrade("573e679", {"server.py", phone.PAGE}, has_actions=True)
 
@@ -121,6 +153,8 @@ class PhoneUpdate(unittest.TestCase):
             self.skipTest("Full Git history unavailable")
         released = {}
         for name in phone.SUPPORTED:
+            if name == phone.LANE:  # Introduced after all these releases.
+                continue
             if (name == "mac_actions.py" and not has_actions) or (name == "mac_pairing.py" and not has_pairing):
                 continue
             result = subprocess.run(["git", "cat-file", "blob", f"{revision}:server/{name}"],
@@ -216,6 +250,7 @@ class PhoneUpdate(unittest.TestCase):
         (self.server / "hud/cockpit").rmdir()
         self.assertEqual(phone.main("--install"), 0)
         self.assertEqual((self.server / phone.PAGE).read_bytes(), self.new[phone.PAGE])
+        self.assertEqual((self.server / phone.LANE).read_bytes(), self.new[phone.LANE])
 
     def test_guidance_hook_update_repeat_and_recovery(self):
         old = subprocess.run(["git", "show", "08bb317:" + phone.HOOK], cwd=ROOT, capture_output=True)
@@ -225,6 +260,9 @@ class PhoneUpdate(unittest.TestCase):
         target.parent.mkdir(parents=True)
         target.write_bytes(old.stdout)
         new = (ROOT / phone.HOOK).read_bytes()
+        lf = new.replace(b"\r\n", b"\n")
+        self.assertEqual({hashlib.sha256(payload).hexdigest() for payload in (lf, lf.replace(b"\n", b"\r\n"))},
+                         phone.NEW_HOOKS)
         packaged = self.source.parent / phone.HOOK
         packaged.parent.mkdir(parents=True)
         packaged.write_bytes(b"changed")
@@ -251,6 +289,7 @@ class PhoneUpdate(unittest.TestCase):
             self.assertEqual((self.server / name).read_bytes(), data)
         self.assertFalse((self.server / "mac_pairing.py").exists())
         self.assertFalse((self.server / "mac_actions.py").exists())
+        self.assertFalse((self.server / phone.LANE).exists())
         self.assertEqual([c.args[0] for c in self.restart.call_args_list], [True, False])
 
     def test_changed_or_unknown_files_left_alone(self):
@@ -276,6 +315,7 @@ class PhoneUpdate(unittest.TestCase):
         self.assertEqual((self.server / "server.py").read_bytes(), self.old["server.py"])
         self.assertFalse((self.server / "mac_pairing.py").exists())
         self.assertFalse((self.server / "mac_actions.py").exists())
+        self.assertFalse((self.server / phone.LANE).exists())
         self.restart.assert_not_called()
 
     def test_no_writes_on_missing_dependency_or_offline(self):
@@ -313,10 +353,10 @@ class MacEntry(unittest.TestCase):
     def test_supported_commits_if_available(self):
         for name, revision in [("server.py", "c5a29ca"), ("requirements.txt", "c5a29ca"),
                                *((name, ref) for ref in ["38a0490", "6adccb5", "c5a29ca", "fe11a2c", "fcf1179",
-                                                         "58e9588", "27181af", "bf00f7c", "c9252df"]
+                                                         "58e9588", "27181af", "bf00f7c", "c9252df", "7406ba6"]
                                  for name in SERVICE_UPDATE),
                                *((name, ref) for ref in ["58296d6", "551351b", "2777b40"]
-                                 for name in phone.SUPPORTED.keys() - {"mac_actions.py"})]:
+                                 for name in phone.SUPPORTED.keys() - {"mac_actions.py", phone.LANE})]:
             result = subprocess.run(["git", "show", f"{revision}:server/{name}"], cwd=ROOT, capture_output=True)
             if result.returncode:
                 self.skipTest("Full Git history unavailable")
@@ -333,6 +373,8 @@ class MacEntry(unittest.TestCase):
         self.assertEqual(pin, expected, "Refresh app/update.sha256 after changing any update input")
         self.assertEqual((ROOT / "app/dashboard.sha256").read_text().strip(),
                          hashlib.sha256((ROOT / "server" / phone.PAGE).read_bytes()).hexdigest())
+        self.assertEqual((ROOT / "app/memory-lane.sha256").read_text().strip(),
+                         hashlib.sha256((ROOT / "server" / phone.LANE).read_bytes()).hexdigest())
 
     def test_voice_launcher_shares_checks_and_skips_pairing(self):
         voice = (ROOT / "app/Update Voice.command").read_text(encoding="utf8")

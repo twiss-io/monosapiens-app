@@ -148,7 +148,12 @@ async function exercise(browser,phone,dictate=false){
    console.log('PASS simulated Growth voice, mic isolation, spoken feedback, continue to Faith and no writes');
    return
   }
-  if(!dictate)await page.waitForTimeout(1400);
+  if(!dictate){
+   // Engage the composer before capturing the animated intro. On a software
+   // GPU, screenshot capture can outlast the entire autoplay interval.
+   await el('.glInput input').fill('Okay,');
+   await page.waitForTimeout(1400)
+  }
   const portrait=await el('#silk').boundingBox();
   assert(portrait&&portrait.y>0&&portrait.y+portrait.height<=page.viewportSize().height,'Sculpture clipped at welcome');
   if(dictate){
@@ -172,6 +177,7 @@ async function exercise(browser,phone,dictate=false){
   if(phone)assert(await el('.cpPortrait #silk').isVisible());
   assert.match(await el('.cpPlan #sheetTitle').innerText(),/Career 2027/);
   assert.equal(await el('.cpMonths button').count(),12);
+  assert.match(await el('.cpInput .wlLines').textContent(),/win by December/);
   await shot('open');
   await say('Lead a team');
   await say('Change my goal to Lead the regional team');
@@ -196,6 +202,7 @@ async function exercise(browser,phone,dictate=false){
   await say('go back');await el('#dialog').waitFor({state:'hidden'});
   await home('My learning goal is to learn French');
   await el('[name=pillarGoal]').waitFor();await el('[data-draft=save]:enabled').waitFor();await page.waitForTimeout(550);await shot('pillar');
+  assert.equal(await el('.pdChat .wlLabel').textContent(),'Goal draft');
   await type('.pdChat input','Save goal');
   await el('.psSheet[data-pillar="5"] .psGoalSaved').filter({hasText:'learn French'}).waitFor();
   assert.match(records[5].goals,/learn French/);

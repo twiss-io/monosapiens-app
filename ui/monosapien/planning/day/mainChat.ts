@@ -82,7 +82,7 @@ export function makeMainChat(ui:Context){
  let view:{detach:()=>void,settled:()=>void,approval:(visible:boolean)=>void,journal:(entry?:JournalEntry)=>void}|undefined;
  // Reuse the overview draft so closing the drawer, switching input modes
  // and recovering after a local sign-in do not fork the shared conversation.
- function mount(root:HTMLElement,initial:Message[],render:(items:Message[])=>string){
+ function mount(root:HTMLElement,initial:Message[],updateLog:(items:Message[])=>void){
   view?.detach();
   const get=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
   const form=get<HTMLFormElement>('.mainComposer'),input=get<HTMLTextAreaElement>('textarea');
@@ -145,18 +145,11 @@ export function makeMainChat(ui:Context){
   latest.onclick=bottom;
   const size=new ResizeObserver(()=>{if(follow)bottom()});
   size.observe(log);
-  let shown=initial;
   function paint(items:Message[]){
    // Scroll events may arrive a frame after a fast network response.
    const y=log.scrollTop;
    follow=atEnd();
-   // Keep earlier articles mounted for text selections and screen readers.
-   let first=0;
-   while(first<shown.length&&first<items.length&&
-    (items[first]===shown[first]||JSON.stringify(items[first])===JSON.stringify(shown[first])))first++;
-   while(log.children.length>first)log.lastElementChild!.remove();
-   if(items.length>first||!items.length)log.insertAdjacentHTML('beforeend',render(items.slice(first)));
-   shown=items;
+   updateLog(items);
    if(follow)showAnswer();else{log.scrollTop=y;latest.hidden=false}
   }
   function notice(message='',busy=false){
@@ -389,7 +382,7 @@ export function makeMainChat(ui:Context){
    const preview=handsFree&&!quiet&&ui.hasOffer&&(action==='plan'||explicit!==true);
    if(waiting&&!preview&&action!=='clarify'&&action!=='discuss')return;
    const packet=voiceGuide;voiceGuide=undefined;
-   if(presentGuide(voiceVersion,heard,answer,packet,true))handsFree=false
+   if(presentGuide(voiceVersion,heard,answer,packet,handsFree&&!quiet))handsFree=false
   }
   const live=makeLiveVoice({
    planAhead:ui.planAhead,

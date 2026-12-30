@@ -1,0 +1,73 @@
+/* The tour borrows the stage. A dashboard or form gets the entire stage back. */
+#tourStart,#tourControls button{min-height:42px;padding:0 15px;font:400 13px Inter,sans-serif;white-space:nowrap}
+#tourStart{color:#ffe6be;background:#231e19be;border-color:#efd1a878;gap:8px}
+#tourStart:before{content:"";height:0;width:0;border:5px solid transparent;border-left:7px solid currentColor;border-right:0}
+#tourControls{display:flex;align-items:center;gap:8px}
+#tourControls [aria-pressed=true]{border-color:#ebc993;color:#ffe0b2}
+.touring :is(footer,#hint,#stick,#host,#quickMic,#reading,#openDesk,.galleryControls,.companies,.firstChapter),
+.touring header nav>:not(#tourControls,#home,#full),
+.tourPaused :is(#collection,#help),
+.touring:is(.writing,.resting,.talking,.details,.looking) :is(#roomTour,#tourControls){display:none}
+.touring header nav{margin-left:auto}
+.touring.portfolio #quickMic{display:none}
+#roomTour{
+ position:fixed;bottom:max(env(safe-area-inset-bottom),3.5%);left:50%;transform:translateX(-50%);
+ z-index:4;width:min(520px,93vw);max-height:calc(100dvh - 104px);overflow:auto;
+ padding:19px 21px 18px;border-radius:26px;border:1px solid #f9dfbc51;
+ background:linear-gradient(120deg,#70553b45,transparent 58%),#100f0ee0;
+ box-shadow:inset 0 1px 0 #fff8ee27,0 13px 55px #0a07064d;
+ backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);user-select:text;-webkit-user-select:text
+}
+.tourCopy,.tourTitle,.tourActions{display:flex;align-items:center;gap:14px}
+.tourTitle{gap:10px;line-height:1}
+.tourTitle h2{font:300 29px/1.1 Fraunces,Georgia;letter-spacing:-.032em;margin:0 auto 0 0}
+.tourTitle span{color:#f4d8ac;white-space:nowrap;font:400 12px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tourTitle span:last-child:not(:empty){padding-left:10px;border-left:1px solid #e7d3b756;color:#dfd9d0}
+.tourCopy p{margin:7px 0 0;font:400 14px/1.52 Inter,sans-serif;color:#f6eee5}
+.tourCopy>div{flex:1}
+.tourCopy button{width:60px;flex:none;height:74px;background:none;border:none;backdrop-filter:none}
+.tourCopy img{width:60px;height:74px;object-fit:contain;mix-blend-mode:screen;mask-image:radial-gradient(ellipse 55% 52%,black 55%,transparent)}
+.tourActions{margin-top:15px;gap:8px}
+.tourActions button{font-size:13px;padding:5px 12px;min-height:43px;flex:1 0 auto;background:transparent;backdrop-filter:none}
+.tourActions button:first-child{font:26px/1 Inter,sans-serif;flex:none}
+.tourActions button:disabled{opacity:.35;cursor:default}
+.tourActions .tourNext{background:linear-gradient(125deg,#ffefdc,#e7c79b);color:#2a2117;border-color:transparent}
+.touring #receipt{bottom:auto;top:83px}
+@media(max-width:930px){
+ header:has(#tourStart:not([hidden])) .brand span,.touring header .brand span{display:none}
+}
+@media(max-width:720px){
+ header:has(#tourStart:not([hidden])) :is(#full,#help,.brand),.touring header :is(.brand,#full){display:none}
+ header:has(#tourStart:not([hidden])) .where,.touring header .where{border:none;margin:0;padding:0}
+ #tourStart,#tourControls button{padding:0 11px;min-height:39px;font-size:12px}
+ #tourControls{gap:5px}
+ .tourPaused header #tourStart{min-width:40px;padding:0 10px}
+ #roomTour{padding:15px 14px;border-radius:22px;bottom:max(12px,env(safe-area-inset-bottom))}
+ .tourCopy{gap:7px}
+ .tourCopy button,.tourCopy img{width:48px;height:64px}
+ .tourTitle h2{font-size:25px}
+ .tourTitle span{font-size:11px}
+ .tourCopy p,.tourActions button{font-size:12px}
+ .tourActions{gap:5px;flex-wrap:wrap;margin-top:12px}
+ .tourActions button{padding:5px 9px;min-height:42px}
+ .tourActions button:first-child{min-width:40px}
+}
+@media(max-width:445px){
+ .touring header .where,.tourPaused header .where{display:none}
+ .touring header nav{width:100%;justify-content:space-between}
+ .tourActions button{flex:1 1 20%;padding:5px 6px}
+ .tourActions button:nth-child(2){flex-basis:30%}
+ .tourTitle{gap:6px}
+ .tourTitle span:last-child:not(:empty){padding-left:6px}
+}
+@media(max-width:374px){
+ header:has(#tourStart:not([hidden])) .where{display:none}
+ header:has(#tourStart:not([hidden])) nav{margin-left:auto}
+ .tourCopy button,.tourCopy img{width:40px;height:56px}
+}
+@media(max-height:500px){
+ #roomTour{bottom:10px;max-height:calc(100dvh - 77px);padding-block:10px}
+ .tourTitle h2{font-size:21px}
+ .tourCopy p{margin-top:4px;font-size:12px}
+ .tourActions{margin-top:7px}
+}

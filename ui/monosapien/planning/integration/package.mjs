@@ -22,6 +22,7 @@ if(lstatSync(folder).isSymbolicLink()||!path.relative(realpathSync(source('plann
 const stage=mkdtempSync(path.join(dest,'.package-'));
 const clientName='Monosapiens-Connected.html';
 const remoteName='Monosapiens-Remote.html';
+const lanePath='server/hud/cockpit/memory-lane.html';
 const zipName='Monosapien-Cockpit.zip';
 const manifestName='package-manifest.json';
 const output=file=>path.join(stage,file);
@@ -55,16 +56,21 @@ try{
  const client=build(clientName,[]);
  build(remoteName,['--remote']);
  const sha=digest(client);
+ const lane=readFileSync(source('../../'+lanePath));
+ track('../../'+lanePath,digest(lane));
+ assert.equal(digest(lane),input('../../app/memory-lane.sha256').trim(),'Memory Lane is out of date');
+ assert(lane.includes('ms-lane:ready')&&!lane.includes('<html lang="en" data-demo'),'Expected the connected room');
  const template=input('planning/integration/Open-Cockpit.command');
  const instructions=input('planning/integration/INSTALL.md');
  input('planning/integration/package.mjs');
  const setup=operation=>{
-  const shell=template.replace('@COCKPIT_SHA256@',sha).replace('@COCKPIT_ACTION@',operation);
+  const shell=template.replace('@COCKPIT_SHA256@',sha).replace('@COCKPIT_LANE_SHA256@',digest(lane)).replace('@COCKPIT_ACTION@',operation);
   assert.ok(shell.includes(sha)&&shell.includes("operation='"+operation+"'")&&!shell.includes('@COCKPIT_'));
   return strToU8(shell)
  };
  const bundle={
   'server/hud/cockpit/index.html':client,
+  [lanePath]:lane,
   'Open-Cockpit.command':setup('install'),
   'Restore-Cockpit.command':setup('restore'),
   'INSTALL.md':strToU8(instructions)

@@ -1,3 +1,4 @@
+import {laneNote} from './workspaceLane';
 import {icon,names,titles} from './craft';
 import {engraving} from './pillarMotion';
 import {readPillar,saveAnswer} from './pillarGoal';
@@ -88,6 +89,7 @@ export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,
   'In '+name+', I have “'+current()+'”. '+prompt;
  function notify(text:string,say=''){
   get('.pdNote').textContent=text;
+  if(say)laneNote(chat,say);
   if(say&&spoken&&!pending())guide.read(say)
  }
  function dirty(){panel.toggleAttribute('data-unsaved',!complete||pending())}
@@ -117,7 +119,8 @@ export function pillarDraft(index:number,goal:string,{api,show,escape:e,refresh,
    earlier.hidden=!prior.goals;get('details p').textContent=prior.goals;
    chat.inert=false;if(field)field.disabled=false;
    saveButton.hidden=false;update();
-   if(spoken&&!pending()&&valid(current()))guide.read(review())
+   if(spoken&&!pending()&&valid(current()))guide.read(review());
+   else laneNote(chat,'Review your '+name+' goal. Say “Save it” or “Change that to…”')
   }catch{chat.inert=false;if(field)field.disabled=false;if(active())fail('I couldn’t open '+name+'. Your draft is here. Say “check again” to retry.')}
   finally{loading=false}
  }

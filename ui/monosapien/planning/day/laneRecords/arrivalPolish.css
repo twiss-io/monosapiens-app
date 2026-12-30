@@ -1,0 +1,104 @@
+/* The room picker uses the court's own camera. Keep the tree, moving water
+   and the twelve doors visible through a clear, keyboard-accessible dialog. */
+body:not(.looking) #space {cursor:grab}
+body:not(.looking) #space:active {cursor:grabbing}
+body.courtMode #space {width:100%;height:100%}
+body.courtMode > :not(#space,#page) {visibility:hidden!important}
+body.courtMode #page[open] {
+  inset:0; width:100%; max-width:none; height:100dvh; max-height:100dvh;
+  padding:0; margin:0; border:0; border-radius:0; box-shadow:none;
+  background:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+  font-family:Geist,Inter,system-ui,sans-serif; animation:none;
+}
+body.courtMode #page::backdrop {
+  background:radial-gradient(ellipse at center,transparent 28%,#0f0d0c30 61%,#080808aa),
+             linear-gradient(180deg,#08090b8a,transparent 16%,transparent 80%,#08090b99);
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+body.courtMode #page>.bar {
+  position:absolute; z-index:1; top:max(12px,env(safe-area-inset-top));
+  left:0; right:0; padding:0 clamp(14px,3vw,48px);
+}
+body.courtMode #page>.bar .close {
+  width:44px; height:44px; font:300 25px/1 Geist,system-ui,sans-serif;
+  color:#fffaf2; background:#16171872; border:1px solid #fffcf13d;
+}
+body.courtMode #page .courtDirectory {
+  flex:1; flex-direction:row; align-items:flex-end; justify-content:center;
+  padding:0 14px max(14px,env(safe-area-inset-bottom)); gap:12px;
+  overflow:visible; position:relative; isolation:isolate;
+}
+body.courtMode #page .courtDirectory h2 {
+  position:absolute; top:max(14px,env(safe-area-inset-top)); left:50%;
+  transform:translateX(-50%); font:450 clamp(19px,2vw,28px)/42px Geist,Inter,sans-serif;
+  white-space:nowrap; letter-spacing:-.04em; text-shadow:0 1px 16px #000b;
+}
+.courtDirectory .roomGrid {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(117dvh,100vw - 180px); height:calc(100dvh - 194px);
+  display:block; border:1px solid #ffe0aa38; border-radius:50%;
+  box-shadow:inset 0 0 18px #ffde9e07,0 0 12px #ffdfaa08;
+}
+body.courtMode #page .roomLink {
+  position:absolute; left:var(--east); top:var(--south); transform:translate(-50%,-50%);
+  min-height:46px; width:clamp(124px,11vw,146px); border-radius:28px;
+  display:flex; flex-direction:row; justify-content:center; gap:6px; padding:4px 10px;
+  color:#fffaf4; font-weight:450; letter-spacing:-.01em;
+  border:1px solid #ffffff38;
+  background:linear-gradient(130deg,#fff4e41a 3%,transparent 50%,#a2d7dc0e),#19181a8f;
+  backdrop-filter:saturate(1.08) blur(16px); -webkit-backdrop-filter:saturate(1.08) blur(16px);
+  box-shadow:inset 1px 1px 0 #f2f8ff52,inset -1px -1px 1px #d0f2ef36,0 6px 22px #0003;
+  text-shadow:0 1px 5px #000b;
+}
+body.courtMode #page .roomLink img {
+  width:40px;height:34px;object-fit:contain;
+  mask-image:radial-gradient(ellipse 52% 31%,#000 48%,transparent);
+  -webkit-mask-image:radial-gradient(ellipse 52% 31%,#000 48%,transparent);
+}
+body.courtMode #page .roomLink:is(:hover,:focus-visible,[aria-current]) {
+  border-color:#ffdfaea6; background:#544128b8; box-shadow:inset 1px 1px 1px #fff6de9c,0 0 26px #ffd1a031;
+}
+body.courtMode #page .roomLink:focus-visible {outline:2px solid #fff;outline-offset:3px}
+body.courtMode #page .courtDirectory>button,
+body.courtMode #page .courtDirectory>details {
+  background:#191819af; border:1px solid #ffefde38; border-radius:32px;
+  font-size:13px; padding:0 16px; min-height:42px; text-align:center; flex-shrink:1;
+}
+body.courtMode #page .courtDirectory>details summary {padding:10px 0;font-size:inherit}
+body.courtMode #page .courtDirectory>details[open] {
+  position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+  width:min(440px,94vw); max-height:74dvh; overflow:auto; margin:0 auto;
+  border-radius:22px; background:#18181aea; padding:12px 20px 20px;
+  backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); z-index:2;
+}
+@media(max-width:685px) {
+  body.courtMode #page>.bar small {visibility:hidden}
+  body.courtMode #page .courtDirectory h2 {left:18px;transform:none}
+  .courtDirectory .roomGrid {width:calc(100vw - 112px); height:calc(100dvh - 164px)}
+  body.courtMode #page .roomLink {
+    left:var(--mobile-x); top:var(--mobile-y); width:100px; padding:4px 6px;
+    min-height:44px; font-size:12px; gap:3px;
+  }
+  body.courtMode #page .roomLink img {width:28px;height:27px}
+  body.courtMode #page .courtDirectory {gap:6px}
+  body.courtMode #page .courtDirectory>button,body.courtMode #page .courtDirectory>details {
+    padding:0 11px; font-size:12px;
+  }
+}
+@media(max-height:532px) {
+  body.courtMode #page .courtDirectory {overflow:auto;align-content:flex-start;flex-wrap:wrap;padding-top:66px}
+  body.courtMode #page .courtDirectory h2 {top:10px}
+  .courtDirectory .roomGrid {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:min(640px,100%); height:auto;
+    flex:0 0 100%; position:static; transform:none; border:0; box-shadow:none; gap:6px;
+  }
+  body.courtMode #page .roomLink {position:static; transform:none; width:100%; padding:3px 4px; min-height:42px}
+  @media(max-width:480px) {
+    .courtDirectory .roomGrid {grid-template-columns:repeat(3,minmax(0,1fr))}
+    body.courtMode #page .roomLink img {display:none}
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .courtDirectory .roomGrid {animation:courtWelcome .62s ease-out both}
+  @keyframes courtWelcome {from {opacity:0} to {opacity:1}}
+}

@@ -2,6 +2,7 @@ import {bindDayPicker,dayText,shiftDay} from './dayPicker';
 import {calendarBounds,due} from './dayContext';
 import {localDates} from './dailyInsight';
 import {icon} from './craft';
+import {pageSize,resultPages} from './resultPages';
 
 export function eventsForDay(rows:any[],day:string,zone?:string,timeOnly=false){
  const date=localDates(zone);
@@ -51,12 +52,23 @@ export function createTimeline({api,show,btn,small,tone,escape:e,redraw}){
   const active=state==='Loading calendar…';
   box.setAttribute('aria-busy',String(active));
   const caption=day===today?'Today':day===shiftDay(today,1)?'Tomorrow':day===shiftDay(today,-1)?'Yesterday':dayText(day,{weekday:'long'});
+  const row=(v:typeof rows[number])=>btn(v.action,'<time>'+e(v.when)+'</time><span><b>'+e(v.label)+'</b><small>'+e(v.caption)+'</small></span>'+icon('chev',14),'tmRow '+(v.action.startsWith('rec-task-')?'tmTask':v.action.startsWith('activity-')?'tmActivity':'tmEvent'));
+  const large=rows.length>pageSize;
   box.innerHTML='<div class="tmDate">'+e(caption)+' <span>'+dayText(day,{day:'numeric',month:'short',year:'numeric'})+'</span></div>'+
-   (rows.map(v=>btn(v.action,'<time>'+e(v.when)+'</time><span><b>'+e(v.label)+'</b><small>'+e(v.caption)+'</small></span>'+icon('chev',14),'tmRow '+(v.action.startsWith('rec-task-')?'tmTask':v.action.startsWith('activity-')?'tmActivity':'tmEvent'))).join('')||
+   (large?'<input class="tmFind" type="search" placeholder="Find by name, time or type" aria-label="Search this day"><div class="tmRows"></div><p class="tmQuiet" hidden>No matches for this day.</p>':
+    rows.map(row).join('')||
      (active?'':'<p class="tmQuiet">No entries to show for this date.</p>'))+
    (state||taskState?'<div class="tmStatus">'+e([state,taskState].filter(Boolean).join(' · '))+(state==='Calendar unavailable'?btn('timeline-retry','Retry','tmToday'):'')+'</div>':'')+
-   '<p class="tmHint">Activity includes your latest 30 entries.</p>'+
-   '<div class="tmLinks">'+small('calendar-'+day,'Open calendar','calendar')+small('rec-day-'+day,'Reflect on this day','pen')+'</div>'
+   '<p class="tmHint">Activity shows the latest 30 entries across all dates.</p>'+
+   '<div class="tmLinks">'+small('calendar-'+day,'Open calendar','calendar')+small('rec-day-'+day,'Reflect on this day','pen')+'</div>';
+  if(large){
+   const search=box.querySelector<HTMLInputElement>('.tmFind')!;
+   const update=resultPages(box.querySelector<HTMLElement>('.tmRows')!,
+    rows.map(v=>[v.when,v.label,v.caption,v.action.startsWith('timeline-event-')?'Calendar':''].join(' ')),i=>row(rows[i]));
+   const filter=()=>{box.querySelector<HTMLElement>('.tmQuiet')!.hidden=update(search.value)>0};
+   search.oninput=filter;
+   filter()
+  }
  }
  async function select(next:string,draw=true){
   const ticket=++request;day=next;

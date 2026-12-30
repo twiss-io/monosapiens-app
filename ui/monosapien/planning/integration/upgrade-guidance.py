@@ -1,7 +1,7 @@
-"""Generate a candidate for one Windows server revision. Never install it.
+"""Generate a candidate from a reviewed Windows server revision. Never install it.
 
 Usage: python upgrade-guidance.py LEGACY_SERVER GIT_SERVER NEW_OUTPUT
-Run against an unmodified copy of the original Windows source. The Windows
+Accept the original Windows source or its pinned guided upgrade. The Windows
 voice adapter and the original authentication and approvals stay in place.
 """
 import argparse
@@ -9,14 +9,16 @@ import hashlib
 from pathlib import Path
 
 LEGACY = "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5"
+GUIDED = "74c16c6a0be354d608bc9aef0453430ad802f868aad2343af882053d20e03eda"
 # Review any changes to the shared helpers and Hermes selection logic
 # before using a newer version in the legacy runtime.
-HELPERS = "200d864b06fee0b96768f03377a85bbdb1fd6ed32d4966f0bdecade63c88031c"
+HELPERS = "625dd676b5a5d7fb74d088772ef694dc6cab77b4eff72f33a584649029e8d62f"
 SESSION = "44f2d338b70391ad3c514e3877e5da72d7d0b1d82a708cc55247f4f7df2c2cfd"
 
 
 def generate(legacy: bytes, modern: str) -> bytes:
-    if hashlib.sha256(legacy).hexdigest() != LEGACY:
+    revision = hashlib.sha256(legacy).hexdigest()
+    if revision not in (LEGACY, GUIDED):
         raise ValueError("Unrecognized Windows server. No changes made.")
     src = legacy.decode("utf-8")
     modern = modern.replace("\r\n", "\n")
@@ -32,6 +34,14 @@ def generate(legacy: bytes, modern: str) -> bytes:
     session = modern[start:modern.index("                first = next(gen)", start)]
     if hashlib.sha256(session.encode()).hexdigest() != SESSION:
         raise ValueError("Review the changed session logic before generating a server.")
+
+    if revision == GUIDED:
+        # The installed adapter already has the reviewed session and transport
+        # patches below. Replace only its previously pinned helper block.
+        start = src.rindex("_PILLARS = (", 0, src.index(begin))
+        src = src[:start] + helpers + src[src.index(end) + len(end):]
+        compile(src, "<candidate>", "exec")
+        return src.encode("utf-8")
 
     def patch(old, new):
         nonlocal src

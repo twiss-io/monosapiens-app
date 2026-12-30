@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install or restore one additional static page on the Mac that already runs Monosapiens.
+# Install or restore the cockpit and its Memory Lane frame on a Monosapiens Mac.
 set -eu
 unset CDPATH
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
@@ -22,9 +22,12 @@ server="$base/app/server"
 hud="$server/hud"
 dest="$hud/cockpit"
 source_page="$package/server/hud/cockpit/index.html"
+source_lane="$package/server/hud/cockpit/memory-lane.html"
 page="$dest/index.html"
+lane="$dest/memory-lane.html"
 operation='@COCKPIT_ACTION@'
 expected='@COCKPIT_SHA256@'
+lane_expected='@COCKPIT_LANE_SHA256@'
 # Previous side-by-side package, verified against the original archive.
 legacy='955f45ee8828b83444b40ff48d166b550d57f951a238e181734f320d87019382'
 # 38a0490 shipped this page inside Setup.app before standalone receipts.
@@ -34,6 +37,7 @@ previous_setup='33ad2fc13932519badf5370bb1e15d19a18ee6956be7facf2574640687c9578a
 shipped_page() {
   case "$1" in
     "$legacy"|"$previous_setup") return 0 ;;
+    5fb958058662133bdd41a54e6a70c5479d1ddb6948383f144071ff0073e5a7b0) return 0 ;; # 7406ba6
     c28841dacd65b60c73838eacdef1b89154d668ef804ca31c7dc5a640b544d1f0) return 0 ;; # 573e679
     1e93e49cbc91eb9d786d532d0460f4ccda75b8ff4c4042063f9d2b33de2db413) return 0 ;; # 08bb317
     a0f84e2825d00ed9eb8f26da794e7f4b390ed7cc17e243df570ad58ea6602440) return 0 ;; # fb33351
@@ -75,7 +79,7 @@ digest() {
 verify() { [[ "$(digest "$1")" == "$2" ]]; }
 if [[ "$checkout" == 1 ]]; then
   # Only the checked-in source template supports this mode.
-  [[ "$operation" == @* && "$expected" == @* ]] || fail 'Use the dashboard updater in the repository.'
+  [[ "$operation" == @* && "$expected" == @* && "$lane_expected" == @* ]] || fail 'Use the dashboard updater in the repository.'
   operation=${2:-install}
   if [[ -e "$package/.git" || -L "$package/.git" ]]; then
     # Never fall back to an archive pin for an edited or broken checkout.
@@ -84,6 +88,11 @@ if [[ "$checkout" == 1 ]]; then
     [[ "$(git -C "$package" hash-object --no-filters -- "$source_page")" == "$ref" ]] ||
       fail 'The dashboard differs from the checked-in build. Your installed files are unchanged.'
     expected=$(digest "$source_page") || fail 'The dashboard package could not be read.'
+    relative=server/hud/cockpit/memory-lane.html
+    ref=$(git -C "$package" rev-parse --verify "HEAD:$relative") || fail 'Open the updater from the Git checkout.'
+    [[ "$(git -C "$package" hash-object --no-filters -- "$source_lane")" == "$ref" ]] ||
+      fail 'Memory Lane differs from the checked-in build. Your installed files are unchanged.'
+    lane_expected=$(digest "$source_lane") || fail 'Memory Lane could not be read.'
   else
     # GitHub source ZIPs have no Git metadata. Check the pinned client
     # bytes without invoking the macOS developer tools or installing Git.
@@ -92,6 +101,11 @@ if [[ "$checkout" == 1 ]]; then
     expected=$(cat "$pin")
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]] && verify "$source_page" "$expected" ||
       fail 'The dashboard does not match this source ZIP. Extract a fresh copy and try again.'
+    pin="$package/app/memory-lane.sha256"
+    regular "$pin" || fail 'Extract the complete source ZIP before opening Update Dashboard.command.'
+    lane_expected=$(cat "$pin")
+    [[ "$lane_expected" =~ ^[0-9a-f]{64}$ ]] && verify "$source_lane" "$lane_expected" ||
+      fail 'Memory Lane does not match this source ZIP. Extract a fresh copy and try again.'
   fi
 fi
 [[ "$operation" == install || "$operation" == restore ]] || fail 'Run the extracted package, not the source template.'
@@ -99,12 +113,13 @@ for d in "$base" "$base/app" "$server" "$hud"; do
   plain_dir "$d" || fail 'Use the Mac with the existing Monosapiens installation. Linked directories are unsupported.'
 done
 regular "$server/server.py" && regular "$hud/index.html" || fail 'Missing server or original dashboard.'
-[[ ! -L "$dest" && ! -L "$page" && ! -L "$state" ]] || fail 'Cannot use a linked cockpit or history.'
+[[ ! -L "$dest" && ! -L "$page" && ! -L "$lane" && ! -L "$state" ]] || fail 'Cannot use a linked cockpit or history.'
 if [[ "$operation" == install ]]; then
   for d in "$package/server" "$package/server/hud" "$package/server/hud/cockpit"; do
     plain_dir "$d" || fail 'Unzip the entire package before running the installer.'
   done
   verify "$source_page" "$expected" || fail 'The bundled page failed verification. Extract a fresh copy of the package.'
+  verify "$source_lane" "$lane_expected" || fail 'The bundled Memory Lane failed verification. Extract a fresh copy of the package.'
   [[ "$source_page" != "$page" ]] || fail 'Extract the package outside the installation.'
 # No curl configuration, proxies, cookies, redirects or remote probes.
 local_status() {
@@ -128,8 +143,14 @@ if [[ ! -e "$state" ]]; then mkdir "$state" || fail 'Cannot create installation 
 plain_dir "$state" || fail 'Unsafe installation history.'
 mkdir "$state/busy" 2>/dev/null || fail 'Another update may be in progress. Check the cockpit-versions folder.'
 temp=''
+rollback_lane=''
 cleanup() {
   if [[ -n "$temp" ]]; then rm -f "$temp"; fi
+  # A failed second publication must leave the original pair usable. Only
+  # undo our own change and preserve any concurrent edits to either file.
+  if [[ -n "$rollback_lane" ]] && matches "$page" "$current" && matches "$lane" "$rollback_lane"; then
+    publish_lane "$lane_current" "$rollback_lane"
+  fi
   rmdir "$state/busy"
 }
 trap cleanup EXIT
@@ -137,6 +158,8 @@ trap 'exit 1' HUP INT TERM
 [[ ! -e "$dest" ]] || plain_dir "$dest" || fail 'Unsafe cockpit directory.'
 current=absent
 if [[ -e "$page" ]]; then current=$(digest "$page") || fail 'Cannot read the existing cockpit safely.'; fi
+lane_current=absent
+if [[ -e "$lane" ]]; then lane_current=$(digest "$lane") || fail 'Cannot read the existing Memory Lane safely.'; fi
 
 archive() {
   local file=$1 sha=$2 saved="$state/$2.html"
@@ -151,7 +174,7 @@ archive() {
   temp=''
 }
 publish() {
-  local file=$1 sha=$2
+  local file=$1 sha=$2 page=${3:-$page} current=${4:-$current}
   if [[ ! -e "$dest" ]]; then mkdir "$dest" || fail 'Cannot create the cockpit directory.'; fi
   plain_dir "$dest" && [[ ! -L "$page" ]] || fail 'Unsafe cockpit path.'
   temp=$(mktemp "$dest/.stage.XXXXXXXX")
@@ -166,25 +189,80 @@ publish() {
   temp=''
   verify "$page" "$sha" || fail 'Cannot verify the published page.'
 }
+matches() {
+  if [[ "$2" == absent ]]; then [[ ! -e "$1" && ! -L "$1" ]]; else verify "$1" "$2"; fi
+}
+publish_lane() {
+  local target=$1 from=$2
+  [[ "$target" != "$from" ]] || return 0
+  matches "$lane" "$from" || fail 'Memory Lane changed during installation. It was left untouched.'
+  if [[ "$target" == absent ]]; then
+    rm "$lane" || fail 'Cannot remove this version of Memory Lane.'
+  else
+    publish "$state/$target.html" "$target" "$lane" "$from"
+  fi
+}
+record() {
+  local path=$1 value=$2
+  if [[ -e "$path" || -L "$path" ]]; then
+    regular "$path" && [[ "$(cat "$path")" == "$value" ]] ||
+      fail 'This version has a different history. Use the installed version’s restore command first.'
+  else
+    temp=$(mktemp "$state/.record.XXXXXXXX")
+    printf '%s\n' "$value" > "$temp"
+    ln "$temp" "$path" || fail 'Could not record the previous version.'
+    rm -f "$temp"
+    temp=''
+  fi
+}
 receipt="$state/$expected.previous"
+lane_receipt="$state/$expected.lane"
 if [[ "$operation" == restore ]]; then
   [[ "$current" == "$expected" ]] || fail 'The installed page differs from this package. It was left untouched.'
+  [[ "$lane_current" == "$lane_expected" ]] || fail 'The installed Memory Lane differs from this package. It was left untouched.'
   regular "$receipt" || fail 'This package has no verified installation history.'
   previous=$(cat "$receipt")
+  regular "$lane_receipt" || fail 'This package has no verified Memory Lane history.'
+  pair=$(cat "$lane_receipt")
+  old_lane=${pair#*:}
+  [[ "$pair" == "$lane_expected:$old_lane" ]] || fail 'Invalid Memory Lane history.'
+  if [[ "$old_lane" != absent ]]; then
+    [[ "$old_lane" =~ ^[0-9a-f]{64}$ ]] && verify "$state/$old_lane.html" "$old_lane" ||
+      fail 'The saved version failed verification. Current Memory Lane preserved.'
+  fi
+  if [[ "$previous" != absent ]]; then
+    [[ "$previous" =~ ^[0-9a-f]{64}$ && "$previous" != "$expected" ]] || fail 'Invalid previous version record.'
+    verify "$state/$previous.html" "$previous" || fail 'The saved version failed verification. Current cockpit preserved.'
+  fi
+  verify "$state/$lane_expected.html" "$lane_expected" || fail 'The saved Memory Lane failed verification.'
+  rollback_lane=$old_lane
+  publish_lane "$old_lane" "$lane_current"
   if [[ "$previous" == absent ]]; then
     verify "$page" "$expected" || fail 'The cockpit changed. Nothing was removed.'
     rm "$page" || fail 'Cannot remove this cockpit.'
     printf '%s\n' 'Removed the added cockpit. The original dashboard is unchanged.'
   else
-    [[ "$previous" =~ ^[0-9a-f]{64}$ && "$previous" != "$expected" ]] || fail 'Invalid previous version record.'
-    verify "$state/$previous.html" "$previous" || fail 'The saved version failed verification. Current cockpit preserved.'
     publish "$state/$previous.html" "$previous"
     printf '%s\n' 'Restored the previous cockpit. Refresh your browser.'
   fi
+  rollback_lane=''
   exit 0
 fi
+if [[ "$lane_current" != absent && "$lane_current" != "$lane_expected" ]]; then
+  regular "$state/$current.lane" && [[ "$(cat "$state/$current.lane")" == "$lane_current:"* ]] &&
+    verify "$state/$lane_current.html" "$lane_current" ||
+    fail 'An unrecognized or edited Memory Lane exists. It was left untouched.'
+fi
 if [[ "$current" == "$expected" ]]; then
-  printf '%s\n' 'This cockpit is already installed.'
+  if [[ "$lane_current" == absent ]]; then
+    archive "$source_lane" "$lane_expected"
+    publish_lane "$lane_expected" absent
+    printf '%s\n' 'Restored the missing Memory Lane.'
+  elif [[ "$lane_current" != "$lane_expected" ]]; then
+    fail 'This cockpit has a different Memory Lane. Use the complete Monosapiens update.'
+  else
+    printf '%s\n' 'This cockpit is already installed.'
+  fi
 else
   if [[ "$current" != absent ]]; then
     if ! shipped_page "$current"; then
@@ -194,17 +272,13 @@ else
     archive "$page" "$current"
   fi
   archive "$source_page" "$expected"
-  if [[ -e "$receipt" || -L "$receipt" ]]; then
-    regular "$receipt" && [[ "$(cat "$receipt")" == "$current" ]] ||
-      fail 'This version has a different history. Use the installed version’s restore command first.'
-  else
-    temp=$(mktemp "$state/.record.XXXXXXXX")
-    printf '%s\n' "$current" > "$temp"
-    ln "$temp" "$receipt" || fail 'Could not record the previous version.'
-    rm -f "$temp"
-    temp=''
-  fi
+  archive "$source_lane" "$lane_expected"
+  record "$receipt" "$current"
+  record "$lane_receipt" "$lane_expected:$lane_current"
+  rollback_lane=$lane_expected
+  publish_lane "$lane_expected" "$lane_current"
   publish "$source_page" "$expected"
+  rollback_lane=''
   printf '%s\n' 'Installed the cockpit alongside your original dashboard.'
   if [[ "$checkout" == 1 ]]; then
     printf '%s\n' 'To restore your previous dashboard, keep this folder and run bash "app/Update Dashboard.command" --restore from it.'
@@ -213,7 +287,7 @@ else
   fi
 fi
 
-if [[ $(local_status --head "$origin/hud/cockpit/" || true) != 200 ]]; then
+if [[ $(local_status --head "$origin/hud/cockpit/" || true) != 200 || $(local_status --head "$origin/hud/cockpit/memory-lane.html" || true) != 200 ]]; then
   fail 'The cockpit was installed but the running server could not load it. Check the installation or use Restore-Cockpit.command.'
 fi
 printf '\nOn this Mac, sign in at %s/hud/ then visit %s/hud/cockpit/\n' "$origin" "$origin"

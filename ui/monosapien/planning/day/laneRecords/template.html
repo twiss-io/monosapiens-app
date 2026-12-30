@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monosapiens · Memory Lane</title>
+<style>/*STYLE*/
+/*LANE*/</style></head>
+<body>
+<canvas id="space" aria-label="Memory Lane and the twelve pillar rooms"></canvas>
+<div id="aim" aria-hidden="true"></div>
+<header>
+<div class="brand"><svg viewBox="-22 -22 44 44" aria-hidden="true" id="seal"></svg><span>MONOSAPIENS</span></div>
+<div class="where" id="where" aria-live="polite">Memory Lane</div>
+<nav>
+<button id="expandDesk" aria-haspopup="dialog" aria-controls="roomWorkspace" title="Scroll down or tap for all records" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>Records</button>
+<button id="collection" hidden>Archive</button>
+<button id="help" aria-label="Walking controls" title="Walking controls">?</button>
+<button id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/></svg></button>
+<button id="home" aria-label="Return to Overview" title="Return to Overview" hidden>×</button>
+</nav>
+</header>
+<div id="stick" aria-label="Drag to walk"><div id="thumb"></div></div>
+<aside id="note" hidden>
+ <button id="close" aria-label="Close details">×</button>
+ <small id="label"></small><h1 id="title"></h1><p id="copy"></p>
+ <button id="next"></button>
+</aside>
+
+<footer>
+ <div id="hint"><span class="keys">Click the scene to look around &nbsp; · &nbsp; W A S D to walk</span><span class="swipe">Swipe to look around</span></div>
+ <div id="actions">
+  <button id="walk"><span id="caption">Walk to Faith</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button>
+  <button id="faith" hidden type="button"><img alt="" id="dawn"><span>Learning</span></button>
+  <button id="turn" aria-label="Turn around" title="Turn around"><svg viewBox="0 0 24 24"><path d="M5 10C6 5 20 5 20 12C20 18 10 18 5 16M8 12L4 16L8 20"/></svg></button>
+ </div>
+</footer>
+<button id="host" aria-label="Ask Monosapiens" aria-expanded="false" aria-controls="guide">
+  <img alt="" src="SILK_BUST"><span>Ask Monosapiens</span>
+</button>
+<button id="quickMic" type="button" title="Speak about your companies" aria-label="Speak to Monosapiens"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v4M9 21h6"/></svg></button>
+<section id="guide" aria-label="Guide" hidden>
+ <div class="bar"><strong id="guideName">Monosapiens</strong><button id="speak" aria-label="Read replies aloud" aria-pressed="false">Sound off</button><button id="hideGuide" aria-label="Hide guide">×</button></div>
+ <div id="messages" role="log" aria-live="polite"></div>
+ <div id="suggest"></div>
+ <form id="ask"><input placeholder="Ask me anything…" aria-label="Ask your guide" maxlength="2400" autocomplete="off">
+ <button id="voice" aria-label="Speak to your guide" title="Speak" type="button"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v4M9 21h6"/></svg></button>
+ <button aria-label="Send">↑</button></form>
+</section>
+<div id="receipt" role="status" hidden></div>
+<dialog id="page" aria-labelledby="pageTitle"></dialog>
+<div id="loading" role="status"><span>MONOSAPIENS</span><p>Entering Memory Lane…</p></div>
+<template id="marks">DOOR_ART</template>
+<template id="valley">VALLEY_ART</template>
+<template id="stillWater">MEDITATION_AUDIO</template>
+<script>/*BUNDLE*/</script><!--LICENSES--></body></html>

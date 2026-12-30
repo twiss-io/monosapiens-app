@@ -1,4 +1,4 @@
-"""Run against a copy of the pristine legacy Windows server. No running app needed."""
+"""Run against either pinned Windows server. No running app needed."""
 import ast
 import asyncio
 import json
@@ -54,7 +54,7 @@ def sandbox(candidate):
             nodes.append(node)
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in {
                 "SENTENCE_RE", "THINK_RE", "CODEBLOCK_RE", "SECRET_RES", "_PILLARS", "_GUIDE_TAG",
-                "_GUIDE_RULES", "_GUIDE_ACTIONS"}:
+                "_GROWTH_PILLARS", "_GUIDE_VIEWS", "_GUIDE_RULES", "_GUIDE_ACTIONS"}:
             nodes.append(node)
         if getattr(node, "name", "") in {
                 "_guide_label", "_guidance_context", "_guide_instructions", "_guide_offer_reply", "_reply_text",
@@ -235,6 +235,23 @@ async def exercise(server):
     assert done["timing"]["response_text"] == "Microphone off."
     assert done["timing"]["llm_provider"] == "local" and len(model.questions) == calls
     assert len(server.approvals) == 1
+    server.approvals.clear()
+    for subject in (None, "Finance"):
+        growth = {"action": "growth", "explicit": True}
+        if subject:
+            growth["pillar"] = subject
+        raw = 'Let’s look at the evidence.\n<ms-next>' + json.dumps(growth) + '</ms-next>'
+        model.events = [("text", ch) for ch in raw]
+        ctx = {"version": 1, "view": "growth"}
+        question = "How have I been progressing?"
+        calls = len(model.questions)
+        response = await chat(ctx, question)
+        done, audio = await voice(ctx, question)
+        assert response["guidance"] == done["guidance"] == growth
+        assert model.questions[calls:] == [question, question]
+        assert all('"view": "growth"' in x["instructions"] for x in model.options[-2:])
+        assert "ms-next" not in str(audio)
+    print("PASS read-only growth previews through Windows chat and voice")
     print("PASS local microphone stop, spoken preview, muted and device output, no accidental approvals")
 
 

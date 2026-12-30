@@ -1,0 +1,54 @@
+/* The orbit still opens the original gallery. Keep one route to the rooms
+   in primary navigation, with contextual tools inside the conversation. */
+#desktop.hasLane :is(.dcHeader nav,.liveDock) :is([data-act="pillars"],[data-act="thought-board"]){display:none!important}
+#desktop.hasLane .liveDock{grid-template-columns:repeat(3,1fr)}
+#desktop.hasLane:after{
+ content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
+ background:radial-gradient(ellipse 29% 47% at 49% 53%,#d9bea01b,transparent),
+ radial-gradient(ellipse 37% 25% at 31% 56%,#7295ac10,transparent),
+ radial-gradient(ellipse 28% 40% at 69% 44%,#e8be9010,transparent);
+ mask-image:radial-gradient(ellipse at center,black 32%,transparent 78%)
+}
+@media(prefers-reduced-motion:no-preference){
+ #desktop.hasLane:after{animation:msLightOrbit 19s ease-in-out infinite alternate}
+ #desktop.hasLane #sky{animation:msSkyDrift 25s ease-in-out infinite alternate;transform-origin:50% 74%}
+ #roomWorkspace[open]{animation:msRecordsIn .32s cubic-bezier(.18,.75,.24,1)}
+ #ideaBoard[open]{animation:msBoardIn .24s ease-out}
+ #host[aria-expanded=false] img{animation:msBreath 5.7s ease-in-out infinite alternate}
+}
+@keyframes msBreath{to{transform:translateY(-2px) scale(1.045);filter:brightness(1.15)}}
+@keyframes msLightOrbit{from{transform:translate3d(-4%,-3%,0) scale(.95);opacity:.7}to{transform:translate3d(6%,3%,0) scale(1.07);opacity:1}}
+@keyframes msSkyDrift{to{transform:perspective(950px) translate3d(1%,-.9%,14px) rotateX(2deg)}}
+@keyframes msRecordsIn{from{opacity:.45;transform:translateY(5vh) scale(.99)}}
+@keyframes msBoardIn{from{opacity:.4;transform:scale(.985)}}
+body #desktop #dcComposer,body #phone #dialog .mainComposer,body #phone #dialog .wfSheet:has(.mainComposer),body #guide:not([hidden]),body #host[aria-expanded=false]{
+ background:radial-gradient(ellipse 54px 2px at 14% 1px,#f8fcffcd,transparent) border-box,
+ radial-gradient(ellipse 43px 2px at 87% 100%,#f5dab28f,transparent) border-box,
+ linear-gradient(125deg,#ffffff1e,#ffffff03 58%,#ffffff0b),#111317a8;
+ backdrop-filter:blur(24px) saturate(.86);-webkit-backdrop-filter:blur(24px) saturate(.86);
+ border:1px solid #fffbf74d;box-shadow:inset 1px 1px 2px #fff2,inset 0 -1px 2px #cdc9c516,0 10px 32px #03050542
+}
+body #desktop #dcComposer:focus-within,body #phone #dialog .mainComposer:focus-within{border-color:#efdabead}
+body #phone #dialog .wfSheet:has(.mainComposer){background-color:#101114d6}
+body #phone #dialog .wfLog .fromMe{background:#ffffff0b;border-color:#ffffff24}
+body #phone #dialog .wfSheet:has(.mainComposer) :is(textarea,input){background-color:transparent}
+body #roomWorkspace .wsDock .wsMap{padding-inline:10px}
+body #roomWorkspace .wsDock .wsAsk{border:1px solid #ffffff3d;background-color:#0f13196b;padding-inline:11px;border-radius:30px}
+body #host[aria-expanded=false]{color:#fff9f0;font-family:Geist,system-ui,sans-serif}
+body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{
+ height:52px;max-height:52px;width:auto;max-width:230px;min-width:54px;
+ padding:0 15px 0 3px;gap:4px;border-radius:30px;left:3%;bottom:2.5vh
+}
+body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] span{display:block;max-width:17ch;font-size:13px;font-weight:530}
+body:not(.talking) #host[aria-expanded=false] img{width:47px;height:51px;object-fit:contain}
+body:has(.roomScene) header #expandDesk{background:linear-gradient(135deg,#ffffff1f,#ffffff08),#131514a6;border:1px solid #ffffff5c;color:#fff;box-shadow:inset 0 1px #fff2}
+body:has(.roomScene) header #expandDesk:hover{background:#292728e6;color:white}
+@media(max-width:830px),(max-height:660px){
+ body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{padding:0;max-width:50px;height:48px;min-width:48px;bottom:max(14px,env(safe-area-inset-bottom))}
+ body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] span{display:none}
+ body:not(.talking) #host[aria-expanded=false] img{width:45px;height:46px}
+ body #roomWorkspace .wsDock .wsAsk{padding-inline:4px}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+ body #desktop #dcComposer,body #phone #dialog .mainComposer,body #phone #dialog .wfSheet:has(.mainComposer),body #guide:not([hidden]),body #host[aria-expanded=false]{background:#18191b}
+}

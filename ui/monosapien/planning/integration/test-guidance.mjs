@@ -75,7 +75,7 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
   '/api/chat/approvals':{approvals:[]},'/api/vault/tasks':{tasks:[],version:'t1'},
   '/api/vault/doc/current-season':{body:'Private fixture note',version:'s1'},'/api/vault/doc/north-star':{body:'',version:'n1'},
   '/api/chats':{chats:[],main:{id:'main',title:'Main'}},'/api/chats/main/messages':{messages},
-  '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/vault/projects':{projects:[]},'/api/pillars/measures':{}
+  '/api/entities':{entities:[]},'/api/vault/notes':{notes:[]},'/api/vault/projects':{projects:[]},'/api/pillars/measures':{},'/api/pillars/07':{entities:[],links:[],numbers:{}},'/api/pillars/03':{entities:[],links:[],numbers:{}}
  };
  if(arriving){
   snapshot['/api/life'].person.alias='';
@@ -93,7 +93,7 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
     if(snapshot[p])return route.fulfill({headers:{'X-Monosapiens-Pairing':phone&&!arriving?'phone':'desktop'},json:{ok:true,...snapshot[p]}})
    }
    if(phone&&req.method()==='POST'&&p==='/api/pairing/status')return route.fulfill({json:{ok:true,required:true,status:'paired'}});
-   if(req.method()==='GET'&&p.startsWith('/api/vault/pillars/'))return route.fulfill({json:{id:p.split('/').pop(),version:'p1',goals:'',why:'',current_state:'',answers:{}}});
+   if(req.method()==='GET'&&p.startsWith('/api/vault/pillars/'))return route.fulfill({json:{id:p.split('/').pop(),version:'p1',goals:'',why:'',current_state:'',notes:[],onboarding:[],onboarding_version:'o1',answers:{}}});
    if(req.method()==='POST'&&p==='/api/chats')return route.fulfill({json:{ok:true,id:'strategy-test'}});
    if(req.method()==='POST'&&p==='/api/chats/strategy-test/send'){
     plans.push(req.postDataJSON().input);
@@ -168,6 +168,44 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
    assert(!JSON.stringify(b.guidance).includes('Private fixture'));
    if(wait)await bubble.getByText(text,{exact:false}).last().waitFor();
    assert.equal(queries.length,before+1)
+  }
+  if(mode==='workspace'){
+   // The first turn opens the real growth view. Later questions keep the
+   // same panel mounted, even when the server suggests another destination.
+   await input.fill('How am I progressing in Career?');
+   await tap(chat?'.mainComposer button[type=submit]':'#dcSend');
+   const lane=page.locator('.psSheet[data-pillar="6"] .workLane');
+   const field=lane.locator('.guideEntry input');
+   await field.waitFor();
+   await page.locator('.psSheet .growthReview:visible').waitFor();
+   assert.equal(queries.length,0);
+   await lane.evaluate(node=>node.dataset.probe='original');
+   await field.evaluate(el=>el.blur());
+   await page.keyboard.type('Could I delegate more?');
+   assert.equal(await field.inputValue(),'Could I delegate more?');
+   packet={text:'Try delegating one approval.',guidance:{action:'open',pillar:'Time',explicit:false}};
+   await field.press('Enter');
+   await until(()=>queries.length===1,'missing question from the lane');
+   assert.equal(queries[0].guidance.view,'growth');
+   assert.equal(queries[0].guidance.pillar,'Career');
+   assert(!JSON.stringify(queries).includes('Private fixture'));
+   await page.waitForFunction(()=>document.querySelector('.psAsk .wlLines')?.textContent.includes('Try delegating one approval.'));
+   assert.equal(await lane.getAttribute('data-probe'),'original');
+   if(process.env.MS_MAC_SHOTS)await page.screenshot({path:join(process.env.MS_MAC_SHOTS,(phone?'phone':'desktop')+'-work-review.png'),animations:'disabled'});
+   await field.fill('Show my Health growth');
+   await field.press('Enter');
+   await page.locator('.psSheet[data-pillar="2"] .growthReview:visible').waitFor();
+   const next=page.locator('.psSheet .workLane .guideEntry input');
+   blocked=new Promise(resolve=>{unblock=resolve});
+   packet={text:'Another suggestion',guidance:{action:'open',pillar:'Finance',explicit:true}};
+   await next.fill('Bring up the numbers we talked about');
+   await next.press('Enter');
+   await until(()=>queries.length===2,'missing second question');
+   await page.locator('.psSheet .sheetTop [data-act=close]').click();
+   unblock();await sleep(450);
+   assert.equal(await page.locator('.psSheet').count(),0);
+   assert.deepEqual(issues,[]);
+   console.log('PASS',name,'visible growth, in-place question, typing, explicit switch, stale reply ignored');return
   }
   if(arriving){
    const start=page.locator('#arrivalVoice');
@@ -310,10 +348,13 @@ async function exercise(browser,phone,chat,muted=true,mode='normal'){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--mute-audio']});
 try{
+ for(const phone of [false,true])await exercise(browser,phone,phone,true,'workspace');
+ if(!process.env.MS_WORKSPACE_ONLY){
  await exercise(browser,false,false,false,'arrival');
  await exercise(browser,true,false,true,'arrival-denied');
  for(const chat of [false,true])for(const mode of ['live','decline'])await exercise(browser,chat,chat,false,mode);
  await exercise(browser,false,true,true,'plan');
  await exercise(browser,true,true,true,'correct');
  for(const mode of ['normal','voice'])for(const phone of [false,true])for(const chat of [false,true])await exercise(browser,phone,chat,true,mode)
+ }
 }finally{await browser.close()}

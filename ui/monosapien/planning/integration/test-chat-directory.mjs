@@ -112,6 +112,44 @@ try{
   await el('.wfInline').waitFor();await click('Rename');await el('input[name=title]').fill('Launch');await click('Rename');
   await el('.wfInline').waitFor();assert.equal(await el('#sheetTitle').innerText(),'Launch');
   assert.deepEqual(writes,['Business launch','Launch']);
+  if(width===320||width===1440){
+   // A busy account. Real API responses contain at most 200 main exchanges.
+   const history=Array.from({length:200},(_,n)=>{
+    const ts=Date.parse('2026-12-20T10:00:00Z')-(199-n)*86400000;
+    return [{role:'user',ts,content:'Review milestone '+n},{role:'assistant',ts,content:'Recorded '+n}]
+   }).flat();
+   data['/api/chats/main/messages'].messages=history;
+   data['/api/chats/12/messages'].messages=history;
+   topics.push(...Array.from({length:120},(_,i)=>({id:'plan'+i,title:'Project '+i+' '+'Q'.repeat(65),messages:i})));
+   await page.goto(base+'?open=chat');
+   const log=el('.wfLog');
+   await log.getByText('Recorded 199',{exact:true}).waitFor();
+   assert.equal(await log.locator('article').count(),60);
+   await log.evaluate(n=>n.scrollTop=0);
+   await log.getByText('Review milestone 140',{exact:true}).waitFor();
+   assert.equal(await log.locator('article').count(),120);
+   assert(await log.evaluate(n=>n.scrollTop>n.clientHeight),'Reading position lost when prepending history');
+   await click('All chats');await el('.chatScope').filter({hasText:'200 exchanges'}).waitFor();
+   assert.equal(await el('.chatItem').count(),30);
+   await el('.chatMore').click();
+   assert.equal(await el('.chatItem').count(),60);
+   await search.fill('Project');
+   await el('.chatScope').filter({hasText:'30 of 120'}).waitFor();
+   assert(await el('.chatDirectory').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await search.fill('Review milestone 11');
+   await item('Review milestone 11').first().click();
+   await el('.chatMatch').waitFor();
+   assert.match(await el('.chatMatch').innerText(),/Review milestone 11/);
+   assert(await el('.chatMatch').evaluate(n=>Math.abs(n.getBoundingClientRect().top-n.parentElement.getBoundingClientRect().top)<10));
+   await click('All chats');await search.fill('Kyoto');
+   await item('Kyoto').click();
+   await log.getByText('Recorded 199',{exact:true}).waitFor();
+   assert.equal(await log.locator('article').count(),60);
+   await log.evaluate(n=>n.scrollTop=0);
+   await log.getByText('Review milestone 140',{exact:true}).waitFor();
+   assert.equal(await log.locator('article').count(),120);
+   console.log('PASS 200 days, 120 topics, anchored scrollback, older message jump',width)
+  }
   assert.deepEqual(errors,[]);await page.close();
   console.log('PASS chronology, search, exact jump, preserved draft, topic sort, create, rename',width)
  }

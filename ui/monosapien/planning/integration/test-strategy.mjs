@@ -150,8 +150,13 @@ async function check(browser,phone){
   assert.ok((await el('.spBody').innerText()).includes(reply.step));
   await tap('.strategyPanel [data-act=close]');
   await home('Give me a 90 day plan');
-  await el('#spArea').waitFor();
+  const outcome=el('.strategyPanel .spTalk .guideEntry input');
+  await outcome.waitFor();
+  assert.ok(await outcome.isEditable());
+  assert.match(await el('.strategyPanel .spBody h3').innerText(),/what would you like to be different in 90 days/i);
+  assert.equal(await page.locator('[data-sp=save]').count(),0,'A missing goal cannot produce a ready draft');
   assert.equal(prompts.length,2,'Ask for an outcome first');
+  await shot('outcome');
   await tap('.strategyPanel [data-act=close]');
   result='{"act":"run","step":"<script>bad</script>"}';
   await tap('[data-act=chat-main]:visible');

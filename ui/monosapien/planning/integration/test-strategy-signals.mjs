@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 const hooks=registerHooks({resolve(name,context,next){
  return next(name.startsWith('.')&&!name.endsWith('.ts')?name+'.ts':name,context)
 }});
-const {strategySignals,guideSignals}=await import('../day/strategySignals.ts');
+const {strategySignals,guideSignals,goalInvitation,currentInvitation}=await import('../day/strategySignals.ts');
 const {strategyTag,reviewTitle}=await import('../day/strategyExecute.ts');
 hooks.deregister();
 
@@ -138,3 +138,48 @@ assert.doesNotMatch(summary.join(' '),/\d|sensitive|private|ignore|malicious|sec
 assert.equal(guideSignals([repeated,repeated]).length,1);
 assert.equal(guideSignals(run({book:tasks({...recent,pillars:['03','09']})})).length,1,'One shared task must not crowd out other observations');
 console.log('PASS repeated dates, crowded day, follow-up, ranked privacy-safe signals');
+
+// A stale, explicitly filled goal card can prompt a question, never a
+// judgment about activity outside Monosapiens. Only synthetic vault reads.
+const cards='faith identity health time people learning career brand work finance lifestyle legacy'.split(' ').map((name,n)=>{
+ const id=String(n+1).padStart(2,'0');
+ return {id,folder:id+'-'+name,updated:'2026-11-23',parts:{card:8}}
+});
+const reads=[];
+async function details(path){
+ reads.push(path);
+ return {id:path.split('/').at(-1),updated:'2026-11-23',goals:'A sensitive, personal goal'}
+}
+for(const [n,card] of cards.entries()){
+ const profile={...life,pillars:[card]};
+ const hint=await goalInvitation(profile,run({life:profile}),details);
+ assert.equal(hint.n,n);
+ assert.match(hint.label,/30 days/);
+ assert.match(hint.revisit.lead,/last edited.*\?$/);
+ assert.doesNotMatch(JSON.stringify(hint),/neglect|failed|sensitive|personal goal/i);
+ assert.equal(currentInvitation(hint,profile,run(),9),true);
+ for(const hour of [2,7,20,23])assert.equal(currentInvitation(hint,profile,run(),hour),false);
+ assert.equal(currentInvitation(hint,{...life,pillars:[{...card,updated:today}]},run(),10),false)
+}
+const profile={...life,pillars:[cards[2]]};
+const invite=(extra={},read=details)=>goalInvitation(profile,run({life:profile,...extra}),read);
+const before=reads.length;
+for(const override of [{updated:''},{updated:'2026-02-31'},{updated:tomorrow},{updated:'2026-11-24'},
+ {parts:{card:0}},{private:true},{hidden:true},{unconfirmed:true},{folder:'03-../other'},{folder:'07-career'}]){
+ assert.equal(await goalInvitation({...life,pillars:[{...cards[2],...override}]},run(),details),null)
+}
+for(const extra of [{life:{...profile,activity:[review]}},{seasons:[health]},{events:[{...event,pillars:['03']}]},
+ {book:tasks(task('health',tomorrow,'Exercise'))},{book:tasks(task('career',yesterday,'Follow up'))}]){
+ assert.equal(await invite(extra),null)
+}
+assert.equal(reads.length,before);
+for(const change of [{goals:''},{goals:'(inferred) Walk'},{goals:'Walk (mock)'},{goals:'Prefer not to say'},
+ {updated:yesterday},{id:'04-time'},{private:true},{status:'draft'},{unconfirmed:true}]){
+ assert.equal(await invite({},async path=>({...await details(path),...change})),null)
+}
+const many={...life,pillars:cards};
+let failed=0;
+assert.equal(await goalInvitation(many,run(),async()=>{failed++;throw Error('offline')}),null);
+assert.equal(failed,3);
+assert.notEqual((await goalInvitation(many,run(),details)).n,(await goalInvitation({...many,today:tomorrow},run(),details)).n);
+console.log('PASS dated goal cards across 12 pillars, quiet hours, rotation, privacy and higher priorities');

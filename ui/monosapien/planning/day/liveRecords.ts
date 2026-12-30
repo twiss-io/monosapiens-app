@@ -1,4 +1,7 @@
+import {resultPages} from './resultPages';
 import {release} from './release';
+import {reflectionEditor,type ReflectionEditor} from './journalAdapter';
+export type {ReflectionEditor} from './journalAdapter';
 import {gem,icon,names} from './craft';
 import {parseCard,scanCard} from './scan/index';
 
@@ -37,7 +40,11 @@ const byName=(values:string[])=>Array.from(new Set(values.filter(Boolean))).sort
 const ymd=(d:Date)=>d.toISOString().slice(0,10);
 const shifted=(day:string,n:number)=>ymd(new Date(Date.parse(day+'T12:00:00Z')+n*86400000));
 const localDay=()=>ymd(new Date(Date.now()-new Date().getTimezoneOffset()*60000));
-const dayLabel=(day:string)=>dayId.test(day)?new Date(day+'T12:00:00Z').toLocaleDateString('en-SG',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):day;
+const entryDate=new Intl.DateTimeFormat('en-SG',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const dayLabel=(day:string)=>{
+ const stamp=dayId.test(day)?Date.parse(day+'T12:00:00Z'):NaN;
+ return Number.isFinite(stamp)?entryDate.format(stamp):day
+};
 const taskDate=(t:Task)=>t.tags.find(x=>/^on-\d{4}-\d\d-\d\d$/.test(x))?.slice(3)||'';
 const join=(...parts:string[])=>parts.filter(Boolean).join(' · ');
 const version=(data:{version:string})=>{
@@ -52,7 +59,8 @@ const taskSnapshot=(t:Task)=>JSON.stringify([t.text,t.done,t.star,t.project,t.ta
 const taskCaption=(t:Task)=>join(t.done?'Completed':t.star?'Priority':'Open',dayLabel(taskDate(t)),t.project,...t.tags.filter(v=>v!=='on-'+taskDate(t)).map(v=>'#'+v));
 const folderName=(name:string)=>name==='inbox'?'Inbox':name.replace(/^\d\d-/,'').replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
 
-export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refresh,isRemote=()=>false,isTrial=()=>false,isNative=()=>false,compose=(_text:string)=>{}}){
+export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refresh,isRemote=()=>false,isTrial=()=>false,isNative=()=>false,compose=(_text:string)=>{},
+ onReflectionReady=undefined as ((editor:ReflectionEditor)=>void)|undefined}){
  const e=(value:unknown)=>escape(String(value??''));
  const get=(path:string)=>api(vault+path);
  const field=(key:string,label:string,value='',type='text')=>'<label class="recField">'+label+
@@ -74,7 +82,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
  let listed:Map<number,string>|undefined;
  // Keep the draft in the editor. A detached or replaced drawer must never
  // keep prompting about a previous record.
- const forms=new WeakMap<HTMLElement,{changed:()=>boolean,saving:()=>boolean,holdJournal?:()=>()=>void}>();
+ const forms=new WeakMap<HTMLElement,{changed:()=>boolean,saving:()=>boolean,holdJournal?:()=>()=>void,reflection?:ReflectionEditor}>();
  function currentForm(){
   const view=document.querySelector<HTMLElement>('.liveRecords .recHost');
   return view&&active(view)?forms.get(view):undefined
@@ -92,9 +100,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
 
  // A request belongs to one drawer element. Never paint its response over
  // another drawer, even when the same contact has been re-opened.
- function load(action:string,title:string,tag:string,render:(view:HTMLElement)=>Promise<void>){
+ function load(action:string,title:string,tag:string,render:(view:HTMLElement)=>Promise<void>,reflect=false){
   commit=pick=undefined;
-  show(title,'<div class="recHost" aria-busy="true">'+tone('Loading…')+'</div>',tag,'liveRecords');
+  const slot=reflect?'<div class="reflectionTalk"></div>':'';
+  show(title,slot+'<div class="recHost" aria-busy="true">'+tone('Loading…')+'</div>',tag,reflect?'liveRecords isReflection':'liveRecords');
   const view=document.querySelector<HTMLElement>('.liveRecords .recHost')!;
   void render(view).catch(error=>{
    if(active(view))view.innerHTML=tone(e(error.message||'Unable to load the record.'))+small(action,'Try again','reset')
@@ -104,7 +113,7 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const title=view.closest('.sheet')?.querySelector('h2');
   if(title)title.textContent=text;
  }
- function list(view:HTMLElement,tools:string,rows:string[],empty:string,what:string,buckets:Bucket[]=[],filter?:{label:string,values:string[],matches:(i:number,v:string)=>boolean}){
+ function list(view:HTMLElement,tools:string,rows:{label:string,render:()=>string}[],empty:string,what:string,buckets:Bucket[]=[],filter?:{label:string,values:string[],matches:(i:number,v:string)=>boolean}){
   const groups=buckets.length?[{title:'All',matches:()=>true},...buckets]:[];
   const options=filter?.values.length?'<select aria-label="'+filter.label+'" class="recSelect"><option value="">'+filter.label+'</option>'+
    filter.values.map(v=>'<option value="'+e(v)+'">'+e(v)+'</option>').join('')+'</select>':'';
@@ -112,21 +121,18 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    '<span>'+rows.filter((_,j)=>b.matches(j)).length+'</span></button>').join('')+'</div>':'';
   view.innerHTML=tools+(rows.length?
    switches+'<div class="recFind"><input type="search" aria-label="Search '+what+'" placeholder="Search '+what+'" class="recSearch">'+options+'</div>'+
-   '<div class="recList">'+rows.join('')+'</div><div class="recEmpty" hidden>'+tone('No matches.')+'</div>':tone(empty));
+   '<div class="recList"></div><div class="recEmpty" hidden>'+tone('No matches.')+'</div>':tone(empty));
   const search=view.querySelector<HTMLInputElement>('.recSearch');
   if(!search)return;
   const select=view.querySelector<HTMLSelectElement>('.recSelect');
+  const update=resultPages(view.querySelector<HTMLElement>('.recList')!,rows.map(row=>row.label),i=>rows[i].render());
   let group=0;
   function refine(){
-   const query=search!.value.trim().toLocaleLowerCase();
-   let found=false;
-   view.querySelectorAll<HTMLElement>('.recList>.item').forEach((row,i)=>{
-    row.hidden=!row.textContent?.toLocaleLowerCase().includes(query)||(groups.length>0&&!groups[group].matches(i))||
-     !!(select?.value&&filter&&!filter.matches(i,select.value));
-    if(!row.hidden)found=true
-   });
-   view.querySelector<HTMLElement>('.recEmpty')!.hidden=found;
+   const count=update(search!.value,i=>(!groups.length||groups[group].matches(i))&&
+    (!select?.value||!filter||filter.matches(i,select.value)));
+   view.querySelector<HTMLElement>('.recEmpty')!.hidden=count>0
   }
+  refine();
   search.addEventListener('input',refine);
   select?.addEventListener('change',refine);
   const tabs=view.querySelectorAll('button[aria-pressed]');
@@ -139,8 +145,9 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   // the journal date selector. Changing it is navigation, not an edit.
   const fields=Array.from(view.querySelectorAll<Field>('input[name]:not([name=day]),textarea[name],select[name]'));
   const read=(field:Field)=>field instanceof HTMLInputElement&&field.type==='checkbox'?field.checked:field.value;
-  const initial=fields.map(read);
+  let initial=fields.map(read);
   forms.set(view,{changed:()=>fields.some((field,n)=>read(field)!==initial[n]),saving});
+  return ()=>{initial=fields.map(read)}
  }
  function form(view:HTMLElement,action:string,contents:string,submit:string,back:string,build:(value:(key:string)=>string)=>Write,remove?:{request:Write,warning:string,after:string}){
   const danger=remove?'<details class="recDanger"><summary>'+remove.request.label+'</summary>'+help(remove.warning)+
@@ -149,8 +156,8 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const msg=view.querySelector<HTMLElement>('.recMsg')!;
   const value=(key:string)=>view.querySelector<Field>('[name="'+key+'"]')!.value;
   let busy=false,uncertainNote=false;
-  registerDraft(view,()=>busy);
-  const send=async(deleting=false)=>{
+  const markSaved=registerDraft(view,()=>busy);
+  const send=async(deleting=false,keepOpen=false)=>{
    if(!active(view)||busy||view.hasAttribute('data-scanning'))return;
    let request:Write;
    try{request=deleting?remove!.request:build(value)}
@@ -160,11 +167,12 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    const creatingNote=request.path==='notes'&&request.method==='POST';
    if(creatingNote&&uncertainNote&&!window.confirm('This note may already be saved. Save again and risk a duplicate?'))return;
    busy=true;msg.textContent=deleting?'Removing…':'Saving…';
-   const controls=view.closest('.sheet')!.querySelectorAll<Field|HTMLButtonElement>('button,input,select,textarea');
+   const controls=view.closest('.sheet')!.querySelectorAll<Field|HTMLButtonElement>('button:enabled,input:enabled,select:enabled,textarea:enabled');
    controls.forEach(el=>el.disabled=true);
-   let saved:{id?:unknown}|undefined;
+   let saved:{id?:unknown,version?:string}|undefined;
    try{
     saved=await api(request.path.startsWith('/api/')?request.path:vault+request.path,request.method,request.payload);
+    if(keepOpen&&(typeof saved?.version!=='string'||!saved.version.trim()))throw Error('Save unconfirmed. Your draft is still here.');
    }catch(error){
     busy=false;
     if(!active(view))return;
@@ -183,6 +191,11 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
     return
    }
    if(!active(view)){refresh();return}
+   if(keepOpen){
+    busy=false;markSaved();msg.textContent='';
+    controls.forEach(el=>el.disabled=false);
+    return saved!.version
+   }
    forms.delete(view);
    if(!deleting){filed(request.label,savedAction(request,saved));return}
    view.closest('.sheet')!.querySelector<HTMLButtonElement>('[data-act=close]')!.disabled=false;
@@ -193,7 +206,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    refresh()
   };
   commit=()=>send();
-  view.querySelector('.recConfirm')?.addEventListener('click',()=>send(true))
+  view.querySelector('.recConfirm')?.addEventListener('click',()=>send(true));
+  // The conversation stays open after saving. It must use the same
+  // validation, optimistic version and conflict handling as the button.
+  return ()=>send(false,true)
  }
  function cardPicker(view:HTMLElement){
   const photo=view.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -268,7 +284,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const month=shifted(day,-30);
   rows.sort((a,b)=>(b.last_met||'').localeCompare(a.last_met||'')||a.name.localeCompare(b.name));
   list(view,pair(small('rec-addPerson','New contact','plus'),small('rec-scan','Scan a card','camera')),
-   rows.map(p=>item('rec-person-'+e(p.id),e(p.name),e(join(personCaption(p),dayLabel(p.last_met))),'chev',initials(p.name))),
+   rows.map(p=>{
+    const caption=join(personCaption(p),dayLabel(p.last_met));
+    return {label:join(p.name,caption),render:()=>item('rec-person-'+e(p.id),e(p.name),e(caption),'chev',initials(p.name))}
+   }),
    'No contacts yet. Add someone you met or scan a name card.','people',[
     {title:'Last 30 days',matches:i=>rows[i].last_met>=month&&rows[i].last_met<=day},
     {title:'Catch up',matches:i=>!!rows[i].last_met&&rows[i].last_met<month}
@@ -329,8 +348,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   rows.sort((a,b)=>Number(a.done)-Number(b.done)||Number(b.star)-Number(a.star)||(taskDate(a)||'z').localeCompare(taskDate(b)||'z'));
   const focus=(t:Task)=>!t.done&&(t.star||taskDate(t)===day||t.tags.some(x=>x.toLowerCase()==='today'));
   const choices=byName(rows.flatMap(t=>[...t.tags.map(v=>'#'+v),t.project?'+'+t.project:'']));
-  list(view,main('rec-addTask','New task','plus'),rows.map(t=>item('rec-task-'+e(t.id),e(t.text),e(taskCaption(t)),'chev',
-   icon(t.done?'check':t.star?'star':'time',21))),'No tasks yet.','tasks',[
+  list(view,main('rec-addTask','New task','plus'),rows.map(t=>{
+    const caption=taskCaption(t);
+    return {label:join(t.text,caption),render:()=>item('rec-task-'+e(t.id),e(t.text),e(caption),'chev',icon(t.done?'check':t.star?'star':'time',21))}
+   }),'No tasks yet.','tasks',[
     {title:'Open',matches:i=>!rows[i].done},{title:'Today',matches:i=>focus(rows[i])},
     {title:'Priority',matches:i=>!rows[i].done&&rows[i].star},{title:'Done',matches:i=>rows[i].done}
    ],{label:'Tag or project',values:choices,matches:(i,v)=>v[0]==='#'?rows[i].tags.includes(v.slice(1)):rows[i].project===v.slice(1)})
@@ -379,7 +400,10 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   if(!active(view))return;
   const rows=notes.filter(n=>!inbox||n.folder==='inbox').sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
   list(view,pair(small('rec-addNote','New note','plus'),small('rec-journal','Journal','pen')),
-   rows.map(n=>item('rec-note-'+e(n.id),e(n.title),e(join(folderName(n.folder),dayLabel(n.updated))),'chev',icon('note',20))),
+   rows.map(n=>{
+    const caption=join(folderName(n.folder),dayLabel(n.updated));
+    return {label:join(n.title,caption),render:()=>item('rec-note-'+e(n.id),e(n.title),e(caption),'chev',icon('note',20))}
+   }),
    inbox?'Your inbox is clear.':'No notes yet.','notes',[],inbox?undefined:{
     label:'All folders',values:byName(rows.map(n=>folderName(n.folder))),matches:(i,v)=>folderName(rows[i].folder)===v});
   view.insertAdjacentHTML('beforeend',pair(inbox?allNotes:small('rec-inbox','Inbox','mail'),library))
@@ -421,32 +445,56 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const date=selected||day,path='journal/'+date;
   const data=await get(path);
   if(!active(view))return;
-  const days:string[]=index?.days?.filter((value:string)=>dayId.test(value))||[];
-  journalEditor(view,date,days,data,date===day,undefined,fromChat);
-  if(reflect){
+  if(typeof data?.body!=='string'||data.day!==undefined&&data.day!==date)throw Error('Couldn’t load this journal entry.');
+  const days:string[]=index?.days?.filter((value:string)=>dayId.test(value)&&Number.isFinite(Date.parse(value)))||[];
+  const save=journalEditor(view,date,days,data,date===day,undefined,fromChat);
+  if(reflect&&date===day){
    const body=view.querySelector<HTMLTextAreaElement>('textarea[name=body]')!;
    body.placeholder='What stood out today?';
    const hint=view.querySelector<HTMLElement>('.recMsg')!;
-   hint.textContent='What stood out today? Write here and save when you’re ready.';
+   hint.textContent=onReflectionReady?'':'What stood out today? Write here and save when you’re ready.';
    if(!document.hidden&&!matchMedia('(pointer:coarse)').matches){
     body.setSelectionRange(body.value.length,body.value.length);body.focus({preventScroll:true});
     body.scrollTop=body.scrollHeight
    }
+   const draft=forms.get(view)!;
+   const mount=view.closest('.sheet')!.querySelector<HTMLElement>('.reflectionTalk')!;
+   const editor=reflectionEditor({mount,text:body,active:()=>active(view)&&currentForm()===draft,
+    busy:draft.saving,changed:draft.changed,conflicted:()=>!commit,save});
+   draft.reflection=editor;
+   onReflectionReady?.(editor)
   }
  }
  function journalEditor(view:HTMLElement,date:string,days:string[],data:any,isToday:boolean,draft?:string,fromChat=false){
   const path='journal/'+date,action='rec-day-'+date;
   const archive=days.length?'<details class="recDisclosure"><summary>Saved entries · '+days.length+icon('down',16)+'</summary>'+
-   '<div class="recArchive">'+days.map(d=>small('rec-day-'+d,e(dayLabel(d)))).join('')+'</div></details>':'';
+   (days.length>31?'<select class="recSelect recMonth" aria-label="Month of saved entries"></select>':'')+
+   '<div class="recArchive"></div></details>':'';
   const dateTools='<div class="recCalendar">'+small('rec-day-'+shifted(date,-1),'Previous','left')+small('rec-journal','Today','calendar')+
    small('rec-day-'+shifted(date,1),'Next','chev')+'</div>'+field('day','Journal date',date,'date')+archive;
-  form(view,action,dateTools+area('body',isToday?'What would you like to remember about today?':dayLabel(date),data.body,9),
+  const saveInPlace=form(view,action,dateTools+area('body',isToday?'What would you like to remember about today?':dayLabel(date),data.body,9),
    'Save journal entry',fromChat?small('chat-main','Back to chat','left'):allNotes,value=>{
     const body=value('body');if(!body.trim())throw Error('Write a thought to keep.');
     return {path,method:'PUT',payload:{body,version:version(data)},label:'Journal entry · '+dayLabel(date)}
    });
   const text=view.querySelector<HTMLTextAreaElement>('textarea[name=body]')!;
-  const original=text.value;
+  const entries=view.querySelector<HTMLElement>('.recArchive');
+  if(entries){
+   const month=view.querySelector<HTMLSelectElement>('.recMonth');
+   const months=[...new Set(days.map(d=>d.slice(0,7)))].sort().reverse();
+   if(month){
+    const formatter=new Intl.DateTimeFormat('en-SG',{month:'long',year:'numeric',timeZone:'UTC'});
+    for(const ym of months)month.add(new Option(formatter.format(new Date(ym+'-01T00:00:00Z')),ym));
+    if(months.includes(date.slice(0,7)))month.value=date.slice(0,7)
+   }
+   const draw=()=>{
+    entries.innerHTML=days.filter(d=>!month||d.startsWith(month.value)).map(d=>small('rec-day-'+d,e(dayLabel(d)))).join('');
+    entries.scrollTop=0
+   };
+   if(month)month.onchange=draw;
+   draw()
+  }
+  let original=text.value;
   if(draft!==undefined){
    text.value=draft;
    view.querySelector<HTMLElement>('.recMsg')!.textContent='Your draft was recovered. Review it before saving.'
@@ -475,7 +523,16 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
    const next=picker.value;
    picker.value=date;
    if(next!==date&&dayId.test(next))handle('rec-day-'+next);
-  })
+  });
+  return async()=>{
+   if(save.disabled||!commit)return false;
+   const next=await saveInPlace();
+   if(!next)return false;
+   original=text.value;
+   data={...data,body:original,version:next};
+   updateSave();
+   return true
+  }
  }
  const memoryTitles={user:'About you',memory:'Notes for Monosapiens'};
  type Target=keyof typeof memoryTitles;
@@ -485,18 +542,19 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const rows=(['user','memory'] as const).flatMap(target=>data[target].map(content=>({content,target})));
   list(view,help(!release&&isTrial()?'These entries are stored in this PC’s trial vault.':'Keep personal context and instructions for Monosapiens here.')+
    pair(small('rec-about','About you','plus'),small('rec-instruction','Agent note','plus')),
-   rows.map(({target,content},j)=>item('rec-memoryEdit-'+j,e(content),memoryTitles[target],'chev',icon(target==='user'?'star':'note',19))),
+   rows.map(({target,content},j)=>({label:join(content,memoryTitles[target]),
+    render:()=>item('rec-memoryEdit-'+j,e(content),memoryTitles[target],'chev',icon(target==='user'?'star':'note',19))})),
    'Add a preference or a note to get started.','memory',[
     {title:'About you',matches:i=>rows[i].target==='user'},{title:'Agent notes',matches:i=>rows[i].target==='memory'}
    ]);
   // Edit the exact text shown at selection time. A changed list must never
   // rebind an old row number to someone else's memory.
-  view.querySelectorAll<HTMLButtonElement>('[data-act^="rec-memoryEdit-"]').forEach((button,index)=>{
-   button.addEventListener('click',event=>{
-    event.preventDefault();
-    const {target,content}=rows[index];
-    load('rec-memory','Edit memory','Memory',next=>memoryForm(next,target,content))
-   })
+  view.querySelector('.recList')?.addEventListener('click',event=>{
+   const button=(event.target as Element).closest<HTMLButtonElement>('[data-act^="rec-memoryEdit-"]');
+   if(!button)return;
+   event.preventDefault();
+   const {target,content}=rows[Number(button.dataset.act!.slice('rec-memoryEdit-'.length))];
+   load('rec-memory','Edit memory','Memory',next=>memoryForm(next,target,content))
   });
   view.insertAdjacentHTML('beforeend',library)
  }
@@ -530,22 +588,27 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   const size=(n:number|null)=>n==null?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
   const folder='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h7l2 3h9v11H3zM3 10h18" stroke-linejoin="round"/></svg>';
   list(view,upload+'<nav class="recCrumbs" aria-label="Folders">'+crumbs+'</nav>',
-   rows.map((f,i)=>f.dir?item('rec-folder-'+i,e(f.name),'Folder','chev',folder):
+   rows.map((f,i)=>({label:join(f.name,f.path,f.dir?'Folder':size(f.size)),render:()=>f.dir?item('rec-folder-'+i,e(f.name),'Folder','chev',folder):
     '<details class="item recFile"><summary>'+icon('note',20)+'<span><b>'+e(f.name)+'</b><small>'+size(f.size)+' · Show location</small></span>'+icon('down',15)+'</summary>'+
     '<div>Open this location in the vault on your computer.<code>'+e(f.path)+'</code>'+
-    '<button type="button" class="link recCopyLocation">Copy file path</button><span class="recMsg" role="status"></span></div></details>'),
+    '<button type="button" class="link recCopyLocation">Copy file path</button><span class="recMsg" role="status"></span></div></details>'})),
    'This folder is empty.','this folder');
   view.insertAdjacentHTML('beforeend',library);
-  view.querySelectorAll<HTMLButtonElement>('.recCopyLocation').forEach(button=>button.onclick=async()=>{
+  view.querySelector('.recList')?.addEventListener('click',async event=>{
+   const target=event.target as Element;
+   const folder=target.closest<HTMLButtonElement>('[data-act^="rec-folder-"]');
+   if(folder){
+    event.preventDefault();
+    openDir(rows[Number(folder.dataset.act!.slice(11))].path);
+    return
+   }
+   const button=target.closest('.recCopyLocation');
+   if(!button)return;
    const parent=button.parentElement!,status=parent.querySelector<HTMLElement>('.recMsg')!;
    try{await navigator.clipboard.writeText(parent.querySelector('code')!.textContent!);status.textContent='Copied.'}
    catch{status.textContent='Select the path above to copy it.'}
   });
   view.querySelectorAll<HTMLButtonElement>('.recCrumb').forEach(b=>b.addEventListener('click',()=>openDir(parts.slice(0,Number(b.dataset.depth)).join('/'))));
-  view.querySelectorAll<HTMLButtonElement>('[data-act^="rec-folder-"]').forEach(b=>b.addEventListener('click',event=>{
-   event.preventDefault();
-   openDir(rows[Number(b.dataset.act!.slice(11))].path)
-  }));
   const input=view.querySelector<HTMLInputElement>('[type=file]')!;
   const button=view.querySelector<HTMLButtonElement>('[data-act=rec-pick]')!;
   const status=view.querySelector<HTMLElement>('.recTransfer')!;
@@ -646,7 +709,8 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   else if(/^rec-(note|editNote|moveNote)-/.test(action)&&noteId.test(id))open(action.startsWith('rec-note-')?'Note':action.startsWith('rec-edit')?'Edit note':'Move note','Your library',view=>note(view,action,id));
   else if(action==='rec-journal'||action.startsWith('rec-day-')&&dayId.test(id)){
    const fromChat=!!document.querySelector('#dialog .mainComposer,#dialog .recHost [data-act=chat-main]');
-   open('Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id,fromChat,reflect))
+   const live=reflect&&action==='rec-journal';
+   load(action,'Journal','Daily reflection',view=>journal(view,action,action==='rec-journal'?undefined:id,fromChat,live),live)
   }
   else if(action==='rec-memory')open('Memory','Knowledge',memory);
   else if(action==='rec-about'||action==='rec-instruction')open('New memory','Memory',view=>memoryForm(view,action==='rec-about'?'user':'memory'));
@@ -657,5 +721,5 @@ export function makeRecords({api,show,escape,btn,item,main,small,tone,filed,refr
   else show('Record unavailable',tone('Reopen the list to choose a current record.'),'Library','liveRecords');
   return true
  }
- return {handle,canLeave,unsaved,holdJournal:()=>unsaved()?currentForm()?.holdJournal?.():undefined}
+ return {handle,canLeave,unsaved,reflection:()=>currentForm()?.reflection,holdJournal:()=>unsaved()?currentForm()?.holdJournal?.():undefined}
 }

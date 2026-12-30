@@ -85,7 +85,7 @@ def phone_origin(req, origins):
 
 def companion_route(method, path):
     """Limit a phone to the personal workspace. New server routes are opt-in."""
-    if method == "GET" and path in ("/api/life", "/api/sources", "/api/thread", "/api/usage",
+    if method == "GET" and path in ("/api/life", "/api/sources", "/api/thread", "/api/usage", "/api/vault/study-image",
                                      "/api/onboarding/questions", "/api/chat/approvals", "/api/voice/options"):
         return True
     if method == "PUT" and path == "/api/assistant-name":

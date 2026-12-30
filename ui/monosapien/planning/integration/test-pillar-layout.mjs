@@ -43,10 +43,12 @@ try{
   configurePillarLayouts(person);
   const make=signatureStudio({
    api:async path=>{
+    if(window.archive&&path.startsWith('/api/vault/pillars/'))return {goals:'Long goal '.repeat(80)+'finish',notes:Array.from({length:401},(_,i)=>({id:'note-'+i,title:i===400?'Trip to Hokkaido':'Personal reflection '+i}))};
+    if(window.archive&&path.startsWith('/api/pillars/'))return {entities:Array.from({length:513},(_,i)=>({id:'entry-'+i,type:'activity',name:i===512?'Hokkaido checklist':'Practice '+i})),links:[],numbers:{}};
     if(path.startsWith('/api/vault/pillars/'))return {goals:'Cross the bridge',notes:[{title:'Morning walk',id:'rec'}]};
     if(path.startsWith('/api/pillars/'))return {entities:[],links:[],numbers:{}};
     return {body:'',projects:[]};
-   },life:()=>({person}),pInfo:()=>({pct:0}),escape:String,item:(key,label)=>'<button data-act="'+key+'">'+label+'</button>',key:()=>'key',recLink:()=>'',pRow:()=>'',small:()=>'',hud:()=>'',
+   },life:()=>({person}),pInfo:()=>({pct:0}),escape:String,item:(key,label)=>'<button data-act="'+key+'">'+label+'</button>',key:()=>'key',recLink:v=>'<button data-act="'+v.id+'">'+v.name+'</button>',pRow:()=>'',small:()=>'',hud:()=>'',
    btn:(key,label,cls)=>'<button data-act="'+key+'" class="'+cls+'">'+label+'</button>',
    open:label=>{
     document.getElementById('dialog').innerHTML='<div class="sheet"><div class="sheetTop"><i class="eyebrow"></i><i class="disc"></i></div><h2>'+label+'</h2><a class="link"></a><div class="lsView"></div></div>';
@@ -90,6 +92,41 @@ try{
   assert.equal(await first(),'psFocus');
  }
  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('ms.pillarLayout.')).length),0);
+ assert.equal(await page.locator('.psFind:visible').count(),0);
+ await page.evaluate(()=>window.archive=true);
+ const find=page.locator('.psFind');
+ for(let n=0;n<12;n++){
+  await open(n);
+  assert.equal(await page.locator('.psActivity [data-act]').count(),6);
+  assert.match(await page.locator('.psFiled h3').textContent(),/1–3 of 513/);
+  assert.match(await page.locator('.psNotes h3').textContent(),/1–3 of 401/);
+  if(n===10||n===11){
+   assert.equal(await page.locator('.opStrip button,.opYears button').count(),4);
+   assert.match(await page.locator('.opBrowse').textContent(),/Showing 4 of 401/);
+  }
+  await find.fill('hoKKaiDo');
+  assert.equal(await page.locator('.psActivity [data-act]').count(),2);
+  assert.equal(await page.locator('.psFiled [data-act]').getAttribute('data-act'),'entry-512');
+  assert.equal(await page.locator('.psNotes [data-act]').getAttribute('data-act'),'rec-note-note-400');
+  await switchTo('activity');
+  assert.equal(await find.inputValue(),'hoKKaiDo');
+  await find.fill('no matches');
+  assert.equal(await page.locator('.psActivity [data-act]').count(),0);
+  assert.ok(await page.locator('.psActivity [role=status]').isVisible());
+  await find.press('Escape');
+  assert.equal(await find.inputValue(),'');
+  await page.locator('.psNotes [aria-label="Next notes"]').click();
+  assert.match(await page.locator('.psNotes h3').textContent(),/4–6 of 401/);
+  assert.match(await page.locator('.psFiled h3').textContent(),/1–3 of 513/);
+  await page.locator('.psNotes [aria-label="Previous notes"]').click();
+  await switchTo('goals');
+  const goal=page.locator('.psGoal');
+  assert.doesNotMatch(await goal.innerText(),/finish/);
+  await goal.locator('summary').click();
+  assert.match(await goal.innerText(),/finish/);
+  await switchTo('default');
+ }
+ console.log('PASS 12 pillars · 513 records and 401 notes per pillar · paging, search, goal disclosure and layout changes');
  assert.deepEqual(errors,[]);
  console.log('PASS all twelve live dashboards · gesture and command layouts · persistence · reset · profile isolation');
 }finally{await browser.close()}

@@ -12,6 +12,9 @@
  border:1px solid #efcea94a
 }
 .wfBody .chatPrimary b{font-size:18px}
+.wfBody .chatPrimary>span:nth-child(2),.wfBody .chatFind input,.wfBody .chatResults{min-width:0}
+.wfBody .chatDirectory b{overflow-wrap:anywhere}
+.wfBody .chatDirectory .chatScope{font-size:13px;line-height:1.5;text-align:left;color:#bfbbb6;margin:2px 0 14px}
 .wfBody .chatDirectory .chatFind{display:flex;align-items:center;gap:9px;color:#d4c3ae;border:1px solid #dfdfdf25;border-radius:16px;background:#08080a6b;padding:0 14px}
 .wfBody .chatFind svg{flex:none;width:18px;height:18px}
 .wfBody .chatFind input[type=search]:not([type=checkbox]){flex:1;padding:0;min-height:45px;border:0;background:none;border-radius:0;margin:0;outline:none;font:400 16px/1.4 Hanken,Manrope,sans-serif}

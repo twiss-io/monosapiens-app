@@ -150,5 +150,5 @@ export function sessions({show,main,small,tone,escape:e,native,remote,retry,canL
   else return false;
   return true
  }
- return {gate,action,connected,pause,restore,hasDraft:()=>!!held}
+ return {gate,action,connected,pause,restore,hasDraft:()=>!!held,workspace:()=>workspace}
 }

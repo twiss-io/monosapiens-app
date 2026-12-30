@@ -1,0 +1,170 @@
+/* A fine reflective edge, with two short highlights where the side of the
+   pane rolls over. The centre transmits the room and catches a soft image
+   from the reverse camera. Nothing here changes card dimensions or hit areas. */
+body:has(.roomScene,#roomWorkspace[open],#page[open]),body.dashboard{
+ --light:var(--centre-light);--shift:var(--centre-offset);--shine:var(--centre-shine);
+ --lens-border:#daeaff45;
+ --edge-light:inset 0 1px 2px #e9f2ff20,inset 0 -1px 2px #c8dbff19,
+     inset 1px 0 6px #c6deff10,0 0 2px #c9dfff28,0 5px 20px -9px #0a0f1e44;
+ --room-lens:blur(4px) saturate(.94) contrast(.87) brightness(.95);
+ --sun-lens:blur(4.5px) saturate(.94) contrast(.89) brightness(.70);
+}
+body:has(.roomScene) :where(.sPanel,.sSummary>span,.sDates,.sField,.sMatches,.sHealthLog,#reading),
+body #page[open],body.dashboard:not(.spatial) #compass,
+body #roomWorkspace[open],#roomWorkspace[open] :where(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){
+ --rim:linear-gradient(transparent,transparent);
+ --coat:var(--light,176 209 255);
+ --strength:var(--shine,.8);
+ --hot:calc(32px + var(--shift,0px));
+ --reach:min(96px,38%);
+ /* A short reflection along the top, with a sharp end at the edge of the
+    light source. Its softer secondary image sits just below the bevel. */
+ --glint:
+   radial-gradient(ellipse 32px 2.4px at var(--hot) 1.5px,#deefffdc,transparent 96%) border-box,
+   linear-gradient(90deg,transparent 7%,rgb(var(--coat) / var(--strength)) 32%,#e0f6ff91 60%,rgb(var(--coat) / .44) 85%,transparent 91%) 0 0/var(--reach) 2.6px no-repeat border-box,
+   radial-gradient(ellipse 66px 11px at var(--hot) 0,rgb(var(--coat) / .47),transparent) border-box,
+   radial-gradient(ellipse 5px 38px at 0 20px,rgb(var(--coat) / .41),transparent) border-box,
+   radial-gradient(ellipse 5px 23px at 100% calc(100% - 15px),#caf4efd9,transparent) border-box,
+   radial-gradient(ellipse 22px 3.8px at calc(100% - 17px) 100%,#cfeaffc9,transparent) border-box,
+   radial-gradient(ellipse 41px 18px at calc(100% - 9px) 100%,rgb(var(--coat) / .29),transparent) border-box,
+   radial-gradient(ellipse 24px 3px at 14px 100%,#d3e6ff6b,transparent) border-box;
+ --facet:linear-gradient(135deg,#cbdfff0d,transparent 30%,#fff1 70%,transparent 91%);
+ --mirror:var(--reflected-room,none) var(--reflect-x,50%) var(--reflect-y,45%) / max(110vw,780px) max(100dvh,590px) no-repeat;
+ --glass:var(--rim),var(--glint),var(--facet),var(--mirror);
+}
+body .roomScene .sWest{--light:var(--west-light);--shift:var(--west-offset);--shine:var(--west-shine)}
+body .roomScene .sEast,body #reading{--light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine)}
+body .roomScene .sWest .sExtra{--light:var(--sw-light);--shift:var(--sw-offset);--shine:var(--sw-shine)}
+body .roomScene .sEast .sExtra{--light:var(--se-light);--shift:var(--se-offset);--shine:var(--se-shine)}
+body .roomScene:is([data-key=work],[data-key=learning]) .sLookup{--light:var(--south-light);--shift:var(--south-offset);--shine:var(--south-shine)}
+body #roomWorkspace[open] .wsList{--light:var(--west-light);--shift:var(--west-offset);--shine:var(--west-shine)}
+body #roomWorkspace[open] .wsBreakdown{--light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine)}
+body #roomWorkspace[open] .wsSide{--light:var(--se-light);--shift:var(--se-offset);--shine:var(--se-shine)}
+body .roomScene .sWest{--reflect-x:7%;--reflect-y:22%}
+body .roomScene .sEast,body #reading{--reflect-x:92%;--reflect-y:20%}
+body .roomScene .sColumn .sExtra{--reflect-y:81%}
+body .roomScene .sSummary>span:first-child{--reflect-x:38%}
+body .roomScene .sSummary>span:last-child{--reflect-x:62%}
+body .roomScene .sSummary{--reflect-y:15%}
+body .roomScene .sDates{--reflect-y:33%}
+body .roomScene .sField{--reflect-y:56%}
+body .roomScene:is([data-key=learning],[data-key=work]) .sDates{--reflect-y:76%}
+body .roomScene:is([data-key=learning],[data-key=work]) .sSummary{--reflect-y:55%}
+body .roomScene:is([data-key=learning],[data-key=work]) .sField{--reflect-y:91%}
+#roomWorkspace[open] :is(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){--mirror:none}
+@supports (background-clip:border-area){
+ body:has(.roomScene,#roomWorkspace[open],#page[open]),body.dashboard{--lens-border:transparent}
+ body:has(.roomScene) :where(.sPanel,.sSummary>span,.sDates,.sField,.sMatches,.sHealthLog,#reading),
+ body #page[open],body.dashboard:not(.spatial) #compass,
+ body #roomWorkspace[open],#roomWorkspace[open] :where(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){
+  --rim:radial-gradient(ellipse 86px 48px at top left,#effaffd9 8%,rgb(var(--coat) / var(--strength)) 37%,#b1d0ff60 77%,transparent) border-box border-area,
+    radial-gradient(ellipse 44px 43px at bottom right,#f7fffe 28%,#e1fff4cd 51%,transparent) border-box border-area,
+    radial-gradient(ellipse 38px 36px at top right,#e5f5ffcb 20%,transparent) border-box border-area,
+    radial-gradient(ellipse 52px 34px at bottom left,#eef5ffe0 12%,#c3d2ff7a 49%,transparent) border-box border-area,
+    linear-gradient(123deg,#eef6ff32,#fff1 33%,#d3e7ff29 56%,#d9f1ff15 76%,#dff4ff35) border-box border-area;
+ }
+}
+body:has(.roomScene:is([data-key=health],[data-key=faith],[data-key=legacy],[data-key=finance],[data-key=learning])){
+ --room-lens:var(--sun-lens)
+}
+body .roomScene[data-key] .sPanel,body:has(.roomScene) #reading {
+ --soft:#f6f9ffed;--line:#f4f9ff36;--tint:white;
+ color:#fffdfa;text-shadow:0 1px 2px #0d14288c,0 0 8px #0a14265c;
+ background:var(--glass);border:1px solid var(--lens-border);
+ border-radius:16px;scrollbar-color:#f6fbff70 transparent;
+ -webkit-backdrop-filter:var(--room-lens);backdrop-filter:var(--room-lens);box-shadow:var(--edge-light)
+}
+/* A little extra attenuation only where a window sits behind a view. */
+body:has(.roomScene[data-key=lifestyle]),body .roomScene[data-key=people] .sLookup,
+body:has(.roomScene[data-key=faith]) #reading{
+ --room-lens:blur(6px) saturate(.9) contrast(.83) brightness(.61)
+}
+body .roomScene[data-key=identity] .sWest,body .roomScene[data-key=career] .sPanel:not(.sExtra),
+body .roomScene[data-key=work] .sRight{
+ --room-lens:blur(4.3px) saturate(.9) contrast(.86) brightness(.8)
+}
+body .roomScene .sPanel :is(button,input),body:has(.roomScene) #reading :is(button,textarea){text-shadow:inherit}
+body .roomScene .sPanel :is(.sLabel,.sCaption svg,.sEntry svg,.sMatches svg,.sBars small,.sDate small){color:var(--soft)}
+body:has(.roomScene) #reading small,body.dashboard #compass .roomScene .sPanel :is(small,p){color:var(--soft)}
+body .roomScene .sPanel.sLeft .sLabel{font-size:15px;font-weight:610;letter-spacing:-.015em}
+body .roomScene .sTitle{text-shadow:0 2px 8px #0009,0 1px 24px #000a}
+@media(max-width:850px),(max-height:610px){
+ html[data-demo] body:not(.noCards,.looking,.touring,.talking,.hasWindows):has(.roomScene[data-key=faith]) header:after{display:none}
+ html[data-demo] body .roomScene[data-key=faith] .sTitle>div:not(.sPager):after{
+  content:"DEMO";font:10px Geist,sans-serif;letter-spacing:.07em;vertical-align:middle;
+  margin-left:10px;padding:3px 7px;border-radius:10px;background:#10151961
+ }
+}
+body:has(.roomScene.rich) footer{gap:8px}
+body:has(.roomScene.rich) #hint{padding-block:0;margin:0}
+body:not(.noCards,.looking):has(.roomScene.rich[data-key=learning]) #hint{display:none}
+@media(min-width:851px) and (min-height:611px){
+ html[data-demo] body:not(.noCards,.looking,.touring,.talking,.hasWindows):has(.roomScene.rich) header:after{display:none}
+ html[data-demo] body .roomScene.rich .sTitle:after{content:'Sam Lim · Demo';font-size:12px;letter-spacing:.01em;padding:4px 11px;border-radius:20px;background:#1a1c1f50;border:1px solid #fff3;color:white}
+ body .roomScene.rich .sTitle{align-items:center}
+ body .roomScene.rich:is([data-key=faith],[data-key=legacy],[data-key=lifestyle]) .sTitle:before{
+  background:radial-gradient(ellipse at 52% 52%,#0b0f19a1 15%,transparent 72%);inset:-32px 0 -18px -13%
+ }
+ body .roomScene.rich .sTitle>span{border-left:1px solid #fff7;padding-left:17px}
+}
+body .roomScene .sPanel :is(.sLabel,.sCaption strong){font-weight:575}
+body .roomScene .sPanel .sLead{font-weight:495}
+body .roomScene .sPanel button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+body .roomScene .sPanel .sFoot,body:has(.roomScene) #reading .primary{
+ background:linear-gradient(90deg,transparent,#eef8ff50 21%,#edf6ff50 79%,transparent) top/100% 1px no-repeat;
+ border:1px solid transparent;color:#fff;box-shadow:none;font-weight:485
+}
+body .roomScene .sPanel .sFoot:hover,body:has(.roomScene) #reading .primary:hover{background:#ffffff2b}
+body .roomScene .sPanel .sFoot+.sFoot{background:transparent;box-shadow:none}
+body .roomScene .sPanel .sFoot+.sFoot:hover{background:#fff1}
+body .roomScene .sPanel .sField{background:#11171e29;border-color:#fff5}
+body .roomScene .sField input::placeholder{color:#ffffffed}
+body .roomScene .sPanel .sField:focus-within{background:#11182357;border-color:#eef8ffbd}
+body .roomScene .sWeek>span{opacity:.86}
+body .roomScene .sPanel :is(.sWeek button[aria-current],.sCalendar button){
+ color:white;background:linear-gradient(135deg,#7bbdf264,#95caff20);
+ box-shadow:inset 0 0 0 1px #c6e5ff9c,inset 0 0 12px #bde3ff25,0 0 12px #abd3ff17
+}
+body .roomScene .sPanel .sWeek button[aria-current] small{color:white}
+body .roomScene .sPanel .sCalendar button:hover{background:#abcff67a}
+body .roomScene .sPanel .sMeasure i,body .roomScene .sPanel .sBars i:before{
+ background:linear-gradient(110deg,#a7cfee,#f4fbff);box-shadow:0 0 8px #a8deff47
+}
+body:has(.roomScene) #reading :is(.link,.recent,.kicker,button,blockquote){color:white}
+body:has(.roomScene) #reading .recent{border-color:#fff4}
+body:has(.roomScene) #reading textarea{background:#141a243b;border-color:#fff5;color:white}
+body:has(.roomScene) #reading textarea::placeholder{color:#fffe}
+body:has(.roomScene) #reading textarea:focus{background:#12192577}
+/* More diffusion under dense tables. Keep the pinned headers and first
+   column legible when other rows scroll underneath them. */
+body #roomWorkspace[open]{
+ color-scheme:dark;--paper:#fff;--fog:#e0e6ee;--muted:#ebf0f6;--line:#ffffff2b;
+ color:var(--paper);text-shadow:0 1px 4px #0006;
+ background:var(--glass),#0b111d2c;
+ -webkit-backdrop-filter:blur(7px) saturate(.95) brightness(.76);
+ backdrop-filter:blur(7px) saturate(.95) brightness(.76);
+ border-color:var(--lens-border);box-shadow:var(--edge-light);border-radius:20px
+}
+#roomWorkspace[open]::backdrop{background:#13192010;backdrop-filter:none;-webkit-backdrop-filter:none}
+#roomWorkspace[open] .wsBody{gap:clamp(12px,1.1vw,22px);background:none;box-shadow:none;border:0}
+#roomWorkspace[open] :is(.wsList,.wsSide,.wsBody>.wsNotice,.wsBreakdown){
+ border:1px solid var(--lens-border);border-radius:15px;background:var(--glass),#08152926;
+ box-shadow:var(--edge-light)
+}
+#roomWorkspace[open] :is(.wsGrid,.wsDetails){background:none;scrollbar-color:#ffffff60 transparent}
+#roomWorkspace[open] :is(th,td){color:#f6f9ff;border-bottom-color:#ffffff24}
+#roomWorkspace[open] th{background:#161d28aa}
+#roomWorkspace[open] th button,#roomWorkspace[open] :is(.wsMeter span,.wsNone){color:var(--fog)}
+#roomWorkspace[open] option{background:#1a2330;color:white}
+#roomWorkspace[open] :is(.wsNew,.wsEdit){text-shadow:none}
+#roomWorkspace[open] .wsBrief{--pearl:#f3f9ff;border:1px solid var(--lens-border);border-radius:15px;background:var(--glass),#151d281a;box-shadow:var(--edge-light)}
+#roomWorkspace[open] .wsBrief :is(.pbLabel,.pbTick,.pbText){color:#f3f7ff}
+#roomWorkspace[open] td :is([data-state=Achieved],[data-state=Done],[data-state=Decided],[data-state=Published]){background:#abffcf1a;color:#d6ffe7}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ body .roomScene.rich[data-key] .sPanel,body .roomScene[data-key] .sPanel,body:has(.roomScene) #reading,body #roomWorkspace[open]{
+  background:#1a222b!important;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:none
+ }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body .roomScene.rich[data-key] .sPanel,body .roomScene[data-key] .sPanel,body:has(.roomScene) #reading,body #roomWorkspace[open]{background:#1a222b!important}
+}

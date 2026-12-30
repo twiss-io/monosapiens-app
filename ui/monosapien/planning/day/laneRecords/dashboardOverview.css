@@ -1,0 +1,124 @@
+/* The room itself keeps its original layout. In Dashboard, put the
+   distribution next to the timeline and the selected item next to the table. */
+#roomWorkspace[open] .wsBody{grid-template-rows:auto minmax(0,1fr);border-radius:15px}
+#roomWorkspace .wsList{container:records / inline-size}
+#roomWorkspace .wsBody>.wsBrief{grid-area:1 / 1}
+#roomWorkspace .wsBody>.wsList{grid-area:2 / 1}
+#roomWorkspace .wsBody>.wsSide{grid-area:2 / 2}
+#roomWorkspace .wsBody>.wsNotice{grid-row:1/-1}
+#roomWorkspace .wsBreakdown{
+ grid-area:1 / 2;display:flex;flex-direction:column;min-width:0;min-height:0;contain:size;
+ padding:13px 16px;overflow:hidden;gap:6px
+}
+#roomWorkspace .wsGroupHead{display:flex;align-items:center;gap:6px}
+#roomWorkspace .wsGroupHead h3{font-size:15px;line-height:1.3;letter-spacing:-.02em;font-weight:550;margin:0 auto 0 0}
+#roomWorkspace .wsGroupPages{display:flex;align-items:center;font-size:11px;white-space:nowrap;gap:6px}
+#roomWorkspace .wsGroupPages button{font-size:19px;width:28px;min-height:28px;padding:0}
+#roomWorkspace .wsGroupReset{font-size:12px;min-height:29px;padding:0 12px;border-radius:16px}
+#roomWorkspace .wsGroups{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff50 transparent}
+#roomWorkspace .wsGroup{
+ display:grid;grid-template-columns:minmax(0,1.25fr) minmax(50px,1fr) auto;
+ padding:4px 8px;gap:12px;border:1px solid transparent;background:none;
+ min-height:35px;width:100%;text-align:left;border-radius:9px;box-shadow:none;font-weight:400
+}
+#roomWorkspace .wsGroup span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roomWorkspace .wsGroup strong{min-width:22px;text-align:right;white-space:nowrap;font-size:13px;font-weight:540}
+#roomWorkspace .wsGroup>i{height:5px;border-radius:5px;background:#ffffff21}
+#roomWorkspace .wsGroup>i>i{display:block;height:100%;border-radius:inherit;
+ background:linear-gradient(90deg,rgb(var(--coat) / .64),#f8fbff);box-shadow:0 0 8px rgb(var(--coat) / .28)}
+#roomWorkspace .wsBreakdown [aria-pressed=true],#roomWorkspace .wsFilters .active{
+ border-color:#e9f4ff66;background-color:#dfedff1c;color:white
+}
+#roomWorkspace .wsGroup[aria-pressed=true]>i>i{background:#ffe0b4}
+#roomWorkspace .wsRowLabel{display:block;min-width:0;text-align:left}
+#roomWorkspace .wsHint{display:block;font-size:12px;letter-spacing:0;font-weight:400;color:#e6ebf2d9;margin-top:2px;
+ line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomWorkspace .wsHint:empty{display:none}
+#roomWorkspace :is(th,td).wsEmphasis{background-color:#39556c77}
+#roomWorkspace .wsScope{font-size:14px;font-weight:550;letter-spacing:-.02em;white-space:nowrap;margin-right:4px}
+#roomWorkspace .wsToggle{display:flex;padding-inline:13px}
+#roomWorkspace .wsBar{padding:12px 14px;gap:8px}
+#roomWorkspace .wsFind{flex:1 1 110px}
+#roomWorkspace .wsFind input{font-size:13px}
+#roomWorkspace .wsFilters{
+ order:3;flex-basis:100%;flex-wrap:wrap;max-height:min(106px,16dvh);overflow:auto;
+ scrollbar-width:thin;scrollbar-color:#ffffff60 transparent
+}
+#roomWorkspace .wsFilters:not(.revealed){display:none}
+#roomWorkspace .wsFilters select{min-height:35px;flex:1 0 100px;max-width:184px}
+#roomWorkspace .wsExpand{padding-inline:13px}
+#roomWorkspace .wsLimited{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-3px 15px 8px;color:#e4e8ed}
+#roomWorkspace .wsLoadText{min-height:32px;white-space:nowrap;font-size:12px;padding:0 10px}
+#roomWorkspace .wsColumns .wsJump{width:113px;padding-inline:9px;background:#ffffff08}
+#roomWorkspace .wsSideTitle{margin-inline:18px;padding-top:14px}
+#roomWorkspace .wsDetails{padding:0 18px 14px}
+#roomWorkspace .wsDisplay{flex-direction:row;justify-content:flex-start;text-align:left;gap:9px;margin:9px 0 15px}
+#roomWorkspace .wsDisplay .wsAvatar{width:39px;height:39px;font-size:14px}
+#roomWorkspace .wsDisplay h2{font-size:19px;line-height:1.25}
+#roomWorkspace .wsNote{padding:10px 12px;margin-bottom:8px}
+#roomWorkspace .wsNote p{font-size:13.5px;margin:5px 0 0}
+#roomWorkspace :is(dd,dt){padding-block:9px}
+#roomWorkspace .wsFooter{padding:12px 16px}
+#roomWorkspace .wsDetails .wsEyebrow{color:#e4d0b6}
+#roomWorkspace .wsDisplay .wsPhoto{width:62px;max-height:68px;margin:0 0 0 auto;border-radius:3px}
+#roomWorkspace .wsLesson{margin-bottom:14px}
+#roomWorkspace .wsLesson p{margin:4px 0 0;font-size:14px;line-height:1.45;white-space:pre-wrap}
+@media(min-width:851px){
+ #roomWorkspace .wsGroups{display:flex;flex-direction:column;flex:1}
+ #roomWorkspace .wsGroup{flex:1 1 36px;min-height:23px;max-height:43px;padding-block:1px}
+ #roomWorkspace :is(td,th) button.wsSelect{min-height:48px}
+ #roomWorkspace :is(dt,dd){padding-block:7px}
+ #roomWorkspace .wsFooter{padding-block:10px}
+ #roomWorkspace .wsNote p{line-height:1.45}
+ #roomWorkspace .wsNote{margin-bottom:4px}
+ #roomWorkspace.onlyTable .wsBody>.wsList{grid-area:1 / 1 / -1 / -1}
+ #roomWorkspace.onlyTable .wsBody>:is(.wsBrief,.wsSide,.wsBreakdown){display:none}
+ #roomWorkspace .wsBody:has(.wsBrief[hidden]) .wsBreakdown{display:none}
+ #roomWorkspace .wsBody:has(.wsBrief[hidden]) :is(.wsList,.wsSide){grid-row:1 / -1}
+}
+@container records (min-width:790px){
+ #roomWorkspace .wsFilters:not(.revealed){display:contents}
+ #roomWorkspace .wsFilters:not(.revealed) select{flex:0 1 106px;min-height:40px;order:0}
+ #roomWorkspace .wsFilters:not(.revealed) select:nth-child(n+3){display:none}
+ #roomWorkspace .wsToggle{order:1}
+ #roomWorkspace .wsExpand{order:2}
+ #roomWorkspace .wsClear{order:1}
+}
+@container records (max-width:560px){
+ #roomWorkspace .wsScope{display:none}
+ #roomWorkspace .wsExpand{padding-inline:10px}
+ #roomWorkspace .wsBar{padding:9px 10px;gap:6px}
+}
+@media(max-width:850px){
+ #roomWorkspace .wsGroupPages{display:none}
+ #roomWorkspace[open] .wsBody{grid-template-rows:auto auto minmax(0,1fr);gap:9px}
+ #roomWorkspace .wsBody>.wsList{grid-area:3 / 1}
+ #roomWorkspace .wsBody>.wsSide{grid-area:1 / 1 / -1}
+ #roomWorkspace .wsExpand,#roomWorkspace.inspecting :is(.wsBreakdown,.wsBrief){display:none}
+ #roomWorkspace .wsBreakdown{grid-area:2 / 1;contain:none;flex-direction:row;padding:5px;gap:6px}
+ #roomWorkspace .wsGroups{display:flex;gap:5px;overflow:auto;scrollbar-width:none}
+ #roomWorkspace .wsGroupHead h3,#roomWorkspace .wsGroup>i{display:none}
+ #roomWorkspace .wsGroup{flex:none;width:auto;display:flex;gap:6px;padding:5px 10px;max-width:80%;border-color:#ffffff21}
+ #roomWorkspace .wsGroup strong{min-width:0;color:#dcecff}
+ #roomWorkspace .wsGroupReset{min-height:34px;border-radius:9px}
+ #roomWorkspace .wsFind input{font-size:16px}
+ #roomWorkspace .wsColumns .wsJump{max-width:78px;padding-inline:3px;font-size:12px}
+ #roomWorkspace .wsHint{font-size:11px}
+}
+@media(max-width:490px){
+ #roomWorkspace .wsBottom:has(.wsPager button) .wsColumns button{display:none}
+ #roomWorkspace .wsPager{gap:3px}
+ #roomWorkspace .wsPager span{max-width:53px;font-size:11px}
+}
+@media(max-width:365px){
+ #roomWorkspace .wsColumns button{display:none}
+ #roomWorkspace .wsColumns .wsJump{max-width:68px}
+ #roomWorkspace .wsBottom:has(.wsPager button) .wsMap{display:none}
+}
+@media(max-height:610px){
+ #roomWorkspace[open] .wsBody{grid-template-rows:minmax(0,1fr)}
+ #roomWorkspace .wsBody>:is(.wsBrief,.wsBreakdown){display:none}
+ #roomWorkspace .wsBody>:is(.wsList,.wsSide){grid-row:1}
+ #roomWorkspace .wsBar{flex-wrap:wrap;padding:5px}
+ #roomWorkspace .wsFilters.revealed{max-height:58px;flex-wrap:nowrap}
+}

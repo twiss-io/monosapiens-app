@@ -7,7 +7,12 @@ helper, and turns errors into plain JSON the pages can show. Mounted by server.p
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
+import math
+import os
 import re
+import stat
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
@@ -55,6 +60,160 @@ async def call_pct(fn) -> dict:
 
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._:/@+-]{1,120}$")
+
+_BOARD_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+_ROOMS = "faith identity health time people learning career brand work finance lifestyle legacy".split()
+_BOARD_BYTES = 256 * 1024
+
+
+def _board_layout(board: dict) -> dict:
+    """Only geometry and references. The vault records remain the source of truth."""
+    if (not isinstance(board, dict) or board.keys() != {"id", "at", "nodes"}
+            or not isinstance(board["id"], str) or not _BOARD_ID.fullmatch(board["id"])
+            or type(board["at"]) is not int or not 0 < board["at"] <= 8_640_000_000_000_000
+            or not isinstance(board["nodes"], list) or not 1 <= len(board["nodes"]) <= 1000):
+        raise ValueError("Invalid board layout.")
+    seen, parents = set(), set()
+    required = {"id", "uid", "n", "x", "y"}
+    for card in board["nodes"]:
+        if not isinstance(card, dict) or card.keys() - {"parent"} != required:
+            raise ValueError("Invalid board card.")
+        uid, parent, n, ref = card["uid"], card.get("parent"), card["n"], card["id"]
+        if (type(uid) is not int or not 0 < uid < 2**53 or uid in seen
+                or type(n) is not int or not 0 <= n < len(_ROOMS) or not isinstance(ref, str)
+                or any(type(c) not in (int, float) or not 0 <= c <= 1_000_000 or not math.isfinite(c)
+                       for c in (card["x"], card["y"]))):
+            raise ValueError("Invalid board card.")
+        seen.add(uid)
+        if parent is not None:
+            if type(parent) is not int or parent == uid:
+                raise ValueError("Invalid card connection.")
+            parents.add(parent)
+        folder, _, name = ref.partition("/")
+        if n == 0 and folder == "journal" and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", name):
+            date.fromisoformat(name)
+        elif ((folder != f"{n+1:02d}-{_ROOMS[n]}" and not (n == 8 and folder == "09-business"))
+              or not re.fullmatch("[a-z0-9-]{1,80}", name) or name in va.RESERVED):
+            raise ValueError("Invalid board record.")
+    if not parents <= seen:
+        raise ValueError("Connect cards on this board only.")
+    return board
+
+
+def _boards_dir(vault: Path) -> Path:
+    # Never follow redirected metadata directories or Windows junctions.
+    path = vault.resolve()
+    for part in (".system", "boards"):
+        path /= part
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Board storage is unavailable.")
+    return path
+
+
+def _load_layout(path: Path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None, "0"
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _BOARD_BYTES
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise ValueError("Board file is unavailable.")
+    text, version = va.read_versioned(path)
+    try:
+        board = _board_layout(json.loads(text))
+    except (ValueError, RecursionError):
+        raise ValueError("Board file is unreadable.") from None
+    if board["id"] != path.stem:
+        raise ValueError("Board file does not match its layout.")
+    return board, version
+
+
+def _list_layouts(vault: Path) -> list:
+    boards = []
+    for path in _boards_dir(vault).glob("*.json"):
+        if not _BOARD_ID.fullmatch(path.stem):
+            continue
+        try:
+            board, _ = _load_layout(path)
+        except ValueError:
+            continue  # A damaged file should not hide the other boards.
+        if board:
+            boards.append(board)
+    return sorted(boards, key=lambda b: (b["at"], b["id"]), reverse=True)
+
+
+def _save_layout(vault: Path, board: dict):
+    path = _boards_dir(vault) / (board["id"] + ".json")
+    previous, version = _load_layout(path)
+    if previous == board:
+        return
+    if previous and previous["at"] >= board["at"]:
+        raise va.Conflict(board["id"])
+    text = json.dumps(board, separators=(",", ":"), allow_nan=False)
+    if len(text) > _BOARD_BYTES:
+        raise ValueError("This board is too large.")
+    va.write_cas(path, text, version)
+
+
+def _study_jpeg(data: bytes) -> bool:
+    """Check JPEG framing, dimensions and required tables before offering a browser preview."""
+    if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+        return False
+    at, components, tables = 2, 0, set()
+    while at + 4 < len(data) and data[at] == 255:
+        marker = data[at + 1]
+        size = int.from_bytes(data[at+2:at+4], "big")
+        end = at + 2 + size
+        if size <= 2 or end > len(data) - 2:
+            return False
+        if marker in (0xc0, 0xc2):
+            if components or size < 11 or data[at+4] != 8:
+                return False
+            components = data[at+9]
+            if components not in (1, 3) or size != 8 + 3 * components:
+                return False
+            if not all(1 <= int.from_bytes(data[p:p+2], "big") <= 4096 for p in (at+5, at+7)):
+                return False
+        elif marker == 0xda:
+            n = data[at+4]
+            return (0 < n <= components and size == 6 + 2*n and tables == {0xdb, 0xc4}
+                    and end < len(data) - 2 and data.find(b"\xff\xd9", end) == len(data) - 2)
+        elif marker in (0xdb, 0xc4):
+            if size < (67 if marker == 0xdb else 20):
+                return False
+            tables.add(marker)
+        elif not (0xe0 <= marker <= 0xef or marker in (0xdd, 0xfe)):
+            return False
+        at = end
+    return False
+
+
+def _study_image(vault: Path, name: str) -> str:
+    if not re.fullmatch(r"study-[a-f0-9]{32}\.jpg", name):
+        raise ValueError("Invalid study photo name.")
+    limit = 1024 * 1024
+    path = vault.resolve()
+    try:
+        for part in ("inbox", "files", name):
+            path /= part
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise KeyError(name)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+            raise KeyError(name)
+        with path.open("rb") as stream:
+            if not os.path.samestat(info, os.fstat(stream.fileno())):
+                raise KeyError(name)
+            data = stream.read(limit + 1)
+    except OSError:
+        raise KeyError(name) from None
+    if len(data) > limit or not _study_jpeg(data):
+        raise KeyError(name)
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
 
 
 def ok(**data) -> JSONResponse:
@@ -239,7 +398,18 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         if not re.fullmatch(r"0[1-9]|1[0-2]", pid):
             raise KeyError(pid)
         idx = await run(ents.Index, vault_dir())
-        return ok(**idx.pillar_page(pid, today()))
+        page = idx.pillar_page(pid, today())
+        if pid == "06":
+            for row in page["entities"]:
+                if row["type"] != "credential" or row.get("unconfirmed"):
+                    continue
+                value = idx.by_key[("credential", row["id"])]["fields"].get("date")
+                if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                    try:
+                        row["milestone_date"] = date.fromisoformat(value).isoformat()
+                    except ValueError:
+                        pass
+        return ok(**page)
 
     @r.get("/api/pillars/{pid}/entities")
     @guarded
@@ -253,7 +423,7 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
     @r.get("/api/vault/people")
     @guarded
     async def people_list():
-        return ok(people=va.list_people(people_dir()))
+        return ok(people=va.list_people(people_dir()), connectionSupported=True)
 
     @r.get("/api/vault/people/{pid}")
     @guarded
@@ -732,6 +902,27 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
         return ok(version=va.write_cas(path, va.with_body(text, body), str(b.get("version", ""))))
 
     # ---------------------------------------------------------- Knowledge: notes, files, memory
+    @r.get("/api/vault/boards")
+    @guarded
+    async def boards_list():
+        return JSONResponse({"ok": True, "boards": await run(_list_layouts, vault_dir())},
+                            headers={"Cache-Control": "private, no-store"})
+
+    @r.put("/api/vault/boards")
+    @guarded
+    async def board_put(request: Request):
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > _BOARD_BYTES:
+                return fail(413, "This board is too large.")
+            data.extend(chunk)
+        try:
+            board = _board_layout(json.loads(data))
+        except (ValueError, RecursionError):
+            return fail(400, "Check the board layout and its card connections.")
+        await run(_save_layout, vault_dir(), board)
+        return ok()
+
     @r.get("/api/vault/notes")
     @guarded
     async def notes_list():
@@ -810,6 +1001,13 @@ def make_router(vault_dir: Callable[[], Path], hermes=None, admin=None, today: C
                  "path": str(f.relative_to(vault_dir().resolve()))}
                 for f in sorted(d.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())) if not f.name.startswith(".")]
         return ok(files=rows, dir=str(d.relative_to(vault_dir().resolve())) if d != vault_dir().resolve() else "")
+
+    @r.get("/api/vault/study-image")
+    @guarded
+    async def study_image(name: str = ""):
+        response = ok(image=await run(_study_image, vault_dir(), name))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @r.post("/api/vault/upload")
     @guarded

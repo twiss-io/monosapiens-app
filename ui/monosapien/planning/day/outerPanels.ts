@@ -189,6 +189,21 @@ function atlas(index:number){
   '<circle cx="'+sx+'" cy="'+sy+'" r="3" fill="#f9faf7"/><text x="148" y="154" text-anchor="end">SIN</text>'+
   '<g transform="translate('+tx+' '+ty+')"><circle r="10" class="opWave" fill="none" stroke="#eac899"/><circle r="5" stroke="#eac899" stroke-width="1.6" fill="#18181c"/><circle r="2" fill="#eac899"/><text x="14" y="4">'+t.code+'</text></g></svg>'
 }
+// These selectors are a preview. The live pillar history holds the complete
+// collection, including notes and records that are not in the preview.
+function collection(ctx:any,all:any[]){
+ const items=ctx.preview?all:all.slice(0,4);
+ if(items.length===all.length)return {items,more:''};
+ const browse=ctx.key(()=>{
+  const history=document.querySelector('#dialog .psSheet .psActivity');
+  const target=history?.querySelector<HTMLElement>('.psFind:not([hidden]),.item:not([hidden])');
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'center',behavior:'instant'})
+ });
+ const more='<div class="opBrowse"><span>Showing '+items.length+' of '+fmt(all.length)+'</span>'+
+  ctx.btn(browse,'Browse all','opShortcut','Browse all records and notes')+'</div>';
+ return {items,more}
+}
 function lifestyle(ctx:any){
  const {escape:e,preview,data,detail}=ctx;
  if(preview){
@@ -200,13 +215,13 @@ function lifestyle(ctx:any){
   })
  }
  // No travel coordinates or prices inferred from notes.
- const items=[...data.entities.filter(v=>v.type==='goal'&&!v.unconfirmed),...(detail?.notes||[])];
+ const {items,more}=collection(ctx,[...data.entities.filter(v=>v.type==='goal'&&!v.unconfirmed),...(detail?.notes||[])]);
  if(items.length<2)return '';
  return instrument(ctx,'Travel',items.length,(i,pick)=>{
   const active=items[i];
-  return row(cap('Plans & adventures'),tag(two(i+1)+' of '+two(items.length)))+
+  return row(cap('Plans & adventures'),tag(more?'Preview':two(i+1)+' of '+two(items.length)))+
    '<div class="opTripNote">'+e(active.name||active.title)+'</div>'+
-   '<div class="opStrip">'+items.map((v,j)=>pick(j,two(j+1),v.name||v.title)).join('')+'</div>'+
+   '<div class="opStrip">'+items.map((v,j)=>pick(j,two(j+1),v.name||v.title)).join('')+'</div>'+more+
    '<div class="opLinks">'+ctx.btn('calendar','Plan a date','opShortcut')+'</div>'
  })
 }
@@ -218,18 +233,18 @@ function seal(){
 }
 function legacy(ctx:any){
  const {escape:e,preview,data,detail}=ctx;
- const items=preview?data.entities:[...(detail?.notes||[]),...data.entities.filter(v=>v.type==='goal'&&!v.unconfirmed)];
+ const {items,more}=collection(ctx,preview?data.entities:[...(detail?.notes||[]),...data.entities.filter(v=>v.type==='goal'&&!v.unconfirmed)]);
  if(!items.length)return '';
  return instrument(ctx,'Legacy',items.length,(i,pick)=>{
   const selected=items[i],f=selected.fields||{};
   const name=selected.name||selected.title;
   const message=preview?f.message:(f.description||detail?.goals||'');
   const dates=items.map((item,j)=>preview?item.fields.open.split(' ').at(-1):two(j+1));
-  return row(cap(preview?'Letters to the future':'A lasting record'),tag(two(i+1)+' of '+two(items.length)))+
+  return row(cap(preview?'Letters to the future':'A lasting record'),tag(more?'Preview':two(i+1)+' of '+two(items.length)))+
    '<div class="opCapsule"><div class="opEnvelope" aria-hidden="true"><div>'+seal()+'</div></div>'+
     '<div class="opLetter">'+(preview?cap('Open '+e(f.open)):'')+'<div class="opTitle">'+e(name)+'</div></div></div>'+
    (message?'<div class="opWords">'+e(message)+'</div>':'')+
-   '<div class="opYears">'+items.map((item,j)=>pick(j,e(dates[j]),(item.name||item.title)+(preview?' · '+item.fields.open:''),'opYear')).join('')+'</div>'
+   '<div class="opYears">'+items.map((item,j)=>pick(j,e(dates[j]),(item.name||item.title)+(preview?' · '+item.fields.open:''),'opYear')).join('')+'</div>'+more
  })
 }
 export function outerPanel(n:number,ctx:any):string{

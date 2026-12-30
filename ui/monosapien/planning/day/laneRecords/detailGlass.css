@@ -1,0 +1,159 @@
+/* The Health window looks straight into daylight. Preserve its reflected
+   highlights but attenuate the light behind the small date labels. */
+body .roomScene.rich[data-key=health] .sPanel.sLookup,
+body .roomScene.rich[data-key=faith] :is(.sLeft,.sLookup){
+ --room-lens:blur(6px) saturate(.9) contrast(.9) brightness(.55)
+}
+@media(min-width:851px) and (min-height:750px){
+ body .roomScene.rich[data-key=health] .sLookup .sDates,
+ body .roomScene.rich[data-key=health] .sLookup .sField{
+  background-color:rgb(13 25 36 / .24)
+ }
+}
+body .roomScene.rich[data-key=health] .sLookup .sWeek button[aria-current]{
+ background:linear-gradient(125deg,#e6f3ff,#c9e4f5);color:#122539;text-shadow:none
+}
+body.dashboard #compass .roomScene.rich[data-key=health] .sLookup .sWeek button[aria-current] small{color:inherit}
+body .roomScene.rich[data-key=health] .sLookup .sWeek button:not([aria-current]):is(:hover,:focus-visible){
+ background-color:#e6f4ff38
+}
+/* Widescreen companion to the date strip. On phones the same entries
+   are already available from the calendar without another swipe. */
+.sHealthLog{display:none}
+@media(min-width:851px) and (min-height:611px){
+ body .roomScene.rich[data-key=health]:not(:has(.sMatches:not([hidden]))) .sHealthLog{
+  --light:var(--south-light);--shift:var(--south-offset);--shine:var(--south-shine);
+  --reflect-y:80%;--soft:#eef5ff;
+  --room-lens:blur(6px) saturate(.9) contrast(.86) brightness(.58);
+  position:absolute;inset:auto calc(var(--wing) + var(--deck-space)) 0;height:var(--tile);
+  display:flex;flex-direction:column;padding:clamp(12px,1.7dvh,20px) clamp(14px,1.4vw,22px);
+  color:#fff;text-shadow:0 1px 3px #101d2eaa;font-variant-numeric:tabular-nums;
+  background:var(--glass),rgb(13 25 36 / .22);border:1px solid var(--lens-border);border-radius:16px;
+  box-shadow:var(--edge-light);pointer-events:auto;isolation:isolate;
+  -webkit-backdrop-filter:var(--room-lens);backdrop-filter:var(--room-lens)
+ }
+ body .roomScene .sHealthLog .sMonth{
+  padding-bottom:6px;background:linear-gradient(90deg,#f9fdff55,transparent) left bottom/100% 1px no-repeat
+ }
+ body .roomScene .sHealthLog .sMonth strong{font-size:12px;font-weight:540;text-transform:uppercase;letter-spacing:.05em}
+ body .roomScene .sHealthLog :is(.sLogHead,.sLogRow){
+  display:grid;grid-template-columns:48px minmax(0,1fr) 53px 50px 56px;align-items:center;
+  gap:clamp(4px,.7vw,12px);justify-items:stretch;text-align:right;
+  line-height:1.35;letter-spacing:0;min-height:29px;padding:0
+ }
+ body .roomScene .sLogHead{font-size:12px;color:var(--soft);font-weight:465}
+ body .roomScene .sLogRows{
+  display:grid;grid-auto-rows:minmax(29px,1fr);overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#ffffff63 transparent;min-height:0;flex:1
+ }
+ body .roomScene .sHealthLog .sLogRow{
+  width:100%;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+  border:0;border-top:1px solid #ffffff29;background:none;color:inherit;font-size:13px;
+  font-weight:430;text-shadow:inherit;cursor:pointer
+ }
+ body .roomScene .sHealthLog :is(.sLogHead,.sLogRow)>span:nth-child(-n+2){text-align:left}
+ body .roomScene .sLogRow span{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ body .roomScene .sLogRow span:nth-child(2){font-weight:555}
+ body .roomScene .sLogRow:is(:hover,:focus-visible){background-color:#dbedff26;border-radius:6px}
+}
+@media(min-width:851px) and (min-height:611px) and (max-height:879px){
+ body .roomScene .sHealthLog .sLogRows{grid-auto-rows:minmax(25px,1fr)}
+ body .roomScene .sHealthLog .sLogRow{min-height:25px}
+}
+/* Short laptop windows still have a three-column layout. Leave room
+   for the search field and footer before the mobile pager takes over. */
+@media(min-width:851px) and (min-height:611px) and (max-height:749px){
+ body:has(.roomScene.rich){--deck-y:120px;--deck-foot:74px;--deck-space:14px;--tile-pad:11px}
+ body:has(.roomScene.rich) :is(footer,#host){bottom:max(12px,env(safe-area-inset-bottom))}
+ body:has(.roomScene.rich) header{padding-block:14px 9px}
+ body:not(.noCards,.looking):has(.roomScene.rich) #hint{display:none}
+ body:has(.roomScene.rich[data-key=faith]) #reading :is(blockquote,textarea){line-height:1.22}
+ body:has(.roomScene.rich[data-key=faith]) #reading textarea{padding:5px 9px}
+ body .roomScene.rich .sPanel.sLookup{padding:10px 14px;gap:5px}
+ body .roomScene.rich .sPanel.sLookup .sSummary{padding:0}
+ body .roomScene.rich .sPanel.sLookup .sSummary strong{font-size:19px}
+ body .roomScene.rich .sLookup .sDates{padding-top:4px}
+ body .roomScene.rich .sLookup .sMonth{padding-bottom:0}
+ body .roomScene.rich .sLookup .sWeek{margin-top:3px}
+ body .roomScene.rich .sLookup .sWeek>*{padding-block:3px;gap:2px}
+ body .roomScene.rich .sLookup .sField{padding-block:1px}
+ body .roomScene.rich .sColumn .sPanel:not(.sExtra){gap:5px}
+ body .roomScene.rich .sColumn .sPanel .sFoot{min-height:30px;padding-block:3px}
+ body .roomScene.rich .sHealthLog{padding-block:10px}
+ body .roomScene.rich[data-key=health] .sColumn .sDial .sEnergyLine{height:32px;min-height:32px}
+ body .roomScene.rich[data-key=health] .sColumn .sRight .sBars{min-height:51px}
+ body .roomScene.rich[data-key=health] .sColumn .sRight:not(.sExtra){gap:3px}
+ body .roomScene.rich[data-key=health] .sColumn .sStrip{padding-top:4px}
+ body .roomScene.rich[data-key=health] .sStrip svg{display:none}
+ body .roomScene.rich[data-key=health] .sRight .sLead{font-size:21px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra:has(.sTotals) .sEntry{padding-top:1px}
+}
+@media(min-width:851px) and (min-height:611px) and (max-height:699px){
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sItem{gap:0}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sEntry{padding-block:2px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra:has(.sTotals) .sEntry:has(.sMeasure){padding-block:3px 7px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra:has(.sTotals) .sEntry small{display:none}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sMeasure{height:2px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra:has(.sTotals) .sTotals{margin-top:3px;padding-block:1px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sTotals>*{padding-inline:0;gap:0}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sTotals strong{font-size:16px}
+ body .roomScene.rich[data-key=health] .sPanel.sExtra .sTotals small{font-size:11px;letter-spacing:-.015em}
+ body .roomScene.rich[data-key=health] .sColumn .sPanel.sRight:not(.sExtra){gap:2px}
+ body .roomScene.rich[data-key=health] .sRight .sStrip>*{gap:0}
+ body .roomScene.rich[data-key=health] .sRight .sStrip strong{font-size:16px}
+ body .roomScene.rich[data-key=health] .sRight .sLabel{padding-bottom:2px}
+ body .roomScene.rich[data-key=health] .sRight .sBars>*{gap:2px}
+}
+/* Record details, analytics and forms use the very same room sample and
+   optical edge as the main cards, with more diffusion for dense text. */
+body #page[open],body.dashboard:not(.spatial) #compass{
+ --light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine);
+ --reflect-x:90%;--reflect-y:47%;
+ --hint:#e5edf5;--lens:blur(18px) saturate(.86) brightness(.58);
+ background:var(--glass),rgb(13 22 34 / .4);color:#fff;color-scheme:dark;
+ box-shadow:var(--edge-light),0 22px 70px #090f173d;border:1px solid var(--lens-border);
+ border-radius:20px;scrollbar-color:#ffffff62 transparent;
+ -webkit-backdrop-filter:var(--lens);backdrop-filter:var(--lens)
+}
+body #page[open]::backdrop{background:linear-gradient(90deg,#1017210c,#10172136)}
+body #page[open] :is(.tile,.list,.roomFacts,.roomLink),
+body.dashboard:not(.spatial) #compass :is(.featured,.stats>div,.chips button){
+ background:linear-gradient(120deg,#e8f3ff13,#edf5ff04),#0d182526;
+ border-color:#e4efff38;box-shadow:inset 0 1px 0 #fff1
+}
+body #page[open] :is(.roomFacts dt,label,small,.link,.close,.fine,.bar .backToMain){color:#edf5ff}
+body #page[open] :is(.roomFacts>*:nth-child(n+3),.record+.record){border-top-color:#ffffff25}
+body #page[open] :is(input,select,textarea){
+ background-color:#0c16285e;border-color:#ebf4ff53;color:#fff;box-shadow:inset 0 1px 3px #08152726
+}
+body #page[open] :is(input,textarea)::placeholder{color:#eef5ffc9}
+body #page[open] :is(input,select,textarea):focus{
+ outline:2px solid #ddedff;outline-offset:1px;background-color:#0e1b2d88
+}
+body #page[open] option{color:white;background:#172335}
+body #page[open] :is(.record,.roomLink):hover,body.dashboard:not(.spatial) #compass .featured:hover{
+ background-color:#d5edff1e
+}
+body #page[open] .roomLink[aria-current],body.dashboard:not(.spatial) #compass .chips button[aria-pressed=true]{
+ background-color:#d5edff29;border-color:#e4f2ff91
+}
+body #page[open] .row button[aria-pressed=true]{color:#122133;background:#eaf4ff}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ body .sHealthLog,body #page[open],body.dashboard:not(.spatial) #compass{
+  background:#1a222b!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-shadow:none
+ }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body .sHealthLog,body #page[open],body.dashboard:not(.spatial) #compass{background:#1a222b!important}
+}
+/* Preserve the whole title as a touch target, independent of the camera.
+   Swiping a long panel scrolls its contents first. */
+body:has(.roomScene) .roomScene .sTitle{pointer-events:auto;touch-action:none}
+#roomWorkspace .wsHead{touch-action:none}
+#roomWorkspace .wsExit{touch-action:manipulation}
+body:has(.roomScene) .roomScene .sColumn .sPanel:not(:has(.sScroll)){overscroll-behavior:contain}
+@media(max-width:740px){
+ body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]::after{
+   content:"Ask";font:500 12px Geist,system-ui,sans-serif;color:#fff6e7;padding-right:11px}
+ body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{max-width:89px;gap:0}
+}

@@ -42,3 +42,11 @@
 #timelineEntries .tmLinks{flex-wrap:wrap;gap:8px;padding:14px 0}
 #timelineEntries .tmLinks .link{font-size:13px;flex:1 1 140px;border-radius:12px;min-height:46px;gap:7px;border:1px solid #ffffff24;background:#ffffff08;display:flex;align-items:center;justify-content:center}
 #timelineEntries .tmLinks .link:first-child{color:#b8dafa}
+
+#timelineEntries .tmFind{
+ width:100%;min-width:0;min-height:44px;padding:10px 14px;border-radius:14px;
+ color:var(--ink);background:#ffffff08;border:1px solid #ffffff24;margin-bottom:10px;font:400 16px Manrope,sans-serif
+}
+#timelineEntries .tmRows .tmRow b{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden
+}

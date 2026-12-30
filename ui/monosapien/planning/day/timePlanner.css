@@ -2,7 +2,8 @@
 .psDay .tpBudget{margin:16px 0 0}
 .psDay .tpBudget:has(.ipPanel){padding:0}
 /* Keep a constant scroll scale when the window changes size. */
-.timePlanner{--hour:74px;--rule:#efe8df20;border-radius:22px;border:1px solid #efe6d32b;background:linear-gradient(145deg,#f1d4aa0a,transparent 36%),linear-gradient(180deg,#1c1c1f,#121214 50%,#161618);box-shadow:0 12px 24px #0003,inset 0 1px #ffffff06;padding:8px 15px 0;scroll-margin-top:64px;text-align:left;font-variant-numeric:tabular-nums;isolation:isolate}
+.timePlanner{--hour:74px;--rule:#efe8df20;text-align:left;font-variant-numeric:tabular-nums}
+.timePlanner,.timePlanner>.tpSchedule{border-radius:22px;border:1px solid #efe6d32b;background:linear-gradient(145deg,#f1d4aa0a,transparent 36%),linear-gradient(180deg,#1c1c1f,#121214 50%,#161618);box-shadow:0 12px 24px #0003,inset 0 1px #ffffff06;padding:8px 15px 0;isolation:isolate}
 .timePlanner [hidden]{display:none!important}
 .timePlanner .dayPicker{border:0;background:transparent;margin:0;padding:0 0 10px;border-bottom:1px solid var(--rule)}
 .timePlanner .dpBar{margin-bottom:4px}
@@ -74,7 +75,73 @@
  .tpTrack [data-tp=suggest] svg{left:7px}
  .tpSummary small{font-size:11px}
 }
+/* Keep the day and the editable proposal visible together on a wide
+   Overview. Custom layouts and smaller screens keep the single stack. */
+.timePlanner{display:flex;flex-direction:column;min-width:0}
+.tpSchedule{display:contents}
+.timePlanner[data-draft] .tpToolbar{display:none}
+.timePlanner[data-draft] .dayPicker{margin-bottom:14px}
+.psView[data-layout=default] .timePlanner[data-draft] .dayPicker{border-bottom:0;border-radius:0}
+.timePlanner[data-draft] :is(.tpAll,.tpGrid,.tpFoot){order:2}
+.timePlanner .tpAll span,.timePlanner .tpInspect,.timePlanner .tpNotice{overflow-wrap:anywhere}
+.timePlanner[data-draft] .tpForm{order:1}
+.timePlanner .tpForm{padding:15px;min-width:0;margin:0 0 16px;background:#e9ca9d08;border:1px solid #eac48f26;border-radius:16px}
+.tpForm .tpTop{align-items:flex-start;margin-bottom:15px}
+.tpTop small{display:block;margin:0 0 5px;text-transform:uppercase;font-size:10px;letter-spacing:.14em;color:#d4b991}
+.tpForm .tpTop strong{display:block;font:500 18px/1.35 var(--display);color:#f5eee5}
+.timePlanner button[data-tp=cancel]{margin:-4px -4px 0 0;width:36px;border-radius:50%;color:#dddad4}
+.timePlanner button[data-tp=cancel]:hover{background:#ffffff0d}
+.tpForm .tpFields{margin-top:14px;gap:12px}
+.tpForm label{gap:6px;font-size:13px}
+.tpForm .tpCheck{font-size:13px;line-height:1.5;padding:14px 0;color:#dfcfb6}
+.timePlanner .tpForm button[data-tp=save]{min-height:44px;padding:9px 14px;font:600 14px/1.4 Manrope,sans-serif;color:#201913;white-space:normal}
+.tpTrack .tpPreview{gap:1px;min-width:0;line-height:1.18;width:calc(100% - 3px)}
+.tpPreview span,.tpPreview small{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
+.tpPreview small{font:500 12px/1.3 Manrope,sans-serif;color:#534127}
+@media(min-width:1100px){
+ .psView[data-layout=default]>.psDay:has(.timePlanner[data-draft]):not([hidden]),
+ .psView[data-layout=default]>.psDay:not([hidden]) .timePlanner[data-draft]{display:contents}
+ .psView[data-layout=default] .timePlanner[data-draft]>.tpSchedule{
+  grid-column:1;grid-row:span 2;min-width:0;display:flex;flex-direction:column;
+  padding:14px clamp(16px,1.6vw,26px) 6px
+ }
+ .psSpace .psView[data-layout]>.psDay .timePlanner:not([data-draft]) .tpGrid{height:clamp(260px,calc(100dvh - 440px),700px)}
+ .psView[data-layout=default] .timePlanner[data-draft] .tpGrid{height:clamp(300px,calc(100dvh - 406px),610px)}
+ .psView[data-layout=default] .timePlanner[data-draft]>.tpForm{
+  grid-column:2;order:0;align-self:start;min-width:0;padding:clamp(16px,1.55vw,28px);border-radius:22px;
+  margin:0 0 18px;background:linear-gradient(152deg,#28231f,#1c1a1a 52%,#171719);border-color:#ddba8340
+ }
+ .psView[data-layout=default]>.psDay:has(.timePlanner[data-draft])>.tpBudget{order:1;grid-column:1;min-width:0}
+ .psSpace .psView[data-layout]>.psAside{min-width:0}
+ .psSpace .psView[data-layout] .psActions{gap:12px}
+ .psSpace .psView[data-layout] .psActions button{min-width:0;padding-inline:9px;gap:6px;line-height:1.3}
+}
+@media(max-width:1099px){
+ .psView[data-layout] .tpSchedule .tpGrid{min-height:230px}
+ .timePlanner .tpForm{padding:clamp(12px,3.5vw,20px)}
+ .timePlanner .tpTop{margin-bottom:12px}
+ .timePlanner .tpFields{margin-top:12px}
+ .timePlanner .tpCheck{padding-block:12px}
+ .tpForm .tpTop strong{font-size:16px}
+}
+@media(max-width:380px){
+ .timePlanner .tpFields{gap:8px}
+ #dialog .tpForm :is(input,select){padding-inline:6px;font-size:14px}
+ .timePlanner .tpTop{margin-bottom:8px}
+ .timePlanner .tpFields{margin-top:9px}
+ .timePlanner .tpCheck{padding-block:10px}
+}
+@media(max-width:980px) and (max-height:660px){
+ .timePlanner .tpForm{margin-bottom:12px;padding:10px 12px}
+ .timePlanner .tpTop{align-items:center;margin-bottom:5px}
+ .timePlanner .tpTop small{display:none}
+ .timePlanner .tpCheck{padding-block:7px}
+ #phone #dialog .psSheet.psSpace:has(.timePlanner[data-draft]) .psAsk.workLane{padding-top:8px}
+}
 @media(prefers-reduced-motion:no-preference){
- .tpTrack button,.tpPreview,.tpForm,.tpInspect{animation:tpReveal .42s cubic-bezier(.23,.68,.24,1) backwards}
- @keyframes tpReveal{from{opacity:0;translate:0 7px}}
+ .tpTrack button,.tpInspect{animation:tpReveal .2s ease-out backwards}
+ .tpForm,.tpPreview{transform-origin:top left;animation:tpOpen .25s cubic-bezier(.22,.8,.28,1) backwards}
+ .tpPreview[data-edit]{animation:none}
+ @keyframes tpReveal{from{opacity:.48;translate:0 4px}}
+ @keyframes tpOpen{from{opacity:.6;scale:.976}}
 }

@@ -5,6 +5,8 @@ import {planSlot,conflicts} from './coachTime';
 import {calendarRows,focusInterval,usableCalendar} from './coachCalendar';
 import {checkCareerBlock,saveCareerBlock,downloadCareerBlock} from './careerCalendar';
 import {icon} from './craft';
+import {timeRequest,timeChange,type TimeDraft} from './timeIntent';
+export {timeRequest,type TimeDraft};
 import styles from './timePlanner.css?inline';
 
 type Block={start:number,end:number,title:string};
@@ -16,7 +18,7 @@ const at=(n:number)=>'calc(var(--hour) * '+(n/60).toFixed(5)+')';
 const allDay=(v:any)=>v.all_day||/^\d{4}-\d\d-\d\d$/.test(v.start);
 const spoken=(line:string)=>line.trim().replace(/[.?!]+$/,'').replace(/^(?:(?:could|can|would) you |please )+/i,'');
 export function timeView(line:string){
- return /^(?:open|show(?: me)?|go to|take me to|pull up|let me see) (?:(?:the|my|today’s|today's) )?(?:time(?: pillar)?|time ?blocks?|daily calendar|day planner|day view|daily schedule|calendar for today)(?: please)?$/i.test(spoken(line))
+ return /^(?:open|show(?: me)?|go to|take me to|pull up|let me see) (?:(?:the|my|today’s|today's) )?(?:time(?: pillar)?|time ?blocks?|daily calendar|day planner|day view|daily schedule|calendar(?: for today)?)(?: please)?$/i.test(spoken(line))
 }
 
 // Partition each connected group of overlapping intervals independently so
@@ -42,9 +44,14 @@ export function columns(blocks:Block[]){
 type Reply=(text:string,aloud:boolean)=>void;
 type Instruction=(line:string,reply:Reply,voice:boolean)=>boolean;
 const commands=new WeakMap<HTMLElement,Instruction>();
-export type TimeDraft={title:string,minutes:number,day?:string};
-const handoff=new WeakMap<HTMLElement,TimeDraft>();
-export function prefillTime(sheet:HTMLElement,request:TimeDraft){handoff.set(sheet,request)}
+type Preview={request:TimeDraft,reply?:(message:string)=>void};
+const handoff=new WeakMap<HTMLElement,Preview>();
+const receivers=new WeakMap<HTMLElement,(preview:Preview)=>void>();
+export function prefillTime(sheet:HTMLElement,request:TimeDraft,reply?:Preview['reply']){
+ const receive=receivers.get(sheet);
+ if(receive)queueMicrotask(()=>receive({request,reply}));
+ else handoff.set(sheet,{request,reply})
+}
 export function timeInstruction(sheet:HTMLElement,line:string,reply:Reply,voice:boolean){
  return commands.get(sheet)?.(spoken(line),reply,voice)??false
 }
@@ -63,27 +70,82 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
  const active=()=>root.isConnected&&!sheet.closest('[hidden]');
  const style=document.createElement('style');style.textContent=styles;root.before(style);
  const button=(action:string,title:string,html:string)=>'<button type="button" data-tp="'+action+'" aria-label="'+e(title)+'">'+html+'</button>';
- root.innerHTML='<div class="tpPicker"></div><div class="tpToolbar"><div class="tpSummary" aria-live="polite"></div>'+
+ root.innerHTML='<div class="tpSchedule"><div class="tpPicker"></div><div class="tpToolbar"><div class="tpSummary" aria-live="polite"></div>'+
   button('new','New time block',icon('plus',16)+'<span>Block time</span>')+'</div>'+
   '<div class="tpNotice" role="status"></div><div class="tpInspect" hidden></div>'+
-  '<form class="tpForm" hidden><div class="tpTop"><strong></strong>'+button('cancel','Cancel block',icon('close',17))+'</div>'+
+  '<div class="tpAll"></div><div class="tpGrid" tabindex="0" role="region" aria-label="Hourly schedule"><div class="tpTrack"></div></div>'+
+  '<div class="tpFoot"><span></span>'+button('refresh','Refresh day',icon('reset',14)+'Refresh')+'</div></div>'+
+  '<form class="tpForm" hidden><div class="tpTop"><div><small>Time block</small><strong></strong></div>'+button('cancel','Cancel block',icon('close',17))+'</div>'+
   '<label>What will you work on?<input name="title" maxlength="200" required autocomplete="off"></label>'+
   '<div class="tpFields"><label>Start<input type="time" name="time" required></label><label>Length<select name="minutes">'+
   durations.map(m=>'<option value="'+m+'">'+m+' min</option>').join('')+'</select></label></div>'+
-  '<div role="status" class="tpCheck"></div><button type="button" data-tp="save" disabled>Add to calendar</button></form>'+
-  '<div class="tpAll"></div><div class="tpGrid" tabindex="0" role="region" aria-label="Hourly schedule"><div class="tpTrack"></div></div>'+
-  '<div class="tpFoot"><span></span>'+button('refresh','Refresh day',icon('reset',14)+'Refresh')+'</div>';
+  '<div role="status" class="tpCheck"></div><button type="button" data-tp="save" disabled>Add to calendar</button></form>';
  const get=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
  const ctl=(a:string)=>get<HTMLButtonElement>('[data-tp="'+a+'"]');
  const form=get<HTMLFormElement>('.tpForm'),title=get<HTMLInputElement>('[name=title]'),time=get<HTMLInputElement>('[name=time]'),length=get<HTMLSelectElement>('[name=minutes]');
  const save=ctl('save'),notice=get('.tpNotice'),check=get('.tpCheck'),detail=get('.tpInspect'),grid=get('.tpGrid'),track=get('.tpTrack');
- const suggested=handoff.get(sheet)?.day;
- if(suggested&&suggested>=day&&suggested<=shiftDay(day,365))day=suggested;
- else if(handoff.has(sheet)&&now()>=19*60)day=shiftDay(day,1);
+ let waiting:Preview|undefined,preference:TimeDraft|undefined;
  const picker=bindDayPicker(get('.tpPicker'),{today:today(),selected:day,onSelect:selectDay});
  const visible=()=>active()&&!form.hidden;
- const scroll=(minute:number)=>{grid.scrollTop=Math.max(0,track.clientHeight*minute/1440-44)};
- const showTool=()=>{root.scrollIntoView({block:'start',behavior:'instant'})};
+ function usableBottom(){
+  const dock=matchMedia('(max-width:980px)').matches?sheet.querySelector('.psAsk:not([hidden])'):null;
+  return (dock?.getBoundingClientRect().top||sheet.getBoundingClientRect().bottom)-12
+ }
+ // Keep the time we are working on in view. If the first visible row
+ // would be the tail of a meeting, fit the meeting or start at its end.
+ function scroll(minute:number,duration=0){
+  const scale=track.clientHeight/1440;
+  if(!scale)return;
+  const gap=13/scale;
+  // The visible viewport can end at the chat dock before the grid ends.
+  const space=duration?Math.min(grid.clientHeight,usableBottom()-grid.getBoundingClientRect().top):grid.clientHeight;
+  const earliest=minute+duration+gap-Math.max(0,space)/scale;
+  let top=Math.max(0,Math.max(earliest,Math.floor(minute/60)*60-gap));
+  const sorted=events.slice().sort((a,b)=>b.end-a.end);
+  for(const item of sorted){
+   if(item.start>=top||item.end<=top)continue;
+   if(item.start-gap>=earliest)top=Math.max(0,item.start-gap);
+   else if(item.end<=minute)top=item.end;
+   // Avoid slicing an hour label at the top edge of the schedule.
+   if(top===item.end&&item.end%60===0)top+=9/scale;
+   break
+  }
+  grid.scrollTop=Math.round(Math.min(top,Math.max(0,minute-7/scale))*scale)
+ }
+ // The sticky header changes height on phones, on zoom and with safe
+ // areas. Keep the layout picker if the whole edit already fits below it.
+ function showTool(){
+  const top=sheet.querySelector('.sheetTop')!.getBoundingClientRect().bottom;
+  const compact=matchMedia('(max-width:980px)').matches;
+  const bottom=usableBottom();
+  // Leave room below the bar without exposing a slice of the row above.
+  const gap=compact?12:16;
+  const panel=get('.tpSchedule');
+  const rect=(panel.getClientRects().length?panel:root).getBoundingClientRect();
+  const edit=form.hidden?null:form.getBoundingClientRect();
+  const fit=bottom-top-gap;
+  const stack=edit&&!panel.getClientRects().length;
+  const reserve=stack?100:0;
+  const first=edit&&edit.bottom-rect.top+reserve>fit?edit.top:rect.top;
+  const tabs=root.closest('.psView[data-layout=default]')?.querySelector('.psLayouts')?.getBoundingClientRect();
+  if(!compact&&tabs&&(!stack||edit.bottom-tabs.top+reserve<=fit)){
+   sheet.scrollTo({top:0,behavior:'instant'});
+   return
+  }
+  if(!stack&&first>=top+gap-1&&(edit?.bottom??rect.bottom)<=bottom)return;
+  sheet.scrollBy({top:first-top-gap,behavior:'instant'})
+ }
+ // Refit on a breakpoint change, never on ordinary scrolling or typing.
+ let width=sheet.clientWidth;
+ const observer=new ResizeObserver(()=>{
+  if(width===sheet.clientWidth)return;
+  width=sheet.clientWidth;
+  if(visible()&&form.getClientRects().length&&!form.contains(document.activeElement)){
+   showTool();
+   if(time.value)scroll(minutes(time.value),Number(length.value))
+  }
+ });
+ observer.observe(sheet);
  const when=(day:string)=>dayText(day,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
  const make=(start:number,len:number,label:string)=>{
   try{return focusInterval({day,time:hm(start),minutes:len,zone}).first>Date.now()&&label.trim().length>0}catch{return false}
@@ -94,6 +156,8 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
  }
  function resetForm(){
   confirmId++;approval='';form.hidden=true;delete root.dataset.draft;
+  waiting=preference=undefined;
+  title.disabled=time.disabled=length.disabled=false;
   detail.hidden=true;detail.replaceChildren();track.querySelector('.tpPreview')?.remove();
   ctl('new').hidden=false;grid.inert=false
  }
@@ -107,7 +171,7 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
    label.hidden=!line.hidden&&Math.abs(h*60-minute)<16
   })
  }
- const timer=window.setInterval(()=>{if(!active()){clearInterval(timer);return}mark()},30000);
+ const timer=window.setInterval(()=>{if(!active()){clearInterval(timer);observer.disconnect();return}mark()},30000);
  function draw(){
   const running=day===today();
   const list=columns(events);
@@ -165,27 +229,39 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
   notice.textContent=[receipt,reason].filter(Boolean).join(' ');
   ctl('new').disabled=ended;
   draw();
-  const request=handoff.get(sheet);
-  if(request){
-   handoff.delete(sheet);
-   draft(propose(request.minutes),request.minutes,request.title)
+  if(waiting){
+   const current=waiting;waiting=undefined;
+   preview(current)
   }
  }
  function block(){return {day,time:time.value,minutes:Number(length.value),title:title.value.trim(),zone,local}}
  function verify(reply?:(s:string)=>void){
   const id=++confirmId;
   save.disabled=true;approval=checkMode='';save.textContent='Add to calendar';
-  track.querySelector('.tpPreview')?.remove();
+  const prior=track.querySelector('.tpPreview');
+  prior?.remove();
   const b=block(),start=minutes(b.time);
   const report=(s:string)=>{check.textContent=s;reply?.(s)};
   if(!b.title){report('Give this block a title.');return}
+  if(!b.time&&preference){
+   report(known?'No matching slot on '+dayText(day)+'. Try a different time, day or length.':
+    'I couldn’t check that day. Your draft is here. Choose another day or enter a time for a calendar file.');return
+  }
   if(!b.time||!make(start,b.minutes,b.title)){report('Choose a future time that ends on the same day.');return}
   if(conflicts(busyTimes,b.time,b.minutes)){report('That time overlaps an event. Try another start or a shorter block.');return}
   const preview=document.createElement('div');
-  preview.className='tpPreview';preview.textContent=b.title;preview.style.top=at(start);preview.style.height=at(b.minutes);
-  track.append(preview);scroll(start);
+  if(prior)preview.dataset.edit='';
+  preview.className='tpPreview';preview.style.top=at(start);preview.style.height=at(b.minutes);
+  const label=document.createElement('span');
+  label.textContent=b.title;preview.append(label);preview.title=b.title;
+  if(b.minutes>=42){
+   const range=document.createElement('small');
+   range.textContent=b.time+' – '+hm(start+b.minutes);preview.append(range)
+  }
+  track.append(preview);
   const valid=()=>visible()&&id===confirmId;
   check.textContent='Checking this time…';
+  scroll(start,b.minutes);
   window.setTimeout(async()=>{
    if(!valid())return;
    const r=await checkCareerBlock(api,b,valid);
@@ -195,20 +271,45 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
     save.textContent=r.status==='import'?'Download .ics':'Add to '+r.calendar;
     save.disabled=false
    }
-   report(r.status==='available'?b.title+' · '+b.time+' – '+hm(start+b.minutes)+' · '+place:r.message)
+   if(r.status==='available'){
+    check.textContent=b.time+' – '+hm(start+b.minutes)+' · '+place;
+    reply?.(dayText(day)+' at '+b.time+' for '+b.minutes+' minutes. Say “Add to calendar” or tell me what to change.')
+   }else report(r.message)
   },280)
  }
- function propose(len:number){
-  const choice=planSlot({day,zone,now:new Date(),events:rows,tasks:[],minutes:len});
-  if(choice.available)return choice.start;
-  return hm(day===today()?Math.min(1425,Math.ceil((now()+5)/15)*15):540)
+ // A correction invalidates the old approval immediately. Keep the original
+ // fields visible until the newly selected day's calendar is ready.
+ function proposeDraft({request,reply}:Preview){
+  const next=request.day||day;
+  if(next<today()||next>shiftDay(today(),365)){reply?.('Choose a day within the next year.');return}
+  const changed=day!==next;
+  if(!changed&&ready){preview({request,reply});return}
+  waiting={request,reply};
+  if(!form.hidden){
+   confirmId++;approval=checkMode='';save.disabled=true;
+   title.disabled=time.disabled=length.disabled=true;
+   check.textContent='Checking '+dayText(next)+'…'
+  }
+  if(changed){day=next;picker.set(day)}
+  if(changed||!busy)void load()
+ }
+ function preview({request,reply}:Preview){
+  preference={...request,day};
+  const {minutes:len,title:label,window,at,after,before}=request;
+  // Never promote an unavailable or partial schedule to a free slot.
+  // An exact user-specified time may still be reviewed for file export.
+  const slot=known&&!at?planSlot({day,zone,now:new Date(),events:rows,tasks:[],minutes:len,window,after,before}):undefined;
+  const start=at||(slot?.available&&make(minutes(slot.start),len,label)?slot.start:'');
+  title.disabled=time.disabled=length.disabled=false;
+  if(!durations.includes(len)&&!length.querySelector('option[value="'+len+'"]'))length.add(new Option(len+' min',String(len)));
+  draft(start,len,label,reply)
  }
  function draft(start:string,len=60,label='Focus time',reply?:(s:string)=>void){
-  if(busy||writing||!ready||!form.hidden||day<today())return;
+  if(busy||writing||!ready||day<today())return;
   detail.hidden=true;form.hidden=false;root.dataset.draft='true';ctl('new').hidden=true;
   get('.tpTop strong').textContent=when(day);
   title.value=label;time.value=start;length.value=String(len);
-  grid.inert=true;verify(reply);showTool()
+  grid.inert=true;showTool();verify(reply)
  }
  async function add(reply?:(s:string)=>void){
   const b=block();
@@ -230,16 +331,19 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
   if(result.status==='saved'||result.status==='existing'){
    resetForm();reply?.(result.message);
    await load(result.message);
-   if(active()&&b.day===day)scroll(minutes(b.time));
+   if(active()&&b.day===day&&form.hidden){showTool();scroll(minutes(b.time),b.minutes)}
    if(result.status==='saved')void refresh?.()
   }else if(result.status==='import'){
    checkMode='import';save.textContent='Download .ics';save.disabled=false;report(result.message)
   }else report(result.message)
  }
- form.oninput=()=>verify();
+ form.oninput=event=>{
+  if(event.target===time)preference={day,title:title.value,minutes:Number(length.value),at:time.value};
+  verify()
+ };
  form.onsubmit=ev=>ev.preventDefault();
- ctl('new').onclick=()=>draft(suggestion||propose(60));
- ctl('cancel').onclick=()=>{if(!writing){resetForm();draw();ctl('new').focus({preventScroll:true})}};
+ ctl('new').onclick=()=>draft(suggestion);
+ ctl('cancel').onclick=()=>{if(!writing){resetForm();draw();showTool();ctl('new').focus({preventScroll:true})}};
  save.onclick=()=>void add();
  ctl('refresh').onclick=()=>selectDay(day);
  track.onclick=ev=>{
@@ -250,22 +354,31 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
  commands.set(sheet,(line,say,voice)=>{
   const reply=(v:string)=>say(v,voice);
   if(writing){reply('Let me finish adding this block.');return true}
+  if((waiting||!form.hidden)&&/^(?:cancel|discard)(?: (?:this |the )?(?:draft|block))?$/i.test(line)){
+   ctl('cancel').click();reply('Draft cleared.');return true
+  }
   if(!form.hidden){
-   if(/^(?:cancel|discard)(?: (?:this |the )?(?:draft|block))?$/i.test(line)){ctl('cancel').click();reply('Draft cleared.');return true}
+   if(busy){reply('I’m still checking the new day.');return true}
+   if(/^(?:yes|yes please|save|confirm|book it|do it)$/i.test(line)){
+    reply(checkMode==='available'?'Say “Add to calendar” to confirm this block.':check.textContent||'Check the proposed time first.');return true
+   }
    if(/^(?:add (?:it |this )?to (?:my |the )?calendar|save (?:this |the )?block)$/i.test(line)){
     if(checkMode==='available'&&!save.disabled)void add(reply);
     else reply(check.textContent||'Check the proposed time first.');
     return true
    }
    const label=line.match(/^(?:call it|name it|change (?:the )?title to) (.{1,200})$/i);
-   const hour=line.match(/^(?:move (?:it )?to |at |start at )?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?$/i);
-   const size=line.match(/^(?:make it |for )?(15|30|45|60|90|120) (?:min|minutes?)$/i);
-   if(label)title.value=label[1];
-   else if(size)length.value=size[1];
-   else if(hour&&(hour[3]?+hour[1]>0&&+hour[1]<13:+hour[1]<24&&(hour[2]||+hour[1]>12))){
-    time.value=pad(hour[3]?+hour[1]%12+(/pm/i.test(hour[3])?12:0):+hour[1])+':'+(hour[2]||'00')
-   }else return false;
-   verify(reply);return true
+   const hour=line.match(/^(?:move (?:it )?to |at |start at )?(1[3-9]|2[0-3])$/i);
+   if(label){title.value=label[1];verify(reply);return true}
+   const changed=timeChange(line,today(),{...(preference||{at:time.value}),day,title:title.value,minutes:Number(length.value)});
+   if(changed){proposeDraft({request:changed,reply});return true}
+   if(hour){
+    proposeDraft({request:{day,title:title.value,minutes:Number(length.value),at:hour[1]+':00'},reply});return true
+   }
+   if(/^(?:move|change|make it|shift|reschedule|start at|at)\b/i.test(line)||timeRequest(line,today())){
+    reply('Your draft is unchanged. Try “Make it 45 minutes” or “Move it to Friday at 3 pm”.');return true
+   }
+   return false
   }
   const move=line.toLowerCase().replace(/^(?:show(?: me)?|go to) /,'');
   const relative:Record<string,number>={today:0,tomorrow:1,yesterday:-1};
@@ -273,14 +386,22 @@ export function mountTimePlanner(root:HTMLElement,ctx:any){
    const next=Object.hasOwn(relative,move)?shiftDay(today(),relative[move]):shiftDay(day,move==='next day'?1:-1);
    picker.set(next);selectDay(next);reply('Here’s '+when(next)+'.');return true
   }
-  const focus=line.match(/^(?:(?:find|block|reserve|set aside)(?: me)? )(?:(?:an|one|1) hour|(15|30|45|60|90|120) (?:min|minutes?))(?: (?:for|to) (.{1,200}))?$/i);
-  if(focus){
-   if(!ready||busy){reply('I’m still checking the day.');return true}
-   if(day<today()){reply('Choose today or a future day first.');return true}
-   const len=Number(focus[1]||60);
-   draft(propose(len),len,focus[2]||'Focus time',reply);return true
-  }
+  const request=timeRequest(line,today());
+  if(request){proposeDraft({request,reply});return true}
   return false
  });
- void load()
+ const receive=({request,reply}:Preview)=>{
+  if(!active())return;
+  if(!form.hidden||writing){reply?.('Review or cancel your current block first.');return}
+  const next=request.day||shiftDay(today(),now()>=19*60?1:0);
+  if(next<today()||next>shiftDay(today(),365)){
+   if(!busy&&!ready)void load();
+   reply?.('That date is outside the planning range. Choose today or a future day within one year.');return
+  }
+  proposeDraft({request:{...request,day:next},reply})
+ };
+ receivers.set(sheet,receive);
+ const first=handoff.get(sheet);handoff.delete(sheet);
+ if(first)receive(first);
+ else void load()
 }

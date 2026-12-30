@@ -1,0 +1,129 @@
+/* The room is the light source. Keep these tokens off the executive home. */
+:is(#roomWorkspace,#ideaBoard,#compass,#page,#roomTour,#reading,#guide,.floatingPane,.boardDesk.stOverlay){
+ --sheen:linear-gradient(126deg,#ffffff1d 0%,#ffffff03 24%,transparent 54%,#fff1 165%);
+ --lens:blur(18px) saturate(.77);
+ --edge:1px solid #ffffff47;
+ --shade:inset 0 1px 0 #ffffff25,inset 1px 0 #fff1,inset 0 -1px #ffffff0a,0 18px 68px #02050855,0 4px 15px #04050622;
+ --ice:#edf1f5;--hint:#ced3db;--tint:#e5ebef;--glow:#ffffff0d
+}
+body.dashboard #space{height:100%;width:100%}
+body.dashboard #compass,body.dashboard #page,body:has(#roomWorkspace[open]) #page,
+body #guide,body #reading,body #roomTour,body .floatingPane,body #page,
+body .boardDesk.stOverlay:not(#ideaBoard),body #ideaBoard,body #roomWorkspace{
+ background:var(--sheen),rgba(15,18,21,.54);color:#fbfcfe;border:var(--edge);
+ box-shadow:var(--shade);border-radius:26px;
+ backdrop-filter:var(--lens);-webkit-backdrop-filter:var(--lens)
+}
+body.dashboard #compass,body.dashboard #page{
+ inset:18px 18px 18px auto;width:calc(var(--rail) - 24px);height:calc(100dvh - 36px);
+ max-height:none;--tint:#e4ebf2;--glow:#ffffff0b;scrollbar-color:#fff3 transparent
+}
+body.dashboard #compass{padding:clamp(17px,1.85vw,34px);gap:17px}
+body:has(#roomWorkspace[open]) #page{inset:2.5dvh 2.5vw 2.5dvh auto;height:auto;max-height:95dvh;width:min(490px,95vw);background:var(--sheen),#12161de0}
+body.dashboard #compass :is(small,.stats span,.cardName small,.unfold,p),body #page .fine,body .floatingPane :is(.paneKicker,.deskEntry small,.deskLinks button:not(.deskAction)),body #guide .speechDraft{color:var(--hint)}
+body.dashboard #compass :is(.stats>div,.featured,.chips button),body .floatingPane .stats>div{
+ border:1px solid #ffffff20;background:linear-gradient(114deg,#ffffff11,#ffffff04);box-shadow:inset 0 1px #ffffff08
+}
+body.dashboard #compass .chips button[aria-pressed=true]{background:#fff2;border-color:#fff7}
+body.dashboard #compass .itemRow{border-bottom-color:#fff2}
+body.dashboard #compass .featured:hover,body.dashboard #compass .itemRow:hover{background-color:#ffffff10}
+:is(body.dashboard #compass,body #page,body .floatingPane,body #reading) .roomGraph{--ink:#eef3fa;--wash:#ffffff0c;background:#1119233b;border-color:#fff2}
+body.dashboard #compass .recordNow,body .floatingPane .deskAction,body #reading .primary,body #page button.primary,body #page .tabs .on,body #ask button:last-child,body #expandDesk,body #roomWorkspace :is(.wsNew,.wsEdit),body #ideaBoard :is(.ibSave,.ibSpeak){
+ color:#14181c;background:linear-gradient(#ffffff,#e5eaef);border:1px solid #fff9;
+ box-shadow:inset 0 1px #fff8,0 3px 8px #0002
+}
+body #roomWorkspace :is(.wsNew,.wsEdit):hover:enabled,body #ideaBoard .ibSave:hover:enabled,body #expandDesk:hover{background:white;color:#14181c}
+body :is(#roomWorkspace,#ideaBoard,#compass,#page) :focus-visible{outline-color:#edf6ff;outline-offset:-2px}
+body :is(#roomWorkspace,#ideaBoard) button.voiceInput[aria-pressed=true]{background:#e7f2f3;color:#0b1921;box-shadow:0 0 0 4px #ffffff23}
+
+/* Open the expanded floating window over just the scene. Never stack a
+   second copy of the compact controls underneath the inspector. */
+body:has(#roomWorkspace[open],#ideaBoard[open]) > :is(#compass,#host,#guide,#reading,#hint,#floatingDesk,#quickMic,header:has(#expandDesk),footer:has(#walk),#stick,.companies,.galleryControls,.firstChapter,#aim){visibility:hidden}
+#roomWorkspace::backdrop,#ideaBoard::backdrop{background:#090f1624;backdrop-filter:blur(2px) saturate(.83);-webkit-backdrop-filter:blur(2px) saturate(.83)}
+body #roomWorkspace,body #ideaBoard{
+ --line:#ffffff1a;--fog:#c3cad1;--paper:#f7f9fa;--gold:#edf3f9;
+ --ibLine:#ffffff1c;--ibGold:#edf3f9;--ibFog:#c3cad1;--ibInk:#f7f9fa;
+ --muted:#c6ccd2;--hairline:#ffffff1c;
+ margin:auto;height:92dvh;width:94vw;max-width:1830px;--pad:clamp(14px,1.5vw,27px);
+ border-radius:30px;background:var(--sheen),rgba(13,16,20,.53)
+}
+#roomWorkspace .wsBody{border-radius:20px;background:#0c101733;border-color:#ffffff1b;box-shadow:0 1px 1px #fff1}
+#roomWorkspace .wsSide{background:linear-gradient(153deg,#f1f7ff14,transparent 65%),#121a232b}
+#roomWorkspace .wsGrid{background:#12161a27;scrollbar-color:#ffffff35 transparent}
+#roomWorkspace .wsDetails{scrollbar-color:#fff4 transparent}
+#roomWorkspace :is(th,td){color:#e8eaee;border-bottom-color:#ffffff12}
+#roomWorkspace th{background:#1c222bd9;backdrop-filter:blur(16px)}
+#roomWorkspace th button{color:#ccd2d8}
+#roomWorkspace td:first-child{background:transparent}
+#roomWorkspace .scrolled td:first-child{background:#20252b}
+#roomWorkspace tr:hover td{background:#ffffff10}
+#roomWorkspace .scrolled tr:hover td:first-child{background:#30353c}
+#roomWorkspace tr.chosen td{background:#deeeff1c}
+#roomWorkspace .scrolled tr.chosen td:first-child{background:#394047}
+#roomWorkspace tr.chosen td:first-child{box-shadow:inset 3px 0 #deeaf1,1px 0 var(--line)}
+#roomWorkspace .wsName{color:white}
+#roomWorkspace .wsAvatar[data-tone]{color:#f2f6f9;background:linear-gradient(153deg,#fff3,#cad8e412);border-color:#fff3;box-shadow:inset 0 1px #ffffff14}
+#roomWorkspace .wsDemo,#roomWorkspace td .status{color:#e2e9f1;background:#e1ebf613;border-color:#fff3}
+#roomWorkspace #receipt{background:#171c21ef}
+#roomWorkspace .wsNote{background:#fff1}
+#roomWorkspace .wsNote p{color:#f4f6f8}
+#roomWorkspace :is(button,select):not(.wsNew,.wsEdit,.voiceInput):hover:enabled{background-color:#fff1;border-color:#ffffff42}
+#roomWorkspace :is(input,select){background:#0002;color:#ebeff4;border-color:#fff2}
+#roomWorkspace input::placeholder{color:#c6cbd1}
+#roomWorkspace select:has(option:checked:not([value=""])){background:#fff2;border-color:#ffffff61}
+#roomWorkspace .wsMeter span{color:#d4dae1}
+#roomWorkspace .wsMic,#roomWorkspace .wsMap{background:#ffffff0c;border-color:#ffffff21}
+#roomWorkspace .wsGrid .wsNotice{height:auto;padding:26px}
+#roomWorkspace .wsHead{padding-block:15px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body:is(.dashboard,body) :is(#roomWorkspace,#ideaBoard,#page,#compass,#reading,#guide,#roomTour,.floatingPane,.boardDesk.stOverlay){background:#1b2128!important}
+}
+
+/* Cards share one neutral material. Selection is shown by the bright rim. */
+body #ideaBoard{max-width:1660px}
+#ideaBoard .ibHead,#ideaBoard .ibGrid{background:transparent}
+#ideaBoard .ibHead{background:#ffffff06}
+#ideaBoard .ibViewport{background:#0a101628}
+#ideaBoard .ibStage{background:radial-gradient(#f6f9ff32 .8px,transparent 1px) 0 0/22px 22px}
+#ideaBoard .ibOrigin{color:#f3f7fa;background:#374149;border-color:#fcffff56;box-shadow:inset 0 1px #fff2,0 6px 20px #0002}
+#ideaBoard .ibOrigin:before{background:#f0f7ff;box-shadow:0 0 0 4px #fff2}
+#ideaBoard .ibPad path{stroke:#e8f3ff60}
+#ideaBoard .ibPad path.active{stroke:#f6fbff}
+body #ideaBoard .ibCard[data-pillar]{
+ --tint:#ebf3fc;background:linear-gradient(135deg,#f7fcff23,#eaf4ff0e 70%),#19232c99;
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid #f1f7ff42;
+ box-shadow:inset 0 1px #ffffff24,0 8px 26px #0002
+}
+body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
+ background:linear-gradient(125deg,#f7fcff33,#eaf4ff0c),#34414eab;
+ border-color:#f8fcff;box-shadow:inset 0 1px #ffffff50,0 0 0 3px #e7f2ff21,0 9px 26px #0003
+}
+#ideaBoard .ibCard b{color:white}
+#ideaBoard .ibCard small{color:#d0d8de}
+#ideaBoard :is(.ibEdit,.ibFoot){background:#ffffff09}
+#ideaBoard .ibEdit :is(input,textarea,select){border-color:#ffffff24;background:#111a2333}
+#ideaBoard .ibSource{background:linear-gradient(145deg,#fff1,#ffffff06),#15202b52;box-shadow:inset 0 1px #fff1,0 6px 20px #0002}
+#ideaBoard .ibSource:focus-within{border-color:#ffffff70}
+#ideaBoard .ibHistory,#ideaBoard .ibEdit p,#ideaBoard .tbStatus{color:#e6ebef}
+#ideaBoard.empty .ibStage:after{background:#414d5a7a;border-color:#e7f1fa70;box-shadow:9px 10px 0 -1px #39404b,9px 10px 0 #fff4,17px 20px 0 -1px #27303b,17px 20px 0 #fff3}
+@media(max-width:1050px),(max-height:700px){
+ body #roomWorkspace,body #ideaBoard{width:98vw;height:97dvh;border-radius:22px}
+}
+@media(max-width:850px) and (min-height:481px){
+ body.dashboard #compass{inset:var(--stage) 9px 9px;width:auto;height:auto;padding:18px;gap:13px}
+}
+@media(max-height:480px) and (max-width:850px){
+ body.dashboard #compass{inset:6px 6px 6px auto;width:49%;height:auto;padding:13px}
+}
+@media(max-width:850px){
+ body.dashboard #page,body:has(#roomWorkspace[open]) #page{inset:10px;margin:auto;width:calc(100% - 20px);height:auto;max-height:calc(100dvh - 20px)}
+}
+@media(max-width:740px),(max-height:510px){
+ body #roomWorkspace,body #ideaBoard{width:100%;height:100dvh;--pad:10px;border-radius:0;border:0}
+ #roomWorkspace .wsHead{padding-block:max(9px,env(safe-area-inset-top)) 9px}
+}
+@media(prefers-reduced-transparency:reduce){
+ body:is(.dashboard,body) :is(#roomWorkspace,#ideaBoard,#page,#compass,#reading,#guide,#roomTour,.floatingPane,.boardDesk.stOverlay){
+   --lens:none;background:#1b2128!important
+ }
+}

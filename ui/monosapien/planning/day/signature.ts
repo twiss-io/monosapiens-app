@@ -8,7 +8,12 @@ import {mountPillarLayout} from './pillarLayout';
 import {mountGrowth} from './growthView';
 import {pillarSpace} from './pillarSpace';
 import {mountTimePlanner} from './timePlanner';
+import {vignette} from './pillarVignettes';
+import {attachRoom} from './worldPortal';
+import {mountPeopleTree} from './peopleTree';
+import {mountStudy} from './learningStudy';
 import {mountTool} from './pillarTools';
+import {goalText,mountPillarHistory} from './pillarHistory';
 
 // The generated wiki page is still editable in the vault. It is not a
 // personal note, a milestone or a check-in, even when it is the only file.
@@ -154,7 +159,7 @@ export function signatureStudio(ctx){
     start=null
    };
    sheet.onkeydown=ev=>{
-    if((ev.target as Element).closest('[data-instrument],input,textarea,select,.growthReview'))return;
+    if((ev.target as Element).closest('[data-instrument],input,textarea,select,.growthReview,.stWalk,.stOverlay'))return;
     if(!['ArrowLeft','ArrowRight'].includes(ev.key)||ev.shiftKey||ev.altKey||ev.ctrlKey||ev.metaKey)return;
     ev.preventDefault();handle('pillar-'+(ev.key==='ArrowRight'?next:prev))
    }
@@ -192,6 +197,7 @@ export function signatureStudio(ctx){
    }
    case 2:{
     const habits=by('habit'),metrics=by('metric');
+    if(!hours&&!habits.length&&!metrics.length)return lead('Health activity')+line('Your habits and readings will appear here as you record them.');
     return lead('Health activity')+'<div class="psVitals">'+metric(amount(hours)+'h','Last 7 days')+metric(habits.length,'Habits')+metric(metrics.length,'Measures')+'</div>'+
      (habits.length?choice(habits[0]):line('How did your sleep or movement affect your energy today?'))
    }
@@ -219,7 +225,7 @@ export function signatureStudio(ctx){
    case 6:{
     const milestones=[...by('credential','role','chapter'),...notes];
     return lead('Career milestones')+'<div class="psTimeline"><div>'+caption('Experience')+(milestones.length?choice(milestones[0]):line('A result you’re proud of'))+'</div>'+
-      '<div>'+caption('Next step')+(goal?line(short(goal)):earn('guide-07','Set a career goal'))+'</div></div>'
+      '<div>'+caption('Next step')+(goal?line('What would show you’re making progress?'):earn('guide-07','Set a career goal'))+'</div></div>'
    }
    case 7:{
     const stories=[...by('content'),...notes];
@@ -307,31 +313,39 @@ export function signatureStudio(ctx){
    }
    if(!preview)queueMicrotask(()=>{
     if(!root.isConnected)return;
+    const addSaved=mountPillarHistory(root,entries,notes,recLink,
+     v=>item('rec-note-'+e(v.id),e(v.title),'','chev',icon('note',18)));
     mountPillarLayout(root,n);
+    if(n!==5&&ctx.roomSnapshot)attachRoom(root.closest('.psSheet') as HTMLElement,n,ctx,{entries,notes,goal:detail?.goals,projects:extra?.projects});
     mountGrowth(root,n,ctx,data,detail);
     const planner=root.querySelector('.timePlanner') as HTMLElement|null;
     if(planner)mountTimePlanner(planner,ctx);
     const tool=root.querySelector('.paTool') as HTMLElement|null;
-    if(tool)mountTool(tool,n,ctx,folder,data,detail,extra)
+    const salon=root.querySelector('.peopleRoom') as HTMLElement|null;
+    if(salon)mountPeopleTree(salon,ctx);
+    const room=root.querySelector('.stRoom') as HTMLElement|null;
+    const study=room&&mountStudy(room,ctx,folder,entries,notes,addSaved,!!nav?.many);
+    if(tool)mountTool(tool,n,ctx,folder,data,detail,extra,note=>{addSaved(note);study?.added(note)})
    });
    if(nav)queueMicrotask(select);
    const explore=preview?'<div class="psActions psBrowse">'+btn('guide-'+number,icon('star',16)+'<span>View goal</span>','psSecondary')+(nav&&!nav.many?btn('brief-all','All pillars','psPrimary'):btn('pillar-'+next,'<span>Next · '+names[next]+'</span>'+icon('next',16),'psPrimary'))+'</div>':'';
-   const records=preview?entries.map(v=>item(key(()=>ctx.tour.detail(n,v)),e(v.name),e(String(v.type).replaceAll('_',' ')))).join(''):entries.map(v=>recLink(v)).join('');
-   const body=instrument||focus(n,data,detail,extra);
+   const records=preview?entries.map(v=>item(key(()=>ctx.tour.detail(n,v)),e(v.name),e(String(v.type).replaceAll('_',' ')))).join(''):'';
+   const body=instrument||(n===5&&!preview?'':focus(n,data,!preview&&[0,1,10].includes(n)?{...detail,goals:''}:detail,extra));
+   const prompts=['What helps you feel grounded?','Who are you becoming?','What would give you more energy?','What deserves protected time?','Who would you like to see more often?','Which skill will you use next?','What’s your next career move?','What do you want to be known for?','Which project matters most?','What would financial freedom make possible?','What would you love to experience?','What do you want to leave behind?'];
+   const goalCover=preview?'':'<div class="psGoal">'+vignette(n)+caption(detail?.goals?'My goal':detail?'Set a direction':'My goal')+
+    '<div class="psLine">'+goalText(detail?.goals||(detail?prompts[n]:'Goals unavailable. Reopen this pillar to retry.'),e)+'</div></div>';
    const panelBody=n===3&&!preview?'<div class="psFocus psDay"><section class="timePlanner" aria-label="Day planner" data-instrument="time"></section><div class="psFocus3 tpBudget paRecords'+(instrument?' psInteractive':'')+'">'+body+'</div></div>':
     preview?'<div class="psFocus psFocus'+n+(instrument?' psInteractive':'')+'">'+body+'</div>':
-    '<div class="psFocus paStack"><section class="paTool" data-instrument="action" aria-label="'+names[n]+' activity"></section>'+
-    '<div class="paRecords psFocus'+n+(instrument?' psInteractive':'')+'"'+(instrument||entries.length||notes.length||detail?.goals||[0,1,4,8].includes(n)?'':' hidden')+'>'+body+'</div></div>';
+    '<div class="psFocus paStack">'+(n===4?'<section class="peopleRoom" aria-label="Relationship map"></section>':'')+(n===5?'<section class="stRoom" aria-label="Learning study"></section>':'')+'<section class="paTool" data-instrument="action" aria-label="'+names[n]+' activity"></section>'+
+    '<div class="paRecords psFocus'+n+(instrument?' psInteractive':'')+'"'+(instrument||n!==5&&(entries.length||notes.length||detail?.goals||[0,1,4,8].includes(n))?'':' hidden')+'>'+body+'</div></div>';
    const strategy=preview?null:ctx.strategyFor?.(n);
    const link=strategy?btn('strategy-'+n,icon('rise',18)+'<span><small>Review 90-day plan</small>'+e(strategy.metric)+'</span>'+icon('next',16),'spSaved'):'';
-   return link+panelBody+(preview?'':'<div class="psAside">')+
+   return link+panelBody+(preview?'':'<div class="psAside">'+goalCover)+
     (preview?explore:actions(n,key(()=>{addNote(n);artwork(document.querySelector('#dialog form.lsView')!,n,true)}),true))+
     (release&&!preview&&ctx.isNative?.()&&!ctx.isTrial?.()?btn('coach-'+n,icon('rise',17)+'<span>Plan my '+e(names[n].toLowerCase())+' goal</span>'+icon('next',16),'scPillar'):'')+
     (nav?btn('brief-ask',icon('mic',16)+'Ask another question','brAnother'):'')+
-    (!preview?'<div class="psGoal"'+(detail?.goals&&![0,1,6,10].includes(n)?'':' hidden')+'>'+caption('My goal')+line(detail?.goals||(detail?'Choose a goal for '+names[n].toLowerCase()+'.':'Goals unavailable. Reopen this pillar to retry.'))+'</div><div class="psActivity">':'')+
-    (entries.length?head('Filed here · '+entries.length)+records:'')+
-    (!preview?'<div class="psNotes"'+(notes.length?'':' hidden')+'>'+head('Notes · '+notes.length)+
-     notes.map(v=>item('rec-note-'+e(v.id),e(v.title),'','chev',icon('note',18))).join('')+'</div>':'')+
+    (!preview?'<div class="psActivity">':'')+
+    (preview&&entries.length?head('Filed here · '+entries.length)+records:'')+
     (!entries.length&&!notes.length?'<div class="psEmpty">'+line(detail?'Your '+names[n].toLowerCase()+' notes and records will appear here.':'Pillar notes unavailable. Reopen this pillar to retry.')+'</div>':'')+
     (!preview?'</div>':'')+
     (links.length?head('Shared with')+links.filter(a=>names[+a.pillar-1]).map(a=>pRow(+a.pillar-1,howMany(a.via.length,'shared record'))).join(''):'')+

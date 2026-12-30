@@ -967,6 +967,24 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             self.assertIn(instruction, spoken)
             self.assertNotIn(instruction, typed)
 
+    def test_guided_views_are_bounded_and_growth_matches_supported_pillars(self):
+        app = self.server
+        for view in ("open", "growth", "reflect", "time", "plan", "goal"):
+            ctx = app._guidance_context({"version": 1, "view": view, "offer": view})
+            self.assertEqual(ctx, {"view": view, "offer": view})
+            self.assertEqual(app._guide_offer_reply(ctx, "Yes.", "monosapiens-main"), "Let’s take a look.")
+        for bad in ("approve", "discuss", "clarify", "Growth", "delete", [], False, {}):
+            self.assertEqual(app._guidance_context({"version": 1, "view": bad, "offer": bad}), {})
+        supported = {"Identity", "Health", "Time", "Learning", "Career", "Finance"}
+        for pillar in app._PILLARS:
+            for action in ("open", "growth"):
+                item = {"action": action, "pillar": pillar, "explicit": True}
+                line = "Here is what to review.\n<ms-next>" + json.dumps(item) + "</ms-next>"
+                expected = item if action == "open" or pillar in supported else None
+                self.assertEqual(app._guided_reply(line, True), ("Here is what to review.", expected))
+                self.assertEqual(app._guided_reply(line, False), ("Here is what to review.", None))
+        self.assertEqual(app._guide_offer_reply({"view": "growth"}, "Yes.", "monosapiens-main"), "")
+
     async def test_stop_listening_is_local_only_for_guided_main(self):
         app = self.server
         self.workspace()

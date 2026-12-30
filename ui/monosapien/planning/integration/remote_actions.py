@@ -51,7 +51,7 @@ _GET = re.compile(
 )
 _ENTITY = re.compile(r"/api/entities/((?:[a-zA-Z0-9_.!~*'()-]|%[a-fA-F0-9]{2})+)\?type=[a-z_]{1,30}")
 # Accepted and required JSON fields match the actual cockpit forms.
-_CONTACT_FIELDS = "name role circle last_met notes orgs"
+_CONTACT_FIELDS = "name role circle last_met notes orgs connection"
 _WRITES = (
     ("POST", "/api/chat", "input conversation", "input"),
     ("POST", "/api/vault/people", _CONTACT_FIELDS, "name"),
@@ -363,7 +363,8 @@ def handle(request: dict, port: int = 5198, *, native=None) -> dict:
             if (path in _NATIVE_LOCAL_ONLY or
                     (method != "GET" and path.startswith(("/api/automations", "/api/calendar")))):
                 return _fail(403, "This control is available only on the PC.")
-            if method == "GET" and not body and (path == _NATIVE_HEALTH or re.fullmatch(_TOPIC+"/messages", path)):
+            if method == "GET" and not body and (path == _NATIVE_HEALTH or re.fullmatch(_TOPIC+"/messages", path)
+                                                or re.fullmatch(rf"/api/vault/study-image\?name=study-{_UID}\.jpg", path)):
                 return _local(port, method, path, native=native)
         if method == "GET" and not body and _readable(path):
             return _local(port, method, path, native=native)

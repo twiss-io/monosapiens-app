@@ -2,7 +2,7 @@ import {names} from './craft';
 
 // Model suggestions are data, never application commands. Keep the allowed
 // destinations separate from the (much larger) navigation/action registry.
-const actions=['open','time','goal','plan','reflect','clarify','discuss'] as const;
+const actions=['open','time','goal','plan','reflect','growth','clarify','discuss'] as const;
 type Action=typeof actions[number];
 export type Proposal={action:Action,index:number,title:string,why:string,explicit:boolean};
 const privateText=/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069<>{}\x60•]|https?:|[^\s]+@[^\s]+|\b(?:password|passcode|private|secret|api[_ -]?key|access token|pin code|diary entry)\b/iu;
@@ -16,6 +16,7 @@ export function proposal(raw:unknown):Proposal|undefined{
  const action=x.action as Action;
  if(!actions.includes(action)||('explicit' in x&&typeof x.explicit!=='boolean'))return;
  const index=typeof x.pillar==='string'?names.indexOf(x.pillar):-1;
+ if(action==='growth'&&index>=0&&![1,2,3,5,6,9].includes(index))return;
  if(index<0&&('pillar' in x||action==='open'||action==='goal'))return;
  const title=label(x.title),why=label(x.why);
  if(('title' in x&&!title)||('why' in x&&!why))return;
@@ -38,6 +39,7 @@ export function automatic(p:Proposal,prompt:string){
 }
 export function actionLabel(p:Proposal){
  switch(p.action){
+  case 'growth':return 'Review '+(names[p.index]?names[p.index]+' ':'')+'growth';
   case 'time':return 'Preview a time';
   case 'reflect':return 'Reflect on today';
   case 'plan':return 'Draft a 90-day plan';

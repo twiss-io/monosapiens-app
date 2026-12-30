@@ -126,3 +126,28 @@
  .liveRecords .recCoverGrid,.liveRecords .recPair{grid-template-columns:minmax(0,1fr)}
  .liveRecords .recTabs button{font-size:11px;letter-spacing:-.2px}
 }
+
+/* Keep navigation close to either end of a long list, across sheet widths. */
+#dialog .recordPages[hidden]{display:none}
+#dialog .recordPages{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+ border-block:1px solid #ffffff12;padding:7px 0;scroll-margin-top:calc(96px + env(safe-area-inset-top))
+}
+#dialog .recordPages span{font-size:13px;font-variant-numeric:tabular-nums;color:#dad5cd}
+#dialog .recordPages button{
+ font:500 13px Manrope,sans-serif;color:var(--accent);padding:0 12px;min-height:42px;
+ border-radius:22px;background:#ffffff07;border:1px solid #e6c89632
+}
+#dialog .recordPages button:disabled{opacity:.4}
+#dialog .recordPages button:enabled:hover{background:#e6c89616}
+.liveRecords .recMonth{width:100%;padding:8px 12px;min-height:44px;margin:4px 0 10px}
+.liveRecords .recList .item:not(.recFile) b,.liveRecords .recList .item small{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
+}
+.liveRecords .recList .item:not(.recFile) b{-webkit-line-clamp:3}
+.liveRecords .recList .item:not(.recFile):focus-visible b{display:block}
+#dialog .recordPages:has(+ .recList),#dialog .recordPages:has(+ .tmRows){border-bottom:0;padding-bottom:2px}
+@container (max-width:265px){
+ .liveRecords .recFind:has(.recSelect){display:grid;grid-template-columns:minmax(0,1fr)}
+ .liveRecords .recFind .recSelect{width:100%;min-height:42px}
+}

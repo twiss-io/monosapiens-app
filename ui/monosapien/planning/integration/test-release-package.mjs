@@ -18,6 +18,7 @@ const save=(name,data)=>{mkdirSync(path.dirname(name),{recursive:true});writeFil
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const same=(name,bytes)=>assert.equal(hash(readFileSync(name)),hash(bytes),path.relative(sandbox,name));
 const app='server/hud/cockpit/index.html',installer='Open-Cockpit.command',restore='Restore-Cockpit.command';
+const lane='server/hud/cockpit/memory-lane.html',lanePin='app/memory-lane.sha256';
 const release='Monosapien-Cockpit.zip';
 const bash=process.platform==='win32'?path.join(process.env.ProgramFiles,'Git','bin','bash.exe'):'/bin/bash';
 function runBuild(folder,tz){
@@ -30,7 +31,8 @@ function runBuild(folder,tz){
   assert.equal(content.length,bytes);assert.equal(hash(content),sha256)
  }
  for(const required of ['cockpit/package-lock.json','cockpit/public/figure/F-home.png','planning/day/build.mjs',
-  'planning/day/connected.ts','planning/day/scan/worker.js','planning/day/scan/pack.json','planning/integration/Open-Cockpit.command'])
+  'planning/day/connected.ts','planning/day/scan/worker.js','planning/day/scan/pack.json','planning/integration/Open-Cockpit.command',
+  '../../'+lane,'../../'+lanePin])
   assert.equal(manifest.inputs[required],hash(readFileSync(p(required))),required);
  return manifest
 }
@@ -54,9 +56,10 @@ try{
  const archive=readFileSync(file('build a',release));
  testPermissions(archive);
  const zip=unzipSync(archive);
- assert.deepEqual(Object.keys(zip),[app,installer,restore,'INSTALL.md']);
+ assert.deepEqual(Object.keys(zip),[app,lane,installer,restore,'INSTALL.md']);
  same(file('build a','Monosapiens-Connected.html'),zip[app]);
- console.log('PASS exact reviewed HTML, four ZIP entries, Mac executable modes');
+ same(p('../..',lane),zip[lane]);
+ console.log('PASS exact reviewed cockpit and Memory Lane, five ZIP entries, Mac executable modes');
  const cli=(args,env={})=>{
   const res=spawnSync(bash,['--noprofile','--norc',...args],
    {cwd:sandbox,encoding:'utf8',windowsHide:true,timeout:40000,env:{
@@ -69,6 +72,7 @@ try{
   const res=cli(['-n',name]);assert.equal(res.status,0,res.stderr);
  }
  const current=Buffer.from(zip[app]);
+ const room=Buffer.from(zip[lane]);
  // Only the disposable copy gets a simulated platform and a loopback response.
  // A required marker file and an absolute test home guard against a wrong cwd.
  function simulateMac(source){
@@ -82,9 +86,9 @@ try{
   assert(shell.includes('HOME="$PWD/test home"'));
   return shell
  }
- const sim=(name,pageData=current)=>{
+ const sim=(name,pageData=current,roomData=room)=>{
   const shell=simulateMac(Buffer.from(zip[name]).toString('utf8'));
-  save(file('test-'+name),shell.replaceAll(hash(current),hash(pageData)))
+  save(file('test-'+name),shell.replaceAll(hash(current),hash(pageData)).replaceAll(hash(room),hash(roomData)))
  };
  const run=(command,ok,match,env)=>{
   const r=cli(['test-'+command],env);
@@ -92,7 +96,8 @@ try{
   assert.match(r.stdout+r.stderr,match)
  };
  const base='test home/.monosapiens/',hud=base+'app/server/hud/',page=file(hud,'cockpit/index.html');
- const setup=()=>{sim(installer);sim(restore);save(file(app),current)};
+ const roomPage=file(base,'app',lane);
+ const setup=()=>{sim(installer);sim(restore);save(file(app),current);save(file(lane),room)};
  save(file('.test-sandbox'),'temporary');setup();
  save(file(base,'app/server/server.py'),'fake server');
  save(file(hud,'index.html'),'original UI');
@@ -102,20 +107,31 @@ try{
  assert(!existsSync(page));
  save(file(app),'damaged');
  run(installer,false,/bundled page failed/);assert(!existsSync(page));
+ save(file(app),current);save(file(lane),'damaged');
+ run(installer,false,/bundled Memory Lane failed/);assert(!existsSync(page));assert(!existsSync(roomPage));
  setup();
- run(installer,true,/Installed the cockpit/);same(page,current);
+ run(installer,true,/Installed the cockpit/);same(page,current);same(roomPage,room);
  run(installer,true,/already installed/);same(page,current);
+ save(roomPage,'local edits');
+ run(installer,false,/edited Memory Lane/);same(roomPage,'local edits');same(page,current);
+ run(restore,false,/Memory Lane differs/);same(roomPage,'local edits');same(page,current);
+ save(roomPage,room);
  const next=Buffer.concat([current,Buffer.from('\n<!-- temporary fixture revision -->')]);
- sim(installer,next);sim(restore,next);save(file(app),next);
- run(installer,true,/Installed the cockpit/);same(page,next);
+ const nextRoom=Buffer.concat([room,Buffer.from('\n<!-- temporary room revision -->')]);
+ sim(installer,next,nextRoom);sim(restore,next,nextRoom);save(file(app),next);save(file(lane),nextRoom);
+ run(installer,true,/Installed the cockpit/);same(page,next);same(roomPage,nextRoom);
+ const savedRoom=file(base,'cockpit-versions',hash(room)+'.html');
+ same(savedRoom,room);save(savedRoom,'damaged room');
+ run(restore,false,/saved version failed/);same(page,next);same(roomPage,nextRoom);
+ save(savedRoom,room);
  const saved=file(base,'cockpit-versions',hash(current)+'.html');
  same(saved,current);save(saved,'damaged archive');
  run(restore,false,/saved version failed/);same(page,next);
  save(saved,current);
- run(restore,true,/Restored the previous/,{TEST_HTTP_STATUS:'000'});same(page,current);
+ run(restore,true,/Restored the previous/,{TEST_HTTP_STATUS:'000'});same(page,current);same(roomPage,room);
  run(restore,false,/differs from this package/);same(page,current);
  setup();
- run(restore,true,/Removed the added/);assert(!existsSync(page));
+ run(restore,true,/Removed the added/);assert(!existsSync(page));assert(!existsSync(roomPage));
  same(file(hud,'index.html'),'original UI');same(file(hud,'cockpit/unrelated.txt'),'untouched');
  console.log('PASS API preflight, corrupt package, fresh installation, repeated installation, upgrade, corrupt backup, offline rollback, first-install removal');
  save(page,'independent custom page');
@@ -170,18 +186,20 @@ try{
   .replace('umask 077',process.platform==='win32'?'umask 077\nexport PATH=/ucrt64/bin:/mingw64/bin:/cmd:$PATH':'umask 077');
  const fixture=(...names)=>path.join(repo,...names);
  const installed=fixture('test home/.monosapiens/app',app);
+ const installedRoom=fixture('test home/.monosapiens/app',lane);
  const historyDir=fixture('test home/.monosapiens/cockpit-versions');
  save(fixture('.test-sandbox'),'temporary');
  save(fixture(wrapper),entry);
  save(fixture('ui/monosapien/planning/integration',installer),checkoutInstaller);
  save(fixture(app),current);
+ save(fixture(lane),room);
  save(fixture('test home/.monosapiens/app/server/server.py'),'fake server');
  save(fixture('test home/.monosapiens/app/server/hud/index.html'),'original UI');
  save(installed,previous);
  const git=(...args)=>execFileSync('git',['-c','core.autocrlf=false','-c','core.hooksPath=no-hooks',...args],
   {cwd:repo,env:gitEnv,windowsHide:true,timeout:20000});
  git('init','-q','--template=');
- git('add','--',app,wrapper,'ui/monosapien/planning/integration/'+installer);
+ git('add','--',app,lane,wrapper,'ui/monosapien/planning/integration/'+installer);
  git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Offline dashboard fixture');
  const launch=(args,ok,match,status='401',folder=repo)=>{
   const result=spawnSync(bash,['--noprofile','--norc',path.relative(sandbox,path.join(folder,wrapper)).replaceAll('\\','/'),...args],{
@@ -200,7 +218,10 @@ try{
  launch([],false,/differs from the checked-in build/);same(installed,previous);
  assert(!existsSync(historyDir));
  save(fixture(app),current);
- launch([],true,/Installed the cockpit/);same(installed,current);
+ save(fixture(lane),'uncommitted Memory Lane');
+ launch([],false,/Memory Lane differs from the checked-in build/);same(installed,previous);
+ save(fixture(lane),room);
+ launch([],true,/Installed the cockpit/);same(installed,current);same(installedRoom,room);
  same(path.join(historyDir,hash(previous)+'.html'),previous);
  assert.equal(readFileSync(path.join(historyDir,hash(current)+'.previous'),'utf8').trim(),hash(previous));
  launch([],true,/already installed/);same(installed,current);
@@ -208,7 +229,7 @@ try{
  launch([],false,/unrecognized or edited/);launch(['--restore'],false,/differs from this package/);
  same(installed,'local edits');
  save(installed,current);
- launch(['--restore'],true,/Restored the previous/,'000');same(installed,previous);
+ launch(['--restore'],true,/Restored the previous/,'000');same(installed,previous);assert(!existsSync(installedRoom));
  same(fixture('test home/.monosapiens/app/server/hud/index.html'),'original UI');
  console.log('PASS real Git checkout launcher, receipt-free setup upgrade, edit guards, repeated update and offline restore');
 
@@ -229,6 +250,7 @@ try{
   if(old.status===0){priorSetup=old.stdout;assert.equal(hash(priorSetup),shaC925)}
  }
  const zipPage=inZip('test home/.monosapiens/app',app);
+ const zipRoom=inZip('test home/.monosapiens/app',lane);
  const runZip=(args,ok,match,status)=>launch(args,ok,match,status,unpacked);
  save(inZip('.test-sandbox'),'temporary');save(inZip(wrapper),entry);
  save(inZip('ui/monosapien/planning/integration',installer),checkoutInstaller
@@ -240,11 +262,13 @@ try{
  save(inZip(pin),'bad pin');runZip([],false,/does not match this source ZIP/);
  save(inZip(pin),digest+'\n');save(inZip(app),'edited package');
  runZip([],false,/does not match this source ZIP/);same(zipPage,priorSetup);
- save(inZip(app),checkedIn);runZip([],false,/local API is offline/,'000');
+ save(inZip(app),checkedIn);save(inZip(lanePin),readFileSync(p('../..',lanePin)));
+ save(inZip(lane),'modified room');runZip([],false,/Memory Lane does not match this source ZIP/);same(zipPage,priorSetup);
+ save(inZip(lane),room);runZip([],false,/local API is offline/,'000');
  save(zipPage,'custom dashboard');runZip([],false,/unrecognized or edited/);same(zipPage,'custom dashboard');
- save(zipPage,priorSetup);runZip([],true,/Installed the cockpit/);same(zipPage,checkedIn);
+ save(zipPage,priorSetup);runZip([],true,/Installed the cockpit/);same(zipPage,checkedIn);same(zipRoom,room);
  runZip([],true,/already installed/);
- runZip(['--restore'],true,/Restored the previous/,'000');same(zipPage,priorSetup);
+ runZip(['--restore'],true,/Restored the previous/,'000');same(zipPage,priorSetup);assert(!existsSync(zipRoom));
  console.log('PASS source ZIP launcher without Git, pinned bytes, setup upgrade, custom edits, tour URL and offline restore');
 
  // Exercise the root updater with a simulated installed Python and browser.
@@ -260,7 +284,7 @@ try{
  const inputs=combined.split('files=(')[1].split(')')[0].split(/\s+/);
  const service=['server/vault_api.py','server/entities.py','server/pages_api.py','server/server.py'];
  assert.deepEqual(inputs,['install/pair_phone.py','server/mac_actions.py','server/mac_pairing.py',
-  ...service,'server/requirements.txt',app],'Both Git and archive checks must cover all update inputs');
+  ...service,'server/requirements.txt',lane,app],'Both Git and archive checks must cover all update inputs');
  const fullManifest=folder=>save(path.join(folder,'app/update.sha256'),inputs.map(input=>
   hash(readFileSync(path.join(folder,input)))+'  '+input+'\n').join(''));
  const rootLaunch=(folder,status,run,opens)=>{
@@ -288,7 +312,7 @@ try{
   }
   rootLaunch(folder,0,true,true);
   rootLaunch(folder,2,true,false);
-  for(const input of service){
+  for(const input of [...service,lane]){
    const original=readFileSync(path.join(folder,input));
    save(path.join(folder,input),'local edits');
    if(folder===repo)fullManifest(folder); // A matching manifest cannot mask an edited checkout.
@@ -296,7 +320,7 @@ try{
    save(path.join(folder,input),original)
   }
  }
- console.log('PASS combined Git and ZIP launcher, four service edit guards, cancelled update and launch to Overview');
+ console.log('PASS combined Git and ZIP launcher, service and room edit guards, cancelled update and launch to Overview');
 
 }finally{
  const checked=realpathSync(sandbox);

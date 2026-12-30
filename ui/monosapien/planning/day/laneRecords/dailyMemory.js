@@ -1,0 +1,361 @@
+// The daily composer and the immersive rooms use the same records. A proposal
+// stays in memory until confirmed. Unrecognised requests go back to chat.
+import {catalog,names,parseRoom,seed} from './roomData.js'
+import {suggestRoom} from './roomDraft.js'
+import {savePiece} from './capture.js'
+import {extractPortfolio} from './portfolio.js'
+import {locateWork} from './workLocations.js'
+import {birthdayLabel} from './roomUtilities.js'
+
+const shift=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
+const dateLabel=day=>new Date(day+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const tidy=s=>s.trim().replace(/\s+/g,' ').replaceAll('’',"'").replace(/[.!]+$/,'')
+const norm=s=>tidy(s||'').toLowerCase()
+const short=(s,n=130)=>s.length>n?s.slice(0,n-1)+'…':s
+const pillar=r=>r.pillar||(r.kind==='reflection'?'Faith':'Learning')
+const describe=({fields:f={},title,text,learnt,skill,kind})=>[
+ f.company&&!norm(title).includes(norm(f.company))?f.company:'',
+ f.review?'Review '+dateLabel(f.review):'',
+ f.start&&f.minutes?f.start+' · '+f.minutes+' min':'',
+ f.favourite&&!text?'Likes '+f.favourite:'',
+ f.birthday&&!text?'Birthday '+f.birthday:'',
+ kind==='reflection'?'':kind,skill,learnt===title?'':learnt,text===title?'':text
+].filter(Boolean).join(' · ')
+const entry=(r,dated=false)=>({
+ pillar:pillar(r),title:r.title,...(r.id?{id:r.id}:{}),
+ detail:short([dated&&dateLabel(r.date),describe(r)].filter(Boolean).join(' · '),320)
+})
+const pair=rows=>[...new Set(rows.map(pillar))].join(' and ')
+const external=/^(?:(?:can|could|would) you |please )*(?:send|email|text|message|call|invite|publish|schedule|book|cancel|update|pay|transfer|delete|remove|share|add (?:it|this|that|.+) to (?:my )?calendar)\b/i
+const archiveRoom=name=>name==='Learning'||name==='Faith'
+const followable=r=>Boolean(r.fields?.review&&r.pillar==='Work'||r.fields?.group==='Family'&&r.pillar==='People')
+const learningKinds={book:'book',certificate:'certificate',course:'course',practice:'practice',workshop:'course',class:'course'}
+function learning(input,date){
+ const [,type,rest]=input.match(/^(?:the |a |my )?(book|course|certificate|practice|workshop|class)(?: (?:called |on |in )?|: *)(.+)$/i)||[]
+ const [title,...details]=(rest||input).split(/(?:[.!;,] | — )(?=i (?:learned|learnt|can|will|want|plan|now|realised|realized)\b)/i)
+ const row={kind:learningKinds[norm(type)]||'practice',title:title.trim(),date}
+ for(const detail of details){
+   const field=/^i (?:can|will|want|plan)\b/i.test(detail)?'apply':/^i (?:learned|learnt)\b/i.test(detail)?'learnt':'changed'
+   row[field]=[row[field],detail].filter(Boolean).join('. ')
+ }
+ return row
+}
+function named(name,body,date){
+ if(name==='Faith')return {kind:'reflection',title:'Daily reflection',text:body,date}
+ if(name==='Learning')return learning(body,date)
+ const guessed=suggestRoom(body,date)
+ if(guessed?.pillar===name)return guessed
+ return seed(name.toLowerCase(),body,date)
+}
+
+// Keep family commitments and personal notes out of the company record,
+// including when the speech recogniser leaves out sentence punctuation.
+const family=/^(?:i (?:don'?t want to miss|do not want to miss|need to protect|want to protect|want to make time for|need to make time for)|protect|make time for)(?: another| our| the| my)? (family (?:dinner|time|meal|lunch)|(?:dinner|lunch|time) with (?:my |the )?family)\b/i
+const boundary=/(?:[.!;] +|,? +(?:and |but |also )*(?=(?:i (?:don'?t want to miss|do not want to miss|need to protect|want to protect|need to review|slept|want to make time for)|protect family|make time for family)\b))/i
+function single(line,date){
+ const person=family.exec(line)
+ if(person)return {pillar:'People',title:person[1].replace(/^./,c=>c.toUpperCase()),text:line,date,fields:{group:'Family'}}
+ const health=line.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)(?= hours?\b| out of ten\b)/ig,
+   s=>'zero one two three four five six seven eight nine ten'.split(' ').indexOf(norm(s))).replace(/(\d) out of (?:ten|10)\b/i,'$1/10')
+ return suggestRoom(/^i slept |^(?:my )?energy /i.test(line)?health:line,date)
+}
+async function propose(raw,date,rooms,company=''){
+ const text=tidy(raw).replace(/^(?:please |remember (?:that )?|make a note (?:that )?)+/i,'').replace(/\bi also (?=(?:need|don'?t|want)\b)/ig,'I ')
+ if(!text||text.length>2400||/[?？]/.test(text)||external.test(text))return null
+ const direct=parseRoom(text)
+ if(direct?.action==='save'){
+   if(direct.name==='Work'||direct.name==='Career'){
+     const parts=direct.text.split(boundary)
+     if(parts.some(p=>family.test(p.trim()))){
+       const separated=parts.filter(p=>family.test(p.trim())).map(p=>single(p.trim(),date))
+       const rest=parts.filter(p=>!family.test(p.trim())).join('. ').trim()
+       if(!rest)return {rows:separated}
+       const found=extractPortfolio(rest,{today:date,company,pillar:direct.name})
+       if(found?.question)return {question:found.question}
+       const items=found?.records?.length&&found.records.every(r=>r.pillar===direct.name)?found.records:[named(direct.name,rest,date)]
+       return {rows:[...items,...separated]}
+     }
+   }
+   return {rows:[named(direct.name,direct.text,date)]}
+ }
+ let m=text.match(/^(?:save|log|file|keep|record|add)(?: this| a note)? (?:in |under |to |for )?(?:my )?(faith|learning)(?: room| pillar)?[,: ]+(.+)$/i)
+ if(m)return {rows:[named(norm(m[1])==='faith'?'Faith':'Learning',m[2],date)]}
+ m=text.match(/^(?:(?:save|add|log|record) (?:my |a |this )?)?(?:daily |today's |my )?(?:reflection|journal|prayer|reflect)(?: is |[:, ]+)(.+)$/i)
+ if(m)return {rows:[named('Faith',m[1],date)]}
+ if(/^i(?:'m| am) (?:grateful|thankful) for |^i (?:prayed|meditated)\b/i.test(text))return {rows:[named('Faith',text,date)]}
+ m=text.match(/^(?:i (?:just )?(?:read|finished reading|finished|completed|earned)|save|log|add|keep|record) (?:a |the |my )?((?:book|certificate|course|workshop|practice|class)[: ,]+.+)$/i)
+ if(m)return {rows:[learning(m[1],date)]}
+ m=text.match(/^i (?:just )?(?:finished reading|read the book) (.+)$/i)
+ if(m)return {rows:[learning('book '+m[1],date)]}
+ if(/^i (?:learnt|learned) (?:how to |that )?\S/i.test(text))return {rows:[{kind:'practice',title:short(text,96),learnt:text,date}]}
+ const pieces=text.split(boundary).map(s=>s.replace(/^(and |but |also )+/i,'').trim()).filter(Boolean)
+ if(!pieces.length||pieces.length>8)return null
+ const rows=[]
+ let firms
+ for(const part of pieces){
+   const item=single(part,date)
+   if(item){rows.push(item);continue}
+   if(!/\b(?:lease|company|business|office|project|decision|contract|review|founder|founded|started|joined|hired|promoted|expanded|launched|opened|own|run|manage|career|CEO|investor|partner|chairman|director|acquired|co-founded)\b/i.test(part))return null
+   firms??=await (await rooms).list('Work')
+   const result=extractPortfolio(part,{today:date,rows:[...firms,...rows],company,pillar:'Work'})
+   if(result?.question)return {question:result.question}
+   if(!result?.records.length)return null
+   for(const row of result.records){
+     const location=row.title.match(/^Review (.+) (?:lease|office|contract)$/i)?.[1]
+     if(location&&!row.fields.location&&locateWork(location))row.fields.location=location
+     rows.push(row)
+   }
+ }
+ return {rows}
+}
+
+function preview({rows},prefix=''){
+ const check=rows.some(followable)
+ const message=rows.slice(0,3).map(r=>{
+   const f=r.fields||{}
+   const body=r.kind==='reflection'?r.text:r.pillar==='People'&&r.text?r.text:r.title
+   return pillar(r)+' — '+short([f.company,body,f.review&&'by '+dateLabel(f.review),f.start&&dateLabel(r.date)+' at '+f.start+' for '+f.minutes+' minutes'].filter(Boolean).join(', '),100)
+ }).join('. ')
+ const count=rows.length>3?' Plus '+(rows.length-3)+' more.':''
+ const note=rows.some(r=>r.pillar==='Time')?' This stays in Time. No calendar events will be added.':''
+ const extra=check?' I’ll check back here tomorrow.':''
+ return {message:prefix+message+'.'+count+note+extra+' Save '+(rows.length===2?'both':rows.length>2?'all':'this')+'?',
+   entries:rows.map(r=>entry(r,true)),actions:[rows.length===2?'Save both':rows.length>2?'Save all':'Save',...(check?['Save without check-in']:[]),'Discard'],follow:true}
+}
+
+// A date range describes the dates on entries. Future plans are excluded
+// from the seven-day review even when they were entered today.
+function query(input,day){
+ const text=norm(input).replace(/[?？]$/,'').replace(/^(?:(?:can|could|would) you |please )+/,'')
+ if(/^(?:review my week|weekly review|show (?:me )?my week|how was my week|what happened this week|what did i do this week|my week)$/.test(text))return {week:true,from:shift(day,-6),to:day}
+ const person=text.match(/^(?:what (?:does|did) (.+?) (?:like|love|enjoy|prefer)|what(?:'s| is) (.+?)'s favou?rite (?:food|dish)|when(?:'s| is) (.+?)'s birthday)$/)
+ if(person)return {name:'People',term:person[1]||person[2]||person[3],field:person[3]?'birthday':'favourite'}
+ let q=text.replace(/^(?:show(?: me)?|find|recall|read(?: back)?|list|what did i (?:say|save|log|record|write|tell you)|what do you (?:know|remember)|tell me)(?: about)? /,'')
+ if(q===text&&!parseRoom(text)?.name)return null
+ const date=q.match(/(?:^| )(?:from |on |for )?(today|yesterday|tomorrow|\d{4}-\d{2}-\d{2})$/)
+ let when
+ if(date){
+   when=({today:day,yesterday:shift(day,-1),tomorrow:shift(day,1)})[date[1]]||date[1]
+   q=q.slice(0,date.index)
+ }
+ q=q.replace(/^(?:my |the )/,'')
+ if(/^(?:journal|reflections?|faith journal)$/.test(q))return {name:'Faith',when}
+ if(/^(?:books?|courses?|certificates?|practices?)$/.test(q))return {name:'Learning',kind:q.replace(/s$/,''),when}
+ const room=parseRoom(q)
+ if(room?.action==='list')return {name:room.name,when}
+ const name=names.find(n=>norm(n)===q.replace(/ (?:notes?|entries|memories|records?)$/,''))
+ if(name&&(when||name.toLowerCase()!==q))return {name,when}
+ if(when&&/^(?:entries|notes|memories|everything|records)?$/.test(q))return {when}
+ const term=q.replace(/^(?:(?:notes|entries|records|memories) (?:about|for|on) |about )/,'')
+ if(term&&term.length<=100&&/^(?:what did i (?:say|save|tell you)|what do you (?:know|remember)|find|recall|show(?: me)? (?:my )?(?:notes|entries|records|memories) (?:about|for|on))\b/.test(text))return {term,when}
+ return null
+}
+
+async function lookup(q,rooms,archive){
+ const [regular,special]=await Promise.all([
+   archiveRoom(q.name)?[]:rooms.then(db=>db.list(q.name)),
+   q.name&&!archiveRoom(q.name)?[]:archive.then(db=>db.list())
+ ])
+ const rows=[...regular,...special].filter(r=>{
+   if(q.name&&pillar(r)!==q.name||q.kind&&r.kind!==q.kind)return false
+   if(q.week&&(!r.date||r.date<q.from||r.date>q.to)||q.when&&q.when!==r.date)return false
+   if(q.field)return norm(r.title)===q.term||norm(r.title).split(' ')[0]===q.term
+   return !q.term||[r.title,r.text,r.skill,r.issuer,r.excerpt,...Object.values(r.fields||{})].some(v=>norm(v).includes(q.term))
+ }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0))
+ if(!rows.length)return {message:q.week?'Nothing is dated this week yet. What would you like to remember?':'I couldn’t find a matching entry'+(q.name?' in '+q.name:'')+'.',follow:true}
+ if(q.field){
+   const found=rows.filter(r=>r.fields?.[q.field])
+   const choices=[...new Set(rows.map(r=>r.title))]
+   if(choices.length>1)return {message:'Which one did you mean? '+choices.slice(0,4).join(' or ')+'?',entries:rows.slice(0,4).map(r=>entry(r,true)),follow:true,choices}
+   if(found.length){
+     const r=found[0]
+     const value=r.fields[q.field]
+     const label=q.field==='birthday'?birthdayLabel(value):value
+     return {message:'On '+dateLabel(r.date)+', you noted '+r.title+(q.field==='birthday'?'’s birthday is ':' likes ')+label+'.',entries:[entry(r,true)]}
+   }
+ }
+ const visible=rows.slice(0,5)
+ const entries=await Promise.all(visible.map(async r=>{
+   if(r.kind==='reflection'&&!q.week)return entry(await (await archive).read(r),true)
+   return entry(r,true)
+ }))
+ const top=entries[0]
+ if(q.week){
+   const count=new Set(rows.map(pillar)).size
+   const due=rows.filter(r=>r.fields?.review&&r.fields.review>=q.to&&r.fields.review<=shift(q.to,7)&&!['Closed','Decided','Published'].includes(r.fields.status)&&r.fields.stage!=='Achieved').sort((a,b)=>a.fields.review.localeCompare(b.fields.review))[0]
+   const lead=due?'Coming up, '+due.title+' · '+dateLabel(due.fields.review)+'.':short(top.title)+' was your latest entry.'
+   const message=rows.length+(rows.length===1?' entry':' entries')+' across '+count+(count===1?' pillar':' pillars')+' in the last seven days. '+lead+' What deserves time next week?'
+   return {message,entries,follow:true}
+ }
+ const count=rows.length>1?' I found '+rows.length+' entries.':''
+ const words=top.pillar==='Faith'?top.detail:top.title+(top.detail?' · '+top.detail:'')
+ return {message:top.pillar+' — '+short(words,240)+'.'+count,entries}
+}
+
+// Share read-only questions with the room guide. Navigation, filters and
+// drafts are handled by each surface and never pass through a save handler.
+export function memoryQuestion(text,day){
+ const q=query(text,day)
+ if(q&&(q.field||q.week||q.term))return q
+}
+export function recallEntries(q,rooms,archive){
+ return lookup(q,Promise.resolve(rooms),Promise.resolve(archive))
+}
+
+export function createDailyMemory({rooms,archive,today}){
+ rooms=Promise.resolve(rooms)
+ archive=Promise.resolve(archive)
+ let draft,receipt,reminder,clarify,busy=false,version=0
+ function cancel(){version++;draft=clarify=reminder=null}
+ async function commit(offer){
+   const {rows}=draft
+   const db=await (rows[0].pillar?rooms:archive)
+   const day=today(),tomorrow=shift(day,1)
+   let saved,undo
+   if(rows[0].pillar){
+     const group=rows.map(r=>offer&&followable(r)?{...r,fields:{...r.fields,checkIn:tomorrow}}:r)
+     saved=await db.addGroup(group)
+     undo=()=>db.undoGroup(saved)
+   }else if(rows[0].kind==='reflection'){
+     const row=rows[0],before=await db.read({kind:'reflection',date:row.date})
+     const text=[before.text,row.text].filter(Boolean).join('\n\n')
+     if(before.text?.split('\n\n').includes(row.text))throw Error('That reflection is already in today’s journal.')
+     const item=await db.save({...before,text})
+     if(db.undo)undo=()=>db.undo(item,before)
+     else if(before.text)undo=()=>db.save({...before,version:item.version})
+     // The receipt describes only the new thought but opens the whole journal day.
+     saved=[{...row,id:item.id}]
+   }else{
+     const item=await savePiece(db,rows[0])
+     if(db.undo)undo=async()=>{
+       await db.undo(item)
+       try{if(localStorage.getItem('lane.recent')===item.id)localStorage.removeItem('lane.recent')}catch{}
+     }
+     saved=[item]
+     try{localStorage.setItem('lane.recent',item.id)}catch{}
+   }
+   receipt=undo
+   cancel()
+   const next=saved.some(r=>r.fields?.checkIn)?' I’ll check back when you return tomorrow.':''
+   const note=rows.some(r=>r.pillar==='Time')?' Your calendar is unchanged.':''
+   return {message:'Saved in '+pair(saved)+'.'+next+note,entries:saved.map(r=>entry(r,true)),actions:[...(undo?['Undo']:[]),'Review my week'],saved:true}
+ }
+ async function brief(){
+   if(draft||clarify||busy)return null
+   const token=version,day=today()
+   const db=await rooms
+   const due=(await Promise.all(['Work','People'].map(name=>db.list(name)))).flat()
+     .filter(r=>!r.readOnly&&r.fields?.checkIn&&r.fields.checkIn<=day&&!['Closed','Decided'].includes(r.fields.status))
+     .sort((a,b)=>a.fields.checkIn.localeCompare(b.fields.checkIn))
+   if(token!==version||busy||!due.length)return null
+   reminder=due[0]
+   const f=reminder.fields
+   const line=[f.company,reminder.title,f.review&&'due '+dateLabel(f.review)].filter(Boolean).join(' · ')
+   return {message:'You asked me to check back. '+line+'. Have you taken care of this?',entries:[entry(reminder,true)],actions:['Mark reviewed','Tomorrow','Dismiss'],follow:true}
+ }
+ async function handle(text){
+   if(typeof text!=='string'||!text.trim())return null
+   if(busy)return {message:'I’m still finishing the last request.'}
+   const raw=tidy(text)
+   const cmd=norm(raw).replace(/^please /,'').replace(/,? please$/,'')
+   const token=++version
+   busy=true
+   try{
+     if(/^(?:cancel|discard|never mind|nevermind|no|no thanks|stop|forget it|discard it|don'?t save)(?: that)?$/.test(cmd)){
+       if(!draft&&!clarify&&!reminder)return null
+       cancel()
+       return {message:'Okay. Nothing changed.'}
+     }
+     if(/^(?:undo|undo (?:that|it|last save|my last save))$/.test(cmd)){
+       if(draft||clarify){cancel();return {message:'Draft discarded. Your saved notes are unchanged.'}}
+       if(!receipt)return {message:'There’s no change I can undo here.'}
+       await receipt()
+       receipt=null;cancel()
+       return {message:'Undone.',saved:true}
+     }
+     if(reminder&&/^(?:yes|mark reviewed|done|tomorrow|ask me tomorrow|dismiss|remind me tomorrow)$/.test(cmd)){
+       const later=cmd.includes('tomorrow')
+       const fields={...reminder.fields}
+       if(later)fields.checkIn=shift(today(),1)
+       else delete fields.checkIn
+       if(!later&&cmd!=='dismiss')fields.reviewedOn=today()
+       const db=await rooms
+       const item=await db.save({...reminder,fields})
+       receipt=()=>db.undo(item)
+       cancel()
+       return {message:later?'I’ll ask again here tomorrow.':cmd==='dismiss'?'Check-in dismissed.':'Marked as reviewed.',actions:['Undo'],saved:true}
+     }
+     reminder=null
+     if(clarify?.choices){
+       const {choices,q}=clarify
+       clarify=null
+       const hit=choices.find(n=>norm(n)===cmd)
+       if(hit)return await lookup({...q,term:norm(hit)},rooms,archive)
+     }
+     if(draft&&/^(?:yes[, ]*)?(?:save|keep|confirm|file)(?: it| this| that| them| these| all| both| everything| without (?:a )?check[ -]?in)?$|^(?:yes|yes please|looks good|go ahead|that'?s right)$/.test(cmd)){
+       return await commit(!cmd.includes('without'))
+     }
+     if(draft){
+       const correction=raw.match(/^(?:please )?(?:change|replace|switch|move) (.+?) (?:to|with) (.+)$/i)
+       if(correction){
+         const [,old,value]=correction
+         const revised=draft.raw.replace(new RegExp('(?<![\\p{L}\\d])'+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\d])','iu'),()=>value)
+         const result=revised!==draft.raw&&await propose(revised,draft.date,rooms,draft.company)
+         if(token!==version)return null
+         if(!result?.rows||result.rows.length!==draft.rows.length)return preview(draft,'I couldn’t make that change. ')
+         draft={...draft,raw:revised,rows:result.rows}
+         return preview(draft,'Updated. ')
+       }
+       const only=cmd.match(/^(?:just|only|keep only|keep just) (?:the )?(\w+)(?: one| note)?$/)
+       if(only&&draft.rows.some(r=>norm(pillar(r))===only[1])){
+         const rows=draft.rows.filter(r=>norm(pillar(r))===only[1])
+         draft={...draft,rows,raw:rows.map(r=>r.text||r.title).join('. ')}
+         return preview(draft)
+       }
+       return preview(draft,'Nothing saved yet. Say “change” followed by the old and new words, or discard to start over. ')
+     }
+     const q=query(raw,today())
+     if(q){
+       const answer=await lookup(q,rooms,archive)
+       if(answer.choices&&token===version){
+         clarify={choices:answer.choices,q}
+         answer.actions=answer.choices.slice(0,3)
+         delete answer.choices
+       }
+       return answer
+     }
+     let source=raw,date=today(),company=''
+     if(clarify?.question){
+       if(external.test(raw)||/[?？]/.test(raw)){cancel();return null}
+       company=raw.replace(/^(?:it'?s |for |the company is )/i,'')
+       if(!/^[\p{L}\d &.'-]{1,80}$/u.test(company)||company.split(' ').length>6)return {message:'Please say the company name or “discard”.',actions:['Discard'],follow:true}
+       source=clarify.raw;date=clarify.date
+     }
+     const result=await propose(source,date,rooms,company)
+     if(token!==version)return null
+     clarify=null
+     if(!result)return null
+     if(result.question){
+       clarify={raw:source,date,question:result.question}
+       return {message:result.question,actions:['Discard'],follow:true}
+     }
+     if(result.rows.some(r=>!r.title||r.title.length>320))return {message:'Please give me a shorter title to file this.',follow:true}
+     draft={raw:source,date,company,rows:result.rows}
+     return preview(draft)
+   }catch(error){
+     // A connected batch can stop after a partial write. Do not leave a
+     // retry button that may double-file the entries that did reach disk.
+     cancel();receipt=null
+     return {message:error?.message||'I couldn’t verify that change. Check your entries before trying again.'}
+   }finally{busy=false}
+ }
+ function plan(name,answer){
+   if(busy||draft||clarify||!Object.hasOwn(catalog,name.toLowerCase())||typeof answer!=='string'||!answer.trim())return null
+   const title='90-day '+name.toLowerCase()+' plan'
+   const row=seed(name.toLowerCase(),title+'\n'+answer.trim(),today())
+   if(name==='Career')row.fields.stage='Planned'
+   draft={raw:'Save in '+name+': '+title+'\n'+answer.trim(),date:row.date,company:'',rows:[row]}
+   return preview(draft)
+ }
+ return {handle,brief,cancel,plan,get pending(){return !!(draft||clarify||reminder)}}
+}

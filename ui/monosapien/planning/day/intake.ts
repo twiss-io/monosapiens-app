@@ -16,6 +16,8 @@ type UI={
  isRemote:()=>boolean;
  isTrial:()=>boolean;
  isNative:()=>boolean;
+ memoryLane?:()=>boolean;
+ learning?:()=>{folder:string,day:string,workspace:string}|undefined;
 }
 const extensions='.pdf,.txt,.md,.csv,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.heic,.webp,.gif,.webm,.mp3,.mp4,.m4a,.wav,.ogg';
 const mb=1024*1024;
@@ -46,13 +48,14 @@ async function smallerPhoto(photo:HTMLImageElement,file:File,limit:number){
  throw Error('Choose a smaller image.')
 }
 
-export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,field,isRemote,isTrial,isNative}:UI){
+export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,field,isRemote,isTrial,isNative,memoryLane,learning}:UI){
  let lifecycle:AbortController|undefined;
  let pending=false;
  const limit=()=>isRemote()?2:25;
  // The original file can be selected again. The optional note lives only
  // in this editor until saved or deliberately transferred to chat.
- const unsaved=()=>pending||!!document.querySelector<HTMLTextAreaElement>('#dialog .iaReview textarea[name=thought]')?.value.trim();
+ const unsaved=()=>pending||!!document.querySelector<HTMLTextAreaElement>('#dialog .iaReview textarea[name=thought]')?.value.trim()||
+  !!document.querySelector('#dialog .iaReview input[name=certificate]:checked')&&!!document.querySelector('#dialog .iaReview input[name=certificateTitle][data-edited]');
  const canLeave=()=>!pending&&(!unsaved()||window.confirm('Discard your unsaved attachment note? Choose Cancel to keep editing.'));
  function close(){
   lifecycle?.abort();lifecycle=undefined;
@@ -74,6 +77,8 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
     '<input type="file" accept="image/*" hidden data-source="photo" aria-label="Choose a photo">'+
     '<input type="file" accept="'+extensions+'" hidden data-source="file" aria-label="Choose a document or recording">'+
    '</section><div class="iaError" role="alert">'+e(message)+'</div>'+
+   row('thought-board',icon('star',22),'Conversation board','Map an idea before filing it')+
+   (memoryLane?.()?row('memory-lane',icon('open',22),'Memory Lane','Visit your twelve rooms'):'')+
    row('meeting',icon('sound',22),'Meeting','Record audio or import a transcript')+
    row('rec-scan',cardGlyph,'Name card','Scan and review a new contact')+
    '<div class="iaQuick">'+option('rec-addNote',icon('note',19),'Note')+option('rec-addTask',icon('check',19),'Task')+
@@ -122,6 +127,9 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
   const readLabel=photo?'Read English text':canTranscribe?'Transcribe on PC':'';
   const rawLabel=photo?'Text from image':audio?'Transcript':'Original text';
   const sizeWarning=original.size>limitBytes;
+  const destination=photo?learning?.():undefined;
+  const offer=destination&&/^06-[a-z0-9-]+$/.test(destination.folder)&&/^\d{4}-\d\d-\d\d$/.test(destination.day);
+  const suggested=/(?:^|[^a-z])(?:cert|certificate|certification|diploma)(?:[^a-z]|$)/i.test(original.name);
   show('Keep this moment?',
    '<div class="iaReview"><div class="iaMedia">'+media+'</div>'+
    '<div class="iaMeta"><b></b><span></span></div><p class="iaHint iaPreview"></p>'+
@@ -130,6 +138,8 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
    '<p class="iaHint iaInfo"></p>'+
    '<section class="iaRaw" hidden><label><input type="checkbox" checked><span>Include '+rawLabel.toLowerCase()+'</span></label><pre tabindex="0"></pre></section>'+
    '<label class="iaNote">My note <span>Optional</span><textarea name="thought" rows="3" maxlength="4000" placeholder="What do you want to remember about this?"></textarea></label>'+
+   (offer?'<div class="iaRaw"><label><input type="checkbox" name="certificate"'+(suggested?' checked':'')+'>File as a certificate in Learning</label></div>'+
+    '<label class="iaNote" hidden>Certificate title<input style="display:block;width:100%;box-sizing:border-box;color:inherit;background:#101012;border:1px solid var(--ia-hair);padding:12px 14px;border-radius:14px;font:inherit;font-size:16px;margin-top:6px" name="certificateTitle" type="text" maxlength="200" autocomplete="off"></label>':'')+
    '<p class="iaHint iaDestination"></p><p class="iaStatus" role="status"></p><p class="iaError" role="alert"></p>'+
    main('intake-save','Save to Inbox','check')+
    '<div class="iaDraft" hidden>'+small('intake-draft','Ask using this text','pen')+'<p class="iaHint">Review a text draft in chat. The file won’t be saved.</p></div>'+
@@ -139,6 +149,13 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
   const get=(s:string)=>root.querySelector<HTMLElement>(s)!;
   const button=(k:string)=>root.querySelector<HTMLButtonElement>('[data-act="intake-'+k+'"]')!;
   const annotation=root.querySelector('textarea')!,include=root.querySelector('input')!;
+  const certificate=root.querySelector<HTMLInputElement>('[name=certificate]');
+  const titleField=root.querySelector<HTMLInputElement>('[name=certificateTitle]');
+  if(titleField&&certificate){
+   titleField.value=original.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim().slice(0,200);
+   titleField.oninput=()=>titleField.dataset.edited='true';
+   certificate.onchange=update;
+  }
   const image=root.querySelector('img')!,player=root.querySelector<HTMLMediaElement>('audio,video');
   const status=get('.iaStatus'),error=get('.iaError');
   const done=()=>!active()||pending;
@@ -164,6 +181,16 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
    get('.iaRaw').hidden=!raw;
    const label=copied?'JPEG copy':'Original file';
    get('.iaDestination').textContent=path?'Saved file · '+path:tooBig?'':label+' in Inbox / files · Linked note in Inbox';
+   if(certificate&&titleField){
+    certificate.disabled=pending||reading||!!path||unconfirmedUpload;
+    titleField.parentElement!.hidden=!certificate.checked;
+    if(certificate.checked){
+     annotation.rows=1;
+     get('.iaDestination').textContent='JPEG copy in Inbox / files · Certificate and note in Learning';
+     button('save').querySelector('span')!.textContent=unconfirmedNote?'Check Learning':'Save to Learning';
+     if(unconfirmedNote)button('read').disabled=titleField.disabled=include.disabled=annotation.disabled=true;
+    }else if(!path){annotation.rows=3;button('save').querySelector('span')!.textContent='Save to Inbox'}
+   }
    button('save').disabled=tooBig||reading||pending;
    get('.iaDraft').hidden=!!path||reading||!(annotation.value.trim()||include.checked&&raw);
   }
@@ -224,26 +251,67 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
   }
   // A connection can drop after a successful POST. Only confirm a note when
   // its title, unique upload path and complete contents match the submission.
-  async function findSavedNote(title:string,body:string){
+  async function findSavedNote(title:string,body:string,folder='inbox'){
    const index=await api('/api/vault/notes');
-   if(!Array.isArray(index?.notes))throw Error('Check Inbox before retrying.');
-   const candidates=index.notes.filter(row=>row.folder==='inbox'&&row.title===title);
-   if(candidates.length>10)throw Error('Several notes share this title. Check Inbox before retrying.');
+   const check=folder==='inbox'?'Check Inbox before retrying.':'Check Learning before retrying.';
+   if(!Array.isArray(index?.notes))throw Error(check);
+   const candidates=index.notes.filter(row=>row.folder===folder&&row.title===title);
+   if(candidates.length>10)throw Error('Several notes share this title. '+check);
    for(const row of candidates){
-    if(!active()||!savedNoteAction(row.id,'inbox'))throw Error('Check Inbox before retrying.');
+    if(!active()||!savedNoteAction(row.id,folder))throw Error(check);
     const note=await api('/api/vault/notes/'+row.id);
     const text=String(note.body||'').replace(/\r\n?/g,'\n');
     const expected=body.replace(/\r\n?/g,'\n');
-    if(note.id===row.id&&(text===expected||text===expected+'\n'))return note;
-    if(text.split('\n',1)[0]===expected.split('\n',1)[0])
+    if(note.id===row.id&&(folder==='inbox'||note.folder===folder&&note.title===title)&&(text===expected||text===expected+'\n'))return note;
+    if(folder==='inbox'&&text.split('\n',1)[0]===expected.split('\n',1)[0])
      throw Error('A different note already links this file. Copy your edits and review it in Inbox.');
    }
+  }
+  // Match Memory Lane's dated note and study-image format. If the response
+  // was lost, only check for our unique photo reference. Never POST twice.
+  async function saveCertificate(){
+   if(!destination||!titleField||!offer)return;
+   const {folder,day,workspace}=destination;
+   const valid=()=>active()&&learning?.()?.folder===folder&&learning?.()?.workspace===workspace;
+   const name=titleField.value.trim();
+   if(!name){titleField.focus();return fail('Give this certificate a title.')}
+   const title='Certificate · '+day+' · Certificate · Frame 1 · '+name;
+   const learnt=[annotation.value.trim(),include.checked&&raw?rawLabel+'\n'+raw:''].filter(Boolean).join('\n\n');
+   if(!path){
+    status.textContent='Preparing your certificate…';
+    await image.decode();
+    const jpeg=await smallerPhoto(image,file,mb);
+    if(!valid())throw Error('Reopen the photo in your current workspace.');
+    const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    const filename='study-'+key+'.jpg';
+    unconfirmedUpload=true;
+    const result=await api('/api/vault/upload?name='+filename,'POST',jpeg);
+    if(uploadPath(result.path)!=='inbox/files/'+filename)throw Error('Check your uploaded files before trying again.');
+    path='inbox/files/'+filename;unconfirmedUpload=false;
+   }
+   const body=['Memory Lane · Certificate',learnt?'What I learnt\n> '+learnt.replace(/\r\n?/g,'\n').replaceAll('\n','\n> '):'','Photo copy · '+path].filter(Boolean).join('\n\n');
+   if(!valid())throw Error('Reopen the photo in your current workspace.');
+   status.textContent='Checking Learning…';
+   let id;
+   if(!unconfirmedNote){
+    unconfirmedNote=true;
+    try{id=(await api('/api/vault/notes','POST',{title,body,folder})).id}
+    catch{/* Verify uncertain writes by their unique photo reference below. */}
+   }
+   if(!valid())return;
+   const note=savedNoteAction(id,folder)?await api('/api/vault/notes/'+id):await findSavedNote(title,body,folder);
+   if(!valid())return;
+   const action=savedNoteAction(note?.id,folder);
+   if(!action||!note.version||note.folder!==folder||note.title!==title||note.body?.replace(/\r\n?/g,'\n').replace(/\n$/,'')!==body)
+    throw Error('Check Learning before uploading again.');
+   pending=false;filed('Certificate in Learning',action)
   }
   async function save(){
    if(done()||reading||file.size>limitBytes)return;
    if(unconfirmedUpload&&!confirm('The previous upload may have succeeded. Upload another copy?'))return;
    pending=true;controls(true);error.textContent='';
    try{
+    if(certificate?.checked)return await saveCertificate();
     if(!path){
      status.textContent='Saving the file…';
      unconfirmedUpload=true;

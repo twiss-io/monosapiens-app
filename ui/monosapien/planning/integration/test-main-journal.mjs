@@ -1,5 +1,6 @@
 // A synthetic, isolated vault. Never connect to a real account, mic or agent.
 import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {chromium} from '../../cockpit/node_modules/playwright/index.mjs';
 const dir=new URL(process.env.MS_TEST_DIR||'../release-review/',import.meta.url);
@@ -23,7 +24,7 @@ try{
    '/api/entities':{entities:[]},'/api/chats':{main:{id:'main',title:'Main'},chats:[]},
    '/api/chats/main/messages':{messages},'/api/vault/journal':{days:[day]}
   };
-  const errors=[],writes=[];
+  const errors=[],writes=[],clips=[];
   let releaseReply,voiceReflect=false;
   const firstReply=new Promise(resolve=>releaseReply=resolve);
   let body='\nEarlier thoughts.\n',version='1',conflict=false,uncertain=false,voiceFrames=0;
@@ -39,6 +40,10 @@ try{
    if(u.origin!==origin)return route.abort();
    if(path==='/hud/cockpit/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.method()==='GET'&&endpoints[path])return ok(endpoints[path]);
+   if(path==='/api/trial/transcribe'&&req.method()==='POST'){
+    clips.push(req.postDataBuffer()?.length||0);
+    return ok({text:'Dinner was easy.'})
+   }
    if(path==='/api/chat'&&req.method()==='POST'){
     await firstReply;
     return ok({text:record(req.postDataJSON().input)})
@@ -63,6 +68,7 @@ try{
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
     const ctx=new AudioContext(),tone=ctx.createOscillator(),dest=ctx.createMediaStreamDestination();
     tone.connect(dest);tone.start();await ctx.resume();
+    window.pauseTone=()=>tone.stop(ctx.currentTime+.65);
     const [t]=dest.stream.getAudioTracks(),stop=t.stop.bind(t);
     t.stop=()=>{stop();void ctx.close()};return dest.stream
    }})
@@ -135,7 +141,7 @@ try{
    assert.equal(await editor.inputValue(),body);
    assert(await page.locator('#dialog [data-act=rec-save]').isDisabled());
    assert.equal(writes.length,5);
-   if(!mobile)assert(await editor.evaluate(el=>document.activeElement===el));
+   if(!mobile)await page.waitForFunction(()=>document.activeElement?.matches('.isReflection .reflectionTalk.workLane .guideEntry input'));
    await page.locator('#dialog .sheetBack').click();await input.waitFor()
   };
   await input.fill('Can you open my reflection dashboard?');
@@ -151,6 +157,90 @@ try{
   await send('What does reflection mean in photography?');
   assert(await page.locator('#dialog .mainComposer').isVisible());
   assert.equal(writes.length,5);
+  // Guided reflection uses the real versioned journal. Neither an answer
+  // nor a correction may become a chat message or an automatic write.
+  if(mobile)await page.evaluate(()=>{
+   delete visualViewport.height;
+   visualViewport.dispatchEvent(new Event('resize'))
+  });
+  await input.fill('Open my reflection.');
+  await chat.locator('[type=submit]').click();
+  const sheet=page.locator('#dialog .isReflection');
+  const lane=sheet.locator('.reflectionTalk.workLane'),answer=lane.locator('.guideEntry input');
+  const editor=sheet.locator('textarea[name=body]'),manual=sheet.locator('[data-act=rec-save]');
+  await answer.waitFor();
+  const before=messages.length,previous=body,revision=version;
+  const focused=()=>page.waitForFunction(()=>document.activeElement?.matches('.isReflection .reflectionTalk.workLane .guideEntry input'));
+  const submit=async text=>{
+   await answer.fill(text);
+   await answer.press('Enter')
+  };
+  const showing=text=>page.waitForFunction(value=>document.querySelector('.isReflection textarea[name=body]')?.value===value,text);
+  const thought='I made time for a walk.',correction='I protected an hour for my family.';
+  if(!mobile){
+   await focused();
+   await page.keyboard.type(thought);
+   await page.keyboard.press('Enter')
+  }else await submit(thought);
+  await showing(previous+'\n'+thought);
+  assert(await manual.isEnabled());
+  if(!mobile)await focused();
+  await submit('Change that to '+correction);
+  await showing(previous+'\n'+correction);
+  if(process.env.MS_TEST_SHOTS)await page.screenshot({path:fileURLToPath(new URL('reflection-'+width+'.png',dir))});
+  const a=await answer.boundingBox(),b=await editor.boundingBox();
+  assert(a.x>=0&&a.x+a.width<=width+1&&a.y>=0&&a.y+a.height<=height+1,'Reflection input fits');
+  if(!mobile)assert(a.x+a.width<b.x,'Left conversation and right journal do not overlap');
+  const visibleDraft=await editor.evaluate(node=>{
+   const rect=node.getBoundingClientRect();
+   // The user's newest line is at the foot of the editor. A sticky input
+   // can hide that line while the browser still reports a visible textarea.
+   return [rect.top+rect.height/2,rect.bottom-20].every(y=>
+    document.elementFromPoint(rect.left+rect.width/2,y)===node)
+  });
+  assert(visibleDraft,'The draft and latest edit must be visible above the reflection input');
+  // A small viewport may scroll to Save. It must still receive a tap.
+  await manual.click({trial:true});
+  await submit('Open Time.');
+  await lane.locator('.wlReply').last().filter({hasText:/still a draft/i}).waitFor();
+  assert.equal(await editor.inputValue(),previous+'\n'+correction);
+  await submit('Stay here.');
+  await lane.locator('.wlReply').last().filter({hasText:/stay here/i}).waitFor();
+  let prompt='';
+  page.once('dialog',async d=>{prompt=d.message();await d.dismiss()});
+  await sheet.locator('.sheetBack').click();
+  assert.match(prompt,/unsaved/i);
+  assert.equal(await editor.inputValue(),previous+'\n'+correction);
+  // Editing the journal itself takes priority over global type-to-answer.
+  const manualDraft=previous+'\n'+correction+' I left work early.';
+  await editor.fill(manualDraft);
+  await editor.press('End');
+  await page.keyboard.type(' Twice.');
+  assert.equal(await answer.inputValue(),'');
+  const revised=manualDraft+' Twice.';
+  await showing(revised);
+  // A paused synthetic tone reaches transcription only. No second click
+  // or voice-chat submission is needed to update the draft.
+  await lane.locator('.geMic').click();
+  await lane.locator('.guideEntry[data-phase=recording]').waitFor();
+  await page.evaluate(()=>window.pauseTone());
+  await showing(revised+'\n\nDinner was easy.');
+  assert.equal(clips.length,1);
+  assert(clips[0]>0);
+  await submit('Undo that.');
+  await showing(revised);
+  assert.equal(writes.length,5);
+  await submit('Save this reflection.');
+  await manual.filter({hasText:'Saved'}).waitFor();
+  assert(await manual.isDisabled());
+  await lane.locator('.wlReply').last().filter({hasText:/saved to your journal/i}).waitFor();
+  assert.equal(writes.length,6);
+  assert.deepEqual(writes.at(-1),{body:revised,version:revision});
+  assert.equal(messages.length,before);
+  assert.equal(await editor.inputValue(),revised);
+  if(!mobile)await focused();
+  await sheet.locator('.sheetBack').click();
+  await input.waitFor();
   await send('Journal: '+spoken);await check('Already in your journal');
   await input.fill('A new draft.');
   await receipt.click();
@@ -170,8 +260,8 @@ try{
   await page.click('#dialog button[data-act=close]');
   assert.equal(await page.locator('#dcInput').inputValue(),'A new draft.');
   await page.locator('.answerWrap.entrySaved').waitFor();
-  assert.equal(writes.length,5);assert.deepEqual(errors,[]);
+  assert.equal(writes.length,6);assert.deepEqual(errors,[]);
   await page.close();
-  console.log('PASS journal receipts, privacy, optional save, profile day, conflict, recovery and draft',width)
+  console.log('PASS journal privacy, reflection focus and visibility, dictation, save, conflict and recovery',width)
  }
 }finally{await browser.close()}

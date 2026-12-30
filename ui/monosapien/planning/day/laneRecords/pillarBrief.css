@@ -1,0 +1,128 @@
+/* The brief shares the current query and period with the table below it. */
+#roomWorkspace .wsBrief{
+ --height:clamp(115px,15.8dvh,154px);
+ --edge:rgba(250,253,255,.12);--pearl:#eef5ff;
+ container:brief / inline-size;flex:none;padding:14px 18px 17px;border-bottom:1px solid var(--edge);
+ background:linear-gradient(110deg,#fff1,transparent 75%);color:#f7f9fd
+}
+#roomWorkspace .wsBrief :where(button,.pbStage){
+ display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:5px;
+ min-width:0;min-height:0;padding:0;border:1px solid transparent;background:none;
+ border-radius:13px;box-shadow:none;font-size:13px;text-align:left;line-height:1.32;
+ white-space:normal;overflow:hidden;transition:background-color .16s,border-color .16s
+}
+#roomWorkspace .wsBrief button[aria-pressed=true]{background-color:#f2f7ff0e;border-color:#f9fcff4a}
+#roomWorkspace .wsBrief button:focus-visible{outline:2px solid white;outline-offset:-2px}
+#roomWorkspace .pbTop,#roomWorkspace .pbSteps,#roomWorkspace .pbSegments,
+#roomWorkspace .pbBody,#roomWorkspace .pbContacts{display:flex;align-items:center;gap:8px;min-width:0}
+#roomWorkspace .pbTop{justify-content:space-between;min-height:29px;margin-bottom:9px}
+#roomWorkspace .pbTop h3{margin:0;line-height:1.2;font:inherit;font-size:16px;font-weight:550;letter-spacing:-.023em}
+#roomWorkspace .pbSteps{gap:5px;flex:none;font-variant-numeric:tabular-nums}
+#roomWorkspace .pbSteps .pbLabel{margin-right:6px}
+#roomWorkspace .pbSteps button{width:32px;height:32px;background:#ffffff0e;border-color:var(--edge);align-items:center;border-radius:50%;font-size:21px}
+#roomWorkspace .pbSegments{gap:1px;flex:none;background:#070d132c;border-radius:20px;padding:2px;border:1px solid #ffffff1a}
+#roomWorkspace .pbSegments button{font-size:12px;padding:6px 12px;border-radius:16px}
+#roomWorkspace .pbSegments button[aria-pressed=true]{background:#ffffff26;border-color:#ffffff1a}
+#roomWorkspace .pbBody{height:var(--height);align-items:stretch}
+#roomWorkspace .pbBody>*,#roomWorkspace .pbContacts>*{flex:1 1 0;min-width:0}
+#roomWorkspace .wsBrief :is(.pbLabel,.pbText,.pbTick,.pbBold){display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roomWorkspace .wsBrief :is(.pbLabel,.pbText,.pbTick){font-size:12px;font-weight:420;color:#d2d9df}
+#roomWorkspace .wsBrief .pbBold{font-size:clamp(14px,1.9cqw,18px);letter-spacing:-.022em;font-weight:550}
+#roomWorkspace .wsBrief svg{display:block;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;width:27px;height:27px;flex:none}
+#roomWorkspace .wsBrief .pbBody :is(.pbQuote,.pbContact,.pbPrinciple,.pbStage,.pbLetter,.pbPlace,.pbMoney){
+ padding:10px clamp(10px,1.75cqw,22px);background-image:linear-gradient(123deg,#ffffff0f,#fff0);border-color:var(--edge)
+}
+#roomWorkspace .wsBrief .pbBody button[aria-pressed=true]{border-color:#ffffff62}
+#roomWorkspace .pbBody .pbCalendar{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;gap:1px 5px;flex:0 0 min(43%,260px)}
+#roomWorkspace .wsBrief .pbCalendar>*{display:grid;place-items:center;color:#c5cbd1;font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
+#roomWorkspace .wsBrief .pbCalendar button.pbDay{background:#eef4fa;color:#12191e;border-radius:20px;font-weight:630}
+#roomWorkspace .wsBrief .pbCalendar button.pbDay:hover{background:white}
+#roomWorkspace .wsBrief .pbCalendar button.pbDay[aria-pressed=true]{box-shadow:inset 0 0 0 2px #43505d}
+#roomWorkspace .pbBody :is(.pbQuote,.pbPrinciple) .pbBold{
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;
+ overflow-wrap:anywhere;font-size:clamp(16px,2.4cqw,24px);font-weight:470;line-height:1.28;text-wrap:pretty
+}
+#roomWorkspace .wsBrief .pbBody .pbPrinciple{position:relative;padding-inline:3% 19%;gap:8px}
+#roomWorkspace .pbPrinciple:after{
+ content:'';position:absolute;right:-23px;top:50%;height:200%;aspect-ratio:.7;transform:translateY(-50%) rotate(-30deg);
+ background:repeating-radial-gradient(ellipse closest-side,#fff0 0 7px,#fff4 8px,transparent 9px 11px);
+ mask-image:linear-gradient(110deg,transparent 20%,black);pointer-events:none
+}
+#roomWorkspace .pbBody .pbReadout{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:0 0 clamp(89px,22%,200px)}
+#roomWorkspace .wsBrief .pbReadout .pbBold,#roomWorkspace .wsBrief .pbStage .pbBold{font-size:clamp(24px,3.8cqw,39px);font-weight:475;line-height:1.13;letter-spacing:-.04em}
+#roomWorkspace .pbTrend{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-variant-numeric:tabular-nums}
+#roomWorkspace .wsBrief .pbTrend .pbMeasure{display:flex;flex-direction:column;gap:7px;align-items:center;padding:6px 0;line-height:1.12}
+#roomWorkspace .pbMeasure .pbTrack{display:flex;align-items:end;flex:1;width:clamp(9px,2.6cqw,24px);border-radius:6px;background:#0002}
+#roomWorkspace .pbTrack span{width:100%;border-radius:6px;background:linear-gradient(#f5faff,#ccdff799)}
+#roomWorkspace .pbMeasure.missing .pbTrack{background:repeating-linear-gradient(120deg,#fff1 0 1px,transparent 1px 4px)}
+#roomWorkspace .pbAgenda,#roomWorkspace .pbFunding{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#fff3 transparent}
+#roomWorkspace .pbAgenda :is(.pbBlock,.pbDecision){
+ display:grid;align-items:center;width:100%;height:max(38px,33.33%);padding:0 12px;
+ grid-template-columns:48px 1.5fr 1fr 62px;gap:9px;font-variant-numeric:tabular-nums;border-radius:10px
+}
+#roomWorkspace .pbAgenda .pbDecision{grid-template-columns:78px 1.6fr 1fr minmax(60px,.58fr)}
+#roomWorkspace .pbAgenda .pbBold{font-size:14px}
+#roomWorkspace .pbAgenda button>span:last-child{text-align:right}
+#roomWorkspace .pbLane{height:7px;background:#ffffff15;position:relative;border-radius:8px;overflow:hidden}
+#roomWorkspace .pbLane span{position:absolute;top:0;height:100%;min-width:3px;border-radius:9px;background:#e7eff9a1}
+#roomWorkspace .pbLane span.pbComplete{background:white}
+#roomWorkspace .pbBody .pbContacts{align-items:stretch}
+#roomWorkspace .pbContact:before{
+ content:attr(data-initials);display:grid;place-items:center;width:31px;aspect-ratio:1;border-radius:50%;
+ background:linear-gradient(135deg,#fff3,#fff1);box-shadow:inset 0 0 0 1px #fff2;font-size:12px;letter-spacing:.03em
+}
+#roomWorkspace .pbContact .pbLabel{order:-1}
+#roomWorkspace .wsBrief :is(.pbBook,.pbMilestone){padding:7px 9px;justify-content:center}
+#roomWorkspace .pbSpine{display:flex;width:100%;flex:1;max-height:85px;align-items:center;gap:8px;padding:6px 10px 6px 16px;
+ border-radius:4px 9px 9px 4px;border:1px solid #ffffff24;box-shadow:inset 4px 0 0 #ffffff0a,inset 6px 0 0 #0002,0 5px 8px #0001;
+ background:linear-gradient(110deg,#dcecff1e,transparent),#f0f6ff09
+}
+#roomWorkspace .wsBrief .pbSpine span{font-size:10.5px;letter-spacing:.07em}
+#roomWorkspace .pbMilestone .pbNode{position:relative;width:calc(100% + 20px);height:15px;margin:4px 0}
+#roomWorkspace .pbNode:after{content:'';position:absolute;top:7px;left:12px;right:-18px;height:1px;background:#ffffff4a}
+#roomWorkspace .pbNode:before{content:'';display:block;position:absolute;top:2px;left:1px;width:9px;height:9px;border-radius:50%;border:1px solid #fff9}
+#roomWorkspace .pbNode[data-state="Achieved"]:before{background:white}
+#roomWorkspace .pbNode[data-state="In progress"]:before{box-shadow:0 0 0 5px #ffffff19,inset 0 0 0 2px #3f4752;background:#fff;border-color:white}
+#roomWorkspace .pbStage.muted{opacity:.7}
+#roomWorkspace .wsBrief .pbBody .pbMoney{flex:1.5 1 0;flex-direction:row;gap:clamp(10px,2cqw,20px);align-items:center;justify-content:flex-start}
+#roomWorkspace .pbRing{
+ position:relative;display:grid;place-items:center;width:min(11cqw,calc(var(--height) - 27px));aspect-ratio:1;flex:none;
+ font-size:clamp(15px,2.1cqw,24px);font-weight:550;letter-spacing:-.028em
+}
+#roomWorkspace .pbRing:before{content:'';position:absolute;inset:0;border-radius:50%;
+ background:conic-gradient(#f7fbff,#c0d4ed var(--fill),#ffffff19 var(--fill));
+ mask:radial-gradient(closest-side,transparent calc(100% - 8px),black calc(100% - 7px))
+}
+#roomWorkspace .pbGoal{display:flex;flex-direction:column;gap:5px;min-width:0}
+#roomWorkspace .pbGoal .pbBold{font-size:clamp(16px,2.2cqw,24px)}
+#roomWorkspace .pbFunding .pbFund{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;width:100%;padding:9px 11px;border-radius:10px}
+#roomWorkspace .pbProgress{grid-column:1/-1;background:#ffffff19}
+#roomWorkspace .pbProgress,#roomWorkspace .pbProgress span{height:5px;border-radius:6px;display:block}
+#roomWorkspace .pbProgress span{background:linear-gradient(90deg,#c3d2e2,#fcfeff)}
+#roomWorkspace .wsBrief .pbBody .pbLetter{
+ border-radius:5px;padding-inline:5% 4%;border:1px solid #ffffff21;
+ background-image:linear-gradient(90deg,transparent 6%,#fff3 6%,transparent calc(6% + 1px)),linear-gradient(145deg,#fff1,#fff0);
+ box-shadow:inset 0 3px 0 #ffffff0a
+}
+#roomWorkspace .pbPlace svg{margin-bottom:5px}
+@container brief (max-width:620px){
+ #roomWorkspace .pbTop h3{font-size:14px}
+ #roomWorkspace .pbBody,#roomWorkspace .pbBody .pbContacts{gap:5px}
+ #roomWorkspace .pbBody .pbCalendar{gap:2px;flex-basis:46%}
+ #roomWorkspace .pbBody .pbFunding,#roomWorkspace .wsBrief .pbSpine span{display:none}
+ #roomWorkspace .pbBody .pbMoney .pbRing{width:80px}
+ #roomWorkspace .pbSteps .pbLabel{margin:0;font-size:11px}
+ #roomWorkspace .pbSegments button{padding:6px;font-size:11.5px}
+ #roomWorkspace .pbAgenda .pbBlock{grid-template-columns:39px minmax(0,1.4fr) .8fr 51px;padding:0 4px;gap:4px}
+ #roomWorkspace .pbAgenda .pbDecision{grid-template-columns:65px minmax(0,1.7fr) minmax(0,1fr);padding:0 4px}
+ #roomWorkspace .pbAgenda .pbDecision .pbText{display:none}
+ #roomWorkspace .wsBrief .pbBody .pbStage{padding:4px;align-items:center}
+ #roomWorkspace .wsBrief .pbBody .pbStage .pbLabel{font-size:11px}
+ #roomWorkspace .pbMeasure .pbTick,#roomWorkspace .pbMeasure .pbLabel{font-size:10px}
+ #roomWorkspace .pbBody .pbReadout{flex-basis:23%}
+ #roomWorkspace .wsBrief .pbReadout .pbBold{font-size:18px}
+ #roomWorkspace .wsBrief .pbBody .pbLetter{padding-inline:6% 2%}
+}
+@media(max-width:740px){#roomWorkspace .wsBrief{padding:10px}}
+@media(max-height:690px){#roomWorkspace .wsBrief{padding-block:7px;--height:111px}#roomWorkspace .pbTop{margin-bottom:3px}}
+@media(max-height:555px){#roomWorkspace .wsBrief{display:none}}

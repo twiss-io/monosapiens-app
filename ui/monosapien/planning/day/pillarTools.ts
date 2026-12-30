@@ -22,7 +22,6 @@ function growth(n:number,el:HTMLElement,kit:any){
   '<div class="gaSignal" aria-hidden="true">'+Array.from({length:21},(_,i)=>'<i style="height:'+(3+Math.round(21*Math.abs(Math.sin(i*.9)*Math.sin(i*.18))))+'px"></i>').join('')+'</div>';
  const date=kit.life.today;
  el.innerHTML='<div class="gaTool ga'+n+'"><div class="gaHead"><b>'+heading+'</b>'+hero+'</div>'+
-   (n===6&&detail?.goals?'<div class="gaGoal">My goal · '+e(detail.goals)+'</div>':'')+
    '<label>'+prompt+'<input type="text" name="subject" maxlength="100" autocomplete="off" placeholder="'+hint+'"></label>'+
    (suggestions.length?'<div class="gaPick">'+suggestions.slice(0,3).map((v,i)=>'<button type="button" data-entry="'+i+'">'+e(v.name)+'</button>').join('')+'</div>':'')+
    '<div class="gaOptions" role="group" aria-label="Choose a theme">'+choices.map((c,i)=>'<button type="button" data-choice="'+i+'" aria-pressed="false">'+c+'</button>').join('')+'</div>'+
@@ -59,11 +58,11 @@ function growth(n:number,el:HTMLElement,kit:any){
   if(save.disabled)return;
   const theme=selection>=0?' · '+choices[selection]:'';
   const subjectLine=subject.value.trim();
-  void kit.save(label+' · '+subjectLine.slice(0,56),subjectLine+theme+'\n'+date+'\n\n'+detailField.value.trim())
+  void kit.save(label+' · '+(n===5&&date?date+' · ':'')+subjectLine.slice(0,56),subjectLine+theme+'\n'+date+'\n\n'+detailField.value.trim())
  }
 }
 
-export function mountTool(el:HTMLElement,n:number,ctx:any,folder:string,data:any,detail:any,extra:any){
+export function mountTool(el:HTMLElement,n:number,ctx:any,folder:string,data:any,detail:any,extra:any,onSaved?:(note:{id:string,title:string})=>void){
  if(!document.getElementById('pillarToolStyle')){
   const style=document.createElement('style');style.id='pillarToolStyle';style.textContent=styles;document.head.append(style)
  }
@@ -111,17 +110,7 @@ export function mountTool(el:HTMLElement,n:number,ctx:any,folder:string,data:any
     button.onclick=()=>ctx.findTime(block);
     el.querySelector('.paReceipt')!.append(button)
    }
-   const list=el.closest('.psView')?.querySelector('.psActivity');
-   if(list&&ctx.item){
-    list.querySelector('.psEmpty')?.remove();
-    const notes=list.querySelector<HTMLElement>('.psNotes');
-    const heading=notes?.querySelector('h3');
-    if(notes&&heading){
-     notes.hidden=false;
-     heading.insertAdjacentHTML('afterend',ctx.item(open,e(clean),'Saved just now','chev',icon('note',18)));
-     heading.textContent='Notes · '+String(notes.children.length-1)
-    }
-   }
+   onSaved?.({id:result.id,title:clean});
    el.scrollIntoView({block:'nearest'});
    void ctx.refresh?.()
   }catch{

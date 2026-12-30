@@ -27,14 +27,66 @@ function format(ms:number,zone:string|undefined,options:Intl.DateTimeFormatOptio
 }
 export const chatTimestamp=(v?:number|string,zone?:string)=>format(stamp(v),zone,{dateStyle:'medium',timeStyle:'short'});
 
-// Main has one chronological log and no persistent message IDs. Locate
-// the original message after a fresh read without copying it into a topic.
-export function jumpToChatMessage(root:HTMLElement,messages:Message[],target:ChatTarget){
- const {position,message}=target;
- const same=(m?:Message)=>m?.role===message.role&&m.content===message.content&&m.ts===message.ts&&m.via===message.via;
- const found=same(messages[position])?position:messages.findIndex(same);
+// Render only the most recent batch on entry. Reaching the top prepends
+// earlier messages without moving the text the reader is looking at.
+// Search jumps start with the requested message already mounted.
+export function chatLog(root:HTMLElement,initial:Message[],render:(messages:Message[],latest?:boolean)=>string,target?:ChatTarget){
  const log=root.querySelector<HTMLElement>('.wfLog')!;
- const item=log.children[found] as HTMLElement|undefined;
+ const batch=60;
+ let messages=initial,first=Math.max(0,initial.length-batch);
+ let found=-1;
+ if(target){
+  const {position,message}=target;
+  const same=(m?:Message)=>m?.role===message.role&&m.content===message.content&&m.ts===message.ts&&m.via===message.via;
+  found=same(initial[position])?position:initial.findIndex(same);
+  if(found>=0)first=Math.min(first,Math.max(0,found-4))
+ }
+ const earlier=document.createElement('button');
+ earlier.type='button';earlier.className='chatEarlier';
+ function updateEarlier(){
+  earlier.hidden=!first;
+  earlier.textContent='Earlier messages · '+first
+ }
+ log.innerHTML=render(initial.slice(first));
+ log.prepend(earlier);updateEarlier();
+ log.scrollTop=log.scrollHeight;
+ if(target)jumpToChatMessage(root,log,found<0?undefined:log.children[1+found-first] as HTMLElement);
+ function prepend(clicked:boolean){
+  const anchor=earlier.nextElementSibling;
+  if(!first||!anchor)return;
+  const y=anchor.getBoundingClientRect().top,from=Math.max(0,first-batch);
+  earlier.insertAdjacentHTML('afterend',render(messages.slice(from,first),false));
+  first=from;updateEarlier();
+  log.scrollTop+=anchor.getBoundingClientRect().top-y;
+  if(clicked){
+   log.scrollTop-=Math.max(1,log.clientHeight-30);
+   log.focus({preventScroll:true})
+  }
+ }
+ earlier.onclick=()=>prepend(true);
+ log.addEventListener('scroll',()=>{if(log.scrollTop<80&&first&&log.scrollHeight>log.clientHeight)prepend(false)});
+ return (items:Message[])=>{
+  // Once the server's recent history rolls forward, the same first
+  // visible message can have a different index. Keep its DOM node.
+  const before=messages[first];
+  let from=Math.min(first,Math.max(0,items.length-batch));
+  if(before?.ts&&items[from]?.ts!==before.ts){
+   const at=items.findIndex(m=>m.ts===before.ts&&m.role===before.role&&m.content===before.content);
+   if(at>=0)from=at
+  }
+  let same=0;
+  while(first+same<messages.length&&from+same<items.length){
+   const a=messages[first+same],b=items[from+same];
+   if(a!==b&&JSON.stringify(a)!==JSON.stringify(b))break;
+   same++
+  }
+  while(log.children.length>same+1)log.lastElementChild!.remove();
+  if(items.length>from+same||!items.length)log.insertAdjacentHTML('beforeend',render(items.slice(from+same)));
+  if(first!==from){first=from;updateEarlier()}
+  messages=items
+ }
+}
+function jumpToChatMessage(root:HTMLElement,log:HTMLElement,item?:HTMLElement){
  if(!item){
   root.querySelector<HTMLElement>('[role=alert]')!.textContent='This message is no longer in the available history.';
   return
@@ -109,6 +161,12 @@ export function chatDirectory(root:HTMLElement,{main,topics,index,zone,messages,
   let group='',html='';
   if(!topicsOnly&&status)html=status==='loading'?'<p class="wfHint" role="status">Finding recent messages…</p>':
    '<button type="button" class="chatRetry">Main chat unavailable · Try again</button>';
+  if(rows.length>30||query||!topicsOnly&&history.length>=400){
+   const count=rows.length>index.limit?'Showing '+index.limit+' of '+rows.length:
+    rows.length?rows.length+(rows.length===1?' result':' results'):'';
+   const scope=!topicsOnly&&history.length>=400?'Main chat covers the latest 200 exchanges.':'';
+   if(count||scope)html+='<p class="chatScope" role="status">'+[count,scope].filter(Boolean).join(' · ')+'</p>'
+  }
   rows.slice(0,index.limit).forEach((row,i)=>{
    const day=row.stamp?date(new Date(row.stamp)):'';
    const daysAgo=day?age(day):NaN;
@@ -123,7 +181,7 @@ export function chatDirectory(root:HTMLElement,{main,topics,index,zone,messages,
   });
   if(!rows.length&&(!status||topicsOnly))html+='<p class="wfHint">'+(query?'No matches. Try another word.':
    topicsOnly?'Use New chat to keep a goal or project in its own conversation.':'Start in Main chat or use New chat for a separate topic.')+'</p>';
-  if(rows.length>index.limit)html+='<button type="button" class="chatMore">Show more</button>';
+  if(rows.length>index.limit)html+='<button type="button" class="chatMore">Show '+Math.min(30,rows.length-index.limit)+' more</button>';
   results.innerHTML=html;
   for(const button of results.querySelectorAll<HTMLButtonElement>('[data-entry]')){
    const row=rows[Number(button.dataset.entry)];

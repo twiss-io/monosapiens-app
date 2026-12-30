@@ -1,0 +1,348 @@
+/* Shape follows the reading task. Keep a flat baseline for comparisons,
+   the same order for touch and keyboard, and the room visible between panes. */
+body .roomScene.rich {
+ --hair:#f2f8ff42;
+ --silver:linear-gradient(138deg,#fff2,#f7fbff05);
+ --round:clamp(17px,1.42vw,23px);
+ --leaf:clamp(23px,2vw,31px)
+}
+body .roomScene.rich .sPanel{border-radius:var(--shape,16px)}
+body .roomScene.rich .sExtra{--shape:15px 15px 26px 26px}
+body .roomScene.rich .sWest .sExtra{--shape:15px 15px 15px var(--round)}
+body .roomScene.rich .sEast .sExtra{--shape:15px 15px var(--round) 15px}
+body .roomScene.rich .sExtra[data-chart=timeline] .sMarker{
+ background:#f3f9ff;box-shadow:0 0 0 3px #fff2,0 0 10px #dceeff57
+}
+body .roomScene.rich .sExtra .sCaption svg{width:17px;opacity:.86}
+body .roomScene.rich .sPanel .sCaption strong{font-weight:540}
+body .roomScene.rich .sPanel .sHero>.sLabel,body .roomScene.rich .sPanel .sDial>.sLabel{
+ font-weight:505;font-size:13px;line-height:1.45;letter-spacing:.009em
+}
+body .roomScene.rich .sPanel .sHero .sLead{font-weight:460;letter-spacing:-.04em}
+body .roomScene.rich .sPanel .sFoot{
+ font-size:12px;min-width:0;border-radius:8px;line-height:1.35;letter-spacing:.05em;text-transform:uppercase
+}
+body .roomScene.rich .sPanel .sHero{isolation:isolate}
+body .roomScene.rich .sPanel .sHero .engraving{
+ position:absolute;pointer-events:none;z-index:-1;stroke:currentColor;stroke-width:.95;
+ top:auto;bottom:0;right:0;width:35%;height:auto;opacity:.46
+}
+body .roomScene.rich .sPanel .sHero>svg:not(.engraving){
+ width:22px;height:22px;top:0;right:0;padding:3px;opacity:.88
+}
+body .roomScene.rich .sPanel .sHero>.sLabel{padding-right:27px}
+body .roomScene.rich .sEntry .sMeasure{height:3px}
+body .roomScene.rich .sPanel .sWeek button:not([aria-current]){background:none;box-shadow:none}
+body .roomScene.rich .sPanel .sWeek button:is(:hover,:focus-visible){background-color:#dbedff25}
+body .roomScene.rich .sPanel .sWeek button[aria-current]{
+ background:linear-gradient(140deg,#6cb9ea48,#699cd52b);
+ box-shadow:inset 0 0 0 1px #c7eeffa1,inset 0 0 10px #90d3ff2b,0 0 12px #98dcff30;
+ text-shadow:0 1px 3px #0e213a90
+}
+body .roomScene.rich .sPanel .sWeek button,body .roomScene.rich .sPanel .sCalendar button{border-radius:7px}
+body .roomScene.rich .sPanel :is(.sCaption strong,.sLabel),body:has(.roomScene) #reading .kicker{
+ text-transform:uppercase;font-weight:535;letter-spacing:.055em;font-size:12px;line-height:1.4
+}
+body .roomScene.rich .sPanel .sCaption svg{width:15px;height:15px}
+body .roomScene.rich .sPanel :is(.sLabel,.sCaption,.sMonth){
+ background:linear-gradient(90deg,#f9fdff55,transparent) left bottom/100% 1px no-repeat;
+ padding-bottom:5px
+}
+body .roomScene.rich .sPanel .sCaption{align-self:stretch}
+body .roomScene.rich .sPanel .sMonth strong{font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+body .roomScene.rich .sPanel .sMeasure i{background:#d9f7ff;box-shadow:0 0 6px #92d9ffb8}
+/* Both wings turn towards the middle, pivoting at the outside edge.
+   The outer height and the gap between stacked panes never change. */
+@media(min-width:1141px) and (min-height:750px){
+ body .roomScene.rich .sWest .sPanel{transform-origin:left center;transform:perspective(1220px) rotateY(8deg)}
+ body .roomScene.rich .sEast .sPanel,body:has(.roomScene.rich[data-key=faith]) #reading{
+  transform-origin:right center;transform:perspective(1220px) rotateY(-8deg)
+ }
+}
+body .roomScene.rich .sLookup{--shape:var(--round)}
+/* A clear gap between the totals, date strip and search. This is still
+   one search region with its normal focus order and keyboard controls. */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+@media(min-width:851px) and (min-height:750px) and (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)){
+ body .roomScene.rich[data-key] .sPanel.sLookup{
+  border:0;background:none;box-shadow:none;border-radius:0;padding:0;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  gap:clamp(10px,1.45dvh,16px);overflow:visible;justify-content:flex-start;
+  pointer-events:auto
+ }
+ body .roomScene.rich:is([data-key=work],[data-key=learning]) .sPanel.sLookup{justify-content:flex-end}
+ body .roomScene.rich .sLookup>:is(.sDates,.sField,.sMatches),body .roomScene.rich .sPanel.sLookup .sSummary>span{
+  border:1px solid var(--lens-border);background:var(--glass);
+  box-shadow:var(--edge-light);border-radius:14px;
+  -webkit-backdrop-filter:var(--room-lens);backdrop-filter:var(--room-lens);
+  pointer-events:auto
+ }
+ body .roomScene.rich .sPanel.sLookup .sSummary{
+  padding:0;min-height:0;gap:clamp(8px,1vw,16px);background:none
+ }
+ body .roomScene.rich .sLookup .sSummary>*{gap:1px;padding:clamp(8px,1.15dvh,16px) 3px}
+ body .roomScene.rich .sLookup .sSummary strong{font-weight:435;line-height:1.12}
+ body .roomScene.rich .sLookup .sSummary small{line-height:1.45}
+ body .roomScene.rich .sLookup .sDates{
+  padding:clamp(10px,1.45dvh,18px) clamp(14px,1.4vw,22px);
+  flex:auto;display:flex;flex-direction:column;justify-content:space-between
+ }
+ body .roomScene.rich .sLookup .sField{
+  padding:6px 6px 6px 17px;border-radius:13px;
+  background:var(--glass),#161c271a
+ }
+ body .roomScene.rich .sLookup .sField:focus-within{
+  border-color:#fff9;box-shadow:inset 0 1px 1px #fff4,0 0 0 2px #ecf6ff2e
+ }
+ body .roomScene.rich .sPanel.sLookup .sSummary:hover>span{background-color:#edf6ff17}
+ body .roomScene.rich .sLookup .sField button{border-radius:8px;background-color:transparent;border-color:transparent}
+ body .roomScene.rich .sLookup .sMatches:not([hidden]){padding:13px 19px;background-color:#10182252}
+ body .roomScene.rich .sLookup .sMatches button{border-radius:0}
+ body .roomScene.rich .sLookup .sSummary:focus-visible{outline-offset:-3px}
+ body .roomScene.rich .sLookup:has(.sMatches:not([hidden])){overflow-y:auto}
+ body .roomScene.rich .sLookup:has(.sMatches:not([hidden])) .sDates{flex:none}
+ body .roomScene.rich .sLookup .sWeek>*{justify-content:center}
+ body .roomScene.rich .sLookup .sWeek{flex:auto}
+ body .roomScene.rich .sLookup .sMonth{justify-content:space-between}
+ body .roomScene.rich .sLookup .sMonth strong{font-weight:500}
+ body .roomScene.rich .sLookup .sWeek button{border-radius:7px}
+}
+}
+/* Faith • an open journal, with a quiet spine and a leaf-shaped writing surface. */
+body .roomScene[data-key=faith] .sLeft:has(.sCalendar){
+ --shape:10px var(--round) var(--round) 10px;position:relative;
+ padding-left:calc(var(--pad) + 11px);
+ box-shadow:var(--edge-light),inset 7px 0 0 #fff1,inset 8px 0 0 #ffffff31,inset 11px 0 2px #0c17272b
+}
+body .roomScene[data-key=faith] .sLeft .sLabel{letter-spacing:-.01em;font-size:15px}
+body .roomScene[data-key=faith] .sCalendar button{max-width:29px;margin-inline:auto;width:100%}
+body:has(.roomScene[data-key=faith]) #reading{border-radius:var(--reading-radius,32px 12px 32px 12px)}
+body:has(.roomScene[data-key=faith]) #reading blockquote{padding-left:12px;border-left:1px solid #fff8}
+/* Identity • the elliptical edge follows the mirror. */
+body .roomScene.rich[data-key=identity] .sLeft{
+ --shape:22px var(--leaf) 22px var(--round);padding-right:calc(var(--pad) + 6px)
+}
+body .roomScene.rich[data-key=identity] .sLeft .sHero{padding-right:27%}
+body .roomScene.rich[data-key=identity] .sHero>.engraving{
+ width:25%;max-height:calc(100% - 32px);opacity:.5;mask-image:linear-gradient(90deg,transparent,#000 70%);
+}
+body .roomScene.rich[data-key=identity] .sHero>svg:not(.engraving){right:15px;top:9px}
+body .roomScene.rich[data-key=identity] .sRight{
+ --shape:var(--round) 15px var(--round) 15px
+}
+body .roomScene.rich[data-key=identity] .sRight .sLead{
+ border-left:1px solid #fffa;padding-left:16px;font-size:clamp(18px,1.55vw,25px);line-height:1.3
+}
+/* Straight time series with aligned day labels and an unbroken reading edge. */
+body .roomScene.rich[data-key=health] .sLeft{--shape:16px}
+body .roomScene.rich[data-key=health] .sDial{align-items:flex-start;text-align:left;gap:4px}
+body .roomScene.rich .sEnergyValue{font:450 16px Geist;color:#f5fbff;line-height:1}
+body .roomScene.rich .sEnergyValue b{font:415 clamp(36px,5vw,64px)/1.05 Geist;letter-spacing:-.055em}
+body .roomScene.rich .sPanel .sDial .sEnergyLine{width:100%;height:auto;max-height:none;stroke:none;fill:none;pointer-events:none}
+body .roomScene.rich .sEnergyDays{display:grid;width:100%;grid-template-columns:repeat(7,1fr);text-align:center;font:480 11px Geist;font-variant-numeric:tabular-nums}
+body .roomScene.rich[data-key=health] .sDial .sCopy{margin-top:4px}
+body .roomScene.rich[data-key=health] .sRight .sBars{grid-template-columns:repeat(7,minmax(0,1fr));min-height:82px;gap:2px}
+body .roomScene.rich[data-key=health] .sRight .sBars>*{gap:4px;font-variant-numeric:tabular-nums}
+body .roomScene.rich[data-key=health] .sRight .sNightHours{font-size:clamp(10px,.8vw,12px);letter-spacing:-.025em}
+body .roomScene.rich .sEnergyLine path{vector-effect:non-scaling-stroke}
+@media(min-width:851px) and (min-height:611px){
+ body .roomScene.rich[data-key=health] .sColumn .sDial{flex:1 0 auto;gap:3px}
+ body .roomScene.rich[data-key=health] .sPanel .sDial .sEnergyLine{height:clamp(40px,calc(var(--tile) - 251px),102px);flex:1 0 auto}
+ body .roomScene.rich[data-key=health] .sColumn .sRight:not(.sExtra){gap:clamp(5px,calc(2.5dvh - 14px),13px)}
+ body .roomScene.rich[data-key=health] .sRight .sBars{min-height:65px}
+ body .roomScene.rich .sEnergyValue b{font-size:clamp(33px,5.6dvh,64px)}
+}
+body .roomScene.rich[data-key=health] .sRight{--shape:20px var(--round) 20px 20px}
+body .roomScene.rich[data-key=health] .sBars i{border-radius:100px}
+body .roomScene.rich[data-key=health] .sBars i:before{border-radius:100px;background:linear-gradient(#f6fbff,#c3e3fba8)}
+/* Time • the schedule reads as a vertical chain of short blocks. */
+body .roomScene.rich[data-key=time] .sLeft{--shape:var(--round) 18px 18px var(--round)}
+body .roomScene.rich[data-key=time] .sLeft .sLink:before{display:none}
+body .roomScene.rich[data-key=time] .sLeft .sLink{border-radius:32px 12px 12px 32px;background:var(--silver);padding:3px 11px 3px 5px}
+body .roomScene.rich[data-key=time] .sLeft .sSymbol{width:34px;height:34px;border-radius:50%;background:#ffffff0e}
+body .roomScene.rich[data-key=time] .sRight{--shape:18px var(--round) var(--round) 18px}
+/* People • the birthday date becomes a medallion, the contact images stay round. */
+body .roomScene.rich[data-key=people] .sLeft{--shape:var(--round) 17px 17px var(--round)}
+body .roomScene.rich[data-key=people] .sLink :is(.sSymbol,img){border-radius:50%}
+body .roomScene.rich[data-key=people] .sSymbol{background:linear-gradient(145deg,#fbe7c534,#baecff14);box-shadow:inset 0 1px #fff3}
+body .roomScene.rich[data-key=people] .sRight:has(.sBirthday){--shape:17px var(--leaf) 19px 19px}
+body .roomScene.rich[data-key=people] .sBirthday .occasion{
+ width:clamp(60px,5.6vw,86px);aspect-ratio:1;align-content:center;flex:none;
+ border-radius:50%;border-color:#fff7;background:var(--silver);
+ box-shadow:inset 0 0 0 4px #0001,inset 0 0 0 5px #ffffff29,0 3px 10px #1313131a
+}
+body .roomScene.rich[data-key=people] .sBirthday .occasion strong{font-size:26px;line-height:1}
+body .roomScene.rich[data-key=people] .sBirthday>.sDate+div{padding-right:6px}
+/* Learning • the cover follows the proportions of an archival mat. */
+body .roomScene.rich[data-key=learning] .sLeft{
+ --shape:10px;box-shadow:var(--edge-light),inset 0 0 0 6px #0000000d,inset 0 0 0 7px #f7f1de4f
+}
+body .roomScene.rich[data-key=learning] .sHero .sCover{
+ width:52px;height:59px;border-radius:4px 10px 10px 4px;color:#fff6e2;
+ border:1px solid #fffffe61;background:linear-gradient(135deg,#ffe5b622,#fbfaff0b)
+}
+body .roomScene.rich[data-key=learning] .sHero .engraving{width:26%;opacity:.46;bottom:18%}
+body .roomScene.rich[data-key=learning] .sHero:has(.engraving) :is(.sLead,.sCopy,.sLabel){max-width:72%}
+body .roomScene.rich[data-key=learning] .sRight{--shape:10px var(--round) var(--round) 10px}
+body .roomScene.rich[data-key=learning] .sRight .sSymbol{border-radius:4px 9px 9px 4px;box-shadow:inset 3px 0 #fff2}
+/* Career • a stepped edge and a path from one milestone to the next. */
+body .roomScene.rich[data-key=career] .sLeft{--shape:var(--leaf) 18px 18px 18px}
+body .roomScene.rich[data-key=career] .sLeft .sHero{padding-left:5%}
+body .roomScene.rich[data-key=career] .sLeft .sHero :is(.sLead,.sCopy,.sLabel){max-width:73%}
+body .roomScene.rich[data-key=career] .sHero .engraving{
+ width:25%;max-height:calc(100% - 24px);mask-image:linear-gradient(110deg,transparent,#000);opacity:.77
+}
+body .roomScene.rich[data-key=career] .sRight{--shape:15px 32px 32px 15px}
+body .roomScene.rich[data-key=career] .sRight .sStep:not(:last-child):before{
+ height:calc(50% + 5px);inset:50% auto auto 5px;width:12px;border:solid #fff6;border-width:0 0 1px 1px;background:none;border-radius:0 0 0 5px
+}
+body .roomScene.rich[data-key=career] .sRight .sStep:not(:first-of-type) .sInfo:before{
+ content:'';position:absolute;left:5px;top:-9px;height:calc(50% + 9px);width:1px;background:#fff6
+}
+body .roomScene.rich[data-key=career] .sRight .sStep:nth-of-type(2){margin-left:12px}
+body .roomScene.rich[data-key=career] .sRight .sStep:nth-of-type(3){margin-left:24px}
+body .roomScene.rich[data-key=career] .sRight .sStep:last-child:before{display:none}
+/* Brand • four independently selectable stages of the publishing queue. */
+body .roomScene.rich[data-key=brand] .sLeft{--shape:19px 19px var(--round) var(--round)}
+body .roomScene.rich[data-key=brand] .sHero{align-items:center;text-align:center;padding-inline:6%}
+body .roomScene.rich[data-key=brand] .sHero .sLabel{padding:0}
+body .roomScene.rich[data-key=brand] .sHero>.sLabel:before{
+ content:'';display:block;width:72px;height:27px;margin:0 auto 13px;
+ background:repeating-linear-gradient(90deg,#f9fbffbf 0 2px,transparent 2px 5px);
+ clip-path:polygon(0 44%,12% 36%,22% 10%,30% 41%,44% 4%,53% 27%,64% 12%,80% 40%,86% 27%,100% 50%,87% 72%,80% 60%,66% 90%,53% 72%,42% 96%,32% 62%,22% 90%,9% 60%,0 57%)
+}
+body .roomScene.rich[data-key=brand] .sHero>svg:not(.engraving){right:21px;top:6px}
+body .roomScene.rich[data-key=brand] .sRight .sPipeline>*{
+ align-items:center;justify-content:center;text-align:center;gap:0;
+ background:var(--silver);border:1px solid #fff3;border-radius:50px
+}
+body .roomScene.rich[data-key=brand] .sPipeline button:hover{background:#ffffff26}
+body .roomScene.rich[data-key=brand] .sPipeline strong{font-size:23px;font-weight:460}
+/* Work • the label acts like a file tab above the decision. */
+body .roomScene.rich[data-key=work] .sLeft{--shape:29px 14px 14px 14px}
+body .roomScene.rich[data-key=work] .sRight{--shape:14px 29px 14px 14px}
+body .roomScene.rich[data-key=work] .sPanel .sHero{justify-content:flex-start}
+body .roomScene.rich[data-key=work] .sPanel .sHero .sLabel,
+body .roomScene.rich[data-key=legacy] .sHero .sLabel{
+ display:flex;align-items:center;gap:9px
+}
+body .roomScene.rich[data-key=work] .sHero .sLabel svg,
+body .roomScene.rich[data-key=legacy] .sHero .sLabel svg{order:-1;width:16px;height:16px}
+body .roomScene.rich[data-key=work] .sPanel .sHero .sLabel{
+ padding:6px 15px 6px 11px;margin-right:26px;border-radius:15px 15px 15px 5px;
+ background:var(--silver);border:1px solid var(--hair);line-height:1.25
+}
+body .roomScene.rich[data-key=work] .sHero>svg:not(.engraving){top:5px}
+body .roomScene.rich[data-key=work] .sLeft>.sCopy:first-of-type{border-top:1px solid var(--line);padding-top:9px}
+/* A shallow tab on desktop uses only the empty area above the file.
+   Traditional rounded edges stay in place on engines without shape(). */
+@supports (clip-path:shape(from 0 0,hline to 100%,vline to 100%,close)){
+ @media(min-width:1141px) and (min-height:840px){
+  body .roomScene.rich[data-key=work] .sLeft{
+   position:relative;
+   clip-path:shape(from 0 0,hline to 46%,curve to 60% 19px with 53% 0 / 52% 19px,
+     hline to calc(100% - 16px),curve to 100% 35px with 100% 19px,
+     vline to 100%,hline to 0,close)
+  }
+  body .roomScene.rich[data-key=work] .sLeft:before{
+   content:'';position:absolute;pointer-events:none;inset:0 0 auto;height:40px;
+   background:linear-gradient(180deg,#edfbff0a,#f2faff39 49%,transparent 58%);
+   clip-path:shape(from 46% 0,curve to 60% 19px with 53% 0 / 52% 19px,hline to 100%,vline to 22px,
+      hline to 60%,curve to 46% 2px with 52% 22px / 53% 2px,close)
+  }
+  body .roomScene.rich[data-key=work] .sHero>svg:not(.engraving){top:10px}
+ }
+}
+/* Finance • target and remaining amount share a circular dial. */
+body .roomScene.rich[data-key=finance] .sLeft:has(.sDial){
+ --shape:var(--round) var(--round) 19px 19px;
+ box-shadow:var(--edge-light),inset 0 0 0 5px #0b18211c,inset 0 0 0 6px #ffffff25
+}
+body .roomScene.rich[data-key=finance] .sLeft .sDial{
+ display:grid;grid-template-columns:minmax(96px,43%) 1fr;grid-template-rows:auto auto;
+ align-content:center;column-gap:6%;text-align:left
+}
+body .roomScene.rich[data-key=finance] .sLeft .sDial .sLabel{
+ grid-column:2;align-self:end;font-size:clamp(17px,1.45vw,23px);line-height:1.16;letter-spacing:-.023em
+}
+body .roomScene.rich[data-key=finance] .sLeft .sDial .sCopy{align-self:start;font-variant-numeric:tabular-nums}
+body .roomScene.rich .sCoin{
+ grid-row:1/3;grid-column:1;width:min(100%,clamp(98px,16dvh,165px));aspect-ratio:1;position:relative;
+ display:flex;align-items:center;justify-content:center;flex-direction:column;container-type:inline-size;
+ border-radius:50%;background:radial-gradient(closest-side,#10121800 68%,#fff2 85%,transparent 96%)
+}
+body .roomScene.rich .sCoin svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;stroke-width:5}
+body .roomScene.rich .sCoin .sRail{stroke:#ffffff29}
+body .roomScene.rich .sCoin .sLevel{stroke:#fff4d8;filter:drop-shadow(0 0 4px #fff5)}
+body .roomScene.rich .sCoin .calibration{stroke:#ffffffaa;stroke-width:1}
+body .roomScene.rich .sCoin b{font-weight:450;font-size:21cqi;letter-spacing:-.055em;line-height:1.2}
+body .roomScene.rich .sCoin span{font-size:clamp(10px,9cqi,14px)}
+body .roomScene.rich[data-key=finance] .sProgress{
+ height:5px;mask-image:repeating-linear-gradient(90deg,#000 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)
+}
+/* Lifestyle • a tear line separates the experience and the action. */
+body .roomScene.rich[data-key=lifestyle] .sLeft{
+ --shape:30px;position:relative;--tear:calc(var(--pad) + 47px)
+}
+body .roomScene.rich[data-key=lifestyle] .sLeft .sHero{
+ padding-bottom:13px;border-radius:0;border-bottom:1px dashed #ffffff7a
+}
+body .roomScene.rich[data-key=lifestyle] .sLeft .sStamp{
+ width:42px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;
+ background:var(--silver);border:1px solid var(--hair);box-shadow:inset 0 0 0 3px #ffffff0b
+}
+body .roomScene.rich[data-key=lifestyle] .sLeft .sStamp svg{width:21px;height:21px}
+@media(min-width:1141px) and (min-height:840px) and (not (prefers-contrast:more)){
+ body .roomScene.rich[data-key=lifestyle] .sLeft:not(:has(img)){
+  mask-image:radial-gradient(circle 11px at 0 calc(100% - var(--tear)),transparent 92%,#000),
+             radial-gradient(circle 11px at 100% calc(100% - var(--tear)),transparent 92%,#000);
+  mask-composite:intersect
+ }
+ body .roomScene.rich[data-key=lifestyle] .sLeft .sHero{gap:9px}
+}
+/* Legacy • a letter with an unfolded corner. */
+body .roomScene.rich[data-key=legacy] .sLeft{
+ --shape:13px 13px 13px var(--leaf);
+ background:var(--glass),linear-gradient(33deg,#e5c79812,transparent 27%)
+}
+body .roomScene.rich[data-key=legacy] .sHero .sLabel{color:#fff4de}
+body .roomScene.rich[data-key=legacy] .sLeft .sFoot{margin-left:24px}
+body .roomScene.rich[data-key=legacy] .sRight .sSymbol{height:31px;width:43px;border-radius:5px}
+body .roomScene.rich[data-key=legacy] .sRight .sSymbol svg{width:21px;height:21px}
+/* On narrow panes leave the outer corners well outside the tap areas. */
+@media(max-width:1140px),(max-height:839px){
+ body .roomScene.rich{--leaf:21px;--round:16px}
+ body .roomScene.rich[data-key=work] .sLeft>.sCopy:first-of-type{padding-top:3px}
+ body .roomScene.rich[data-key=work] .sPanel .sHero .sLabel{padding:3px 10px}
+ body .roomScene.rich[data-key=brand] .sHero>.sLabel:before{margin-bottom:8px;height:22px}
+ body .roomScene.rich[data-key=lifestyle] .sLeft .sHero{padding-bottom:9px}
+ body .roomScene.rich[data-key=lifestyle] .sLeft .sStamp{width:33px}
+ body .roomScene.rich[data-key=identity] .sHero>svg:not(.engraving){right:5px;top:4px}
+ body .roomScene.rich[data-key=identity] .sLeft .sHero{padding-right:24%}
+ body .roomScene.rich[data-key=identity] .sHero>.engraving{width:22%}
+}
+@media(max-width:850px),(max-height:749px){
+ body .roomScene.rich[data-key=career] .sLeft .sHero{padding-left:2%}
+ body .roomScene.rich .sHero>.engraving{opacity:.26}
+ body .roomScene.rich[data-key=brand] .sPipeline>*{padding-block:6px}
+ body .roomScene.rich[data-key=brand] .sHero>svg:not(.engraving){right:7px;top:4px}
+ body .roomScene.rich[data-key=legacy] .sLeft .sFoot{margin-left:10px}
+}
+@media(prefers-contrast:more),(forced-colors:active){
+ body .roomScene.rich .sHero>.engraving{display:none}
+}
+/* Echo the room in the dashboard's summary. Preserve column alignment,
+   sticky headings and row hit areas when the user expands the table. */
+@container brief (min-width:621px){
+ #roomWorkspace .wsBrief .pbBody .pbQuote{border-radius:7px 28px 28px 7px;box-shadow:inset 4px 0 #fff2}
+ #roomWorkspace .wsBrief .pbBody .pbPrinciple{border-radius:17px 56px 17px 26px}
+ #roomWorkspace .wsBrief .pbBody .pbBlock{border-radius:25px;padding-inline:14px}
+ #roomWorkspace .wsBrief .pbBody .pbContact{border-radius:15px 34px 15px 15px}
+ #roomWorkspace .wsBrief .pbBody .pbBook{border-radius:5px 15px 15px 5px;border-color:#fff2;box-shadow:inset 4px 0 #fff1}
+ #roomWorkspace .wsBrief .pbBody .pbMilestone{border-radius:22px 9px 9px 9px;background-image:linear-gradient(135deg,#fff1,transparent)}
+ #roomWorkspace .wsBrief .pbBody .pbStage{align-items:center;text-align:center;border-radius:40px}
+ #roomWorkspace .wsBrief .pbBody .pbDecision{border-radius:14px 6px 6px 6px}
+ #roomWorkspace .wsBrief .pbBody .pbMoney{border-radius:26px 12px 12px 26px;box-shadow:inset 0 0 0 4px #ffffff09}
+ #roomWorkspace .wsBrief .pbBody .pbPlace{border-radius:21px;border-left-style:dashed;border-right-style:dashed}
+ #roomWorkspace .wsBrief .pbBody .pbLetter{border-radius:7px 7px 7px 26px}
+}

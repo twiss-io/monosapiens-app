@@ -30,7 +30,7 @@ type Venture={name:string,subtitle:string,items:string[]};
 type Business={version:string,ventures:Venture[]};
 type Job={id:string,name:string,prompt:string,script?:string,schedule:string,schedule_words:string,enabled:boolean,
   deliver:string,last_run_at?:string,next_run_at?:string,last_status?:string,last_error?:string,skills?:string[],preset?:Partial<Fields>};
-import {chatDirectory,chatTimestamp,jumpToChatMessage,type ChatIndex,type ChatTarget,type Topic} from './chatDirectory';
+import {chatDirectory,chatTimestamp,chatLog,type ChatIndex,type ChatTarget,type Topic} from './chatDirectory';
 type Entry={id:string,title:string,start:string,end:string,all_day:boolean,location?:string,description?:string,version?:string};
 const PROJECTS='/api/vault/projects',TASKS='/api/vault/tasks',BUSINESS='/api/vault/business';
 const CAL='/api/calendar',JOBS='/api/automations',CHATS='/api/chats';
@@ -526,25 +526,23 @@ export function makeWorkflows({api,show,escape,btn,refresh,handle,compose,isTria
         const remove=()=>confirm('Delete chat?',t.title+' and its messages will be removed permanently.','Delete chat',reload,
           ()=>void write(()=>api(path(CHATS,t.id),'DELETE'),()=>chats(),'Deleting…','Deleted'));
         read(t.title,async()=>api(path(CHATS,t.id)+'/messages'),({messages}:{messages:Message[]})=>{
-          const render=(messages:Message[])=>messages.map((m,i)=>{
+          const render=(messages:Message[],latest=true)=>messages.map((m,i)=>{
               const text=shared?m.content:historyText(m.content,m.role==='assistant',messages[i-1]?.content);
               const original=text===m.content?'':'<details><summary>Full message</summary><p class="wfText">'+e(m.content)+'</p></details>';
-              const filed=m.filed?.length?m.filed:i===messages.length-1?receipt:undefined;
+              const filed=m.filed?.length?m.filed:latest&&i===messages.length-1?receipt:undefined;
               const log=Array.isArray(filed)?filed.map(s=>'<div class="wfFiled">'+icon('check',16)+e(s)+'</div>').join(''):'';
               return '<article class="'+(m.role==='user'?'wfMe':'')+'"><small>'+
                 e([m.role==='user'?'You':assistant(),m.unconfirmed?'Send unconfirmed':'',chatTimestamp(m.ts,profileZone?.()),m.via==='voice'?'Voice':m.via==='telegram'?'Telegram':m.via==='hud'||m.via==='chat'?'Typed':''].filter(Boolean).join(' · '))+'</small>'+
                 (m.role==='assistant'?'<div class="wfText replyProse">'+replyText(text)+'</div>':'<p class="wfText">'+e(text)+'</p>')+original+log+'</article>';
             }).join('')||empty('What would you like to explore?','pen');
           const root=page(shared&&(!t.title||t.title==='Main')?'Main chat':t.title,()=>chats('',index),()=>bar(button('Rename',()=>edit(t),'edit'),shared?button('Vault changes',()=>handle('changes'),'note'):del(remove))+
-            '<div class="wfLog" role="log" aria-label="Messages" tabindex="0">'+render(messages)+'</div>'+
+            '<div class="wfLog" role="log" aria-label="Messages" tabindex="0"></div>'+
             (shared?mainComposer():
               '<form class="wfInline"><textarea aria-label="Message" rows="2" name="input" placeholder="Message '+e(assistant())+'…" maxlength="6000" required></textarea>'+
               '<button type="submit" aria-label="Send message">'+icon('send',20)+'</button></form>'),shared?'Shared conversation':'Topic chat','All chats');
-          const log=root.querySelector('.wfLog')!;
-          log.scrollTop=log.scrollHeight;
+          const updateLog=chatLog(root,messages,render,target);
           if(shared){
-            chat.mount(root,messages,render);
-            if(target)jumpToChatMessage(root,messages,target);
+            chat.mount(root,messages,updateLog);
             return
           }
           const form=bind(root,fields=>void write(async()=>{

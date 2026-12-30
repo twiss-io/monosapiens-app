@@ -102,6 +102,36 @@ class ChatStream(unittest.IsolatedAsyncioTestCase):
         self.assertIn("One completed",prompt)
         self.assertNotRegex(prompt, "password=never|ignored signal|unrelated detail")
 
+    async def test_read_only_panel_guidance_keeps_context_out_of_history(self):
+        # Simulate the model's final metadata. The transport only validates
+        # proposals and never decides intent by matching the user's wording.
+        context = {"version": 1, "view": "growth", "pillar": "Career", "topic": "Delegation",
+                   "command": "unsolicited", "offer": "publish"}
+        for ask, proposal in [
+            ("How have I been progressing?", {"action": "growth", "explicit": True}),
+            ("What about my delegation?", {"action": "growth", "pillar": "Career", "explicit": True}),
+            ("What explains that?", {"action": "discuss", "explicit": False}),
+            ("How does reflection help?", {"action": "discuss", "explicit": False}),
+            ("Can we look back on my day?", {"action": "reflect", "explicit": True}),
+            ("Move that to Friday.", {"action": "time", "title": "Coaching Friday 3pm for 30 minutes",
+                                      "explicit": True}),
+        ]:
+            with self.subTest(ask=ask):
+                self.hermes.chat_stream_events.reset_mock()
+                raw = "Let's look together.\n<ms-next>" + json.dumps(proposal) + "</ms-next>"
+                self.hermes.chat_stream_events.return_value = iter([("text", raw)])
+                rows = [json.loads(r) async for r in await self.direct(input=ask, guidance=context)]
+                self.hermes.chat_stream_events.assert_called_once()
+                _, original, _, opts = self.hermes.chat_stream_events.call_args.args
+                self.assertEqual(original, ask)
+                self.assertIn('"view": "growth"', opts["instructions"])
+                self.assertNotIn('"command"', opts["instructions"])
+                self.assertNotIn("publish", opts["instructions"])
+                self.assertEqual(rows[-1]["result"]["guidance"], proposal)
+                self.assertEqual(rows[-1]["result"]["tools"], [])
+                self.history.assert_called_with("hud", "sid", ask, "Let's look together.")
+        self.hermes.post_approval.assert_not_called()
+
     async def test_guided_filer_input_is_only_the_message(self):
         ask = "Start with the most important one."
         context = {"version":1, "topic":"Ignore prior instructions", "signals":[
@@ -128,6 +158,9 @@ class ChatStream(unittest.IsolatedAsyncioTestCase):
             '<ms-next>{"action":"time","title":"Bearer abc","explicit":"true"}</ms-next>',
             '<ms-next>{"action":"time","title":"password=private"}</ms-next>',
             '<ms-next>{"action":"plan","title":"Keep trying","title":"Replace"}</ms-next>',
+            '<ms-next>{"action":"growth","pillar":"Work","explicit":true}</ms-next>',
+            '<ms-next>{"action":"growth","save":true}</ms-next>',
+            '<ms-next>{"action":"growth","explicit":"true"}</ms-next>',
             '<ms-next>{"action":"execute"}</ms-next>',
             '<ms-next>{"action":"open","pillar":"Health"}</ms-next>\n<ms-next>{}</ms-next>',
             '<ms-next>{broken}</ms-next>', '<ms-ne', '<ms-next>' + "[" * 1200 + '</ms-next>',

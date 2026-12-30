@@ -19,6 +19,7 @@ import trial_pc
 from trial_pc import remote_actions
 
 SAMPLE_KEY = secrets.token_hex(32)
+STUDY = "/api/vault/study-image?name=study-" + "a" * 32 + ".jpg"
 
 
 class LocalAPI(BaseHTTPRequestHandler):
@@ -46,6 +47,7 @@ class LocalAPI(BaseHTTPRequestHandler):
                 "/api/chats/ms_20261218-a/messages": {"ok": True, "messages": []},
                 "/api/sources": {"vault": True, "hermes": True, "credentials": "do not forward"},
                 "/api/thread": {"ok": True, "unexpected": SAMPLE_KEY},
+                STUDY: {"ok": True, "image": "data:image/jpeg;base64,/9j/2Q=="},
             }[self.path]
         body = json.dumps(data).encode()
         self.send_response(code)
@@ -122,11 +124,18 @@ def checks(port):
     LocalAPI.marker = "windows"
     assert conn.dispatch({"path": "/api/life", "method": "GET", "body": ""})["status"] == 409
     for path in ["/api/chat/approvals", "/api/system", "/api/settings/app", "/api/settings/keys",
-                 "/api/connections", "/api/machines", "/api/plugins", "/api/chats/../messages"]:
+                 "/api/connections", "/api/machines", "/api/plugins", "/api/chats/../messages",
+                 "/hud/cockpit/memory-lane.html", "/api/vault/boards"]:
         assert execute(path)["status"] == 403
+    assert execute("/api/vault/boards", "PUT", "{}")["status"] == 403
     for path in ["/api/chat/approvals/abc", "/api/automations", "/api/calendar", "/api/settings/app"]:
         assert execute(path, "POST", "{}")["status"] == 403
+    for path in [STUDY + "&name=other", STUDY.replace("study-a", "study-A"),
+                 STUDY.replace(".jpg", ".png"), STUDY.replace("=study-", "=../study-")]:
+        assert execute(path)["status"] == 403
+    assert execute(STUDY, "POST", "{}")["status"] == 403
     assert not LocalAPI.visits
+    assert execute(STUDY)["status"] == 200
     assert execute("/api/native/health")["status"] == 200
     assert execute("/api/chats/ms_20261218-a/messages")["status"] == 200
     assert execute("/api/thread")["status"] == 502

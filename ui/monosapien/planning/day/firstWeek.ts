@@ -1,0 +1,291 @@
+import {openRecords} from './laneRecords/records.js'
+import {openArchive} from './laneRecords/archive.js'
+import {createDailyMemory,memoryQuestion} from './laneRecords/dailyMemory.js'
+import {suggestRoom} from './laneRecords/roomDraft.js'
+import {names} from './laneRecords/roomData.js'
+import {nativeVoice,voiceLoop,askLocal} from './laneRecords/voiceLoop.js'
+
+// The regular Main chat owns the draft, log, routing, keyboard and voice controls.
+// Memory adds actions to a specific reply, never a second conversation surface.
+export function createFirstWeek({host,field,dialog,local,turn,history,refresh,enterLane,laneRequest,
+ available,react,today,api,showChat,say,settled}:any){
+ const style=document.createElement('style')
+ style.textContent=[
+ '.cockpit [data-act="memory-lane"][hidden]{display:none!important}',
+ '.cockpit .dcTab[data-act="memory-lane"]{white-space:nowrap}',
+ '.cockpit #desktop .liveDock:has([data-act="memory-lane"]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}',
+ '.wfLog article .laneActions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 3px;align-items:center}',
+ '.wfLog article .laneActions button,.mainComposer .laneVoice button{border:1px solid #ead0a34a;border-radius:24px;padding:10px 16px;min-height:41px;font:inherit;font-size:14px;line-height:1.3;color:#ecd2aa;background:#ecc99908;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}',
+ '.wfLog article .laneActions .primary{background:#edd6b6;color:#201c18}',
+ '.wfLog article .laneActions button:hover,.mainComposer .laneVoice button:hover{border-color:#e4c6a5}',
+ '.wfLog article .laneActions button:focus-visible,.mainComposer .laneVoice button:focus-visible{outline:2px solid #e4c6a5;outline-offset:2px}',
+ '.wfLog article .laneActions .laneLink{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;border-radius:16px;width:100%;padding:13px 17px;background:linear-gradient(112deg,#d8b27b18,#ecd7ba05)}',
+ '.wfLog article .laneLink span{font-size:12px;color:#debf94;letter-spacing:.035em;grid-column:1}',
+ '.wfLog article .laneLink strong{font-size:15px;line-height:1.4;font-weight:500;color:#f3ebe1;margin-top:4px;grid-column:1}',
+ '.wfLog article .laneLink:after{content:"↗";grid-area:1 / 2 / 3 / 3;font-size:18px}',
+ '.wfLog .laneActions p{margin:0;width:100%;font-size:14px;color:#e9dfd1;white-space:pre-line}',
+ '.mainComposer .laneVoice{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 9px;color:#f0d5ac;font-size:14px;overflow-wrap:anywhere}',
+ '.mainComposer .laneVoice button{flex-shrink:0}',
+ '@media(min-width:981px) and (max-width:1370px){.cockpit #desktop.commandDeck[inert] .dcHeader nav,.cockpit .workspaceJump{gap:12px}.cockpit .workspaceJump .dcTab{font-size:13px}}'
+ ].join('\n')
+ document.head.append(style)
+ const el=(parent,tag,text='',cls='')=>{
+  const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node
+ }
+ const button=(parent,label,fn,cls='')=>{
+  const b=el(parent,'button',label,cls);b.type='button'
+  b.onclick=e=>{e.preventDefault();e.stopPropagation();fn()}
+  return b
+ }
+ let memory,seenKey='',last,reminder,epoch=0,pending,active=false,speaking=false,spoken,openingTimer,historySize=0
+ let sessionTurns:any[]=[]
+ let form:HTMLFormElement|null=null
+ let statusText='',voiceOn=false
+ const question='What’s one thing you’d like off your mind this week?'
+ function reset(){
+  epoch++;pause();cancelOpening();memory?.cancel();memory=null;form=null
+  active=false;last=reminder=null;historySize=0;sessionTurns=[];delete host.dataset.weekMic
+ }
+ function prepare(ctx){
+  const db=local?null:ctx
+  memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today})
+  seenKey='lane.first.v1.'+(local?'browser':ctx.workspace||'desk')
+  if(local&&nativeVoice)host.dataset.weekMic=''
+ }
+ function seen(){
+  try{localStorage.setItem(seenKey,'seen');if(!local)localStorage.setItem('monosapiens.arrival.v1','seen')}catch{}
+ }
+ async function start(first){
+  if(local)try{
+   if(sessionStorage.getItem('lane.returnChat')==='1'){
+    sessionStorage.removeItem('lane.returnChat');showChat();return
+   }
+   if(document.documentElement.hasAttribute('data-demo'))return
+  }catch{}
+  const id=epoch
+  let fresh=local||first
+  try{if(localStorage.getItem(seenKey)==='seen')fresh=false}catch{}
+  // Let the original type-anywhere shortcut focus the composer on the first
+  // keystroke. Focusing on page load makes compact layouts hide their dock.
+  try{
+   const check=await memory.brief()
+   if(id!==epoch||active||!dialog.hidden||!available()||field.value||last)return
+   if(check)reminder=check
+   if(check||fresh)say(check?.message||question,'chat-main')
+  }catch{if(id===epoch&&dialog.hidden)say('I couldn’t open your saved notes. Try again.','refresh')}
+ }
+ // An explicit tool command still uses the original navigation and editors.
+ function handles(text){
+  if(!memory||laneRequest(text))return false
+  if(local&&memoryQuestion(text,today()))return true
+  if(memory.pending||last?.plan&&/^save|^review for career/i.test(text))return true
+  if(/^(?:review my week|what does .+ like|what did I save|show my .+ notes|remember that|save in |undo my last save)/i.test(text))return true
+  if(local&&nativeVoice&&/\b(?:90|ninety)[ -]?days?\b/i.test(text))return true
+  if(local&&!nativeVoice&&/^(?:save |add |file |log |keep |reflect(?:ion)?[:,]|journal[:,])/i.test(text))return false
+  return !!suggestRoom(text,today())||/^(?:i (?:learnt|learned|slept|meditated|prayed|need to protect|want to protect)|(?:my )?energy |i['’]m grateful|(?:daily |my )?reflection[:,])/i.test(text)
+ }
+ function cancelOpening(){clearTimeout(openingTimer);pending=null}
+ function open(text){
+  if(!memory||!available()||!dialog.hidden||active||pending)return false
+  pending={text}
+  openingTimer=setTimeout(cancelOpening,15000)
+  showChat()
+  return true
+ }
+ // The desktop vault stores entries directly. These local confirmations are
+ // session-only on connected desktops. Never submit them as extra AI requests.
+ async function chatApi(...args){
+  const response=await api(...args)
+  if(local||args[0]!=='/api/chats/main/messages'||!memory||!Array.isArray(response.messages))return response
+  historySize=response.messages.length
+  if(!sessionTurns.length)return response
+  const messages=[...response.messages]
+  for(const {at,pair} of [...sessionTurns].reverse())messages.splice(at,0,...pair)
+  return {...response,messages}
+ }
+ function input(){return form?.querySelector('textarea')}
+ function submit(text,voice=false){
+  const box=input()
+  if(!form?.isConnected||dialog.hidden||!box||!available()||active||box.value.trim())return false
+  if(!voice)pause()
+  box.value=text
+  box.dispatchEvent(new Event('input',{bubbles:true}))
+  form.requestSubmit()
+  return true
+ }
+ function decorate(log,items){
+  const articles=Array.from(log.querySelectorAll(':scope > article')) as HTMLElement[]
+  const offset=items.length-articles.length
+  articles.forEach((article,j)=>{
+   const index=offset+j,m=items[index]
+   if(!m||m.role!=='assistant')return
+   const live=index===items.length-1&&last?.message===m.content?last:null
+   const row=article.querySelector('.laneActions')
+   if(row&&row.hasAttribute('data-live')===!!live)return
+   row?.remove()
+   const links=m.links||live?.entries?.filter(v=>v.id)||[]
+   if(!links.length&&!live?.actions?.length&&!live?.entries?.length)return
+   const buttons=el(article,'div','','laneActions')
+   if(live)buttons.dataset.live=''
+   if(!links.length&&live?.entries?.length>1){
+    for(const e of live.entries)el(buttons,'p',e.pillar+' · '+e.title+(e.detail?'\n'+e.detail:''))
+   }
+   for(const dest of links){
+    if(!names.includes(dest?.pillar)||!dest?.id)continue
+    const b=button(buttons,'',()=>{
+     if(!active){pause();enterLane(dest.pillar.toLowerCase(),'',dest)}
+    },'laneLink')
+    const title=dest.title||'Daily reflection'
+    el(b,'span','Memory Lane  ›  '+dest.pillar);el(b,'strong',title)
+    b.setAttribute('aria-label','Open in '+dest.pillar+' · '+title)
+   }
+   for(const action of live?.actions||[])button(buttons,action,()=>{
+    if(last!==live||active)return
+    if(!submit(action))input()?.focus()
+   },/^(Save(?! without)|Review for|Mark reviewed)/.test(action)?'primary':'')
+  })
+ }
+ function mount(original,root,initial,updateLog){
+  form=root.querySelector('.mainComposer')
+  const log=root.querySelector('.wfLog')
+  let items=initial
+  decorate(log,items)
+  original.mount(root,initial,next=>{items=next;updateLog(items);decorate(log,items)})
+  if(!memory)return
+  // The directory adds older pages directly, outside the live send cycle.
+  const logChanges=new MutationObserver(()=>decorate(log,items))
+  logChanges.observe(log,{childList:true})
+  const scope=form
+  const leave=new MutationObserver(()=>{
+   if(scope?.isConnected&&!dialog.hidden)return
+   logChanges.disconnect();leave.disconnect()
+   if(scope===form){pause();form=null}
+  })
+  leave.observe(dialog,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})
+  input()?.addEventListener('input',ev=>{if(ev.isTrusted)pause()})
+  showVoice()
+  if(reminder&&!last){
+   const check=el(form,'div','','chatGuide laneReminder')
+   el(check,'p',reminder.message)
+   for(const act of reminder.actions)button(check,act,()=>{if(submit(act))check.remove()})
+  }
+  const request=pending;cancelOpening()
+  if(request)queueMicrotask(()=>{
+   const box=input()
+   if(scope!==form||!scope?.isConnected||dialog.hidden||!box||!available()||box.value.trim()!==request.text)return
+   scope.requestSubmit()
+  })
+ }
+
+ async function send(text,fallback){
+  if(!memory)return fallback()
+  const id=epoch,voice=spoken,via=voice?'voice':'hud'
+  const current=form
+  spoken=null
+  active=true
+  seen()
+  form?.querySelector('.laneReminder')?.remove()
+  reminder=null
+  let result
+  try{
+   if(last?.plan&&!memory.pending&&/^(?:save(?: it| this| the plan| this plan)?|review for career)[.!?]*$/i.test(text)){
+    result=memory.plan(last.plan,last.message)
+   }else if(!memory.pending&&/^(?:i[’']?m not sure|not sure|i (?:don't|don’t|do not) know)[.?!]*$/i.test(text)){
+    result={message:'Tell me one thing you’d like me to remember about someone. For example, “Maya loves spicy noodles.”'}
+   }else if(local&&!memory.pending&&/^(?:my name is|call me) [\p{L}][\p{L} ’'-]{0,38}[.!]?$/iu.test(text)){
+    const name=text.replace(/^(?:my name is|call me) /i,'').replace(/[.!]$/,'').trim()
+    localStorage.setItem('lane.nickname',name);void refresh()
+    result={message:'Good to meet you, '+name+'. '+question}
+   }else result=await memory.handle(text)
+   if(id!==epoch)return
+   if(!result&&memory.pending)result={...last,message:'Your draft is still here. Say “save”, “discard” or tell me what to change.'}
+   if(!result&&local&&nativeVoice){
+    const line=await askLocal(text,await history())
+    const plan=/\bcareer\b/i.test(text)&&/\b(?:90|ninety)[ -]?days?\b/i.test(text)&&/\b(?:plan|roadmap|strategy)\b/i.test(text)&&/\b60\b/.test(line)
+    result={message:line,...(plan?{plan:'Career',actions:['Review for Career']}:{})}
+   }
+   if(!result){
+    last=null;active=false
+    return await fallback()
+   }
+   if(id!==epoch)return
+   last=result
+   const links=(result.entries||[]).filter(r=>r.id).map(({pillar,id,title})=>({pillar,id,title:title||'Daily reflection'}))
+   if(local)await turn(text,result.message,'main',via,[],links)
+   else{
+    const ts=new Date().toISOString()
+    sessionTurns.push({at:historySize,pair:[{role:'user',content:text,via,ts},{role:'assistant',content:result.message,via,ts,links}]})
+   }
+   if(result.saved)void refresh()
+   react()
+   return result.message
+  }catch{
+   if(id!==epoch)return
+   return result?.message||'I couldn’t get a reply. Check the connection and try again.'
+  }finally{
+   if(id===epoch)active=false
+   if(current!==form&&form?.isConnected&&id===epoch)settled()
+   voice?.(readback(result))
+  }
+ }
+ function readback(result){
+  const text=result?.message||''
+  // Keep a complete transcript, but don't narrate dates and navigation labels.
+  if(result?.saved&&result.entries?.length)return text.split(/\.\s/)[0].replace(/\.$/,'')+'.'
+  if(result?.plan)return 'Your plan is ready. '+text.split('\n')[0].replace(/[*#]/g,'')+' Shall I keep the plan in Career?'
+  if(result?.entries?.length===1){
+   const row=result.entries[0]
+   if(text.startsWith('On ')&&row.pillar==='People')return text.replace(/^On .+?, you noted /,'')
+   if(result.actions?.[0]==='Save'&&!/couldn’t|nothing saved/i.test(text)){
+    const description=['People','Faith'].includes(row.pillar)?row.detail.split(' · ').slice(1).join(' '):''
+    const due=row.detail.match(/Review (\d{1,2} [A-Z][a-z]{2} \d{4})/)
+    const check=result.actions.includes('Save without check-in')
+    return (description&&description.length<65?description:row.title)+(due?', by '+due[1]:'')+'. Save in '+row.pillar+(check?' and check back tomorrow':'')+'?'
+   }
+  }
+  return text
+ }
+ function showVoice(){
+  if(!form||!local)return
+  form.querySelector('.laneVoice')?.remove()
+  if(!voiceOn&&!statusText)return
+  const row=el(form,'div','','laneVoice')
+  form.prepend(row)
+  el(row,'span',statusText).setAttribute('role','status')
+  button(row,voiceOn?'Stop voice':'Dismiss',()=>{if(voiceOn)pause();else{statusText='';showVoice()}})
+ }
+ const loop=voiceLoop({
+  available:()=>available()&&!document.hidden&&(dialog.hidden||!!form?.isConnected||speaking),
+  status(state,text=''){
+   statusText=state==='working'?'Working on your reply…':text;voiceOn=state!=='off'
+   host.dataset.weekState=state
+   showVoice()
+  },
+  submit:text=>new Promise<string>(resolve=>{
+   const dest=laneRequest(text)
+   if(dest){pause();enterLane(dest);resolve('');return}
+   spoken=resolve
+   if(!submit(text,true)||spoken){spoken=null;resolve('')}
+  })
+ })
+ function pause(){
+  speaking=false
+  if(loop.active)loop.stop()
+  spoken?.('');spoken=null
+ }
+ document.addEventListener('click',ev=>{
+  const target=(ev.target as Element).closest('#dcSpeak,.mainComposer [data-voice]')
+  if(!target||!local||!memory||field.value.trim()||(!nativeVoice&&target.id==='dcSpeak'))return
+  if(!available())return
+  ev.stopImmediatePropagation();ev.preventDefault()
+  if(loop.active){pause();return}
+  if(active)return
+  speaking=true
+  if(dialog.hidden)showChat()
+  loop.toggle()
+ },true)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ window.addEventListener('pagehide',pause)
+ new MutationObserver(()=>{if(dialog.hidden){cancelOpening();pause()}}).observe(dialog,{attributes:true,attributeFilter:['hidden']})
+ return {prepare,start,reset,open,handles,chatApi,mount,send,busy:()=>active}
+}

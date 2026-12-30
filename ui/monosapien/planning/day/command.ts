@@ -30,9 +30,11 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
  const header=(t:string,k:string,meta='')=>btn(k,ribbon()+'<span>'+t+'</span><small>'+meta+'</small>'+icon('chev',15),'cmHead');
  let snapshot:any;
  const dates=release?createTimeline({api,show,btn,small,tone,escape:e,redraw:timeline}):null;
+ let pointObserver:ResizeObserver|undefined;
  let dial:(n:number)=>void=()=>{};
  const symbols=visual.querySelectorAll("#orbit button");
  function clear(){
+  pointObserver?.disconnect();pointObserver=undefined;
   dates?.clear();
   snapshot=null;dial=()=>{};
   for(const id of ['events','dcFollow','dcActions','dcActivity','cmPeek','cmLabel'])$(id).replaceChildren();
@@ -90,47 +92,72 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
  }
 
  function timeline(){
+  pointObserver?.disconnect();
   const {timeFor,clock}=snapshot;
   const events=dates?.rows()||snapshot.events;
   const isToday=!dates||dates.current();
   const current=isToday?timeMinutes(clock(now())):720;
-  const entries=events.map((s,j)=>({j,minute:timeMinutes(timeFor(s)),s})).filter(v=>Number.isFinite(v.minute));
+  const entries=events.map((s,j)=>({j,minute:timeMinutes(timeFor(s)),s})).filter(v=>Number.isFinite(v.minute)).sort((a,b)=>a.minute-b.minute);
   const first=Math.min(360,Math.floor(current/60)*60,...entries.map(v=>Math.floor(v.minute/60)*60));
   const last=Math.max(1320,Math.ceil(current/60)*60,...entries.map(v=>Math.ceil(v.minute/60)*60));
   const pos=(m:number)=>pct((m-first)/(last-first)*100);
   const controls=sequence((last-first)/15+1,i=>{
    const minute=first+i*15;
-   return '<span class="cmTick '+(minute%60?'':'major')+'" style="left:'+pos(minute)+'%">'+(minute%180===0?'<time>'+stamp(minute)+'</time>':'')+'</span>'
+   return '<span class="cmTick '+(minute%60?'':'major')+'" style="left:'+pos(minute)+'%">'+(minute%180===0?'<time'+(minute%360?' class="cmHalf"':'')+'>'+stamp(minute)+'</time>':'')+'</span>'
   });
   const selectedButton=$('dcActivity');
   const returningToday=document.activeElement?.matches('#dcActivity .tmDock [data-act="timeline-today"]');
   selectedButton.innerHTML=(dates?dates.bar():header('Timeline','calendar'))+'<div class="cmTrack">'+(isToday?'<div class="cmPlayed" style="width:'+pos(current)+'%"></div>':'')+controls+
    (isToday?'<b class="cmHere" style="left:'+pos(current)+'%"></b>':'')+
-   entries.map(({j,s,minute})=>'<button type="button" data-position="'+j+'" class="cmPoint" style="left:'+pos(minute)+'%" aria-label="'+e(timeFor(s)+' '+s.title)+'"><i></i></button>').join('')+
    '<div class="cmMarker" hidden></div></div>'+btn('activity',icon('time',18)+'<span>Activity</span>'+icon('chev',15),'cmHistory');
   const track=selectedButton.querySelector<HTMLElement>('.cmTrack')!;
   // Today disappears when selected. Keep keyboard users on the date.
   if(returningToday&&isToday)selectedButton.querySelector<HTMLButtonElement>('.tmOpen')?.focus({preventScroll:true});
   const tip=track.querySelector<HTMLElement>('.cmMarker')!;
-  function highlight(p:number,j=-1){
-   const m=Math.round((first+p/100*(last-first))/5)*5;
-   const hit=j>=0?entries.find(v=>v.j===j):entries.filter(v=>Math.abs(pos(v.minute)-p)<1.7)
-    .sort((a,b)=>Math.abs(pos(a.minute)-p)-Math.abs(pos(b.minute)-p))[0];
-   tip.hidden=false;tip.style.left='clamp(84px,'+p+'%,100% - 84px)';
-   tip.textContent=hit?timeFor(hit.s)+' · '+hit.s.title:stamp(m);
+  function highlight(p:number,label:string){
+   tip.textContent=label;tip.hidden=false;
+   tip.style.left='clamp(min(50%,115px),'+p+'%,max(50%,100% - 115px))'
   }
   track.onpointermove=ev=>{
-   const r=track.getBoundingClientRect(),b=(ev.target as Element).closest<HTMLButtonElement>('[data-position]');
-   if(b)highlight(timePos(Number(b.dataset.position)),Number(b.dataset.position));
-   else highlight(pct((ev.clientX-r.x)/r.width*100))
+   const r=track.getBoundingClientRect(),b=(ev.target as Element).closest<HTMLButtonElement>('.cmPoint');
+   const p=pct((ev.clientX-r.x)/r.width*100);
+   if(b)highlight(parseFloat(b.style.left),b.dataset.hint!);
+   else highlight(p,stamp(Math.round((first+p/100*(last-first))/5)*5))
   };
-  const timePos=(j:number)=>pos(timeMinutes(timeFor(events[j])));
   track.onpointerleave=()=>tip.hidden=true;
-  track.querySelectorAll<HTMLButtonElement>('[data-position]').forEach(b=>{
-   const j=Number(b.dataset.position);
-   b.onfocus=()=>highlight(timePos(j),j);b.onblur=()=>tip.hidden=true;
-   b.onclick=()=>handle((dates?'timeline-event-':'event-')+j)
-  });
+  // The rail shrinks when a sheet opens. Use its available width and each
+  // group's first time so a busy run of meetings doesn't merge the whole day.
+  let width=-1;
+  function placePoints(){
+   if(width===track.clientWidth)return;
+   width=track.clientWidth;
+   const focused=track.contains(document.activeElement)?Number((document.activeElement as HTMLElement).dataset.position):-1;
+   track.querySelectorAll('.cmPoint').forEach(el=>el.remove());tip.hidden=true;
+   if(!width)return;
+   const groups:typeof entries[]=[];
+   for(const entry of entries){
+    const group=groups.at(-1);
+    if(group&&(pos(entry.minute)-pos(group[0].minute))*width/100<36)group.push(entry);
+    else groups.push([entry])
+   }
+   for(const group of groups){
+    const {s,minute,j}=group[0],p=pos(minute),end=group.at(-1)!.minute;
+    const many=group.length>1;
+    const hint=stamp(minute)+(minute===end?'':' – '+stamp(end))+' · '+(many?group.length+' events':s.title||s.summary||'Event');
+    const b=document.createElement('button'),dot=document.createElement('i');
+    b.type='button';b.className='cmPoint';b.style.left=p+'%';
+    b.dataset.position=String(j);b.dataset.hint=hint;
+    b.setAttribute('aria-label',hint+(many?' · Open '+(dates?'timeline':'calendar'):''));
+    if(many){dot.className='cmCount';dot.textContent=group.length>99?'99+':String(group.length)}
+    b.append(dot);
+    b.onfocus=()=>highlight(p,hint);b.onblur=()=>tip.hidden=true;
+    b.onclick=()=>handle(many?(dates?'timeline':'calendar'):(dates?'timeline-event-':'event-')+j);
+    track.insertBefore(b,tip);
+    if(group.some(v=>v.j===focused))b.focus({preventScroll:true})
+   }
+  }
+  placePoints();
+  pointObserver=new ResizeObserver(placePoints);pointObserver.observe(track);
   track.onclick=ev=>{if(!(ev.target as Element).closest('button'))handle(dates?'timeline':'calendar')}
  }
  function render(s){

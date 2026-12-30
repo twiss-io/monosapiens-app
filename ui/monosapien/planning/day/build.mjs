@@ -53,8 +53,9 @@ if(connected){
  pictures.tourAsk=read('tourAsk.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));
 }
-const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
+const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy','workspaceLane']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
 let shell=read('shell.html','utf8');
+if(connected)shell=shell.replace('</head>',()=>'<style>'+read('content.css','utf8')+'</style></head>');
 let app=js;
 if(release){
  shell=shell.replace('Monosapiens phone prototype','Monosapiens').replace('>A day in the life<','>Monosapiens<').replace('Thursday &nbsp; / &nbsp; 17 December','Today');
@@ -86,7 +87,7 @@ if(guided){
    }).sort(([a],[b])=>a<b?-1:a>b?1:0);
    write(prefix+'.inputs.json',JSON.stringify(Object.fromEntries(records),null,2)+'\n');
   }
-  write(prefix+'.html',client);
+  write(prefix+'.html',remote?client:client.replace("connect-src 'self'", "connect-src 'self'; frame-src 'self'"));
  }else write(showcase?'../Monosapiens-Showcase.html':remote?'../Monosapiens-Remote.html':'../Monosapiens-Connected.html',showcase?page:client);
 }else if(site){
  const dist='../sites/monosapiens-day/dist/';

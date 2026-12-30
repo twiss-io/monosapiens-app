@@ -1,4 +1,5 @@
 import {names,icon} from './craft';
+import {laneNote} from './workspaceLane';
 import {dayText,shiftDay} from './dayPicker';
 import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
 import {clean,readSeasons,type CoachApi,type SeasonDoc,type TaskBook} from './seasonPlan';
@@ -13,7 +14,7 @@ type View={
  api:CoachApi,show:(title:string,html:string,tag:string,cls:string)=>void,escape:(v:unknown)=>string,
  connect:(el:HTMLElement,receive:(s:string,spoken:boolean)=>void)=>ReturnType<typeof guideInput>,
  life:any,events:any[],signals:Signal[],today:()=>string,refresh:()=>void,later:()=>void,
- open:(key:string)=>void,calendar:(request:TimeDraft)=>void,
+ open:(key:string)=>void,calendar:(request:TimeDraft,spoken?:boolean)=>void,
  observations?:string[],
  intercept?:(line:string,spoken:boolean,turn:(prompt:string)=>void)=>boolean
 };
@@ -62,9 +63,9 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
     earlyCapture=false;
     if(spoken&&stopVoice.test(clean(line))){voice=false;notes?.cancel();return}
     if(v.intercept?.(clean(line),spoken,speak))return;
-    if(spoken&&savePlan.test(clean(line))){
+    if(savePlan.test(clean(line))){
      if(!draft||pending||!field('[data-sp=save]')){
-      status.textContent='Once the draft is ready, say “Save this plan”.';return
+      status.textContent='Once the draft is ready, say “Save this plan”.';laneNote(talk,status.textContent);return
      }
      if(field('[data-sp=retry]')){
       status.textContent='This draft needs your review. Check it on screen before saving.';
@@ -74,8 +75,11 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
      void save();return
     }
     if(pending){
-     queued=clean(line);halt();
-     status.textContent='I’ll work that into the plan as soon as the first draft is ready.';return
+     queued=clean(line);notes?.cancel();
+     const form=talk.querySelector('form');
+     if(form)form.inert=true;
+     status.textContent='I’ll work that into the plan as soon as the first draft is ready.';
+     laneNote(talk,status.textContent);return
     }
     if(!draft){begin(line);return}
     const current=collect();
@@ -83,7 +87,9 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
     refine(current,clean(line))
    });
   }
+  if(q)laneNote(talk,q);
   const form=talk.querySelector('form');
+  if(form&&!queued)form.inert=false;
   if(q&&voice&&!talk.contains(document.activeElement)&&!talk.querySelector('input')?.value&&form?.dataset.phase==='idle')notes.read(q)
  };
  function render(heading:string,html:string,msg='',keepInput=false){
@@ -175,6 +181,7 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
   // Leave the reply field usable while reasoning. Never silently submit
   // text still being edited, nor replace a live dictation with the result.
   speak('');
+  laneNote(talk,answer?'I’m updating your plan.':'I’m drafting your plan. What else should I take into account?','guide',true);
   const raw=await run.result;
   if(!alive()||request!==run)return;
   pending=false;request=undefined;topic=run.topic;
@@ -246,20 +253,24 @@ export function strategyPanel(v:View,goal='',initial=-1,voice=false,alreadyAnswe
    render('Plan saved',period(p)+'<h3>'+e(p.goal)+'</h3><div class="spProof"><small class="spReceipt">'+verified+names[p.index]+' · 2 tasks verified</small><strong>'+date(p.day)+' · '+e(p.step)+'</strong><p>'+date(p.review)+' · Review '+e(p.metric)+'</p></div>'+
     '<p>Would you like to find a time for the first step?</p>'+button('time','Find '+p.minutes+' min',true)+button('tasks','See my tasks')+
     '<p class="spMuted">You’ll review the time before adding it to your calendar.</p>');
-   if(voice){
+   {
     talk.hidden=false;
     notes=v.connect(talk,(line,spoken)=>{
      if(!alive())return;
      if(spoken&&stopVoice.test(clean(line))){voice=false;notes?.cancel();return}
      if(v.intercept?.(clean(line),spoken,speak))return;
-     if(/^(?:yes|find time|yes,? please)[!.]?$/i.test(line))reserve()
+     if(/^(?:yes|find time|yes,? please)[!.]?$/i.test(line)){reserve(spoken);return}
+     const response=/^(?:no|no thanks|not now)[.!]*$/i.test(line)?'I’ll leave your calendar as it is.':'Say “Find time” to preview the first step, or “Open calendar” to see your day.';
+     laneNote(talk,response);if(spoken&&!/^no|not now/i.test(line))notes?.read(response)
     });
-    notes.read('Plan and tasks saved. Shall I find a time for your first step?')
+    const ready='Plan and tasks saved. Shall I find a time for your first step?';
+    laneNote(talk,ready);
+    if(voice)notes.read(ready);else notes.ready()
    }
   }finally{if(alive()){pending=false;delete sheet.dataset.saving;body.inert=false}}
  }
- function reserve(){
-  if(saved)v.calendar({title:saved.step,minutes:saved.minutes,day:saved.day})
+ function reserve(spoken=false){
+  if(saved)v.calendar({title:saved.step,minutes:saved.minutes,day:saved.day},spoken)
  }
  body.onclick=ev=>{
   const id=(ev.target as Element).closest<HTMLElement>('[data-sp]')?.dataset.sp;

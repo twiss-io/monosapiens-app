@@ -204,8 +204,21 @@ body:not(.artMotion) ms-art>canvas{display:none}
 .psView>.psAside{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
 .psView .psActions .psSecondary{font-size:13px;min-height:42px;color:#e8e6e2;background:#ffffff07;border-color:#ffffff21}
 .psView .psActivity{min-width:0}
-.psView .psActivity h3{margin:18px 0 8px;color:#c7ded7;font-size:10.5px}
+.psView .psActivity [hidden]{display:none!important}
+.psView .psRange{display:flex;align-items:center;gap:4px;margin:10px 0 5px}
+.psView .psActivity h3{flex:1;min-width:0;margin:0;padding:6px 0;overflow-wrap:anywhere;line-height:1.5;color:#c7ded7;font-size:10.5px}
 .psView .psNotes h3{color:#c8d8ee}
+.psView .psRange button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;color:#e6dbcf;border-radius:50%;background:#ffffff08;border:1px solid #ffffff1d}
+.psView .psRange button:disabled{opacity:.35}
+.psView .psRange button:enabled:hover{background:#fff1}
+#dialog .psView .psActivity .psFind{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 13px;margin:16px 0 0;font:400 16px/1.4 Manrope,sans-serif;border-radius:14px;background:#ffffff05;border:1px solid #ffffff26;color:#f7f3ec;color-scheme:dark}
+#dialog .psView .psFind::placeholder{color:#bdb7b1;font-size:14px}
+#dialog .psView :is(.psFind,.psRange button,.psLongGoal summary):focus-visible{outline:2px solid #e7c797;outline-offset:2px}
+.psView .psLongGoal{white-space:pre-line;overflow-wrap:anywhere}
+.psView .psLongGoal summary{list-style:none;cursor:pointer}
+.psView .psLongGoal summary::-webkit-details-marker{display:none}
+.psView .psLongGoal summary span:not(:first-child){display:block;font-size:13px;color:#e9c796;padding:7px 0}
+.psView .psLongGoal:not([open]) summary span:last-child,.psView .psLongGoal[open] summary span:not(:last-child){display:none}
 .psSheet .psActivity .item{
  --card-ink:167,211,196;min-width:0;min-height:58px;padding:12px 14px;gap:10px;border-radius:15px;
  background:linear-gradient(115deg,rgba(var(--card-ink),.085),rgba(var(--card-ink),.025));
@@ -213,7 +226,7 @@ body:not(.artMotion) ms-art>canvas{display:none}
 }
 .psSheet .psActivity .psNotes .item{--card-ink:168,196,232}
 .psSheet .psActivity .item:hover,.psSheet .psActivity .item:focus-visible{border-color:rgba(var(--card-ink),.4);background:rgba(var(--card-ink),.125)}
-.psSheet .psActivity .item b{font-size:14px;font-weight:500;line-height:1.38;overflow-wrap:anywhere}
+.psSheet .psActivity .item b{font-size:14px;font-weight:500;line-height:1.38;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .psSheet .psActivity .item small{color:rgb(var(--card-ink));font-size:11.5px;margin-top:3px}
 .psSheet .psActivity .item small:empty{display:none}
 .psSheet .psActivity .item>svg{flex:none;color:rgb(var(--card-ink))}
@@ -305,9 +318,6 @@ body:not(.artMotion) ms-art>canvas{display:none}
  .psView[data-layout]:has(>.psActions)>.psFocus{grid-row:4}
  .psView[data-layout]>.psGoal,.psView[data-layout]>.psActivity{margin:0 0 18px}
  .psView[data-layout]>.psFocus .paRecords{margin-top:20px}
- .psView[data-layout] .psActivity:not(:has(.psEmpty)){max-height:68dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ceba9e51 transparent;padding-right:5px}
- .psView .psActivity h3{position:sticky;top:0;z-index:1;background:#111114;padding:6px 0}
- .psView[data-layout=activity] .psActivity h3{background:#1a1918}
 }
 @media(min-width:1480px){
  .psView[data-layout] .tpToolbar{padding:16px 0}

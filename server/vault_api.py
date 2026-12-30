@@ -217,7 +217,8 @@ def parse_person(text: str) -> dict:
     if lines and lines[0].startswith("# "):
         lines = lines[1:]
     return {"name": meta.get("name", ""), "circle": meta.get("circle", ""), "last_met": meta.get("last_met", ""),
-            "updated": meta.get("updated", ""), "orgs": link_names(meta.get("orgs", "")), "role": meta.get("role", ""),
+            "updated": meta.get("updated", ""), **({"connection": meta["connection"]} if "connection" in meta else {}),
+            "orgs": link_names(meta.get("orgs", "")), "role": meta.get("role", ""),
             "notes": "\n".join(lines).lstrip("\r\n")}
 
 
@@ -240,6 +241,12 @@ def render_person(p: dict, today: date, keep: dict | None = None, *, original: s
         extra["orgs"] = "[" + ", ".join(f'"[[{o}]]"' for o in orgs) + "]" if orgs else ""
     if "role" in p:
         extra["role"] = single_line(p.get("role", ""))
+    if "connection" in p:
+        import json
+        raw = single_line(p["connection"])
+        if len(raw) > 16384 or not isinstance(json.loads(raw), dict):
+            raise ValueError("A relationship needs a valid profile")
+        extra["connection"] = raw
     if original is not None:
         prior = parse_person(original)
         changes = {k: v for k, v in {**vals, **extra}.items() if k == "type" or (k in p and p[k] != prior.get(k))}
@@ -268,7 +275,8 @@ def list_people(folder: Path) -> list[dict]:
         text, version = read_versioned(f)
         p = parse_person(text)
         rows.append({"id": f.stem, "name": p["name"] or f.stem, "circle": p["circle"], "last_met": p["last_met"],
-                     "orgs": p["orgs"], "role": p["role"], "updated": p["updated"], "version": version})
+                     "orgs": p["orgs"], "role": p["role"], "updated": p["updated"], "version": version,
+                     **({"connection": p["connection"]} if "connection" in p else {})})
     return rows
 
 

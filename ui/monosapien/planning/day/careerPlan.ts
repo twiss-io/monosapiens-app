@@ -2,6 +2,7 @@ import {readPillar,saveAnswer,type PillarRecord} from './pillarGoal';
 import {checkCareerBlock,saveCareerBlock,downloadCareerBlock,type CareerBlock} from './careerCalendar';
 import {icon} from './craft';
 import styles from './careerPlan.css?inline';
+import {laneNote} from './workspaceLane';
 
 const months='January February March April May June July August September October November December'.split(' ');
 const digits=(v:number)=>String(v).padStart(2,'0');
@@ -88,9 +89,9 @@ export function careerPlan({year,goal},{api,fig,show,refresh,today,zone,local,co
   busy=on;panel.setAttribute('aria-busy',String(on));root.inert=on;dirty()
  }
  function ask(message:string,choices:string[]=[],say=false){
-  prompt.textContent=message;ideas.replaceChildren();
+  prompt.textContent=message;ideas.replaceChildren();laneNote(get('.cpInput'),message);
   for(const line of choices){
-   const b=document.createElement('button');b.textContent=line;b.onclick=()=>receive(line,false);ideas.append(b)
+   const b=document.createElement('button');b.textContent=line;b.onclick=()=>{laneNote(get('.cpInput'),line,'you');receive(line,false)};ideas.append(b)
   }
   if(say&&!get<HTMLInputElement>('.cpInput input').value.trim())input.read(message);
   requestAnimationFrame(()=>{if(active())panel.scrollTop=panel.scrollHeight})

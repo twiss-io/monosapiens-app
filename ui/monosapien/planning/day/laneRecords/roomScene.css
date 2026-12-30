@@ -1,0 +1,274 @@
+/* The room itself is the backdrop. Leave a clear path through the centre
+   and give each island its own optical surface. */
+body:has(.roomScene){--inset:max(3.1vw,22px);--crystal:1px solid #ffffff46}
+body.dashboard.spatial #compass:has(.roomScene){
+ display:contents;visibility:visible;--tint:#f3f7fa
+}
+body.dashboard.spatial #compass[hidden],body #compass[hidden]{display:none!important}
+body.spatial.dashboard header,body.spatial.dashboard footer{width:100%;height:auto}
+body.spatial.dashboard footer{bottom:max(23px,env(safe-area-inset-bottom));padding:0}
+body.dashboard.spatial #host{bottom:23px}
+body.spatial.dashboard #guide{width:min(392px,94vw)}
+body.spatial #aim,body.spatial #receipt{left:50%;top:50%}
+body.spatial #receipt{top:auto;bottom:100px;max-width:94vw}
+body.spatial.dashboard #hint{max-width:min(560px,52vw)}
+body.spatial.dashboard #space{width:100%;height:100%}
+body.spatial.dashboard .brand span{display:inline}
+body:has(.roomScene) :is(header,.where,#actions,#hint,.galleryControls){font-family:Geist,system-ui,sans-serif}
+body:has(.roomScene) :is(.where,.firstChapter){display:none}
+body:has(.roomScene) #actions{gap:6px;border:var(--crystal);border-radius:50px;padding:5px;background:#15191e61;backdrop-filter:blur(17px);box-shadow:inset 0 1px #fff2,0 9px 32px #0002}
+body:has(.roomScene) #actions :is(#turn,#walk,#faith){background:transparent;border-color:transparent;min-height:40px;height:42px;box-shadow:none;backdrop-filter:none;color:white;font-size:14px}
+body:has(.roomScene) #actions #walk{padding-inline:17px}
+body:has(.roomScene) #actions :is(#walk,#turn,#faith):hover{background:#fff2}
+body:has(.roomScene) #expandDesk{background:linear-gradient(125deg,#fffc,#ffffffba);border-color:#fff8;box-shadow:inset 0 1px 0 #fffc,0 7px 22px #0001}
+body:has(.roomScene) #expandDesk:hover{background:white}
+body:has(.roomScene):not(.portfolio) #host{background:#17171966;border-color:#fff5}
+body:has(.roomScene) #hint{color:white;text-shadow:0 2px 5px #000,0 1px 12px #000}
+body:has(.roomScene) .brand{color:#fafafa}
+body:is(.looking,.talking,.touring,.writing,.details,.resting,.meditating,.hasWindows) .roomScene,
+body:has(#roomWorkspace[open],#ideaBoard[open],#mindOverview[open]) .roomScene{display:none}
+body .roomScene{
+ --pane:clamp(270px,23vw,390px);--pad:clamp(17px,1.6vw,28px);
+ --soft:#f6faffce;--line:#ffffff2b;--tone:224,230,241;
+ position:fixed;inset:max(108px,16dvh) var(--inset) 120px;z-index:2;
+ pointer-events:none;display:flex;flex-direction:column;gap:26px;
+ font:430 14px/1.4 Geist,system-ui,sans-serif;color:white;letter-spacing:-.008em;
+ text-shadow:0 1px 6px #0004
+}
+body .roomScene :is(button,small,span,p,div,strong,b,i){font-family:Geist,system-ui,sans-serif}
+body .roomScene *{box-sizing:border-box}
+body .roomScene .sTitle{
+ width:var(--pane);position:relative;color:#fff;
+ text-shadow:0 3px 26px #0007,0 1px 5px #0006
+}
+body .roomScene .sTitle span{display:block;font-size:13px;font-weight:480;letter-spacing:.015em}
+body .roomScene .sTitle div{font-size:clamp(40px,4.2vw,72px);letter-spacing:-.057em;font-weight:390;line-height:1.04;margin-top:5px}
+body .roomScene .sStack{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:0;flex:1}
+body .roomScene .sPanel{
+ flex:none;pointer-events:auto;width:var(--pane);max-height:100%;overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#ffffff42 transparent;padding:var(--pad);border:var(--crystal);border-top-color:#ffffff67;
+ background:linear-gradient(120deg,rgba(var(--tone),.15),transparent 51%,#ffffff08),linear-gradient(165deg,#0b0f143f,#0a0c1287);
+ -webkit-backdrop-filter:blur(17px) saturate(.92) brightness(.75);backdrop-filter:blur(17px) saturate(.92) brightness(.75);
+ border-radius:24px;box-shadow:inset 0 1px 0 #ffffff32,inset -1px -1px 0 #ffffff10,0 16px 50px #0002,0 4px 18px #0001;
+ display:flex;flex-direction:column;gap:12px;font-variant-numeric:tabular-nums;isolation:isolate
+}
+body .roomScene .sPanel[hidden]{display:none}
+body .roomScene .sPanel>*{flex-shrink:0;max-width:100%}
+body .roomScene .sRight{margin-top:clamp(-85px,-7dvh,-30px);max-height:calc(100% + 5dvh);width:clamp(255px,21vw,355px)}
+body .roomScene .sPanel button,body .roomScene .sFlip{
+ border:0;background:transparent;color:inherit;border-radius:13px;min-height:0;min-width:0;
+ font-size:inherit;line-height:inherit;letter-spacing:inherit;box-shadow:none;backdrop-filter:none;
+ padding:0;text-align:left;white-space:normal;justify-content:start;cursor:pointer;transition:background .15s
+}
+body .roomScene .sPanel button:hover,body .roomScene .sFlip:hover{background:#ffffff13;color:white}
+body .roomScene button:focus-visible{outline:2px solid white;outline-offset:-1px}
+body .roomScene svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;flex:none}
+body .roomScene .sLabel{font-size:13px;letter-spacing:.005em;font-weight:510;color:#f1f6fc;overflow-wrap:anywhere}
+body .roomScene .sLead{
+ font-size:clamp(22px,1.98vw,32px);font-weight:460;line-height:1.15;letter-spacing:-.035em;
+ text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden
+}
+body .roomScene p.sCopy{
+ margin:0;color:var(--soft);font-size:14px;font-weight:420;line-height:1.45;letter-spacing:-.006em;
+ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;overflow:hidden
+}
+body .roomScene .sPanel .sHero{display:flex;align-items:start;position:relative;flex-direction:column;gap:12px;padding:5px 0}
+body .roomScene .sHero>.sLabel{padding-right:25px}
+body .roomScene .sHero>svg{position:absolute;top:5px;right:0;width:16px;height:16px}
+body .roomScene .sHero img{width:100%;height:114px;object-fit:cover;border-radius:12px}
+body .roomScene .sPanel .sFoot{
+ display:flex;gap:8px;justify-content:center;min-height:40px;padding:8px 10px;
+ background:linear-gradient(125deg,#fff2,#ffffff0c);border:1px solid #ffffff2e;border-radius:24px;font-weight:490;font-size:13px
+}
+body .roomScene .sPanel .sFoot:hover{background:#fff3}
+body .roomScene .sPanel .sFoot svg{width:17px;height:17px}
+body .roomScene .sPanel .sFoot+.sFoot{background:transparent;border-color:transparent;margin-top:-7px}
+body .roomScene .sPanel .sFoot+.sFoot:hover{background:#ffffff14}
+body .roomScene .sPanel .sLink{display:flex;gap:11px;min-height:46px;position:relative;padding:4px 0;align-items:center}
+body .roomScene .sLink+.sLink:before{content:'';position:absolute;top:-6px;left:0;right:0;height:1px;background:var(--line)}
+body .roomScene .sLink>svg{width:14px;height:14px;opacity:.8}
+body .roomScene .sSymbol,body .roomScene .sLink img{
+ display:grid;place-items:center;height:41px;width:41px;object-fit:cover;flex:none;border-radius:13px;
+ background:linear-gradient(125deg,rgba(var(--tone),.22),#ffffff06);border:1px solid #ffffff25
+}
+body .roomScene .sInfo,body .roomScene .sBirthday>div{flex:1;min-width:0}
+body .roomScene .sInfo>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body .roomScene .sInfo strong{font-size:15px;font-weight:540;line-height:1.55;letter-spacing:-.016em}
+body .roomScene .sInfo span,body .roomScene .sTail{font-size:12px;color:var(--soft);line-height:1.55}
+body .roomScene .sStrip{display:flex;gap:5px;border-top:1px solid var(--line);padding-top:14px}
+body .roomScene .sStrip>*{display:flex;min-width:0;flex:1;flex-direction:column;align-items:center;gap:4px;text-align:center;justify-content:start}
+body .roomScene .sStrip svg{margin-bottom:4px}
+body .roomScene .sStrip strong{font-size:18px;font-weight:500;white-space:nowrap;letter-spacing:-.035em}
+body .roomScene .sStrip span{font-size:11px;color:var(--soft);text-align:center}
+body .roomScene .sPanel .sDial{width:100%;flex-direction:column;align-items:center;text-align:center;gap:10px}
+body .roomScene .sDial .sCopy{font-size:13px}
+body .roomScene .sDial .sLabel{font-size:14px}
+body .roomScene[data-key=health]{--tone:180,219,235}
+body .roomScene[data-key=health] .sLeft{
+ background:radial-gradient(ellipse at 90% 5%,#aaceec35,transparent 70%),linear-gradient(168deg,#26557188,#10283aa8 76%,#17252b9c)
+}
+body .roomScene[data-key=health] .sRight{background:linear-gradient(136deg,#2d586a8c,#111e2bb0)}
+body .roomScene .sBars{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;height:108px;flex:none}
+body .roomScene .sBars>*{display:flex;flex-direction:column;align-items:center;gap:9px;padding:3px 0}
+body .roomScene .sBars i{display:flex;align-items:end;width:50%;border-radius:8px;flex:1;background:#0002;overflow:hidden}
+body .roomScene .sBars i:before{content:'';width:100%;height:var(--level,0);border-radius:8px;background:linear-gradient(white,#bedbeeb3)}
+body .roomScene .sBars small{font:450 11px Geist;letter-spacing:0;color:white}
+body .roomScene[data-key=finance] .sLink{padding-bottom:14px}
+body .roomScene .sProgress{position:absolute;bottom:3px;left:0;width:100%;height:4px;background:linear-gradient(to right,white var(--level),#ffffff26 var(--level));border-radius:6px}
+body .roomScene[data-key=people] .sSymbol{border-radius:50%;font-size:14px}
+body .roomScene .sBirthday{padding-block:6px}
+body .roomScene .sBirthday .sLead{font-size:22px}
+body .roomScene .sBirthday .sCopy{font-size:13px;margin-top:5px}
+body .roomScene .sDate{display:grid;text-align:center;place-items:center;min-width:56px;padding:5px;border-radius:14px;background:#fff2;border:1px solid var(--line)}
+body .roomScene .sDate small{color:white;text-transform:uppercase;font-size:11px;letter-spacing:.06em}
+body .roomScene .sDate strong{font-weight:460;font-size:24px;line-height:1.12}
+body .roomScene .sDayline{position:relative;height:26px;overflow:hidden;background:repeating-linear-gradient(90deg,#fff4 0 1px,transparent 1px 4.166666%);border-right:1px solid #fff4}
+body .roomScene .sDayline button{position:absolute;min-width:5px;top:0;height:100%;background:#e8eff7;border-radius:4px}
+body .roomScene .sDayline button:hover{background:white;box-shadow:0 0 8px white}
+body .roomScene .sTicks{display:flex;justify-content:space-between;font-size:11px;color:var(--soft);margin-top:-6px}
+body .roomScene .sPanel .sStep{padding-left:24px}
+body .roomScene .sPanel .sStep:before{content:'';position:absolute;inset:0 auto 0 5px;width:1px;height:calc(100% + 12px);background:#fff5}
+body .roomScene .sPanel .sStep:first-of-type:before{top:50%}
+body .roomScene .sPanel .sStep:last-child:before{height:50%}
+body .roomScene .sStep:after{content:'';position:absolute;left:1px;top:calc(50% - 4px);width:9px;height:9px;border-radius:50%;background:white;box-shadow:0 0 0 4px #fff2}
+body .roomScene .sCover{width:75px;height:84px;display:grid;place-items:center;background:linear-gradient(115deg,#ffffff30,#ffffff09);border-radius:3px 9px 9px 3px;box-shadow:inset 1px 1px #fff4,inset 6px 0 #fff2,inset 8px 0 #0002,2px 6px 12px #0002}
+body .roomScene .sCover svg{width:31px;height:31px;stroke-width:1.2}
+body .roomScene .sPipeline{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body .roomScene .sPipeline>*{display:flex;align-items:start;flex-direction:column;gap:3px;border-top:1px solid var(--line);padding:9px}
+body .roomScene .sPipeline strong{font-size:25px;font-weight:440}
+body .roomScene .sPipeline span{font-size:12px}
+body .roomScene .sCalendar{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;align-items:center;text-align:center;font-size:13px}
+body .roomScene .sCalendar button{justify-content:center;background:#fbfaf2;color:#161a18;border-radius:50%}
+body .roomScene .sCalendar button:hover{background:#fff;color:black}
+body .roomScene .sCalendar>*{display:grid;place-items:center;height:28px}
+body .roomScene .sCalendar small{font-size:11px;color:var(--soft)}
+body .roomScene[data-key=identity] .sRight .sLead{font-weight:380;font-size:21px;line-height:1.35}
+body .roomScene .sFlip{display:none}
+/* A section drawing has labels in the upper half of the viewport. */
+@media(min-width:1000px) and (min-height:720px){
+ body.sectional .roomScene[data-key=career] .sStack{align-items:end}
+ body.sectional .roomScene[data-key=career] .sPanel{max-height:40dvh}
+ body .roomScene[data-key=learning] .sStack{align-items:end}
+ body .roomScene[data-key=learning] .sPanel{max-height:min(43dvh,100%)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .roomScene .sPanel{animation:sIn .55s cubic-bezier(.21,.68,.23,1) both}
+ .roomScene .sRight{animation-delay:.08s}
+ @keyframes sIn{from{opacity:0;translate:0 12px}to{opacity:1;translate:none}}
+}
+@media(max-height:790px){
+ body .roomScene{inset-block:max(96px,13dvh) 94px;gap:15px;--pad:16px}
+ body .roomScene .sPanel{gap:9px}
+ body .roomScene .sTitle div{font-size:44px}
+ body .roomScene .sLink+.sLink:before{top:-4px}
+ body .roomScene .sBars{height:83px}
+ body .roomScene .sRight{margin-top:-32px;max-height:calc(100% + 34px)}
+}
+@media(max-width:1140px){
+ body.spatial.dashboard .brand span{display:none}
+ body .roomScene{--pane:255px;--pad:16px}
+ body .roomScene .sTitle div{font-size:39px}
+ body .roomScene .sPanel{border-radius:21px}
+ body.portfolio .roomScene{top:max(125px,16dvh)}
+}
+@media(max-width:850px),(max-height:610px){
+ body .roomScene{--pane:min(320px,94vw);--pad:15px;inset:82px 3% 104px;gap:12px;justify-content:end}
+ body .roomScene .sTitle{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;flex:none}
+ body .roomScene .sTitle span{order:1;font-size:12px}
+ body .roomScene .sTitle div{font-size:31px;margin:0}
+ body .roomScene .sStack{flex:none;max-height:min(45dvh,calc(100% - 55px));width:100%}
+ body .roomScene .sPanel{width:46%;max-height:min(45dvh,calc(100dvh - 256px));gap:9px}
+ body .roomScene .sRight{margin:0}
+ body .roomScene .sPanel .sLink{min-height:38px}
+ body .roomScene .sPanel .sFoot{min-height:36px}
+ body .roomScene .sLead{font-size:21px}
+ body .roomScene .sBars{height:72px}
+ body .roomScene[data-key=faith]{top:88px;justify-content:start;width:42%}
+ body .roomScene[data-key=faith] .sLeft{width:100%}
+ body .roomScene[data-key=faith] .sTitle span{display:none}
+ body.portfolio .roomScene{bottom:142px}
+ body.spatial.dashboard #guide{max-width:94vw}
+ body.spatial.dashboard #stick{display:none}
+ body.spatial.dashboard footer{bottom:16px}
+ body.spatial.dashboard #host{bottom:20px}
+ body:has(.roomScene) #hint{display:none}
+ body:has(.roomScene) #actions{gap:2px;padding:3px}
+ body:has(.roomScene) #actions :is(#walk,#turn,#faith){font-size:12px;height:38px;min-height:38px}
+}
+@media(max-width:700px){
+ body .roomScene{inset-inline:4%;bottom:99px}
+ body .roomScene .sPanel{width:100%;max-height:min(44dvh,calc(100dvh - 275px))}
+ body .roomScene .sTitle{justify-content:flex-start}
+ body .roomScene .sTitle div{font-size:31px}
+ body .roomScene .sTitle span{margin-left:auto}
+ body .roomScene .sTitle .sFlip{display:flex;justify-content:center;order:2;border-radius:50%;width:37px;height:37px;border:1px solid #fff6;background:#15161966;backdrop-filter:blur(12px)}
+ body .roomScene.second .sFlip svg{transform:rotate(180deg)}
+ body .roomScene:not(.second) .sRight,body .roomScene.second .sLeft{display:none}
+ body .roomScene[data-key=faith]{display:none}
+ body .roomScene .sTitle span{font-size:11px}
+ body .roomScene .sTitle .sFlip[aria-pressed=true] svg{transform:rotate(180deg)}
+ body .roomScene .sTitle .sFlip{flex-shrink:0}
+ body .roomScene .sPanel .sHero{gap:8px}
+ body .roomScene .sPanel .sInfo strong{font-size:14px}
+ body .roomScene .sPanel .sLink{min-height:39px;padding:1px 0}
+ body.portfolio .roomScene .sPanel{max-height:min(39dvh,calc(100dvh - 333px))}
+ body.portfolio .roomScene{bottom:137px}
+ body .roomScene .sDial{gap:6px}
+ body .roomScene .sStack{max-height:calc(100% - 50px)}
+ body:has(.roomScene) #actions #walk{padding:0 10px}
+ body:has(.roomScene):not(.resting) #actions #faith{display:none}
+ body:has(.roomScene) #stick{bottom:15px;width:62px;height:62px}
+ body:has(.roomScene) footer{padding:0}
+ body.spatial.dashboard header{padding-inline:12px}
+}
+@media(max-height:560px){
+ body .roomScene{top:58px;bottom:62px;gap:6px}
+ body .roomScene .sPanel{max-height:calc(100dvh - 170px);width:min(48%,300px)}
+ body.portfolio .roomScene{top:64px}
+ body.portfolio .roomScene .sPanel{max-height:calc(100dvh - 202px)}
+ body .roomScene .sTitle div{font-size:25px}
+ body:has(.roomScene) footer{bottom:6px}
+ body .roomScene[data-key=faith]{display:none}
+}
+@media(prefers-reduced-transparency:reduce){
+ body .roomScene .sPanel{background:#1b2128!important;backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body .roomScene .sPanel{background:#1b2128!important}
+}
+/* Keep the room accessible without navigating out of a record. */
+body.noCards :is(.roomScene,#reading),#clearRoom,body:not(.noCards) #clearRoom .covered,
+body:has(.roomScene[data-key=learning]) #actions #faith{display:none}
+body:has(.roomScene):not(.resting,.looking,.touring,.hasWindows,.talking) #actions #clearRoom{
+ display:flex;background:transparent;min-height:38px;min-width:38px;border:0;backdrop-filter:none
+}
+body #actions #clearRoom:hover{background:#fff2}
+body:has(.roomScene) #reading :is(.link,.recent){color:#f7f8fa}
+body .roomScene .sTitle:before{
+ content:'';position:absolute;inset:-85px 0 -70px -45%;z-index:-1;filter:blur(18px);
+ background:radial-gradient(ellipse,#0d101755,transparent 70%);pointer-events:none
+}
+body .roomScene .sPanel .sBars button{padding:3px 0;gap:9px}
+body .roomScene .sPanel .sDayline button{min-width:4px;background:#fff}
+#roomWorkspace .wsBrief[data-view=health]{background:linear-gradient(110deg,#305575aa,#25435550 80%,#1e39433b)}
+@container brief (max-width:610px){
+ #roomWorkspace .wsBrief .pbReadout .pbLabel{font-size:10px}
+}
+@media(max-width:760px){
+ body:has(.roomScene):not(.portfolio) #host{left:3%;right:auto;bottom:18px;max-width:48px;max-height:48px}
+ body:has(.roomScene):not(.portfolio) footer{bottom:15px}
+ body:has(.roomScene) #actions{gap:0}
+ body:has(.roomScene) #actions #turn{min-width:34px}
+ body:has(.roomScene) #actions #walk{padding:0 8px}
+ body .roomScene .sTitle:before{inset:-45px 0 -55px;filter:blur(11px);background:linear-gradient(0deg,#13191da8 35%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 67%,transparent)}
+}
+@media(max-width:430px){
+ body:has(.roomScene) #actions #turn{display:none}
+ body:has(.roomScene) #actions #walk{font-size:12px;gap:5px}
+ body.portfolio:has(.roomScene) #actions{max-width:56vw}
+}
+@media(max-height:560px){
+ body:has(.roomScene) #actions #walk{padding:0 7px}
+ body:has(.roomScene):not(.portfolio) #host{bottom:6px}
+ body.portfolio .roomScene{bottom:96px}
+}

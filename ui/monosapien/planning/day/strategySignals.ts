@@ -39,6 +39,51 @@ const days=(start:string,end:string)=>valid(start)&&valid(end)?(Date.parse(end)-
 const linked=(row:any,n:number)=>row.n===n||list(row.pillars).some(id=>Number(id?.id??id)===n+1);
 const fmt=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:6});
 
+export type GrowthHint={n:number,label:string,revisit?:{lead:string,updated:string}};
+
+// The profile date describes the pillar card, not a person's last effort.
+// Reuse the planner's ranked snapshot so a current plan, scheduled action
+// or recent linked activity always supersedes an older profile date.
+function reviewCandidates(life:any,signals:Signal[]){
+ if(!valid(life?.today)||signals.some(s=>s.priority>=3))return [];
+ return list(life.pillars).flatMap(card=>{
+  if(!visible(card)||card.parts?.card===0)return [];
+  const n=Number(card.id)-1,updated=plain(card.updated),age=days(updated,life.today);
+  if(!prompts[n]||!(age>=30)||signals.find(s=>s.index===n)?.priority!==0)return [];
+  const folder=String(n+1).padStart(2,'0')+'-'+prompts[n][0].toLowerCase();
+  if(card.folder!==folder)return [];
+  return [{n,updated,age,folder}]
+ }).sort((a,b)=>b.age-a.age)
+}
+
+// Recheck on paint. A later sync or a new task may make an invitation
+// obsolete even if the owner hasn't opened it yet.
+export function currentInvitation(hint:GrowthHint,life:any,signals:Signal[],hour:number){
+ if(!hint.revisit)return true;
+ return hour>=8&&hour<20&&reviewCandidates(life,signals).some(c=>c.n===hint.n&&c.updated===hint.revisit!.updated)
+}
+
+export async function goalInvitation(life:any,signals:Signal[],read:(path:string)=>Promise<any>):Promise<GrowthHint|null>{
+ const candidates=reviewCandidates(life,signals);
+ if(!candidates.length)return null;
+ // Rotate across qualifying cards so the same one doesn't always win.
+ // Only read a few candidate details on the existing daily check. The
+ // actual goal text stays out of the greeting and the model context.
+ const first=Math.floor(Date.parse(life.today)/86400000)%candidates.length;
+ for(let i=0;i<Math.min(candidates.length,3);i++){
+  const {n,updated,age,folder}=candidates[(first+i)%candidates.length];
+  let detail;
+  try{detail=await read('/api/vault/pillars/'+folder)}catch{continue}
+  if(!visible(detail)||detail.id!==folder||detail.updated!==updated)continue;
+  const goal=plain(detail.goals);
+  if(!goal||/\([^)]*\b(?:mock|inferred)\b[^)]*\)|^(?:none|n\/a|unsure|tbd|skip|prefer not to say|[-–—.?]+)$/i.test(goal))continue;
+  const pillar=prompts[n][0];
+  return {n,label:pillar+' · Goal card updated '+age+' days ago',
+   revisit:{updated,lead:'Your '+pillar+' card was last edited '+age+' days ago. Does this goal still fit, or would you change it?'}}
+ }
+ return null
+}
+
 // The planner shows local evidence, which can contain personal details. The
 // conversation gets only the states below, never text copied from a record.
 const facts={

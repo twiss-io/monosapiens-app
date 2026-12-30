@@ -15,6 +15,7 @@ import time
 
 
 PAGE = "hud/cockpit/index.html"
+LANE = "hud/cockpit/memory-lane.html"
 # Known, unmodified Mac releases. The server stayed at 9e441d8 through c5a29ca.
 # A cockpit is optional on an original installation.
 SUPPORTED = {
@@ -30,12 +31,21 @@ SUPPORTED = {
         "e0c099921ea46363a2a1c5a9fed980c25e4f7c60caf19467af6bbd6af9635f15",
         "1a04b391fe77591991639ee843fbea0c6ecd8e4cf9d059cbf24522b2c56bf7bd",  # 58296d6
     },
-    # These three dependencies were unchanged across the supported Mac builds.
-    # Require the shipped copy. A missing or edited vault module is not a clean upgrade.
-    "vault_api.py": {"b3701c5e977fb6adf9b573ed23f1ae8b19008021fb17aed11fd7f791c033ef89"},
-    "entities.py": {"a0f53e6e467324fcab200c63d735dd401089df265151f57febabbe9c04dcb650"},
-    "pages_api.py": {"b8b9a35d89740074922c97f3f5e6275c77e0bcc19759aabc5321bbd7ae8ca830"},
+    # Vault modules changed at c3aa67a. Require an intact shipped copy.
+    "vault_api.py": {
+        "b3701c5e977fb6adf9b573ed23f1ae8b19008021fb17aed11fd7f791c033ef89",
+        "ea54e728d600b8b11f8f925a7e2b445f738ef8d7aea0e098adc6331375dcd46d",
+    },
+    "entities.py": {
+        "a0f53e6e467324fcab200c63d735dd401089df265151f57febabbe9c04dcb650",
+        "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2",
+    },
+    "pages_api.py": {
+        "b8b9a35d89740074922c97f3f5e6275c77e0bcc19759aabc5321bbd7ae8ca830",
+        "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
+    },
     "server.py": {
+        "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",  # 7406ba6
         "b68bd045a1a18fc3d26d9c278225f98aaa7c53f13e81ea9afab6a122f91b5317",  # 573e679
         "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",  # 08bb317
         "bc782560ac9e4f7b0b859e3960b9839bdf97df77dd35c994aa439c9b00d641ef",  # fb33351
@@ -49,7 +59,10 @@ SUPPORTED = {
         "b2b0013840e123e2450a983a5fd337ca9a5ee16197e1df93b65145d2b828fd15",  # 2777b40
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
+    # Install the companion before publishing the page which opens it.
+    LANE: {None},
     PAGE: {
+        "5fb958058662133bdd41a54e6a70c5479d1ddb6948383f144071ff0073e5a7b0",  # 7406ba6
         "c28841dacd65b60c73838eacdef1b89154d668ef804ca31c7dc5a640b544d1f0",  # 573e679
         "1e93e49cbc91eb9d786d532d0460f4ccda75b8ff4c4042063f9d2b33de2db413",  # 08bb317
         "a0f84e2825d00ed9eb8f26da794e7f4b390ed7cc17e243df570ad58ea6602440",  # fb33351
@@ -158,7 +171,11 @@ def record_page(history, old, new):
 # Never replace a custom profile or restart the Mac's shared Hermes gateway.
 HOOK = "profile/plugins/monosapiens/__init__.py"
 OLD_HOOK = "6d350f1b7fde14e5d997550943c190b844cb1dbe1a4995a3ef8557c704e5760a"
-NEW_HOOK = "b141b0ab89522162d4ee7ec2291e61ce73e481ecd7d687f0e6148a15ea78af93"
+# Verify the GitHub ZIP's LF bytes and the previous Windows-packaged CRLF copy.
+NEW_HOOKS = {
+    "771e9c5a7ff95f31f89f04edfd3b8e36ebb72edae9787e50ad0ec5817d0eb4c5",
+    "b141b0ab89522162d4ee7ec2291e61ce73e481ecd7d687f0e6148a15ea78af93",
+}
 
 
 def hook_path(base):
@@ -204,7 +221,7 @@ def changes(base, source):
         old = read_file(target)
         if old and hashlib.sha256(old).hexdigest() == OLD_HOOK:
             new = read_file(source.parent / HOOK)
-            if not new or hashlib.sha256(new).hexdigest() != NEW_HOOK:
+            if not new or hashlib.sha256(new).hexdigest() not in NEW_HOOKS:
                 raise UpdateError("The filing hook is missing or changed. Extract the complete update first.")
             result[HOOK] = old, new
     return result

@@ -1,0 +1,255 @@
+// Exercise the actual built Overview and Memory Lane. Network traffic is intercepted
+// so no board, note, chat message or session can reach a personal workspace.
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {createInterface} from 'node:readline'
+import {fileURLToPath} from 'node:url'
+import {chromium} from '../../cockpit/node_modules/playwright/index.mjs'
+
+const root=process.env.MONOSAPIENS_COCKPIT_ROOT||fileURLToPath(new URL('../../../../server/hud/cockpit/',import.meta.url))
+const shell=readFileSync(resolve(root,'index.html'))
+const room=readFileSync(resolve(root,'memory-lane.html'))
+// Optionally run the packaged server's FastAPI handlers over stdio. Only a fresh
+// temporary vault is ever used. No port is opened and no authorization is needed.
+function temporaryVault(){
+ const code=`
+import base64,json,sys,tempfile
+from pathlib import Path
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+sys.path.insert(0,'server')
+if sys.platform=='win32':
+    sys.path.insert(0,'ui/monosapien/planning/integration')
+    import native_host
+    native_host.windows_lock()
+import life,pages_api
+with tempfile.TemporaryDirectory() as folder:
+    root=Path(folder)
+    app=FastAPI()
+    app.include_router(pages_api.make_router(lambda:root))
+    with TestClient(app) as api:
+        for line in sys.stdin:
+            p=json.loads(line)
+            if p['path']=='/api/life':
+                for _,name,_,_ in life.PILLARS:
+                    (root/'pillars'/name).mkdir(exist_ok=True,parents=True)
+                print(json.dumps({'pillars':[dict(id=id,folder=f,title=t) for id,f,t,_ in life.PILLARS]}))
+                continue
+            if p['path'].startswith('/api/vault/upload?'):
+                r=api.request(p['method'],p['path'],content=base64.b64decode(p['body']))
+            else:
+                r=api.request(p['method'],p['path'],json=p.get('body'))
+            print(json.dumps({'status':r.status_code,'data':r.json()}))
+`
+ const child=spawn(process.env.MONOSAPIENS_TEST_PYTHON||'python3',['-B','-I','-u','-X','utf8','-c',code],
+   {cwd:resolve(root,'../../..'),stdio:['pipe','pipe','inherit'],windowsHide:true})
+ const pending=[]
+ createInterface({input:child.stdout}).on('line',line=>pending.shift().resolve(JSON.parse(line)))
+ child.on('exit',code=>pending.forEach(p=>p.reject(Error('Test server exited '+code))))
+ return {
+  send:(method,path,body)=>new Promise((resolve,reject)=>{
+   pending.push({resolve,reject})
+   child.stdin.write(JSON.stringify({method,path,body})+'\n')
+  }),
+  close:()=>child.stdin.end()
+ }
+}
+const pillars='Faith Identity Health Time People Learning Career Brand Work Finance Lifestyle Legacy'.split(' ').map((title,n)=>{
+ const id=String(n+1).padStart(2,'0')
+ return {id,title,folder:id+'-'+title.toLowerCase(),answered:0,total:5,pct:0,parts:{card:0}}
+})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--enable-webgl']})
+try{
+ for(const mac of [true,false]){
+  const platform=mac?'Mac':'Windows'
+  const page=await browser.newPage({offline:true,viewport:{width:1360,height:860},reducedMotion:'reduce'})
+  page.setDefaultTimeout(13500)
+  const errors=[],notes=[],attempts=[],unexpected=[],boards=[]
+  let vault=process.argv.includes('--real-vault')?temporaryVault():null
+  const headers=mac
+   ?{'X-Monosapiens-Pairing':'desktop','X-Monosapien-Workspace':'mac-v1-'+'a'.repeat(64)}
+   :{'X-Monosapiens-Native':'windows','X-Monosapien-Session':'local','X-Monosapien-Workspace':'a'.repeat(24),
+     'X-Monosapien-Settings':'local','X-Monosapien-Expires':String(Date.now()+3600000)}
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(()=>localStorage.setItem('monosapiens.arrival.v1','seen'))
+  await page.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method()
+   if(url.origin!=='http://localhost'){unexpected.push(url.origin);return route.abort()}
+   if(path==='/hud/cockpit/')return route.fulfill({contentType:'text/html',body:shell})
+   if(path==='/hud/cockpit/memory-lane.html')return route.fulfill({contentType:'text/html',body:room})
+   const responseHeaders=path==='/api/life'?headers:mac?{}:{'X-Monosapiens-Native':'windows'}
+   const reply=(data={},status=200)=>route.fulfill({headers:responseHeaders,status,json:{ok:status===200,...data}})
+   if(vault&&path==='/api/life'){
+    const actual=await vault.send(method,path)
+    actual.pillars.forEach((entry,i)=>Object.assign(pillars[i],entry))
+   }
+   if(vault&&path.startsWith('/api/vault/')){
+    const row=method==='GET'?undefined:path==='/api/vault/upload'?request.postDataBuffer().toString('base64'):request.postDataJSON()
+    if(method==='POST'&&path==='/api/vault/notes'){
+     attempts.push(row.folder)
+     if(mac&&attempts.length===2)return reply({message:'Retry saving the second item.'},503)
+    }
+    const {status,data}=await vault.send(method,path+url.search,row)
+    if(status===200&&method==='POST'&&path==='/api/vault/notes'){
+     notes.push((await vault.send('GET',path+'/'+data.id)).data)
+    }
+    if(status===200&&method==='PUT'&&path==='/api/vault/boards'){
+     boards.push((await vault.send('GET',path)).data.boards[0])
+    }
+    return reply(data,status)
+   }
+   if(method==='POST'&&path==='/api/vault/notes'){
+    const row=request.postDataJSON()
+    attempts.push(row.folder)
+    // A failure partway through a multi-card save must not duplicate the first note.
+    if(mac&&attempts.length===2)return reply({message:'Retry saving the second item.'},503)
+    const slug=row.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60).replace(/^-|-$/g,'')
+    const saved={...row,id:row.folder+'/'+slug,body:row.body+'\n',version:'v'+notes.length}
+    notes.push(saved)
+    return reply({id:saved.id})
+   }
+   if(path==='/api/vault/boards'){
+    if(method==='GET')return reply({boards})
+    if(method==='PUT'){
+     const layout=request.postDataJSON()
+     const valid=layout.nodes?.length&&layout.nodes.every(node=>notes.some(note=>note.id===node.id))
+     if(!valid)return reply({message:'Unknown board record'},400)
+     boards.push(layout)
+     return reply()
+    }
+   }
+   if(method!=='GET'){unexpected.push(method+' '+path);return reply({},405)}
+   if(path==='/api/life')return reply({person:{alias:'Test',timezone:'Asia/Singapore'},today:'2026-12-29',pillars,activity:[]})
+   if(path==='/api/vault/notes')return reply({notes:notes.map(({id,folder,title})=>({id,folder,title,updated:'2026-12-29'}))})
+   if(path.startsWith('/api/vault/notes/')){
+    const row=notes.find(note=>path==='/api/vault/notes/'+note.id)
+    return row?reply(row):reply({},404)
+   }
+   if(path==='/api/vault/journal')return reply({days:[]})
+   if(path==='/api/chats')return reply({main:{id:'main',title:'Main',messages:0},chats:[]})
+   if(path==='/api/chats/main/messages')return reply({messages:[]})
+   return reply()
+  })
+  try{
+   await page.goto('http://localhost/hud/cockpit/')
+   const composer=page.locator('#dcInput')
+   const command=async text=>{
+    await composer.fill(text)
+    await composer.press('Enter')
+   }
+   const board=page.locator('#ideaBoard[open]')
+   const frame=page.frameLocator('#memoryLane iframe')
+   const laneBoard=frame.locator('#ideaBoard[open]')
+   await page.locator('.dcHeader [data-act="memory-lane"]').waitFor()
+   await command('Open my board')
+   await board.locator('.tbSource').fill('Nina Lim is my friend. Her birthday is 4 April. She loves laksa. I slept 7 hours.')
+   await board.locator('.ibCard:has-text("Nina Lim")').click()
+   assert.equal(await board.locator('.ibCard').count(),2)
+   const dish=board.locator('[data-key=dish]')
+   assert.equal(await dish.inputValue(),'laksa')
+   await dish.fill('Katong laksa')
+   const clipped=await board.evaluate(el=>[el,...el.querySelectorAll('.ibHead,.ibSource,.ibEdit,.ibFoot')]
+    .filter(part=>part.scrollWidth>part.clientWidth+2).map(part=>part.className))
+   assert.deepEqual(clipped,[])
+   assert.deepEqual(attempts,[])
+   assert.equal(boards.length,0)
+   await board.locator('.ibSave').click()
+   if(mac){
+    await board.locator('.tbStatus:has-text("Saved cards are kept")').waitFor()
+    assert.deepEqual(attempts,['05-people','03-health'])
+    assert.equal(notes.length,1)
+    assert.equal(boards.length,0)
+    await board.locator('.ibSave').click()
+   }
+   await board.locator('.tbStatus:has-text("Board saved")').waitFor()
+   assert.deepEqual(notes.map(n=>n.folder),['05-people','03-health'])
+   assert.equal(boards.length,1)
+   assert.deepEqual(boards[0].nodes.map(n=>n.id),notes.map(n=>n.id))
+   assert.match(notes[0].body,/Katong laksa/)
+   assert.match(notes[0].body,/04-04/)
+   assert.match(notes[1].body,/hours\n> 7\b/)
+   const layouts=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('conversationBoards')).map(k=>localStorage[k]))
+   assert.deepEqual(layouts,[])
+   await board.locator('.ibCard:has-text("Nina Lim")').click()
+   await board.getByRole('button',{name:/Open in People/}).click()
+   await frame.locator('#page[open] #pageTitle:has-text("Nina Lim")').waitFor()
+   assert.match(await frame.locator('#page .roomFacts').innerText(),/Katong laksa/)
+   const testPhoto=vault&&process.argv.includes('--photo')
+   if(testPhoto){
+    await frame.getByRole('button',{name:'Edit entry',exact:true}).click()
+    const jpeg=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/jpeg').split(',')[1])
+    await frame.locator('#page .imagePicker input').setInputFiles({name:'test.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')})
+    await frame.locator('#page .imagePicker img').waitFor()
+    await frame.getByRole('button',{name:'Save changes',exact:true}).click()
+    await frame.locator('#page').waitFor({state:'hidden'})
+    const changed=await vault.send('GET','/api/vault/notes/'+notes[0].id)
+    assert.match(changed.data.body,/Photo copy · inbox\/files\/study-[0-9a-f]{32}\.jpg/)
+   }else await frame.locator('#page .close').click()
+   await frame.locator('#expandDesk').click()
+   await frame.locator('.wsSelect:has-text("Nina Lim")').waitFor()
+   await frame.locator('.wsMap').click()
+   await laneBoard.locator('.ibHistory').selectOption({index:1})
+   await laneBoard.locator('.ibCard:has-text("7 hours")').waitFor()
+   await laneBoard.locator('.ibCard:has-text("Nina Lim")').waitFor()
+   assert.equal(await laneBoard.locator('.ibCard').count(),2)
+   await laneBoard.locator('.ibClose').click()
+   await frame.locator('.wsExit').click()
+   await frame.locator('#home').click()
+   await page.locator('#memoryLane').waitFor({state:'detached'})
+   await composer.waitFor()
+   assert.equal(notes.length,2)
+   if(testPhoto){
+    await command('Open my board')
+    await board.locator('.ibHistory').selectOption({index:1})
+    await board.locator('.ibCard:has-text("Nina Lim")').click()
+    await board.getByRole('button',{name:/Open in People/}).click()
+    const print=frame.locator('#page[open] img.print')
+    await print.waitFor()
+    assert.ok(await print.evaluate(async img=>{await img.decode();return img.naturalWidth>0}))
+    await frame.locator('#page .close').click()
+    await frame.locator('#home').click()
+    await page.locator('#memoryLane').waitFor({state:'detached'})
+    console.log('PASS saved JPEG retrieved from a fresh Memory Lane session')
+   }
+   if(vault&&process.argv.includes('--all-rooms')){
+    const lines=['I am grateful for a slow morning.','My core value is honesty.',
+     'I slept 8 hours.','Block 20 minutes at 10am tomorrow for design.',
+     'Jamie is my friend.','I want to learn pottery.',
+     'My career goal is to lead a studio.','My brand idea is a podcast.',
+     'We decided to launch the product.','I want to save SGD 500 for travel.',
+     'We watched Casablanca.','My legacy is an art library.']
+    await command('Open my board')
+    await board.locator('.tbSource').fill(lines.join('\n'))
+    assert.deepEqual(await board.locator('.ibCard').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.pillar))),lines.map((_,i)=>i))
+    await board.locator('.ibSave').click()
+    await board.locator('.tbStatus:has-text("Board saved")').waitFor()
+    assert.equal(boards.length,2)
+    assert.deepEqual(boards[1].nodes.map(n=>n.id.split('/')[0]),pillars.map((p,i)=>i?p.folder:'journal'))
+    await board.locator('.ibClose').click()
+    await command('Open my board')
+    await board.locator('.ibHistory').selectOption({index:1})
+    await board.locator('.ibCard').nth(11).waitFor({state:'attached'})
+    assert.equal(await board.locator('.ibCard:has-text("Unavailable")').count(),0)
+    await board.locator('.ibClose').click()
+    console.log('PASS new board across all twelve real pillar folders, saved and reopened')
+   }
+   // Another signed-in account using this browser must never see the board.
+   headers['X-Monosapien-Workspace']=mac?'mac-v1-'+'b'.repeat(64):'b'.repeat(24)
+   notes.length=boards.length=0
+   if(vault){vault.close();vault=temporaryVault()}
+   await page.reload()
+   await page.locator('.dcHeader [data-act="memory-lane"]').waitFor()
+   await command('Open Miro board')
+   await board.locator('.ibHistory option').first().waitFor({state:'attached'})
+   assert.equal(await board.locator('.ibHistory option').count(),1)
+   assert.deepEqual(unexpected,[])
+   assert.deepEqual(errors,[])
+   console.log('PASS simulated',platform,vault?'real vault handlers':'mock vault','Overview → command → edited board → two notes → People → room board history → Overview')
+  }catch(e){
+   console.error({platform,attempts,errors,unexpected,dialogs:await page.locator('dialog[open]').allInnerTexts()})
+   throw e
+  }finally{vault?.close();await page.close()}
+ }
+}finally{await browser.close()}

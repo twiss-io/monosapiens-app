@@ -4,6 +4,8 @@ import {growthTree,stageMeter,treeName} from './growthTree';
 import {readMilestones} from './growthMilestones';
 import {showGrowthDemo,treeStyle} from './growthDemo';
 import {icon,names} from './craft';
+import {goalInvitation,type GrowthHint,type Signal} from './strategySignals';
+export {currentInvitation,type GrowthHint} from './strategySignals';
 import webStyle from './growthWeb.css?inline';
 import reviewStyle from './growthView.css?inline';
 
@@ -28,7 +30,9 @@ export function growthIntent(text:string,current?:number){
 
 // A single invitation, never a modal. Only send the destination and label
 // to the overview. The actual quotes stay inside the selected live pillar.
-export async function growthInvitation(life:any,api:any){
+export async function growthInvitation(life:any,api:any,signals:Signal[]=[]):Promise<GrowthHint|null>{
+ const revisit=await goalInvitation(life,signals,api);
+ if(revisit)return revisit;
  const {messages}=await api(thread);
  for(const n of [6,3,5,2,9,1]){
   const axes=analyse(n,collect(life,n,messages,[]),life.today,7,preferences(life,n).prefs);

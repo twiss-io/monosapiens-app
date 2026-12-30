@@ -32,7 +32,11 @@ PROFILE = HOME / ".hermes" / "profiles" / "monosapiens"
 VAULT = BASE / "Vault"
 APP = BASE / "app"
 SERVER = APP / "server"
+SHIPPED = HERE.parents[3] / "server" / "hud" / "cockpit"
 COCKPIT = HERE.parent / "Monosapiens-Connected.html"
+if not COCKPIT.exists():
+    COCKPIT = SHIPPED / "index.html"
+MEMORY_LANE = SHIPPED / "memory-lane.html"
 HOST = "127.0.0.1"
 PORT = 18765
 AUTHORITY = f"{HOST}:{PORT}"
@@ -256,6 +260,17 @@ else document.querySelector('p').textContent='This link expired. Open Monosapien
         sid = req.cookies.get(COOKIE, "")
         expires = self.sessions.get(sid, 0)
         local_session = expires > time.time()
+        if path == "/hud/cockpit/memory-lane.html":
+            # A local desktop session may embed this static room. The relay,
+            # an expired launcher ticket and cross-site frames have no access.
+            if (not local_session or scope["method"] not in ("GET", "HEAD") or
+                    req.headers.get("sec-fetch-site") not in (None, "same-origin")):
+                return await JSONResponse({"ok": False}, 403, headers=HEADER)(scope, receive, send)
+            if MEMORY_LANE.is_symlink() or not MEMORY_LANE.is_file():
+                return await JSONResponse({"ok": False}, 404, headers=HEADER)(scope, receive, send)
+            return await FileResponse(MEMORY_LANE, media_type="text/html", headers={**HEADER,
+                "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN",
+                "Content-Security-Policy": "frame-ancestors 'self'"})(scope, receive, send)
         if path == "/api/native/focus-activity":
             # Never accept the remote relay's HUD code for local screen use.
             response = await self.focus_activity.handle(

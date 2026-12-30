@@ -18,6 +18,9 @@
 .opInstrument .opShortcut:after{content:'›';font-size:17px}
 .opStrip,.opYears{overflow-x:auto;scrollbar-width:thin}
 .opStrip .opKey{min-width:44px}
+.opBrowse{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-top:6px;color:var(--opMist);font-size:12px}
+.opBrowse .opShortcut{min-height:44px}
+.opTripNote,.opWords,.opLetter{min-width:0;overflow-wrap:anywhere}
 /* Project lanes */
 .opWork{--opCol:32%;--opEnd:40px}
 .opAxis,.opInstrument .opLaneRow{display:grid;grid-template-columns:var(--opCol) minmax(70px,1fr) var(--opEnd);align-items:center;gap:0}

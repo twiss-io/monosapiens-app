@@ -1,0 +1,32 @@
+/* Scope the room chrome to the walkable scene. Overview keeps its own typography. */
+body:has(>canvas#space) :where(header,footer,#hint,#note,#host,#loading,#tourControls,#roomTour,.panel,.companies,.paneHead),
+body:has(>canvas#space) :where(header,footer,#hint,#note,#host,#loading,#tourControls,#roomTour,.panel,.companies,.paneHead) :where(*:not(svg,svg *)){
+ font-family:Geist,-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important
+}
+#roomTour h2{font-size:24px;font-weight:550;letter-spacing:-.035em}
+:is(#ideaBoard,#roomWorkspace,#dialog .sheet,#page,#reading,#guide,#compass,#roomTour,.pane,.paneBody,.draftLine,#receipt),
+:is(#ideaBoard,#roomWorkspace,#dialog .sheet,#page,#reading,#guide,#compass,#roomTour,.pane,.paneBody,.draftLine,#receipt) :where(*:not(svg,svg *,code,pre)){
+ font-family:Geist,-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important;
+ -webkit-font-smoothing:antialiased;font-synthesis:none
+}
+#dialog .sheet :is(h1,h2,h3),#compass h2,#page :is(h2,h3),#guide .bar strong,.paneBody :is(h2,.deskHeading){
+ font-weight:560;letter-spacing:-.036em;line-height:1.17
+}
+#dialog .sheet #sheetTitle{font-size:clamp(22px,2vw,32px)}
+#compass h2,#page h2,#page h3{font-size:clamp(23px,2vw,32px)}
+#compass .featured strong,.paneBody .deskHeading,#guide .bar strong{font-size:20px;font-weight:550;letter-spacing:-.025em}
+#compass .stats b,.paneBody .stats b{font-size:23px;font-weight:520;letter-spacing:-.035em}
+#page blockquote,#reading blockquote{font-size:20px;font-weight:390;line-height:1.46}
+:is(#roomWorkspace,#ideaBoard) svg.uiGlyph{width:18px;height:18px;flex:none;pointer-events:none;display:block}
+:is(#roomWorkspace,#ideaBoard) button{transition:background-color .16s,color .16s,box-shadow .16s}
+:is(#roomWorkspace,#ideaBoard) button[aria-pressed=true].voiceInput{background:#f6dbad;color:#271f19;box-shadow:0 0 0 3px #eac89522;font-size:12px}
+@media(prefers-reduced-motion:reduce){:is(#roomWorkspace,#ideaBoard) button{transition:none}}
+/* The connected desktop uses its vault-backed board and confirmation controls. */
+.boardDesk.stOverlay:not(#ideaBoard),.boardDesk.stOverlay:not(#ideaBoard) :where(*:not(svg,svg *)),#mindMap,#mindMap :where(*:not(svg,svg *)){
+ font-family:Geist,-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important
+}
+.boardDesk.stOverlay:not(#ideaBoard){background:#191a1d;color:#f5f4f3;border-color:#ffffff24;box-shadow:0 20px 90px #0007}
+.boardDesk.stOverlay:not(#ideaBoard)>header h2{font-size:clamp(18px,2vw,24px);font-weight:560;color:inherit;letter-spacing:-.035em}
+.boardDesk.stOverlay:not(#ideaBoard) :is(.tbEdit,.tbWriter){background-color:#232427;border-color:#ffffff16;border-radius:16px}
+.boardDesk.stOverlay:not(#ideaBoard) :is(input,select,textarea){border-radius:11px;border-color:#ffffff18}
+.boardDesk.stOverlay:not(#ideaBoard) .tbLabel{letter-spacing:0;text-transform:none;font-size:13px}
