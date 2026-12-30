@@ -9,7 +9,7 @@ body:has(.roomScene,#roomWorkspace[open],#page[open]),body.dashboard{
  --room-lens:blur(4px) saturate(.94) contrast(.87) brightness(.95);
  --sun-lens:blur(4.5px) saturate(.94) contrast(.89) brightness(.70);
 }
-body:has(.roomScene) :where(.sPanel,.sSummary>span,.sDates,.sField,.sMatches,.sHealthLog,#reading),
+body:has(.roomScene) :where(.sPanel,.sHealthLog,#reading),
 body #page[open],body.dashboard:not(.spatial) #compass,
 body #roomWorkspace[open],#roomWorkspace[open] :where(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){
  --rim:linear-gradient(transparent,transparent);
@@ -36,25 +36,24 @@ body .roomScene .sWest{--light:var(--west-light);--shift:var(--west-offset);--sh
 body .roomScene .sEast,body #reading{--light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine)}
 body .roomScene .sWest .sExtra{--light:var(--sw-light);--shift:var(--sw-offset);--shine:var(--sw-shine)}
 body .roomScene .sEast .sExtra{--light:var(--se-light);--shift:var(--se-offset);--shine:var(--se-shine)}
-body .roomScene:is([data-key=work],[data-key=learning]) .sLookup{--light:var(--south-light);--shift:var(--south-offset);--shine:var(--south-shine)}
+body .roomScene:not([data-key=health],[data-key=faith]) .sLookup{--reflect-y:80%;--light:var(--south-light);--shift:var(--south-offset);--shine:var(--south-shine)}
 body #roomWorkspace[open] .wsList{--light:var(--west-light);--shift:var(--west-offset);--shine:var(--west-shine)}
 body #roomWorkspace[open] .wsBreakdown{--light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine)}
 body #roomWorkspace[open] .wsSide{--light:var(--se-light);--shift:var(--se-offset);--shine:var(--se-shine)}
 body .roomScene .sWest{--reflect-x:7%;--reflect-y:22%}
 body .roomScene .sEast,body #reading{--reflect-x:92%;--reflect-y:20%}
 body .roomScene .sColumn .sExtra{--reflect-y:81%}
-body .roomScene .sSummary>span:first-child{--reflect-x:38%}
-body .roomScene .sSummary>span:last-child{--reflect-x:62%}
-body .roomScene .sSummary{--reflect-y:15%}
-body .roomScene .sDates{--reflect-y:33%}
-body .roomScene .sField{--reflect-y:56%}
-body .roomScene:is([data-key=learning],[data-key=work]) .sDates{--reflect-y:76%}
-body .roomScene:is([data-key=learning],[data-key=work]) .sSummary{--reflect-y:55%}
-body .roomScene:is([data-key=learning],[data-key=work]) .sField{--reflect-y:91%}
+@media(min-width:851px) and (min-height:611px){
+ body:has(.roomScene.rich[data-key=faith]) #reading{--reflect-x:7%;--light:var(--west-light);--shift:var(--west-offset);--shine:var(--west-shine)}
+ body .roomScene.rich[data-key=faith] .sWest{--reflect-x:92%;--light:var(--east-light);--shift:var(--east-offset);--shine:var(--east-shine)}
+ body .roomScene.rich[data-key=faith] .sWest .sExtra{--light:var(--se-light);--shift:var(--se-offset);--shine:var(--se-shine)}
+ body .roomScene.rich[data-key=faith] .sEast .sExtra{--reflect-x:7%;--light:var(--sw-light);--shift:var(--sw-offset);--shine:var(--sw-shine)}
+}
+body .roomScene:is([data-key=health],[data-key=faith]) .sLookup{--reflect-y:22%}
 #roomWorkspace[open] :is(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){--mirror:none}
 @supports (background-clip:border-area){
  body:has(.roomScene,#roomWorkspace[open],#page[open]),body.dashboard{--lens-border:transparent}
- body:has(.roomScene) :where(.sPanel,.sSummary>span,.sDates,.sField,.sMatches,.sHealthLog,#reading),
+ body:has(.roomScene) :where(.sPanel,.sHealthLog,#reading),
  body #page[open],body.dashboard:not(.spatial) #compass,
  body #roomWorkspace[open],#roomWorkspace[open] :where(.wsList,.wsSide,.wsNotice,.wsBrief,.wsBreakdown){
   --rim:radial-gradient(ellipse 86px 48px at top left,#effaffd9 8%,rgb(var(--coat) / var(--strength)) 37%,#b1d0ff60 77%,transparent) border-box border-area,

@@ -14,12 +14,12 @@ export type LaneRoom='lane'|'tour'|'map'|'meditation'|typeof lanePillars[number]
 export function laneRequest(text:string):LaneRoom|undefined{
  const command=text.trim().toLowerCase().replace(/[.?!,]+$/,'').replace(/\s+/g,' ').replace(/^(?:could you |can you )?(?:please )?/,'')
  if(roomMapRequest(command))return 'map'
- if(/^(?:tour (?:my |the )?memory lane|(?:start|open|show me) (?:a |the )?(?:guided |12 |twelve )?(?:room|memory lane) tour|show me around (?:all )?(?:12|twelve) rooms)$/.test(command))return 'tour'
+ if(/^(?:(?:tour|show me around|take me on a tour of) (?:my |the )?(?:atrium|memory lane)|(?:start|open|show me) (?:a |an |the )?(?:guided |12 |twelve )?(?:room|atrium|memory lane) tour|show me around (?:all )?(?:12|twelve) rooms)$/.test(command))return 'tour'
  if(/^(?:i want to |let.s |start |open |take me to )?(?:a )?(?:meditate|meditation|quiet time)(?: mode| session)?$/.test(command))return 'meditation'
  const visit=command.match(/^(open|enter|visit|show(?: me)?|take me (?:in)?to|bring me to|go to|walk (?:me )?(?:down|to|into)) (?:my |the )?(.+?)(?: please)?$/)
  if(!visit)return
  const [,verb,place]=visit
- if(place==='memory lane')return 'lane'
+ if(place==='atrium'||place==='memory lane')return 'lane'
  if(place==='sanctuary'||place==='faith sanctuary')return 'faith'
  if(place==='learning gallery'||place==='certificate wall')return 'learning'
  if(/^(?:career gallery|career ladder|career staircase|sky gallery)$/.test(place))return 'career'
@@ -32,27 +32,39 @@ export function laneRequest(text:string):LaneRoom|undefined{
 type Options={
  valid:()=>boolean
  context:()=>{today:string,goal:string,name:string,workspace:string,folders:Record<string,string>,returnChat?:boolean,focus?:{key:LaneRoom,id:string},dashboard?:{room:string,query:string}}
- send:(text:string)=>Promise<string|undefined>
+ resumeVoice?:boolean
+ send:(text:string,guidance?:object)=>Promise<string|undefined>
  exit:(changed:boolean,failed:boolean)=>void
 }
 export function visitLane(room:LaneRoom,options:Options){
  const holder=document.createElement('dialog'),frame=document.createElement('iframe');
  holder.id='memoryLane';
- holder.setAttribute('aria-label','Memory Lane');
+ holder.setAttribute('aria-label','The Atrium');
  holder.style.cssText='position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:#0d0c0b;overflow:hidden';
  const base='/hud/cockpit/memory-lane.html';
- frame.title='Memory Lane';
+ frame.title='The Atrium';
  frame.src=base+(room==='lane'?'':'#'+room);
  frame.allow='microphone \'self\'; camera \'self\'; fullscreen \'self\'';
- frame.style.cssText='display:block;border:0;width:100%;height:100%';
+ frame.style.cssText='display:block;border:0;width:100%;height:100%;background:#0d0c0b;color-scheme:dark';
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)holder.animate(
+  [{opacity:0,transform:'scale(.975)'},{opacity:1,transform:'scale(1)'}],
+  {duration:370,easing:'cubic-bezier(.23,.78,.32,1)'}
+ );
  const origin=location.origin,seen=new Set<string|number>();
  let ready=false,changed=false,closed=false,sending=false;
+ // Only the single frame opened by a completed hands-free turn may
+ // continue. A reload, timeout or visibility change cancels the handoff.
+ const handoffUntil=performance.now()+18000;
+ let handoff=options.resumeVoice===true&&!document.hidden;
+ const cancelHandoff=()=>{handoff=false};
+ document.addEventListener('visibilitychange',cancelHandoff);
  const timeout=window.setTimeout(()=>finish(true),20000);
  function finish(failed=false){
   if(closed)return;
   closed=true;
   window.clearTimeout(timeout);
   window.removeEventListener('message',receive);
+  document.removeEventListener('visibilitychange',cancelHandoff);
   holder.close();holder.remove();options.exit(changed,failed)
  }
  function active(){
@@ -67,7 +79,9 @@ export function visitLane(room:LaneRoom,options:Options){
   if(type==='ms-lane:close'){finish();return}
   if(type==='ms-lane:ready'){
    window.clearTimeout(timeout);ready=true;
-   post({type:'ms-lane:context',desktop:true,...options.context()});
+   const resumeVoice=handoff&&!document.hidden&&performance.now()<handoffUntil;
+   handoff=false;
+   post({type:'ms-lane:context',desktop:true,...options.context(),resumeVoice});
    return
   }
   if(!ready)return;
@@ -80,7 +94,13 @@ export function visitLane(room:LaneRoom,options:Options){
   if(text.length>16000){warn('This is too long for one message. Try sending a shorter question.');return}
   sending=true;
   try{
-   const reply=await options.send(text.trim());
+   const g=event.data.guidance;
+   // Preserve the original message in shared Chat; observations belong to
+   // this one turn. The server independently validates each summary field.
+   const guidance=g?.version===1&&['discuss','listen'].includes(g.room?.mode)&&
+     (!g.pillar||lanePillars.some(k=>k===String(g.pillar).toLowerCase()))?
+     {version:1,pillar:g.pillar,room:g.room,topic:g.topic}:undefined;
+   const reply=await options.send(text.trim(),guidance);
    if(reply)post({type:'ms-lane:reply',id,text:reply});
    else warn('No reply came back. Check Chat before sending again.')
   }catch{warn('The conversation is busy. Return to Overview to check your messages.')}

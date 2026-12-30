@@ -1,0 +1,179 @@
+/* A wall is the default Learning view. Controls sit outside the frames,
+   sharing the same optical edge and low-contrast brass as the sculpture. */
+body:not(.learningWallActive) :is(.lwViews,.lwRail,.lwBadge,#lwSearch,#lwNew,#lwReturn),
+body:is(.looking,.writing,.talking,.touring,.details,.learningWallMoving,.courtMode) :is(.lwViews,.lwRail,.lwBadge,#lwSearch,#lwNew,#lwReturn),
+body:has(dialog[open]) :is(.lwRail,.lwBadge),
+body.learningWallActive:not(.learningInsights) .roomScene[data-key=learning],
+body.learningWallActive.learningInsights :is(.lwRail,.lwBadge),
+body.learningWallActive :is(#collection,#stick,#clearRoom,#turn,#hint,#faith),
+body.learningWallActive #actions :is(#turn,#clearRoom,#faith){display:none!important}
+body.learningWallActive{
+ --lw-gutter:max(3%,env(safe-area-inset-left),16px);
+ --lw-tint:radial-gradient(ellipse 54px 2px at 22% 1px,#f8fcffb3,transparent) border-box,
+   radial-gradient(ellipse 54px 2px at 76% 100%,#e4c08c61,transparent) border-box,
+   linear-gradient(118deg,#fff3e627,#fff9ee05 56%,#edd2ad0d),#11101096;
+ --lw-line:1px solid #fff8ed4d;
+ --lw-shadow:inset 0 1px 1px #fff2,inset 0 -1px 1px #ded1b817,0 9px 26px #0a070828;
+ --lw-blur:blur(23px) saturate(1.04)
+}
+.lwViews,.lwRail,.lwBadge,.lwFinder,.lwAction{
+ color:#fffaf3;font:470 13px/1.28 Geist,system-ui,sans-serif;letter-spacing:-.01em;
+ -webkit-tap-highlight-color:transparent
+}
+body.learningWallActive :is(.lwAction,.lwFinder input,.lwFinder select,.lwFinder button):focus-visible{
+ outline:2px solid #ffe4ac;outline-offset:2px
+}
+body.learningWallActive .lwAction svg{
+ flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round
+}
+body.learningWallActive:not(.learningInsights,.touring,.looking,.writing) header .where{
+ display:flex!important;align-items:center;gap:12px;font:485 21px/1.2 Geist,system-ui,sans-serif;letter-spacing:-.04em;
+ padding-left:18px;margin-left:18px;margin-right:auto
+}
+html[data-demo] body.learningWallActive:not(.learningInsights) header::after{display:none}
+html[data-demo] body.learningWallActive:not(.learningInsights) #where::after{
+ content:'Demo';font:500 11px Geist,system-ui,sans-serif;letter-spacing:.01em;color:#f1ddbd;
+ border:1px solid #ffe5bd4f;background:#17141055;padding:3px 8px;border-radius:18px
+}
+body.learningWallActive header{padding-inline:var(--lw-gutter)}
+body.learningWallActive header nav{gap:8px}
+body.learningWallActive :is(.lwViews,.lwBadge,.lwRail),body.learningWallActive #actions,
+body.learningWallActive header nav :is(#lwSearch,#expandDesk,#full,#home,#help){
+ background:var(--lw-tint);border:var(--lw-line);box-shadow:var(--lw-shadow);
+ -webkit-backdrop-filter:var(--lw-blur);backdrop-filter:var(--lw-blur);color:#fffaf4
+}
+body.learningWallActive .lwViews,body.learningWallActive #actions,.lwBadge,.lwRail{
+ display:flex;align-items:center;gap:3px;border-radius:36px;padding:4px;pointer-events:auto
+}
+.lwViews{position:absolute;left:50%;transform:translateX(-50%)}
+.lwViews .lwAction,.lwRail .lwAction,.lwBadge .lwAction,.lwFinder .lwAction{
+ background:none;box-shadow:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+body.learningWallActive :is(.lwViews,.lwRail,.lwBadge,.lwFinder) .lwAction:not(:disabled,[aria-pressed=true]):hover{
+ background-color:#fff2
+}
+body.learningWallActive .lwViews button.lwAction{min-height:37px;gap:7px;padding:0 16px;transition:background-color .15s}
+body.learningWallActive .lwViews .lwAction svg{width:16px;height:16px}
+body.learningWallActive .lwViews .lwAction[aria-pressed=true]{background:#fffaf1ee;color:#241f1b;box-shadow:0 1px 5px #0d0d0d45}
+body.learningWallActive header nav :is(#lwSearch,#expandDesk,#full,#home,#help):hover,
+body.learningWallActive #lwSearch.lwChosen{background-color:#725c42ab;color:#fff9ef;border-color:#efd1a6}
+#lwNew{padding:0 16px 0 13px;gap:5px;font-weight:540;background:linear-gradient(115deg,#fffef8,#ead6b7);box-shadow:inset 0 1px 0 #fffc,0 3px 16px #25170930;color:#211b16}
+#lwNew:hover{background:#fffdfa}
+#lwReturn{display:none}
+body.learningWallActive:not(.looking,.talking,.touring,.writing,.details) footer{
+  bottom:max(29px,env(safe-area-inset-bottom));padding:0 var(--lw-gutter);align-items:end
+}
+body.learningWallActive #actions #walk{gap:9px;padding:0 15px;min-height:42px}
+.lwRail{
+ position:fixed;z-index:3;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:min(388px,35vw);height:69px;gap:3px;padding:0 9px;touch-action:none
+}
+body.learningWallActive .lwRail .lwAction:not(.lwLabel){margin:0 5px;border-radius:50%}
+.lwRail .lwLabel{
+ flex:1;min-width:0;width:0;flex-direction:column;gap:4px;min-height:52px;padding:4px 5px 8px;
+ border-radius:13px;overflow:hidden;white-space:nowrap
+}
+.lwRail .lwLabel strong,.lwRail .lwLabel span{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}
+.lwRail .lwLabel strong{font-weight:540;font-size:15px;letter-spacing:-.022em}
+.lwRail .lwLabel span{font-size:12px;color:#f2e5d3;font-variant-numeric:tabular-nums}
+.lwRail .lwTrack{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
+.lwTrack i{background:#fff6;width:4px;height:3px;border-radius:3px}
+.lwTrack i.lwHere{width:13px;background:#f6e1bd}
+.lwBadge{position:fixed;top:max(87px,calc(62px + env(safe-area-inset-top)));left:50%;transform:translateX(-50%);z-index:3}
+.lwBadge .lwAction{min-height:35px;min-width:35px;color:#fff5e5}
+.lwBadge .lwAction:first-child{display:block;padding:0 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(55vw,420px)}
+dialog.lwFinder{
+ padding:0;border:var(--lw-line);border-radius:25px;box-shadow:var(--lw-shadow);
+ color-scheme:dark;background:linear-gradient(120deg,#fff1,transparent),#151515dd;color:#fffaf3;
+ -webkit-backdrop-filter:var(--lw-blur);backdrop-filter:var(--lw-blur);
+ width:min(440px,94vw);max-width:94vw;max-height:86dvh
+}
+.lwFinder::backdrop{background:#0707094a}
+.lwFinder form{padding:14px 22px 22px;display:grid;gap:16px;max-height:86dvh;overflow:auto;overscroll-behavior:contain}
+.lwHead,.lwApply{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lwHead strong{font-size:20px;font-weight:510;letter-spacing:-.037em}
+.lwHead .lwAction{margin-right:-10px}
+.lwFinder input,.lwFinder select{
+ width:100%;min-height:44px;color:#fffaf3;padding:0 10px;border-radius:12px;min-width:0;font:inherit;
+ border:1px solid #fff4;background:#08080752;user-select:text
+}
+.lwFinder input{font-size:16px;padding:0 14px}
+.lwFinder input::placeholder{color:#ede6d9bb}
+.lwFinder .lwFields{display:grid;grid-template-columns:1fr .9fr 1.3fr;gap:9px}
+.lwFields label{display:grid;gap:7px;color:#ecdfd2;min-width:0}
+.lwFields select{font-size:14px;text-overflow:ellipsis}
+.lwFields option{color:white;background:#23211e}
+.lwFinder .lwCount{font-size:13px;color:#e6c99e}
+.lwResults{display:grid;gap:1px;min-width:0}
+.lwResults .lwAction{justify-content:space-between;text-align:left;border-radius:10px;padding:8px 7px;min-width:0;gap:7px}
+.lwResults .lwAction+.lwAction{border-top:1px solid #fff2}
+.lwResults span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lwResults small{letter-spacing:0;white-space:nowrap;color:#e2d5c9;font:400 12px Geist,system-ui,sans-serif}
+.lwApply button{font-size:14px;padding:0 16px}
+.lwApply button[type=submit]{background:#f4e6d1;color:#221e18}
+.lwApply button:disabled{opacity:.55}
+@media(max-width:1350px){
+ body.learningWallActive header :is(#full,#help){display:none}
+ body.learningWallActive .lwRail{left:54%;width:min(350px,32vw)}
+}
+@media(max-width:1090px){
+ body.learningWallActive header .brand span{display:none}
+ body.learningWallActive .lwRail{left:59%;width:32vw}
+ body.learningWallActive #lwNew{min-width:44px;padding:0}
+ #lwNew span{display:none}
+}
+@media(max-width:950px){
+ body.learningWallActive .lwViews{left:45%}
+ body.learningWallActive #lwReturn{display:flex;min-width:40px;margin-right:8px;order:-2}
+ body.learningWallActive header .brand,body.learningWallActive:not(.learningWallMoving) footer{display:none}
+ body.learningWallActive:not(.learningInsights,.touring,.looking) header .where{border:none;margin-left:0;padding-left:0;font-size:19px;gap:7px}
+ body.learningWallActive .lwRail{left:auto;right:var(--lw-gutter);transform:none;width:min(362px,45vw)}
+}
+@media(max-width:790px){
+ body.learningWallActive:not(.touring) header{padding: max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))}
+ body.learningWallActive .lwViews{order:0;position:static;transform:none;padding:0;border:none;background:transparent;box-shadow:none;backdrop-filter:none;margin-left:auto;margin-right:5px}
+ body.learningWallActive .lwViews .lwAction:is([aria-pressed=true]){display:none}
+ body.learningWallActive .lwViews button.lwAction{min-height:42px;min-width:42px;background:var(--lw-tint);border:var(--lw-line);padding:0 10px}
+ body.learningWallActive .lwViews button.lwAction svg{width:19px;height:19px}
+ body.learningWallActive header:has(#expandDesk:not([hidden])) nav{margin:0;gap:5px;order:1}
+ body.learningWallActive header nav :is(button,#lwNew,#expandDesk){min-width:42px;min-height:42px;height:42px}
+ body.learningWallActive:not(.learningInsights,.touring,.looking) header .where{order:-1}
+ body.learningWallActive .lwRail{
+   left:50%;right:auto;transform:translateX(-50%);width:min(360px,92vw);
+   bottom:max(96px,calc(84px + env(safe-area-inset-bottom)));height:66px
+ }
+ body.learningWallActive .lwBadge{top:max(70px,calc(62px + env(safe-area-inset-top)))}
+ body.learningWallActive.learningInsights .roomScene[data-key=learning]{bottom:max(94px,calc(86px + env(safe-area-inset-bottom)))}
+ body.learningWallActive #receipt{bottom:max(174px,calc(164px + env(safe-area-inset-bottom)))}
+ body.learningWallActive.learningInsights #receipt{bottom:98px}
+}
+@media(max-width:580px){
+ .lwViews button span{display:none}
+ body.learningWallActive #lwReturn{min-width:36px;margin-right:5px;min-height:40px}
+ body.learningWallActive:not(.learningInsights,.touring,.looking) header .where{font-size:17px;gap:4px;flex-direction:column;line-height:1.12;align-items:start}
+ html[data-demo] body.learningWallActive:not(.learningInsights) #where::after{font-size:10px;font-weight:520;line-height:1;background:none;border:0;padding:0;text-transform:uppercase;letter-spacing:.12em}
+ body.learningWallActive header nav #expandDesk{gap:0;padding-inline:10px}
+ .lwFinder form{padding:13px 15px 17px;grid-template-columns:minmax(0,1fr);gap:11px}
+ .lwFields select{padding-inline:4px;font-size:13px}
+}
+@media(max-width:384px){
+ body.learningWallActive header:has(#expandDesk:not([hidden])) nav #expandDesk{font-size:0;padding:0;width:38px}
+ body.learningWallActive header:has(#expandDesk:not([hidden])) nav #expandDesk svg{display:block;width:19px;height:19px}
+ body.learningWallActive header nav :is(button,#lwNew,#expandDesk),body.learningWallActive .lwViews button.lwAction{min-width:38px;min-height:39px;height:39px}
+}
+@media(max-width:339px){
+ body.learningWallActive:not(.learningInsights,.touring,.looking) header .where{font-size:14px}
+ body.learningWallActive:not(.touring) header{padding-inline:7px}
+ body.learningWallActive header nav :is(button,#lwNew,#expandDesk),body.learningWallActive .lwViews button.lwAction{min-width:35px;width:35px}
+}
+@media(max-height:550px) and (min-width:625px){
+ body.learningWallActive .lwRail{bottom:14px;left:auto;right:12px;transform:none;width:min(40vw,336px);height:61px}
+ body.learningWallActive:not(.learningWallMoving) footer{display:none}
+ body.learningWallActive #lwReturn{display:flex;order:-1}
+ body.learningWallActive header .brand{display:none}
+ body.learningWallActive .lwLabel span{font-size:11px}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+ body.learningWallActive{--lw-tint:#201e1b;--lw-blur:none}
+ dialog.lwFinder{background:#1c1918}
+}

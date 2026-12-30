@@ -206,7 +206,7 @@ export function makeRealm(scene,name,mark){
  }
  box(gold,2.2,.049,.19,0,3.609,5.747)
  const back=label(1.8,.65)
- back.write([['Memory Lane',102,73,true],['R E T U R N',191,29]])
+ back.write([['The Atrium',102,73,true],['R E T U R N',191,29]])
  back.plane.rotation.y=PI;back.plane.position.set(0,2.209,5.637);scene.add(back.plane)
  const exit=new T.Mesh(new T.PlaneGeometry(2.15,3.65),new T.MeshBasicMaterial({visible:false}))
  exit.position.set(0,1.8,5.61);exit.rotation.y=PI;scene.add(aim(exit,'exit'))

@@ -13,7 +13,7 @@ export function recordIndex(model,row){
    if(c.kind==='date')values.add(c.sort(row))
    if(c.kind==='number'||c.id==='birthday')values.add(row.fields?.[c.id])
  }
- for(const f of model.filters)if(!model.columns.includes(f))values.add(f.value(row))
+ for(const f of model.filters)if(f.id!=='metric'&&!model.columns.includes(f))values.add(f.value(row))
  return searchable([...values].filter(Boolean).join(' '))
 }
 
@@ -77,8 +77,7 @@ export function niceHours(value,compact=false){
  const m=Math.round(value*60),h=Math.floor(m/60)
  return compact?h+':'+String(m%60).padStart(2,'0'):h+'h'+(m%60?' '+m%60+'m':'')
 }
-function healthAverage(rows,id,today){
- const values=healthDays(rows,id,today)
+export function readingAverage(values,id){
  if(!values.size)return '—'
  const mean=Array.from(values.values()).reduce((sum,p)=>sum+p.value,0)/values.size
  return id==='hours'?niceHours(mean):mean.toFixed(1)+' / 10'
@@ -115,7 +114,7 @@ export function fundedPercent(row){
  if(ratio===null)return null
  return ratio>=1?100:Math.min(99.9,Math.round(ratio*1000)/10)
 }
-function funding(row){
+export function funding(row){
  const ratio=progress(row)
  return ratio===null?'':ratio>=1?'Reached':'In progress'
 }
@@ -163,7 +162,7 @@ export function roomColumns(key,today){
      }},numeric('energy','Energy',' / 10'),col('training','Training',160),
      numeric('duration','Duration',' min'),col('milestone','Milestone',200),notes],
      ['training',month,attachment],rows=>[
-       ['Check-ins',rows.length],['Avg. sleep',healthAverage(rows,'hours',today)],['Avg. energy',healthAverage(rows,'energy',today)]
+       ['Check-ins',rows.length],['Avg. sleep',readingAverage(healthDays(rows,'hours',today),'hours')],['Avg. energy',readingAverage(healthDays(rows,'energy',today),'energy')]
      ])
  case 'time':
    return table([title('Focus'),date('date','Day'),col('start','Start',100),col('end','End',126,endTime,undefined,endMinutes),numeric('minutes','Duration',' min'),

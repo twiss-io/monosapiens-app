@@ -5,6 +5,16 @@
 .commandDeck .dcHeader{border:0;z-index:4}
 .commandDeck .dcHeader:after{content:"";position:absolute;top:100%;height:1px;width:100%;background:linear-gradient(90deg,#dbc19731,transparent 32%,transparent 68%,#dbc19731)}
 .commandDeck .dcTab{height:auto;min-height:43px;font-size:14px}
+#desktop .cnLaunch[hidden]{display:none!important}
+.commandDeck .dcTab.cnLaunch{display:inline-flex;gap:7px;align-items:center}
+.commandDeck .cnLaunch svg{color:#efd8ba;filter:drop-shadow(0 0 5px #ffd79c50)}
+.commandDeck .liveTab.cnLaunch svg{width:21px;height:21px}
+#desktop.hasLane .liveDock:has(.cnLaunch:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+.commandDeck .cnLaunch .cnSpin{transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+ .commandDeck .cnLaunch .cnSpin{animation:cnOrbit 15s linear infinite}
+ @keyframes cnOrbit{to{transform:rotate(1turn)}}
+}
 .commandDeck .dcTab[aria-current]:after{height:3px;width:3px;left:calc(50% - 1.5px);border-radius:50%;background:#f6d4a2;box-shadow:0 0 7px 2px #ffcf8290}
 .cmSwitch{font:500 12px Manrope;gap:7px;color:#e2c8a6;padding:0 10px;min-height:42px}
 .cmSwitch i,.cmBead{display:inline-block;width:5px;height:5px;flex:none;border-radius:100%;background:#edd1a8;box-shadow:0 0 8px 2px #eec4894a}

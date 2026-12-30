@@ -136,7 +136,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
      if(!active){pause();enterLane(dest.pillar.toLowerCase(),'',dest)}
     },'laneLink')
     const title=dest.title||'Daily reflection'
-    el(b,'span','Memory Lane  ›  '+dest.pillar);el(b,'strong',title)
+    el(b,'span','Atrium  ›  '+dest.pillar);el(b,'strong',title)
     b.setAttribute('aria-label','Open in '+dest.pillar+' · '+title)
    }
    for(const action of live?.actions||[])button(buttons,action,()=>{

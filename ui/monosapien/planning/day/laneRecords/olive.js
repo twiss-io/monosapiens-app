@@ -35,6 +35,21 @@ function sway(mesh, foliage, maple) {
           transformed.y+=treeSway*uv.y*(.013*f+.008*ripple);
           transformed.z+=treeSway*uv.y*.009*f;` : ''}
         }`)
+      if (!maple && foliage && mat === mesh.material) {
+        // The thin leaf transmits some skylight on its shaded side. Cool
+        // grazing highlights on the waxy edge move with the view and wind.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          vec3 lightDir=normalize(mat3(viewMatrix)*vec3(-6.,10.,-5.));
+          vec3 sight=normalize(vViewPosition);
+          float through=max(0.,-dot(lightDir,normal));
+          float grazing=pow(1.-min(1.,abs(dot(sight,normal))),3.);
+          float sunlit=smoothstep(.08,.64,dot(outgoingLight,vec3(.22,.68,.1)));
+          outgoingLight*=vec3(.79,.96,1.);
+          outgoingLight+=diffuseColor.rgb*vec3(.83,.83,.54)*through*through;
+          outgoingLight+=vec3(.48,.54,.42)*grazing*(.036+.18*sunlit);
+          #include <opaque_fragment>
+        `)
+      }
       if (maple && mat === mesh.material) {
         // Soft transmitted light on the underside, even outside the courtyard sun.
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -160,7 +175,7 @@ export function treeWorkshop(tree, maple = false) {
   const wood = batch('Silver bark and branches', { map: bark, bumpMap: bark, bumpScale: maple ? 0.068 : 0.035 })
   const leaves = !maple && batch('Olive leaves', {
     map: leafMap, alphaTest: 0.43, side: T.DoubleSide, roughness: 0.67,
-    emissive: 0x20250f, emissiveIntensity: 0.9
+    emissive: 0x1b2518, emissiveIntensity: 0.62
   })
   const moss = !maple && batch('Moss cushions', { map: mossMap, bumpMap: mossMap, bumpScale: 0.018 })
   const grass = !maple && batch('Meadow', { side: T.DoubleSide })
@@ -313,7 +328,7 @@ export function plantOlive(scene) {
   }
   function mossColor(x, z) {
     const light = noise(2.3 * x, 2.3 * z) * 0.8 + noise(x * 9, z * 9) * 0.44 - 0.13
-    return tint(0x34361c, 0xb4b644, light).multiplyScalar(0.46 + 0.54 * clamp(hypot(x, z) - 0.38))
+    return tint(0x232e1a, 0x899654, light).multiplyScalar(0.33 + 0.59 * clamp(hypot(x, z) - 0.38))
   }
   const slices = 96, rings = 41
   for (let i = 0; i <= rings; i++) {

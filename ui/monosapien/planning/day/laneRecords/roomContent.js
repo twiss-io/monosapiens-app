@@ -4,6 +4,7 @@ import {photoCopy} from './capture.js'
 import {loadPhoto} from './archive.js'
 import {dashboard,prefill,relevant,lensLabel} from './dashboard.js'
 import {openRecords} from './records.js'
+import {rememberSave} from './roomReview.js'
 import {catalog,names,seed} from './roomData.js'
 import {embedded,post} from './companion.js'
 import {transition,planFrom,entryYear,inPeriod,reminders,nextBirthday,birthdayLabel,validDay,timedBlock,reached} from './roomUtilities.js'
@@ -28,7 +29,7 @@ function summary(row,fmt){
 function calendar(row){
  const escape=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\r\n?|\n/g,'\\n')
  const start=row.date.replaceAll('-','')+'T'+row.fields.start.replace(':','')+'00'
- const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Monosapiens//Memory Lane//EN','BEGIN:VEVENT',
+ const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Monosapiens//The Atrium//EN','BEGIN:VEVENT',
  'UID:'+encodeURIComponent(row.id)+'@monosapiens.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
  'DTSTART:'+start,'DURATION:PT'+Number(row.fields.minutes)+'M','SUMMARY:'+escape(row.title),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
  const a=document.createElement('a')
@@ -184,13 +185,13 @@ export function createRooms(ui){
      detail(row)
    }
    if(key==='finance'&&privacy){
-     const body=openPage('Memory Lane  /  Finance','Private entry')
+     const body=openPage('The Atrium  /  Finance','Private entry')
      el('p',body,'Financial details are hidden in this room.')
      btn(body,'Reveal figures',reveal,'primary')
    }else reveal()
  }
  function directory(){
-   const body=openPage('Memory Lane','All rooms')
+   const body=openPage('The Atrium','All rooms')
    const grid=el('div',body,null,'roomGrid')
    names.forEach(name=>{
      const key=name.toLowerCase()
@@ -219,13 +220,53 @@ export function createRooms(ui){
    changes()
    if(needsLoad)load(key)
  }
- async function undo(key,saved,old){
+ async function undo(key,saved,old,onUndone){
    try{
      const restored=await (await db()).undo(saved,old)
      commit(key,saved,restored)
+     if(typeof onUndone==='function')onUndone()
      ui.refreshDashboard()
      notify(restored?'Previous version restored.':'Save undone.','View '+saved.pillar,()=>browse(key))
    }catch(e){notify(e.message,'Reload',()=>load(key))}
+ }
+ // The entry can be filed from a different room or from the full records
+ // dialog. Opening the receipt never changes the camera or the active room.
+ function filedReceipt(key,saved,old){
+   const receipt=document.getElementById('receipt')
+   const rollback=rememberSave(key,saved)
+   const f=saved.fields
+   const shelf={
+     identity:'Principles',health:f.training?'Training':f.milestone?'Milestones':'Check-ins',
+     time:f.start?'Day plan':'Flexible plans',people:'Contacts',career:'Milestones',
+     work:f.kind||'Boardroom',brand:f.status||'Ideas',finance:'Private entry',
+     lifestyle:f.activity||'Experiences',legacy:f.kind||'Family archive'
+   }[key]
+   const open=()=>{
+     const row=cache.get(key)?.find(r=>r.id===saved.id)
+     if(!row||row.version!==saved.version||errors.has(key)){
+       notify('This entry has changed.','Reload',()=>load(key))
+       return
+     }
+     if(key==='finance'){
+       const body=openPage('The Atrium  /  Finance','Private entry')
+       el('p',body,'Financial details are hidden in this room.')
+       btn(body,'Reveal figures',()=>detail(row),'primary')
+     }else detail(row)
+   }
+   notify('Saved in '+saved.pillar,'Undo',()=>{
+     for(const action of receipt.querySelectorAll('button'))action.disabled=true
+     return undo(key,saved,old,rollback)
+   },13000)
+   el('small',receipt.querySelector('span'),key==='finance'?shelf:shelf+' · '+fmt(saved.date))
+   const view=btn(receipt,'View',open,'rvFiled')
+   view.setAttribute('aria-label','View saved '+saved.pillar+' entry')
+   if(current===key&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+     document.querySelector('.rvName')?.animate?.([
+       {textShadow:'0 2px 10px #110e0dcc'},
+       {textShadow:'0 0 7px #ffe9c1, 0 0 24px #f0c780, 0 1px 5px #140c03',offset:.28},
+       {textShadow:'0 2px 10px #110e0dcc'}
+     ],{duration:1450,easing:'ease-out'})
+   }
  }
  function edit(key,text='',old,proposal){
    const c=catalog[key],data=old||proposal||{...seed(key,text,today()),...prefill(key,current===key?lens:'')}
@@ -294,7 +335,7 @@ export function createRooms(ui){
      }
      initial[id]=fields[id].value
    }
-   const privateNote={time:'Only a plan. Export a calendar file after saving a start and length.',legacy:'Only saved here. This letter won’t be sent.',brand:'Nothing will be published.',finance:'No accounts are linked or changed.'}
+   const privateNote={time:data.fields?.checkIn?'I’ll check back in Overview from this date. Your calendar stays unchanged.':'Only a plan. Export a calendar file after saving a start and length.',legacy:'Only saved here. This letter won’t be sent.',brand:'Nothing will be published.',finance:'No accounts are linked or changed.'}
    el('p',form,'Saved in '+storage+' · '+c.name+'. '+(privateNote[key]||'')+
      (embedded&&form.querySelector('.imagePicker')?' Photos are stored as copies in Inbox files.':' '),'fine')
    const save=el('button',form,old?'Save changes':'Save in '+c.name,'primary')
@@ -308,6 +349,7 @@ export function createRooms(ui){
        else delete f[id]
      }
      if(key==='career'&&!f.kind)f.kind='Milestone'
+     if(key==='time'&&data.fields?.checkIn)f.checkIn=date.value
      if(key==='time'&&(f.start||f.minutes)&&!timedBlock(f)&&(!old||old.fields.start!==f.start||old.fields.minutes!==f.minutes))throw Error('Add a start and a length in minutes, or leave both blank for a flexible plan.')
      if(key==='people'&&f.birthday&&f.birthday!==old?.fields.birthday&&!nextBirthday(f.birthday,today())){
        optional.open=true;fields.birthday.focus()
@@ -316,8 +358,10 @@ export function createRooms(ui){
      if(!old&&current===key&&key==='health'&&lens==='training'&&!f.training)f.training=title.value.trim()
      if(!old&&current===key&&key==='health'&&lens==='metrics'&&!f.milestone)f.milestone=title.value.trim()
      const saved=await (await db()).save({...data,photo,attachment,title:title.value.trim(),text:area.value.trim(),date:date.value,fields:f})
-     commit(key,old,saved);ui.saved(saved.id);closePage()
-     notify('Saved in '+c.name+'  ·  '+fmt(saved.date),'Undo',()=>undo(key,saved,old),10000)
+     commit(key,old,saved)
+     if(current===key)ui.saved(saved.id)
+     closePage()
+     filedReceipt(key,saved,old)
    })
    if(text||proposal?.title)ui.draft()
    if(matchMedia('(pointer:fine)').matches)title.focus()
@@ -326,6 +370,7 @@ export function createRooms(ui){
    const key=keyOf(row),c=catalog[key]
    ui.remember(key,row.id)
    const body=openPage(c.name+'  /  '+dateLabel(row.date,fmt),row.title)
+   body.roomRecord=row
    const fields=row.fields,archived=fields.filedAway==='yes'
    const action=transition(row,today()),plan=planFrom(row,today())
    function change(parent,label,patch,style=''){
@@ -413,7 +458,7 @@ export function createRooms(ui){
    if(!row.readOnly)change(body,'Archive entry',{filedAway:'yes'},'link')
  }
  async function browse(key,initial={}){
-   const c=catalog[key],body=openPage('Memory Lane  /  '+c.place,c.name+' entries')
+   const c=catalog[key],body=openPage('The Atrium  /  '+c.place,c.name+' entries')
    if(!cache.has(key)||errors.has(key)){
      const loading=el('p',body,'Opening…')
      await load(key)

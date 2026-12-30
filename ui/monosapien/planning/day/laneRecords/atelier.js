@@ -50,7 +50,7 @@ export function privateRooms(scene,key,garden,valley){
  if(isClub)club(tools,garden,valley)
  else if(isClock)observatory(tools)
  else fitting(tools)
- // The doors open to Memory Lane and the journal on the desk opens the
+ // The doors open to the Atrium and the journal on the desk opens the
  // original record. All review, filtering and editing stays in the host.
  box(walnut,0,2.5,6.14,wallX*2,5.3,.28)
  box(dark,0,1.72,5.94,2.55,3.46,.14)
@@ -60,7 +60,7 @@ export function privateRooms(scene,key,garden,valley){
    box(metal,s*.17,1.22,5.72,.036,.84,.10)
    box(trim,s*1.19,1.73,5.746,.013,3.46,.01)
  }
- const label=mesh(new T.PlaneGeometry(1.74,.435),notice('Memory Lane'),0,2.1,5.735)
+ const label=mesh(new T.PlaneGeometry(1.74,.435),notice('The Atrium'),0,2.1,5.735)
  label.rotation.y=PI
  hit('exit',0,1.72,5.62,2.53,3.4,.13)
  const desk=makeDesk(isClub?'Health':isClock?'Time':'Identity')

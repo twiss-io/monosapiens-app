@@ -24,14 +24,13 @@ if(concept){
  catalog.people.place='The Dining Room'
  catalog.brand.place='Recording Studio'
  catalog.lifestyle.place='The Beach House'
- catalog.legacy.place='Family Garden'
 }
 export function parseRoom(text){
  const q=text.trim().replace(/^(?:(?:please|can you|could you) +)+/i,'')
  const verbs=[
   ['save',/^(?:save|log|record|note|add)(?: (?:this|a note))? (?:in |to |under |for )?(?:my )?([a-z]+)(?: (?:room|pillar))?(?:\s*[:,–-]\s*|\s+)(.+)$/is],
   ['list',/^(?:(?:show|find|see|review|read|open|pull up)(?: me)? )?(?:my |the )?([a-z]+) (?:notes?|entries|records?|archive|history|memories|collection)[.?!]*$/i],
-  ['visit',/^(?:(?:show me|show|visit|open|take me to|walk to|enter|go to|bring me to|back to) )?(?:the |my )?([a-z]+)(?: (?:room|pillar|in memory lane))?[.?!]*$/i]
+  ['visit',/^(?:(?:show me|show|visit|open|take me to|walk to|enter|go to|bring me to|back to) )?(?:the |my )?([a-z]+)(?: (?:room|pillar|in (?:memory lane|(?:the )?atrium)))?[.?!]*$/i]
  ]
  for(const [action,pattern] of verbs){
    const hit=q.match(pattern)

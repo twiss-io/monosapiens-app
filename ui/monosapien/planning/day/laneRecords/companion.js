@@ -6,6 +6,7 @@ import {nativeVoice,askLocal,voiceLoop} from './voiceLoop.js'
 import {localChats} from './localChats.js'
 import {dashboardRequest} from './dashboardRequest.js'
 import {noteRequest} from './boardData.js'
+import {roomContext,listenOnly} from './roomContext.js'
 const $=id=>document.getElementById(id)
 export const embedded=window.parent!==window && /^https?:$/.test(location.protocol) && !document.documentElement.hasAttribute('data-demo')
 const shared=nativeVoice&&!embedded?localChats(askLocal):null
@@ -24,13 +25,14 @@ export function connectHost(){
    post({type:'ms-lane:ready'})
  })
 }
-function askModel(text){
+export function askModel(text,guidance){
+ if(!embedded)return Promise.resolve('Open the connected app for live conversation. Your draft is unchanged.')
  const id=crypto.randomUUID()
  return new Promise(resolve=>{
   const timer=setTimeout(()=>done('I haven’t received a reply. Check Chat before trying again.'),190000)
   const done=reply=>{clearTimeout(timer);pending.delete(id);resolve(reply)}
   pending.set(id,done)
-  post({type:'ms-lane:ask',text,id})
+  post({type:'ms-lane:ask',text,id,guidance})
  })
 }
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -136,6 +138,24 @@ export function companion(nav,actions){
  const speak=$('speak'),voice=$('voice')
  let audio=false,busy=false,last='',canAsk=false,spoken=false,followTimer,review
  let muted=false
+ // A hands-free visit uses the same connected speech service as a room.
+ // Never switch silently to a browser cloud speech recogniser on handoff.
+ const conversation=voiceLoop({connected:embedded,
+   available:()=>embedded&&!panel.hidden&&!document.hidden&&!input.value.trim(),
+   status(state,error){
+     voice.setAttribute('aria-pressed',String(state!=='off'))
+     voice.setAttribute('aria-label',state==='off'?'Start voice':'Stop voice')
+     draft.hidden=state==='off'&&!error||error==='Voice off'
+     draft.textContent=error||''
+   },
+   async submit(text){
+     const before=log.lastElementChild
+     spoken=true
+     await ask(text)
+     const row=log.lastElementChild
+     return row&&row!==before&&row.classList.contains('theirs')?row.textContent:''
+   }
+ })
  const clips=$('tourClips')?JSON.parse($('tourClips').content.textContent):null
  const roomVoice=voiceLoop({available:()=>!document.hidden&&(!panel.hidden||document.body.classList.contains('touring')),status:(state,error)=>{
    if(state==='off'&&error){
@@ -148,9 +168,15 @@ export function companion(nav,actions){
  $('ask').before(draft)
  function stop(){
    spoken=false;clearTimeout(followTimer);stopVoice();window.speechSynthesis?.cancel()
+   if(conversation.active)conversation.stop()
    if(roomVoice.active)roomVoice.stop()
  }
  function listen(follow=false){
+   if(embedded){
+     if(conversation.active){conversation.stop();return}
+     if(!busy&&!input.value.trim()){stop();conversation.toggle()}
+     return
+   }
    if(voice.getAttribute('aria-pressed')==='true'){active?.finish();return}
    stop()
    dictate(voice,t=>{
@@ -202,7 +228,7 @@ export function companion(nav,actions){
    if(!audio&&roomVoice.active)roomVoice.stop()
  }
  function say(text){
-   if(!audio||document.hidden)return
+   if(!audio||document.hidden||conversation.active)return
    const clip=clips&&document.body.classList.contains('touring')&&Object.hasOwn(clips,text)?clips[text]:undefined
    if(nativeVoice||clip){roomVoice.narrate(text,clip);return}
    speechSynthesis.cancel()
@@ -223,13 +249,29 @@ export function companion(nav,actions){
    document.body.classList.remove('talking');stop();flow.discard()
    window.speechSynthesis?.cancel()
  }
+ let transit
  function guideTo(room,after){
+   transit?.abort()
+   const handoff=transit=conversation.active&&!document.hidden?new AbortController():null
+   if(handoff){
+     const cancel=()=>handoff.abort()
+     for(const type of ['pointerdown','keydown','visibilitychange','pagehide'])
+       window.addEventListener(type,cancel,{capture:true,signal:handoff.signal})
+     const limit=setTimeout(cancel,20000)
+     handoff.signal.addEventListener('abort',()=>clearTimeout(limit),{once:true})
+   }
    hide()
-   if(room===nav.place){after?.();return}
-   if(room==='learning')nav.enter(after)
-   else if(room==='faith')nav.goFaith(after)
-   else if(catalog[room])nav.jump(room)
-   else nav.leave()
+   const arrived=()=>{
+     after?.()
+     if(!handoff||handoff.signal.aborted)return
+     handoff.abort()
+     actions.resumeVoice?.(room)
+   }
+   if(room===nav.place){arrived();return}
+   if(room==='learning')nav.enter(arrived)
+   else if(room==='faith')nav.goFaith(arrived)
+   else if(catalog[room])nav.jump(room,arrived)
+   else nav.leave(arrived)
  }
  const greeting={
    career:'Tell me about a company you started, a role you took on, or a milestone you want to reach.',
@@ -264,7 +306,7 @@ export function companion(nav,actions){
    if(nav.overview&&roomMapRequest(q)){
      hide();nav.overview();return true
    }
-   if(/^(?:please )?(?:give me a tour|tour|show me around|guide me|(?:start |take |show me )?(?:a |the )?(?:guided |memory lane )?tour(?: of (?:memory lane|(?:all )?(?:12 |twelve )?rooms))?|tour (?:memory lane|(?:all )?(?:12 |twelve )?rooms))$/.test(q)){actions.tour();return true}
+   if(/^(?:please )?(?:give me a tour|tour|show me around|guide me|(?:start |take |show me )?(?:a |the )?(?:guided |(?:memory lane|(?:the )?atrium) )?tour(?: of (?:(?:memory lane|(?:the )?atrium)|(?:all )?(?:12 |twelve )?rooms))?|tour (?:(?:memory lane|(?:the )?atrium)|(?:all )?(?:12 |twelve )?rooms))$/.test(q)){actions.tour();return true}
    if(/^(?:(?:show|open|list)(?: me)? )?(?:all |my )?(?:12 |twelve )?rooms$/.test(q)){actions.rooms.directory();return true}
    const request=parseRoom(text)
    if(request){
@@ -275,10 +317,10 @@ export function companion(nav,actions){
    }
    const suggestion=suggestRoom(text,actions.today())
    if(suggestion){actions.rooms.edit(suggestion.pillar.toLowerCase(),text,null,suggestion);return true}
-   if(/^(?:please |can you |could you )?(?:open |show me |take me to |go to |show |visit |bring me to |walk to |back to )?(?:the |my )?(learning|gallery|learning gallery|certificates?|certificate wall|faith|faith room|faith sanctuary|sanctuary|memory lane|courtyard)$/.test(q)){
-    const dest=/faith|sanctuary/.test(q)?'faith':/courtyard|memory lane/.test(q)?'lane':'learning'
+   if(/^(?:please |can you |could you )?(?:open |show me |take me to |go to |show |visit |bring me to |walk to |back to )?(?:the |my )?(learning|gallery|learning gallery|certificates?|certificate wall|faith|faith room|faith sanctuary|sanctuary|(?:memory lane|(?:the )?atrium)|courtyard)$/.test(q)){
+    const dest=/faith|sanctuary/.test(q)?'faith':/courtyard|(?:memory lane|(?:the )?atrium)/.test(q)?'lane':'learning'
     if(nav.place===dest){line(greeting[dest]);return true}
-    say(dest==='learning'?'Opening your gallery.':dest==='faith'?'Opening the sanctuary.':'Returning to Memory Lane.')
+    say(dest==='learning'?'Opening your gallery.':dest==='faith'?'Opening the sanctuary.':'Returning to the Atrium.')
     guideTo(dest);return true
    }
    const year=q.match(/\b(19\d\d|20\d\d|21\d\d)\b/)?.[1]
@@ -296,13 +338,19 @@ export function companion(nav,actions){
    const book=text.match(/^(?:i (?:just )?(?:finished(?: reading)?|read)|add (?:the )?book|finished reading)[: ]+(.+)$/i)
    if(book){actions.add('book',book[1]);return true}
    if(/^(?:add|hang|upload|frame|record) (?:my |a |the )?(?:certificate|book|course|skill|learning)$/.test(q)){actions.add(q.split(' ').pop());return true}
-   if(/^(?:what (?:skill )?should i (?:learn|study|pursue) next|next skill|suggest a skill)$/.test(q)){actions.plan();return true}
+   if(!embedded&&/^(?:what (?:skill )?should i (?:learn|study|pursue) next|next skill|suggest a skill)$/.test(q)){actions.plan();return true}
    return false
  }
  async function ask(text){
    text=text.trim()
    if(!text||busy)return
    input.value='';line(text,true);draft.hidden=true
+   if(listenOnly(text)){
+     busy=true;spoken=false
+     try{line(embedded?await askModel(text,roomContext(nav.place,text)):'I’m listening.')}
+     finally{busy=false}
+     return
+   }
    if(!flow.pending&&actions.board){
      const note=noteRequest(text,actions.today?.()||new Date().toISOString().slice(0,10))
      if(note!==undefined){const voice=spoken;spoken=false;hide();actions.board(note,null,voice);return}
@@ -344,12 +392,12 @@ export function companion(nav,actions){
    if(flow.pending){line('Say “save” to keep the draft or “discard” to clear it.');return}
    flow.forget()
    if(route(text))return
-   if(!canAsk){line('This preview can guide the rooms and find entries. Try “Show my 2026 learning” or “Daily reflection”. Open Memory Lane from the connected app for full chat.');return}
-   busy=true;voice.disabled=true;input.placeholder='You can prepare your next question…'
+   if(!canAsk){line('This preview can guide the rooms and find entries. Try “Show my 2026 learning” or “Daily reflection”. Open the Atrium from the connected app for full chat.');return}
+   busy=true;voice.disabled=!conversation.active;input.placeholder='You can prepare your next question…'
    const status=line('');status.classList.add('working');status.textContent='•••'
    try{
      const reply=shared?await shared.request('/api/chat','POST',{input:text,via})
-       .then(answer=>answer.text).catch(()=> 'The local assistant is unavailable. Please try again.'):await askModel(text)
+       .then(answer=>answer.text).catch(()=> 'The local assistant is unavailable. Please try again.'):await askModel(text,actions.context(text))
      status.remove();line(reply)
      if(panel.hidden)actions.notify('Your guide replied.','Read',()=>chat())
    }finally{busy=false;voice.disabled=false;input.placeholder='Ask me anything…'}
@@ -364,6 +412,10 @@ export function companion(nav,actions){
  window.addEventListener('pagehide',hide)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
  return {chat,hide,say,guideTo,stop,sound,get audio(){return audio},
+   resumeVoice(){if(!embedded||conversation.active||document.hidden||busy||input.value.trim())return
+     if(panel.hidden)chat()
+     listen()
+   },
    get muted(){return muted},
    get speaking(){return roomVoice.active||!!window.speechSynthesis?.speaking},
    setup (ctx){

@@ -227,8 +227,8 @@ export function library(k){
  desk(.32,-.93,-.185)
  box(felt,.87,.91,.16,.32,.67,-1.64,0,.07);block(.32,-1.61,.74)
  for(let i=0;i<4;i++){
-   const x=2.66+i*.633
-   box(wood,.61,1.19,.19,x,1.71,-5.32)
+   const x=2.59+i*.567
+   box(wood,.55,1.19,.19,x,1.71,-5.32)
    frame(x,1.71,-5.217,0,.363)
  }
  light(3.08,2.21,-3.91,8);light(-1,3.64,1.35,12)
@@ -295,86 +295,4 @@ export function terrace(k){
  hit('dining',.8,.922,3.22,-4.81,.522,-1.01)
  light(-3,3,1.45,6);light(3.11,3.34,-2.7,6)
  return {width:4.03,depth:4.91,entry:{x:.23,z:4.16,yaw:-.083,pitch:-.039}}
-}
-
-export function pavilion(k){
- const {box,put,disc,mat,rod,ball,ring,hit,block,light,frame,gold,stone,wood,glow,paper,random}=k
- // Dappled sunlight from the garden passes between the pavilion rafters.
- const limestone=surface(`
-   vec2 p=P.xz;
-   vec2 leaf=p*1.55+vec2(.086*sin(clock*.37+p.y),.054*cos(clock*.51+p.x));
-   float light=smoothstep(.32,.69,fb(leaf)+.07*sin(4.8*p.y-1.7*p.x));
-   float seam=min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y));
-   float dapple=light*gauss((p.x-.53*p.y+.85)*.52);
-   vec3 c=vec3(.225,.193,.159)*(.92+.19*N(p*189.)+.14*N(p*3.));
-   c+=vec3(.39,.264,.127)*dapple+warm*.041*fres(V.y);
-   c*=.56+.44*smoothstep(.0,.008,seam);
-   gl_FragColor=vec4(c,1.);`,{},{side:T.FrontSide})
- const rattan=mat(0xbd8757),peach=mat(0xc66745),sage=mat(0x819266)
- for(let i=0;i<11;i++)for(let j=0;j<11;j++)box(limestone,.996,.06,.996,i-5,0,j-5)
- for(const s of [-1,1]){
-   for(let j=0;j<5;j++){
-     const z=-5.25+2.64*j
-     box(wood,.24,3.46,.26,4.75*s,1.76,z)
-     box(stone,.41,.56,.43,4.75*s,.31,z)
-     rod(wood,.086,[0,5.52,z],[s*5.29,3.09,z])
-     rod(wood,.069,[s*4.75,2.42,z],[s*3.04,4.108,z])
-   }
-   for(let i=0;i<22;i++)box(rattan,.157,.12,11.54,s*(i+.6)*.252,5.55-.116*(i+.6),0)
-   box(wood,.33,.29,11.23,s*4.75,3.28,0)
-   for(const j of [-3.62,-.92,1.72]){
-     box(stone,.91,.354,2.41,4.056*s,.206,j)
-     k.contact(4.056*s,j,2.35,4.1,.034)
-     for(let i=0;i<5;i++){
-       const x=s*(3.862+.32*random()),z=j-.92+.464*i
-       for(let i=0;i<18;i++){
-         const a=i*2.399
-         put(new T.SphereGeometry(.31,9,6).scale(.188,.05,1.13),sage,x+.18*sin(a),.502,z+.18*cos(a),a,-random()*.84)
-       }
-       for(let t=0;t<8;t++){
-         const u=x+.26*(random()-.5),v=z+.39*(random()-.5),y=.614+random()*.34
-         rod(sage,.004,[x,.414,z],[u,y,v])
-         for(let j=0;j<6;j++){
-           const a=j*PI/3
-           put(new T.SphereGeometry(.031,7,5).scale(.64,.33,1),t%4?paper:peach,u+.025*sin(a),y,v+.025*cos(a),a,-.44)
-         }
-         ball(gold,.014,u,y,v)
-       }
-     }
-   }
- }
- box(wood,.25,.3,11.63,0,5.52,0)
- // Family photographs hang from a free-standing brass picture rail.
- for(const d of [-1,1])disc(gold,.029,2.82,-2.18+d*1.32,1.43,-3.1)
- box(wood,2.91,.14,.096,-2.18,2.79,-3.1)
- for(let i=0;i<4;i++){
-   const x=-3.11+i*.62,y=1.75+.162*sin(i*2)
-   disc(gold,.006,2.8-y,x,(2.8+y)/2,-3.1)
-   frame(x,y,-3.04,.07,.371)
- }
- box(wood,2.868,.17,1.02,-2.18,.803,-3.02,0,.026)
- k.contact(-2.18,-3.02,4.9,2.31,.034)
- for(const x of [-3.31,-1.05])box(wood,.13,.78,.853,x,.413,-3.02)
- hit('archive',2.88,.22,1.03,-2.18,.82,-3.02)
- for(const x of [-3,-2.18,-1.35])block(x,-3,.82)
- for(const [x,z] of [[1.64,-1.53],[-1.43,.166]]){
-   k.contact(x,z,3.54,1.79,.034)
-   for(const d of [-1,1])box(wood,.128,.45,.63,x+d*.8,.253,z)
-   box(wood,2.13,.136,.76,x,.45,z,0,.031)
-   box(paper,2.03,.093,.704,x,.558,z,0,.043)
-   for(const d of [-1,0,1])block(x+d*.68,z,.769)
- }
- disc(wood,.381,.67,.306,.362,.18,.207)
- k.contact(.306,.18,1.72,1.72,.034)
- disc(wood,.622,.076,.306,.736,.18)
- vase(k,.206,.777,.097,.852,0xf38a5a)
- box(paper,.246,.024,.165,.49,.784,.457,.17)
- hit('add',1.25,.974,1.26,.306,.557,.18);block(.306,.18,.94)
- for(const [x,y,z] of [[-.3,3.5,-2.12],[.414,3.164,-.792],[.366,4.014,-3.24]]){
-   disc(gold,.009,5.54-y,x,(5.54+y)/2,z)
-   ball(glow,.242,x,y,z,.361)
-   for(let i=-7;i<=7;i++)ring(rattan,.249*Math.sqrt(1-i*i/64),.007,x,y+i*.044,z,PI/2)
- }
- light(-1.5,3.32,-2.35,7)
- return {width:3.09,depth:4.97,entry:{x:.83,z:3.72,yaw:-.173,pitch:.038}}
 }

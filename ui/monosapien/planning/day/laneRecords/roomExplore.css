@@ -1,0 +1,220 @@
+/* Free camera and analytical views share a navigation bar. Keep data on
+   flat readable planes while letting the surfaces catch the cursor light. */
+body :is(.rvBar,.rvRail,.rvBrief)[hidden],
+body:is(.looking,.writing,.talking,.touring,.details,.courtMode,.meditating,.resting,.hasWindows) :is(.rvBar,.rvRail,.rvBrief),
+body:has(dialog[open]) :is(.rvBar,.rvRail,.rvBrief),
+body:not(.roomExplore) .rvBrief,
+body:has(#roomAsk:focus,#roomAsk:not(:placeholder-shown),#roomDesk[data-voice]:not([data-voice=off]),.rdMessage:not([hidden])) .rvBrief,
+body.roomInsights .rvRail,
+body.roomExplore :is(.roomScene,#reading,.galleryControls,.companies,.firstChapter,#hint,#quickMic),
+body.roomExplore:not(.hasWindows) .toggleWindows,
+body:is(.roomExplore,.roomInsights):not(.resting,.hasWindows,.looking) #actions,
+body:is(.roomExplore,.roomInsights) :is(#collection,#openDesk,#where,header .brand),
+body.roomInsights #stick,body.roomExplore:not(.looking) #stick{display:none!important}
+body:is(.roomExplore,.roomInsights):not(.talking,.looking,.touring,.resting,.writing,.details,.hasWindows) header{
+ display:flex;position:fixed;top:max(20px,env(safe-area-inset-top));left:0;right:0;
+ width:100%;height:46px;align-items:center;justify-content:flex-end;padding:0 clamp(10px,2.3vw,24px);box-sizing:border-box
+}
+body:is(.roomExplore,.roomInsights) header nav{gap:7px!important;margin:0 0 0 auto}
+body:is(.roomExplore,.roomInsights) header nav #expandDesk{font:500 13px Geist,system-ui,sans-serif;min-height:41px}
+body:is(.roomExplore,.roomInsights) header::after{display:none!important}
+body .rvBar,body .rvRail,body .rvBrief{
+ position:fixed;z-index:5;display:flex;gap:11px;align-items:center;pointer-events:none;
+ font:470 14px/1.28 Geist,system-ui,sans-serif;letter-spacing:-.017em;color:#fffbf5;
+ --rv-glass:radial-gradient(ellipse 70px 2px at 26% 1px,#fff6e282,transparent),
+ linear-gradient(115deg,#ffefdc22,transparent 50%,#fff1),#15131099;
+ --rv-rule:1px solid #fff7e94f;--rv-shadow:inset 0 1px 1px #fff2,0 7px 22px #0002
+}
+body .rvBar{left:24px;right:24px;top:max(20px,env(safe-area-inset-top));height:46px}
+body .rvName{font:480 21px Geist,system-ui,sans-serif;letter-spacing:-.044em;text-shadow:0 2px 10px #110e0dcc}
+html[data-demo] body .rvName::after{content:'Demo';display:inline-block;vertical-align:middle;margin-left:11px;
+ font:500 11px Geist,system-ui,sans-serif;letter-spacing:.02em;border:1px solid #fff3df57;border-radius:20px;padding:3px 8px;background:#211c1869}
+body :is(.rvBar,.rvRail,.rvBrief) button{
+ font:inherit;display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;min-width:40px;border-radius:32px;
+ pointer-events:auto;border:none;background:transparent;box-shadow:none;cursor:pointer;color:inherit;padding:0;
+ backdrop-filter:none;-webkit-backdrop-filter:none
+}
+body :is(.rvBar,.rvRail,.rvBrief) button:focus-visible{outline:2px solid #ffe9b7;outline-offset:2px}
+body :is(.rvBar,.rvRail,.rvBrief) button:hover{background-color:#ffffff1f}
+body :is(.rvBar,.rvRail,.rvBrief) svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px}
+body :is(.rvBack,.rvPrev) svg{transform:scaleX(-1)}
+body .rvViews,body .rvRail,body .rvBrief,body .rvBar :is(.rvBack,.rvAdd){
+ pointer-events:auto;background:var(--rv-glass);border:var(--rv-rule);box-shadow:var(--rv-shadow);
+ -webkit-backdrop-filter:blur(23px) saturate(1.14);backdrop-filter:blur(23px) saturate(1.14);
+}
+/* One useful item, aligned to the room name. Optional second destination
+   stays in the same piece of glass, away from the central view. */
+body .rvBrief{
+ top:calc(max(20px,env(safe-area-inset-top)) + 64px);left:24px;
+ width:min(310px,calc(100vw - 24px));box-sizing:border-box;
+ flex-direction:column;gap:0;padding:4px;border-radius:23px;
+ background:radial-gradient(ellipse 86px 2px at 26% 0,#fff6e282,transparent),
+ linear-gradient(125deg,#ffe2c224,transparent 52%,#fff1),#151310b8
+}
+body .rvBrief button{
+ width:100%;justify-content:space-between;gap:10px;text-align:left;padding:9px 12px;
+ border-radius:18px;min-height:56px;box-sizing:border-box;position:relative
+}
+body .rvBrief button+button::before{
+ content:'';position:absolute;top:0;left:12px;right:12px;height:1px;background:#ffeed82b
+}
+body .rvBrief span{display:block;min-width:0}
+body .rvBrief :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body .rvBrief strong{font:510 16px/1.32 Geist,system-ui,sans-serif;letter-spacing:-.024em}
+body .rvBrief small{font:460 12px/1.4 Geist,system-ui,sans-serif;color:#f1dcbe;letter-spacing:.005em;margin-bottom:2px}
+body .rvBrief i{display:flex;color:#f5e2c6}
+body .rvBrief svg{width:16px;height:16px}
+@media(max-width:960px){body .rvBrief{left:14px}}
+@media(max-width:760px){
+ body .rvBrief{top:calc(max(10px,env(safe-area-inset-top)) + 57px);left:12px;width:min(284px,calc(100vw - 24px))}
+ body .rvBrief button{min-height:48px;padding:7px 10px}
+ body .rvBrief strong{font-size:15px}
+}
+@media(max-height:420px){body .rvBrief button+button{display:none}}
+@media(max-height:285px){body .rvBrief{display:none}}
+body .rvViews,body .rvRail{
+ display:flex;gap:3px;position:fixed;left:50%;transform:translateX(-50%);padding:4px;border-radius:36px
+}
+body .rvBar .rvViews button{min-height:37px;padding:0 15px;font-size:13px}
+body .rvViews button[aria-pressed=true]{background:#fffcf4ef;color:#211c16;box-shadow:0 1px 8px #0002}
+body .rvBar .rvAdd{min-height:40px;margin-left:2px}
+body .rvRail{bottom:calc(22px + env(safe-area-inset-bottom));height:58px;box-sizing:border-box;
+ width:min(340px,38vw);padding:4px 8px;touch-action:none;user-select:none}
+body .rvRail .rvUse{flex:1;min-width:0;flex-direction:column;gap:2px;padding:1px 0;min-height:46px;border-radius:18px}
+body .rvUse :is(strong,span){display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .rvUse strong{font-size:15px;letter-spacing:-.022em;font-weight:520}
+body .rvUse span{font-size:12px;color:#f5dfbe}
+body .rvProgress{display:flex;gap:4px;pointer-events:none}
+.rvProgress i{height:2px;width:5px;background:#fff6;border-radius:2px}
+.rvProgress i.rvOn{background:#fff2cf;width:16px}
+body.roomExplore #receipt{bottom:calc(98px + env(safe-area-inset-bottom));left:50%}
+body.roomInsights .companies{display:flex;position:fixed;left:24px;bottom:22px;top:auto;transform:none;max-width:30vw}
+body.roomInsights.portfolio #quickMic{display:none!important}
+body.roomInsights.portfolio .companies{left:max(262px,20vw);max-width:34vw}
+body.roomInsights.portfolio .galleryControls{left:auto;right:24px;transform:none}
+@media(max-width:1210px){
+ body .rvRail{left:auto;right:22px;transform:none;width:min(340px,45vw)}
+ body:is(.roomExplore,.roomInsights) header :is(#full,#help){display:none}
+}
+@media(max-width:960px){
+ body .rvBar{left:14px;right:14px;gap:8px}
+ body:is(.roomExplore,.roomInsights) header{padding:0 14px}
+ body .rvViews button svg{display:none}
+ body.roomInsights.portfolio .companies{left:74px}
+}
+@media(max-width:760px){
+ body .rvRail{bottom:calc(74px + env(safe-area-inset-bottom));width:min(325px,calc(100vw - 24px));height:54px;left:50%;transform:translateX(-50%)}
+ body .rvName{font-size:17px}
+ body .rvBar{left:10px;gap:6px;right:10px}
+ body .rvViews{left:auto;right:176px;transform:none}
+ body .rvBar .rvViews button{padding:0;min-height:35px;min-width:35px}
+ body .rvBar .rvViews button svg{display:block}
+ body .rvBar .rvViews button span,body.roomInsights header nav .toggleWindows{display:none}
+ body:is(.roomExplore,.roomInsights) header{padding:0 10px}
+ body .rvBar,body:is(.roomExplore,.roomInsights):not(.talking,.looking,.touring,.resting,.writing,.details,.hasWindows) header{top:max(10px,env(safe-area-inset-top))}
+ body.roomExplore #receipt{bottom:calc(137px + env(safe-area-inset-bottom))}
+ body.roomInsights.portfolio .companies{left:74px;bottom:17px}
+ body.roomInsights.portfolio .galleryControls{right:10px;bottom:17px}
+ body.roomInsights.portfolio .galleryControls .crossRoom{display:none}
+}
+@media(max-width:620px){
+ body .rvViews{right:112px}
+ body:is(.roomExplore,.roomInsights) header nav #expandDesk{font-size:0!important;min-width:39px;width:39px;padding:0!important;gap:0!important}
+ body:is(.roomExplore,.roomInsights) header nav #expandDesk svg{display:block!important;width:18px;height:18px}
+ html[data-demo] body .rvName::after{display:block;background:none;border:none;margin:0;padding:0;font-size:10px;letter-spacing:.07em}
+}
+@media(max-width:385px){
+ body .rvName{font-size:15px}
+ body .rvBar :is(.rvAdd,.rvBack){min-width:34px;min-height:36px}
+ body .rvBar{gap:4px;left:6px}
+ body .rvBar .rvAdd{display:none}
+ body .rvViews{right:109px;padding:2px}
+ body .rvBar .rvViews button{min-width:32px;min-height:33px}
+}
+@media(max-height:470px) and (min-width:540px) and (max-width:760px){
+ body .rvRail{left:auto;right:10px;bottom:12px;width:43vw;transform:none}
+ body #roomDesk:not([hidden]){width:49vw}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ body .roomScene .sPanel,body #reading,body .wsBrief,body .wsBreakdown,body .wsSide,body .wsList{transition:transform .26s ease,outline-color .24s}
+ body .roomScene .sPanel.rvDepth,body #reading.rvDepth,body :is(.wsBrief,.wsBreakdown,.wsSide,.wsList).rvDepth{
+   --rv-tilt:rotateX(var(--rv-angle,0deg)) rotateY(var(--rv-pan,0deg)) translateZ(4px);
+   transform:perspective(1250px) var(--rv-tilt);
+   --hot:var(--rv-light,32px);outline:1px solid #fff2;outline-offset:-1px
+ }
+}
+@media(prefers-reduced-transparency:reduce){body :is(.rvViews,.rvRail,.rvBrief),body .rvBar :is(.rvBack,.rvAdd){background:#211e1c}}
+
+body.roomExplore.rdActive .rvAdd,body.roomInsights #hint{display:none!important}
+body.roomInsights.portfolio:not(.talking) #host{max-width:52px;max-height:52px;padding:0;gap:0;justify-content:center;overflow:hidden}
+body.roomInsights.portfolio:not(.talking) #host span{display:none}
+body.roomInsights.portfolio:not(.talking) #host img{margin:0 auto;max-width:100%;max-height:100%;object-fit:contain}
+@media(min-width:761px){
+ body.roomInsights.portfolio .companies{left:max(10vw,110px);max-width:40vw}
+}
+body.roomInsights .roomScene:is([data-key=legacy],[data-key=health]) .sPanel{--room-lens:blur(9px) saturate(.91) contrast(.86) brightness(.55)}
+
+@media(max-width:760px){
+ body:is(.roomExplore,.roomInsights) header:has(#expandDesk){padding-inline:10px!important;right:0!important}
+}
+body.roomInsights.portfolio .companies:empty{display:none}
+body:is(.roomExplore,.roomInsights) .rvViews:has(:focus-visible){outline:1px solid #fff5}
+
+/* Leave the timeline markers a dedicated gutter at every card width. */
+body .roomScene.rich[data-key=career] .sPanel.sRight button.sLink.sStep{padding-inline-start:23px}
+body.roomInsights .rvAdd{margin-right:4px}
+body.roomInsights #receipt{bottom:calc(12px + env(safe-area-inset-bottom))}
+
+/* One compact, verifiable destination. The same receipt can live in the
+   room or in the full records dialog. Never let a long category move Undo. */
+body #receipt:has(.rvFiled){
+ box-sizing:border-box;gap:6px;padding:8px 9px 8px 16px;line-height:1.3;
+ border-color:#ffdeb559;box-shadow:inset 0 1px 1px #fff2,0 10px 30px #100b094f
+}
+body #receipt:has(.rvFiled) span{min-width:0;max-width:min(250px,48vw);margin-right:6px;overflow:hidden}
+body #receipt:has(.rvFiled) small{
+ display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+ color:#f2dab4;letter-spacing:.01em;font-size:11px;margin-top:3px
+}
+body #receipt:has(.rvFiled) button{min-width:48px;min-height:40px;flex-shrink:0;padding:0 12px}
+body #receipt .rvFiled{background:#faefdb;color:#231a12}
+@media(max-width:440px){
+ body #receipt:has(.rvFiled) button{padding-inline:9px}
+ body #receipt:has(.rvFiled) span{font-size:12px}
+}
+
+/* The review sits alongside the room. The normal mic and text field
+   remain available while the user decides what to do next. */
+body:has(#rvReview) :is(.rvBrief,.rvRail,#receipt,.ldReply,.ldCard){display:none!important}
+body #rvReview{
+ position:fixed;top:calc(80px + env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));
+ max-height:calc(100dvh - 111px - env(safe-area-inset-bottom) - env(safe-area-inset-top));width:min(404px,46vw);
+ box-sizing:border-box;z-index:45;border:1px solid #ffedd44d;border-radius:29px;overflow:hidden;
+ display:flex;flex-direction:column;background:linear-gradient(136deg,#ffedcc1c,transparent 42%),#151412cb;
+ backdrop-filter:blur(32px) saturate(120%);-webkit-backdrop-filter:blur(32px) saturate(120%);
+ padding:14px 20px 17px;color:#fff8ed;font:420 14px/1.42 Geist,Inter,sans-serif;box-shadow:0 22px 64px #09060545,inset 0 1px 1px #fff2;
+ text-align:left;pointer-events:auto
+}
+#rvReview header,#rvReview footer{position:static;inset:auto;padding:0;margin:0;gap:8px;background:none;display:flex;flex-shrink:0;align-items:center;justify-content:space-between;pointer-events:auto;width:100%;height:auto}
+#rvReview h2{font:350 26px/1.16 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0}
+#rvReview p{margin:8px 0 15px}
+#rvReview div{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#rvReview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border-radius:20px;border:1px solid #fff3;background:#fff1;padding:9px 11px;min-height:40px;box-shadow:none}
+#rvReview header button{width:36px;min-height:36px;font-size:20px;line-height:1;padding:0}
+#rvReview small{font:500 11px/1.25 Geist,Inter,sans-serif;letter-spacing:.05em;color:#eed2ac}
+#rvReview div button{align-items:start;flex-direction:column;background:none;border:0;border-top:1px solid #fff2;border-radius:0;gap:4px;padding:14px 2px;text-align:left;width:100%;overflow-wrap:anywhere}
+#rvReview div button span{color:#efece5bf;font-size:13px}
+#rvReview footer{padding-top:12px;flex-direction:row;flex-wrap:nowrap}
+body:has(#rvReview) :is(.lwAll,#archive,.lwRail){visibility:hidden}
+body #rvReview>div{background:none}
+#rvReview footer button{font-size:13px;flex:1}
+#rvReview footer button:first-child{background:#f1e4cd;color:#231e18}
+#rvReview button:hover{background-color:#fff2}
+@media(max-width:860px),(max-height:540px){
+ body #rvReview{right:12px;top:calc(78px + env(safe-area-inset-top));max-height:calc(100dvh - 175px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(400px,100vw - 24px);padding:12px 15px}
+ #rvReview footer button{font-size:12px;padding:6px}
+}
+@media(max-height:510px){
+ body #rvReview{top:9px;max-height:calc(100dvh - 18px);width:46vw;overflow:auto}
+ #rvReview div{overflow:visible}
+}

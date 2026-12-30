@@ -185,7 +185,7 @@ export function architecture(scene,marks){
  }
  const sign=new T.Mesh(new T.PlaneGeometry(3.12,.78),notice(angle?'Faith':'Learning'))
  sign.position.set(...at(angle,9.35,4.414).slice(0,3));sign.rotation.y=-angle;scene.add(sign);signs.push(sign)
- const exit=new T.Mesh(new T.PlaneGeometry(2.83,.708),notice('Memory Lane'))
+ const exit=new T.Mesh(new T.PlaneGeometry(2.83,.708),notice('The Atrium'))
  exit.position.set(...at(angle,11.84,4.48).slice(0,3));exit.rotation.y=PI-angle;scene.add(exit)
  }
  for(const [r,y,h,m] of [[2.135,.132,.264,metal],[2.148,.248,.02,lamp],[2.175,.136,.138,velvet]]){

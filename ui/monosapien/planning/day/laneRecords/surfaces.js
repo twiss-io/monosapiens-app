@@ -129,8 +129,14 @@ export function reflectingFloor(scene,low){
    vec2 spring=p-vec2(sign(p.x)*4.2,-1.38);
    float drops=wavelet(spring,mod(clock+(p.x>0.?3.:0.),7.3));
    distort+=tap/(length(tap)+.001)*ring*2.8+spring/(length(spring)+.001)*drops*1.28;
-   vec2 offset=distort*vec2(.027,.045)*clamp(6./near,.45,1.4);
-   vec3 echo=texture2D(tDiffuse,clamp(m+offset,.001,.999)).rgb;
+   // The sheltered water beside the tree is calmer than the outer ledge.
+   // Slightly spread the reflected light across each wave, keeping the
+   // vertical bronze lines long and the tree reflected in the basin.
+   float breeze=.53+.34*smoothstep(3.24,6.54,r);
+   vec2 offset=distort*vec2(.021,.036)*clamp(6./near,.45,1.4)*breeze;
+   vec2 center=clamp(m+offset,.003,.997),blur=vec2(.00057,.00131)*breeze;
+   vec3 echo=texture2D(tDiffuse,center).rgb*.62;
+   echo+=.19*(texture2D(tDiffuse,center-blur).rgb+texture2D(tDiffuse,center+blur).rgb);
    // A submerged mineral bed and rippling filaments of light beneath
    // the surface keep the basin legible even when looking straight down.
    vec2 bedUV=p-.34*V.xz+distort*.097;
@@ -144,7 +150,8 @@ export function reflectingFloor(scene,low){
    bed+=vec3(.058,.107,.089)*caustic*sky;
    float wash=fall((edge-.15)*3.9);
    bed+=vec3(.048,.125,.096)*wash;
-   c=mix(bed,min(echo,vec3(2.5)),.21+.57*fres(V.y));
+   c=mix(bed,min(echo,vec3(2.5)),.32+.61*fres(V.y));
+   c*=1.-.23*fall((r-3.22)*2.3);
    c+=warm*(.048*wash+.22*gauss((edge-.034+distort.x*.035)*38.));
    c+=white*(.11*abs(drops)+.31*abs(ring));
    vec3 norm=normalize(vec3(distort.x*.21,1.,distort.y*.21));

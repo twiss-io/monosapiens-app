@@ -244,8 +244,8 @@ export function createDailyMemory({rooms,archive,today}){
    if(draft||clarify||busy)return null
    const token=version,day=today()
    const db=await rooms
-   const due=(await Promise.all(['Work','People'].map(name=>db.list(name)))).flat()
-     .filter(r=>!r.readOnly&&r.fields?.checkIn&&r.fields.checkIn<=day&&!['Closed','Decided'].includes(r.fields.status))
+   const due=(await Promise.all(['Work','People','Time'].map(name=>db.list(name)))).flat()
+     .filter(r=>!r.readOnly&&r.fields?.checkIn&&r.fields.checkIn<=day&&!['Closed','Decided','Done'].includes(r.fields.status))
      .sort((a,b)=>a.fields.checkIn.localeCompare(b.fields.checkIn))
    if(token!==version||busy||!due.length)return null
    reminder=due[0]
@@ -278,7 +278,10 @@ export function createDailyMemory({rooms,archive,today}){
        const fields={...reminder.fields}
        if(later)fields.checkIn=shift(today(),1)
        else delete fields.checkIn
-       if(!later&&cmd!=='dismiss')fields.reviewedOn=today()
+       if(!later&&cmd!=='dismiss'){
+         fields.reviewedOn=today()
+         if(reminder.pillar==='Time')fields.status='Done'
+       }
        const db=await rooms
        const item=await db.save({...reminder,fields})
        receipt=()=>db.undo(item)

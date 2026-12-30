@@ -3,7 +3,7 @@
 const kinds=['certificate','book','course','practice']
 const conflict='This changed elsewhere. Keep your draft and reopen the entry before saving.'
 const fail=msg=>{throw Error(msg)}
-const check=(test,message='Invalid Memory Lane entry.')=>{if(!test)fail(message)}
+const check=(test,message='Invalid Atrium entry.')=>{if(!test)fail(message)}
 const stamp=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!s.startsWith('0000')&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 const reflection=date=>({id:'journal/'+date,date,kind:'reflection',title:'Daily reflection'})
@@ -71,6 +71,9 @@ function localDB(){
 
 async function standalone(){
   const db=await localDB()
+  // Keep a before-image only while a caller holds the original save receipt.
+  // A row read from storage (or passed from another tab) cannot authorize undo.
+  const receipts=new WeakMap()
   db.onversionchange=()=>db.close()
   // A compare-and-write and its image must commit or abort together.
   function transact(mode,run){
@@ -102,15 +105,17 @@ async function standalone(){
     if(key==='faith')for(const row of rows)row.excerpt=row.text.slice(0,106)
     return rows
   })
-  const read=row=>transact('readonly',async(records,photos,get)=>{
+  const fetchRecord=(row,includeImage)=>transact('readonly',async(records,photos,get)=>{
     const day=row.kind==='reflection'&&validDay(row.date)?reflection(row.date):null
     const id=day?day.id:row.id
     const data=await get(records.get(id))
     if(day&&!data)return {...day,text:'',version:'0'}
     check(data,'That entry no longer exists.')
-    if(data.hasImage)data.image=await get(photos.get(id))
+    if(includeImage&&data.hasImage)data.image=await get(photos.get(id))
     return data
   })
+  const read=row=>fetchRecord(row,true)
+  const readText=row=>fetchRecord(row,false)
   async function save(row){
     const data=clean(row)
     if(!data.id)data.id=row.id||stamp()
@@ -120,6 +125,7 @@ async function standalone(){
     return transact('readwrite',async(records,photos,get)=>{
       const current=await get(records.get(data.id))
       check((current?.version??'0')===(row.version??'0'),conflict)
+      const priorImage=current?.hasImage?await get(photos.get(data.id)):null
       const keep=current?.hasImage&&row.image===undefined
       data.hasImage=!!image||!!keep
       data.updated=Date.now()
@@ -127,7 +133,9 @@ async function standalone(){
       records.put(data)
       if(image)photos.put(image,data.id)
       else if(!keep&&current?.hasImage)photos.delete(data.id)
-      return data.hasImage?{...data,image:image||await get(photos.get(data.id))}:data
+      const saved=data.hasImage?{...data,image:image||priorImage}:data
+      receipts.set(saved,{id:data.id,version:data.version,current,priorImage})
+      return saved
     })
   }
   const backup=()=>transact('readonly',async(records,photos,get)=>{
@@ -137,7 +145,7 @@ async function standalone(){
   })
   async function restore(json){
     const source=JSON.parse(json)
-    check(source?.format==='monosapiens-memory-lane'&&source.version===1&&Array.isArray(source.rows),'Choose a Memory Lane backup.')
+    check(source?.format==='monosapiens-memory-lane'&&source.version===1&&Array.isArray(source.rows),'Choose an Atrium backup.')
     const batch=[]
     for(const row of source.rows){
       const data=clean(row)
@@ -159,23 +167,29 @@ async function standalone(){
       return count
     })
   }
-  // Undo just the version created by the current Overview interaction.
-  // Never remove a newer edit or another tab's append.
-  function undo(saved,before){
-    return transact('readwrite',async(records,photos,get)=>{
-      const current=await get(records.get(saved.id))
-      check(current&&current.version===saved.version,conflict)
-      if(current.kind==='reflection'&&before?.text){
-        check(current.id===before.id&&current.text.startsWith(before.text.trimEnd()),conflict)
-        records.put({...clean(before),hasImage:false,version:stamp(),updated:before.updated})
-      }else{
-        check(current.kind!=='reflection'||before?.version==='0',conflict)
-        records.delete(saved.id)
-        photos.delete(saved.id)
+  async function undo(saved){
+    const receipt=receipts.get(saved)
+    check(receipt&&receipt.id===saved.id&&receipt.version===saved.version,conflict)
+    const {id,version,current:prior,priorImage}=receipt
+    const result=await transact('readwrite',async(records,photos,get)=>{
+      const current=await get(records.get(id))
+      check(current?.version===version,conflict)
+      if(!prior){
+        records.delete(id)
+        if(current.hasImage)photos.delete(id)
+        return null
       }
+      check(!prior.hasImage||priorImage,'The previous photo is unavailable. Nothing was changed.')
+      const restored={...prior,version:stamp()}
+      records.put(restored)
+      if(prior.hasImage)photos.put(priorImage,id)
+      else if(current.hasImage)photos.delete(id)
+      return restored
     })
+    receipts.delete(saved)
+    return result
   }
-  return {list,dashboardRows,read,save,backup,restore,undo}
+  return {list,dashboardRows,read,readText,save,backup,restore,undo,undoSave:undo,canUndo:saved=>receipts.has(saved)}
 }
 
 async function api(path,method='GET',data){
@@ -189,7 +203,7 @@ async function api(path,method='GET',data){
   const response=await desktopRequest('/api/vault/'+path,options)
   if(response.status===409)fail(conflict)
   const value=await response.json().catch(()=>null)
-  check(response.ok&&value?.ok===true,value?.message||'Could not reach your vault. Reopen Memory Lane and try again.')
+  check(response.ok&&value?.ok===true,value?.message||'Could not reach your vault. Reopen the Atrium and try again.')
   return value
 }
 // The same scoped, validated JPEG endpoint serves Learning and room photos.
@@ -232,7 +246,7 @@ export function noteBody(data,attachment){
 }
 export function parseNote(note){
   const data=metadata(note)
-  check(data&&typeof note.body==='string'&&note.version,'This entry is unavailable in Memory Lane.')
+  check(data&&typeof note.body==='string'&&note.version,'This entry is unavailable in the Atrium.')
   const body=note.body.replace(/\r\n?/g,'\n').replace(/\n$/,'')
   data.version=note.version
   data.attachment=body.match(copyLine)?.[1]||''
@@ -248,12 +262,17 @@ export function parseNote(note){
   return data
 }
 function desktop(folder){
+  const receipts=new WeakMap()
   check(typeof folder==='string'&&/^06-[a-z0-9-]+$/.test(folder),'Learning folder unavailable.')
   const validID=id=>typeof id==='string'&&id.startsWith(folder+'/')&&/^[a-z0-9-]{1,80}$/.test(id.slice(folder.length+1))
-  async function list(){
-    const [{days},{notes}]=await Promise.all([api('journal'),api('notes')])
+  async function list(projection){
+    const [{days},{notes}]=await Promise.all([api('journal'),projection||api('notes')])
     check(Array.isArray(days)&&Array.isArray(notes),'The journal or learning archive is unavailable.')
-    const learning=notes.filter(n=>n.folder===folder&&validID(n.id)).map(metadata).filter(Boolean)
+    const learning=notes.filter(n=>n.folder===folder&&validID(n.id)&&!n.map?.archived).map(n=>{
+      const row=metadata(n)
+      if(row&&n.map?.fields){row.skill=n.map.fields.skill;row.issuer=n.map.fields.issuer}
+      return row
+    }).filter(Boolean)
     return [...days.filter(validDay).map(reflection),...learning]
   }
   async function load(id){
@@ -275,7 +294,7 @@ function desktop(folder){
   }
   // The vault list endpoints contain titles and dates only. Fetch text for
   // requested records, coalesce duplicates in flight and never cache a body
-  // after it has settled (it might be edited outside Memory Lane).
+  // after it has settled (it might be edited outside the Atrium).
   const pending=new Map(),queue=[]
   let active=0
   async function run({row,id,waiters}){
@@ -330,9 +349,13 @@ function desktop(folder){
   async function save(row){
     const data=clean(row)
     if(data.kind==='reflection'){
+      const prior=row.version&&row.version!=='0'?await readBody(data):null
+      if(prior)check(prior.version===row.version,conflict)
       const {version}=await api(data.id,'PUT',{body:data.text,version:row.version||'0'})
       check(version)
-      return {...data,version}
+      const saved={...data,version}
+      if(prior)receipts.set(saved,{id:data.id,version,prior})
+      return saved
     }
     const previous=row.id?await load(row.id):null
     if(previous)check(!previous.readOnly&&previous.version===row.version,conflict)
@@ -357,18 +380,33 @@ function desktop(folder){
         version=saved.version
       }
       check(version)
-      return {...data,id,version,attachment,image:attachment?image:undefined}
+      const saved={...data,id,version,attachment,image:attachment?image:undefined}
+      if(previous)receipts.set(saved,{id,version,prior:previous})
+      return saved
     }catch(error){
       if(uploaded)fail('Your photo is in Inbox files. Check Learning before retrying. '+error.message)
       throw error
     }
   }
+  // Only edits have a safe reverse operation on the vault. The server checks
+  // the exact version on PUT. Never delete a shared journal or uploaded file.
+  async function undoSave(saved){
+    const receipt=receipts.get(saved)
+    check(receipt&&receipt.id===saved.id&&receipt.version===saved.version,conflict)
+    const {id,version,prior}=receipt
+    const restored=prior.kind==='reflection'
+      ?await api(id,'PUT',{body:prior.text,version})
+      :await api('notes/'+id,'PUT',{title:noteTitle(prior),body:noteBody(prior,prior.attachment),version})
+    check(restored.version)
+    receipts.delete(saved)
+    return {...prior,version:restored.version}
+  }
   const localOnly=async()=>fail('This action is only available for local collections.')
-  return {list,readText,read,save,backup:localOnly,restore:localOnly}
+  return {list,readText,read,save,backup:localOnly,restore:localOnly,undoSave,canUndo:saved=>receipts.has(saved)}
 }
 import {desktopRequest} from './request.js'
 export async function openArchive(context){
   if(context==null)return standalone()
-  check(context.desktop===true,'This connection cannot access Memory Lane.')
+  check(context.desktop===true,'This connection cannot access the Atrium.')
   return desktop(context.folders?.learning)
 }

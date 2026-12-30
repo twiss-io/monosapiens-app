@@ -170,11 +170,17 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
    personal.setAttribute('aria-label','Personalize Monosapiens');
    personal.querySelector('span').textContent=s.life.person?.alias?'Your space':'Make it yours';
   }
-  const current=clock(now()),next=events.findIndex(ev=>!ev.done&&!ev.all_day&&timeMinutes(timeFor(ev))>=timeMinutes(current));
-  const first=next<0?Math.max(0,events.length-3):Math.min(next,Math.max(0,events.length-3));
-  $('dcAgenda').querySelector('.dcHead')!.innerHTML=header(next>=0?'Coming up':'Today','calendar',calendarState==='Cached schedule'?'Cached':events.length?String(events.length).padStart(2,'0'):'');
-  $('events').innerHTML=events.length?events.slice(first,first+3).map((ev,j)=>{
-   const n=j+first;
+  // Keep the source indexes for event actions. Don't backfill a short
+  // upcoming list with earlier appointments just to fill the card.
+  const current=timeMinutes(clock(now()))
+  const pending=events.map((ev,n)=>({ev,n,at:timeMinutes(timeFor(ev))}))
+   .filter(({ev,at})=>!ev.done&&!ev.all_day&&at>=current)
+   .sort((a,b)=>a.at-b.at)
+  const next=pending[0]?.n??-1
+  const agenda=next>=0?pending:events.map((ev,n)=>({ev,n}))
+  const visible=next>=0?agenda.slice(0,3):agenda.slice(-3)
+  $('dcAgenda').querySelector('.dcHead')!.innerHTML=header(next>=0?'Coming up':'Today','calendar',calendarState==='Cached schedule'?'Cached':agenda.length?String(agenda.length).padStart(2,'0'):'')
+  $('events').innerHTML=visible.length?visible.map(({ev,n})=>{
    const sub=ev.location||(ev.all_day?'All day':ev.done?'Completed':ev.end?'Until '+timeFor({start:ev.end}):'Calendar');
    return btn('event-'+n,'<time>'+e(timeFor(ev))+'</time><span class="dcPin"></span><div><b>'+e(ev.title||ev.summary||'Event')+'</b><small>'+e(sub)+'</small></div>'+icon('chev',14),'dcEvent '+(n===next?'next':ev.done?'past':''))
   }).join(''):btn('calendar','<span>'+(['No events today','Monosapiens calendar'].includes(calendarState)?'Nothing scheduled yet.':e(calendarState))+'</span><small>Open calendar '+icon('next',14)+'</small>','cmEmpty');

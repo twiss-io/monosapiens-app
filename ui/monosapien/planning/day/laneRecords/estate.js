@@ -108,7 +108,7 @@ export function makeRealm(scene,name,original,valley){
  }
  const exit=new T.Mesh(new T.PlaneGeometry(2.38,3.92),new T.MeshBasicMaterial({visible:false}))
  exit.position.set(0,1.96,6.17);exit.rotation.y=PI;exit.userData.action='exit';scene.add(exit);targets.push(exit)
- const label=new T.Mesh(new T.PlaneGeometry(1.91,.477),notice('Memory Lane'))
+ const label=new T.Mesh(new T.PlaneGeometry(1.91,.477),notice('The Atrium'))
  label.position.set(0,2.12,6.226);label.rotation.y=PI;scene.add(label)
  for(const [i,bay] of bays.entries()){
    const a=bay*.64

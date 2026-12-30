@@ -41,10 +41,12 @@ SUPPORTED = {
         "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2",
     },
     "pages_api.py": {
+        "a4c9d654a9bbb62971d36850c854995fcfb2327b7caac0aa30315e21c7ac0e06",  # 5d7c424
         "b8b9a35d89740074922c97f3f5e6275c77e0bcc19759aabc5321bbd7ae8ca830",
         "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
     },
     "server.py": {
+        "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05",  # 5d7c424
         "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",  # 7406ba6
         "b68bd045a1a18fc3d26d9c278225f98aaa7c53f13e81ea9afab6a122f91b5317",  # 573e679
         "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",  # 08bb317
@@ -60,8 +62,9 @@ SUPPORTED = {
         "f9747bcd6def17b27970483dc7c3d9cff9f8fb305dd2350eb4b4a470a2101f6b",  # fe11a2c, fcf1179
     },
     # Install the companion before publishing the page which opens it.
-    LANE: {None},
+    LANE: {None, "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472"},  # 5d7c424
     PAGE: {
+        "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",  # 5d7c424
         "5fb958058662133bdd41a54e6a70c5479d1ddb6948383f144071ff0073e5a7b0",  # 7406ba6
         "c28841dacd65b60c73838eacdef1b89154d668ef804ca31c7dc5a640b544d1f0",  # 573e679
         "1e93e49cbc91eb9d786d532d0460f4ccda75b8ff4c4042063f9d2b33de2db413",  # 08bb317

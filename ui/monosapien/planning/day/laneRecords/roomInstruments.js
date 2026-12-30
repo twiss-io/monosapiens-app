@@ -1,4 +1,4 @@
-import {validDay} from './roomUtilities.js'
+import {summaryMetrics} from './roomScopes.js'
 import {dateStrip} from './roomDates.js'
 import {shapeCards} from './cardForms.js'
 import {roomColumns,recordIndex,searchable} from './roomColumns.js'
@@ -29,28 +29,6 @@ export function installInstruments({key,rows,day,root,title,stack,left,right,el,
    a.append(left);b.append(right)
    const model=roomColumns(key,day)
    const show=(query='',filter)=>expand({room:key,query,filter,inRoom:true})
-   const metrics=model.metrics(rows)
-   // Don't repeat the people and publishing totals already visible on the right.
-   if(key==='health'){
-     metrics[1][0]='Overall sleep'
-     metrics[2][0]='Overall energy'
-   }
-   if(key==='career'){
-     const distinct=field=>new Set(rows.map(r=>r.fields?.[field]).filter(Boolean)).size
-     metrics.splice(0,3,['Milestones',rows.length],['Companies',distinct('company')],['Locations',distinct('location')])
-   }
-   if(key==='lifestyle'){
-     const types=field=>new Set(rows.map(r=>r.fields?.[field]).filter(Boolean)).size
-     metrics.splice(0,3,['Experiences',rows.length],['Activities',types('activity')],['Places',types('place')])
-   }
-   if(key==='people'){
-     const dated=rows.filter(r=>validDay(r.fields?.next))
-     metrics.splice(0,3,['Promises',rows.filter(r=>r.fields?.promise).length],['Due now',dated.filter(r=>r.fields.next<=day).length],['Unscheduled',rows.length-dated.length])
-   }
-   if(key==='brand'){
-     const drafts=rows.filter(r=>r.fields?.status!=='Published')
-     metrics.splice(0,3,['Pieces',rows.length],['Channels',new Set(rows.map(r=>r.fields?.channel).filter(Boolean)).size],['Due for review',drafts.filter(r=>r.fields?.review&&r.fields.review<=day).length])
-   }
    function render(panel,parent){
      if(!panel)return
      const box=el('section',parent,null,'sPanel sExtra')
@@ -90,12 +68,6 @@ export function installInstruments({key,rows,day,root,title,stack,left,right,el,
    render(extra[0],a);render(extra[1],b)
    const dock=el('section',root,null,'sPanel sLookup')
    dock.setAttribute('aria-label','Search saved records')
-   const summary=btn(dock,'',()=>show(),'sSummary')
-   summary.title='Open the full dashboard'
-   for(const [name,value] of metrics){
-     const piece=el('span',summary)
-     el('strong',piece,value);el('small',piece,name)
-   }
    // Reuse the calendar's week and the dashboard's formatters. The log lists
    // individual entries, including multiple check-ins for the same day.
    let log
@@ -130,6 +102,18 @@ export function installInstruments({key,rows,day,root,title,stack,left,right,el,
      if(items.length===1){results.hidden=true;open(items[0].row);return}
      display(items,date)
    }})
+   const summary=el('div',dock,null,'sSummary')
+   summary.setAttribute('role','group')
+   summary.setAttribute('aria-label','Explore records by measure')
+   for(const metric of summaryMetrics(key,day)){
+     metric.prepare?.(rows)
+     const value=metric.measure(rows)
+     const filter=metric.test?{metric:metric.name}:undefined
+     const piece=btn(summary,'',()=>show('',filter))
+     piece.disabled=value===0||value==='—'
+     piece.title=piece.disabled?'No matching records':filter?'Show matching records · '+metric.name:'View all records'
+     el('strong',piece,value);el('small',piece,metric.name)
+   }
    const box=el('form',dock,null,'sField')
    box.setAttribute('role','search')
    icon(box,'search')
@@ -139,7 +123,7 @@ export function installInstruments({key,rows,day,root,title,stack,left,right,el,
    const go=btn(box,'',()=>show(input.value.trim()),'sShow')
    const total='All '+rows.length.toLocaleString('en-GB')
    const counter=el('span',go,total)
-   go.title='Open records in dashboard';go.setAttribute('aria-label',go.title)
+   go.title='Open records';go.setAttribute('aria-label',go.title)
    icon(go,'expand')
    box.onsubmit=e=>{e.preventDefault();show(input.value.trim())}
    const results=el('div',dock,null,'sMatches')
@@ -179,7 +163,8 @@ export function installInstruments({key,rows,day,root,title,stack,left,right,el,
    input.onkeydown=e=>{
      if(e.key==='Escape'){e.stopPropagation();input.value='';suggest();input.blur()}
    }
-   slides.push(dock)
+   // Follow the same sequence on a phone: priority, context, dates, then history.
+   slides.splice(right.hidden?1:2,0,dock)
  }
  if(slides.length<2){left.classList.add('showSlide');return}
  let active=0

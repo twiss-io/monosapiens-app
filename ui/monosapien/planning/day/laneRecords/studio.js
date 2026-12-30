@@ -31,7 +31,15 @@ export function studio({expand,nav,el,btn,today,fmt,notify,edit,detail,browse,co
  const all=()=>rows.filter(r=>!selected||idOf(r)===selected)
  const active=()=>selected?companies.get(selected)?.name||'':''
  const label=(r)=>r.fields.year||(r.fields.stage==='Planned'?'Planned':r.fields.kind==='Company'?'Company':r.date?fmt(r.date):'')
- const cycle=()=>walk.textContent=body.classList.contains('sectional')?'Walk inside':'Section view'
+ const cycle=()=>{
+   const section=body.classList.contains('sectional')
+   walk.textContent=section?'Walk inside':'Section view'
+   walk.title=walk.textContent;walk.setAttribute('aria-label',walk.textContent)
+   const mark=document.createElementNS('http://www.w3.org/2000/svg','svg')
+   mark.setAttribute('viewBox','0 0 24 24');mark.setAttribute('aria-hidden','true')
+   mark.innerHTML=section?'<path d="M4 21V3h14v18M3 21h17M9 12h12m-4-4 4 4-4 4"/>':'<path d="M3 21h18M3 17h5v-5h5V7h5V3h3"/>'
+   walk.append(mark)
+ }
  new MutationObserver(cycle).observe(body,{attributes:true,attributeFilter:['class']})
  function enter(next){
    if(key===next)return
@@ -58,7 +66,9 @@ export function studio({expand,nav,el,btn,today,fmt,notify,edit,detail,browse,co
    const wanted=[...companies.values()].reduce((w,c)=>w+45+8*c.name.length,122)
    if(companies.size>3||wanted>Math.min(452,innerWidth*.38)||innerWidth<1140){
      const pick=el('select',firms)
-     pick.setAttribute('aria-label','Filter company');pick.add(new Option('All companies',''))
+     pick.setAttribute('aria-label','Filter company')
+     pick.title=active()||'All companies'
+     pick.add(new Option(innerWidth<465?'All':'All companies',''))
      for(const [id,c] of companies)pick.add(new Option(c.name,id))
      pick.value=selected;pick.onchange=()=>setCompany(pick.value)
      return
@@ -245,5 +255,5 @@ export function studio({expand,nav,el,btn,today,fmt,notify,edit,detail,browse,co
    toolbar()
    return career?'Career milestones':'Decisions'
  }
- return {enter,update,action,openCommand,active,look,visible:desk.visible}
+ return {enter,update,action,openCommand,active,look,exhibit:index=>exhibits[index],visible:desk.visible}
 }

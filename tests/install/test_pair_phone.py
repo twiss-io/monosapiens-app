@@ -103,6 +103,31 @@ class PhoneUpdate(unittest.TestCase):
     def test_voice_upgrade_from_7406ba6_and_repeat(self):
         self.check_voice_upgrade("7406ba6", {"server.py", phone.PAGE}, has_actions=True)
 
+    def test_atrium_upgrades_unmodified_5d7c424_without_dashboard_history(self):
+        if subprocess.run(["git", "rev-parse", "--verify", "5d7c424^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            self.skipTest("Full Git history unavailable")
+        self.status.return_value = True
+        for name in phone.SUPPORTED:
+            old = subprocess.check_output(["git", "cat-file", "blob", f"5d7c424:server/{name}"], cwd=ROOT)
+            (self.server / name).write_bytes(old)
+            (self.source / name).write_bytes((ROOT / "server" / name).read_bytes())
+        page = self.server / phone.PAGE
+        original = page.read_bytes()
+        page.write_bytes(original + b"<!-- local change -->")
+        with self.assertRaises(phone.UpdateError):
+            phone.changes(self.base, self.source)
+        page.write_bytes(original)
+        self.assertEqual(phone.main("--check"), 3)
+        with patch("builtins.input", return_value="yes"):
+            self.assertEqual(phone.main("--voice"), 0)
+        self.assertEqual(phone.main("--check"), 0)
+        self.restart.assert_called_once_with(True)
+        for name in phone.SUPPORTED:
+            self.assertEqual((self.server / name).read_bytes(), (self.source / name).read_bytes())
+        backup, = (self.base / "cockpit-versions").glob("before-phone-*")
+        self.assertEqual((backup / phone.PAGE).read_bytes(), original)
+        self.assertEqual((self.server / ".env").read_bytes(), self.old[".env"])
+
     def test_shipped_payload_upgrades_7406ba6_and_repairs_missing_lane(self):
         if subprocess.run(["git", "rev-parse", "--verify", "7406ba6^{commit}"], cwd=ROOT, capture_output=True).returncode:
             self.skipTest("Full Git history unavailable")

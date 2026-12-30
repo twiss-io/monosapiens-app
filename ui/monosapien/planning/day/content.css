@@ -80,6 +80,37 @@
 #ideaBoard .ibEdit :is(input,textarea,select){display:block;margin-top:4px;padding:6px 11px;border-radius:10px;background:#ffffff0a;width:100%;font-size:14px;font-weight:410;color:var(--ink);user-select:text}
 #ideaBoard .ibEdit textarea{min-height:112px;resize:vertical}
 #ideaBoard .ibEdit p{overflow-wrap:anywhere;white-space:pre-wrap;color:#ccccd2;line-height:1.6}
+#ideaBoard .ibPad path.ibLink{stroke:#ffe2b5;stroke-width:2.4;filter:drop-shadow(0 0 4px #ecb67969)}
+body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#f4dab3aa;box-shadow:inset 0 1px #fff3,0 7px 16px #0002}
+#ideaBoard .ibCard:has(.ibPeek) b{-webkit-line-clamp:1}
+#ideaBoard .ibBranches .ibCard{padding:10px 15px;gap:2px}
+#ideaBoard .ibBranches .ibCard b{font-size:16px;-webkit-line-clamp:2;line-height:1.2;flex-shrink:0;max-height:2.4em}
+#ideaBoard .ibBranches .ibCard span{margin-bottom:3px}
+#ideaBoard .ibBranches .ibOrigin{box-shadow:inset 0 1px #fff3,0 0 0 6px #fbe6be0d,0 0 0 18px #fbe6be06,0 0 58px #f9d3a02b}
+#ideaBoard .ibCard .ibPeek{display:block;font:420 13px/1.3 Geist,system-ui,sans-serif;color:#e8e5df;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:100%}
+#ideaBoard .ibFact{
+ padding:14px 16px 8px;border:1px solid #fff2;border-radius:17px;
+ background:linear-gradient(135deg,#ecd3ab15,#ffffff04);box-shadow:inset 0 1px #fff1,0 9px 20px #0805031c;
+ overflow-wrap:anywhere
+}
+#ideaBoard .ibFact small{font-size:12px;font-weight:450;letter-spacing:.01em;color:var(--gold)}
+#ideaBoard .ibFact h3{margin:6px 0;font-size:17px;font-weight:530;line-height:1.3}
+#ideaBoard .ibFact p{font-size:14px;line-height:1.5;margin:5px 0;color:#eee8de}
+#ideaBoard .ibFact button.ibVisit{padding-inline:0;background:none;border:0;color:var(--gold);border-radius:5px}
+#ideaBoard .ibEdit .ibCompare{display:flex;align-items:center;gap:6px;margin:11px 0}
+#ideaBoard .ibEdit .ibCompare select{margin:0;font-size:13px;flex:1;text-overflow:ellipsis}
+#ideaBoard button.ibRelate{border-color:#fff3;background:#fff1;min-height:38px;padding-inline:11px}
+#ideaBoard button.ibRelate[data-linked=true]{color:var(--gold)}
+@media(max-width:740px){
+ #ideaBoard .ibEdit:has(.ibFact){padding:10px}
+ #ideaBoard .ibFact{padding:7px 10px;position:relative;border-radius:12px}
+ #ideaBoard .ibFact small{display:block;margin-right:116px;line-height:1.45}
+ #ideaBoard .ibEdit .ibFact h3{margin:3px 0;font-size:15px}
+ #ideaBoard .ibFact p{margin:0;font-size:13px}
+ #ideaBoard .ibFact button.ibVisit{position:absolute;top:0;right:10px;min-height:31px;font-size:12px}
+ #ideaBoard .ibEdit .ibCompare{margin:8px 0}
+ #ideaBoard .ibEdit .ibCompare select{font-size:16px}
+}
 #ideaBoard .ibRemove{background:transparent;border:none;color:#efa99e;padding-inline:0}
 #ideaBoard .ibFoot{grid-area:actions;flex-direction:column;padding:13px 23px 18px;border-top:1px solid var(--hairline);justify-content:center}
 #ideaBoard .tbStatus{color:#c5c4c5;font-size:12px;max-height:3em;overflow:auto;overflow-wrap:anywhere;line-height:1.4;min-width:0}

@@ -10,7 +10,8 @@ import {vista} from './veranda.js'
 import {skyline} from './skyline.js'
 import {bicycle} from './bicycle.js'
 import {leisure} from './seating.js'
-import {dining,studio,library,terrace,pavilion} from './salonInteriors.js'
+import {dining,studio,library,terrace} from './salonInteriors.js'
+import {pavilion,familyPrint} from './familyArchive.js'
 import {surface} from './surfaces.js'
 
 const {PI,sin,cos,hypot}=Math
@@ -27,8 +28,8 @@ export function salons(scene,name,garden,valley){
  if(!Object.hasOwn(interiors,name))return
  const outdoor=name==='Lifestyle',legacy=name==='Legacy',dinner=name==='People',broadcast=name==='Brand'
  const {planting,mirror}=vista(scene,garden,valley,{
-   angle:0,extent:2.5,water:legacy||outdoor,sun:legacy?-.2:.26,
-   tree:legacy?[2.4,-13.6,1.07,1.8]:dinner?[-3.25,-10,.85,1.35]:null,
+   angle:0,extent:2.5,water:legacy||outdoor,sun:legacy?.148:.26,
+   tree:legacy?[3.97,-12.1,1.07,1.8]:dinner?[-3.25,-10,.85,1.35]:null,
    hue:legacy?[1.12,1.1,.98]:dinner?[.48,.32,.31]:outdoor?'ocean':null
  })
  if(name==='Finance')skyline(scene)
@@ -116,12 +117,13 @@ export function salons(scene,name,garden,valley){
    source.position.set(x,y,z);scene.add(source)
  }
  function frame(x,y,z,a,scale,lean=0){
-   const item=makeInscription(name,cards.length)
+   const item=legacy?familyPrint(cards.length,valley.image):makeInscription(name,cards.length)
    const root=new T.Group()
    root.position.set(x,y,z);root.rotation.order='YXZ';root.rotation.y=a;root.rotation.x=lean
    const surface=new T.Mesh(new T.BoxGeometry(1.51,1.83,.05),gold)
    surface.position.z=-.035
    root.add(surface,item.plane);root.scale.setScalar(scale);scene.add(root)
+   if(item.mount)root.add(item.mount)
    cards.push(item);targets.push(item.plane)
  }
  function fixture(obj){
@@ -149,8 +151,8 @@ export function salons(scene,name,garden,valley){
    box(glow,.016,3.76,.014,1.25*side,1.88,back-.15)
  }
  hit('exit',2.5,3.7,.1,0,1.85,back-.29)
- label('Memory Lane',0,2.1,back-.21,PI,1.8)
- const layout=interiors[name]({mat,put,box,disc,ring,ball,rod,light,hit,block,contact,wash,frame,desk,label,random,wood,stone,gold,black,glow,glass,paper})
+ label('The Atrium',0,2.1,back-.21,PI,1.8)
+ const layout=interiors[name]({mat,put,box,disc,ring,ball,rod,light,hit,block,contact,wash,frame,desk,label,random,wood,stone,gold,black,glow,glass,paper,valley})
  if(outdoor){fixture(leisure(scene,name));fixture(bicycle(scene))}
  for(const [m,geos] of parts){
    const mesh=new T.Mesh(mergeGeometries(geos),m)

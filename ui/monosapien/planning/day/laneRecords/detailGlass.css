@@ -5,7 +5,7 @@ body .roomScene.rich[data-key=faith] :is(.sLeft,.sLookup){
  --room-lens:blur(6px) saturate(.9) contrast(.9) brightness(.55)
 }
 @media(min-width:851px) and (min-height:750px){
- body .roomScene.rich[data-key=health] .sLookup .sDates,
+ body .roomScene.rich[data-key=health] .sPanel.sLookup,
  body .roomScene.rich[data-key=health] .sLookup .sField{
   background-color:rgb(13 25 36 / .24)
  }
@@ -25,7 +25,7 @@ body .roomScene.rich[data-key=health] .sLookup .sWeek button:not([aria-current])
   --light:var(--south-light);--shift:var(--south-offset);--shine:var(--south-shine);
   --reflect-y:80%;--soft:#eef5ff;
   --room-lens:blur(6px) saturate(.9) contrast(.86) brightness(.58);
-  position:absolute;inset:auto calc(var(--wing) + var(--deck-space)) 0;height:var(--tile);
+  position:absolute;inset:auto calc(var(--wing) + var(--deck-space)) 0 calc(var(--lead-width,var(--wing)) + var(--deck-space));height:var(--tile);
   display:flex;flex-direction:column;padding:clamp(12px,1.7dvh,20px) clamp(14px,1.4vw,22px);
   color:#fff;text-shadow:0 1px 3px #101d2eaa;font-variant-numeric:tabular-nums;
   background:var(--glass),rgb(13 25 36 / .22);border:1px solid var(--lens-border);border-radius:16px;
@@ -38,7 +38,7 @@ body .roomScene.rich[data-key=health] .sLookup .sWeek button:not([aria-current])
  body .roomScene .sHealthLog .sMonth strong{font-size:12px;font-weight:540;text-transform:uppercase;letter-spacing:.05em}
  body .roomScene .sHealthLog :is(.sLogHead,.sLogRow){
   display:grid;grid-template-columns:48px minmax(0,1fr) 53px 50px 56px;align-items:center;
-  gap:clamp(4px,.7vw,12px);justify-items:stretch;text-align:right;
+  gap:clamp(4px,.45vw,7px);justify-items:stretch;text-align:right;
   line-height:1.35;letter-spacing:0;min-height:29px;padding:0
  }
  body .roomScene .sLogHead{font-size:12px;color:var(--soft);font-weight:465}
@@ -153,7 +153,7 @@ body:has(.roomScene) .roomScene .sTitle{pointer-events:auto;touch-action:none}
 #roomWorkspace .wsExit{touch-action:manipulation}
 body:has(.roomScene) .roomScene .sColumn .sPanel:not(:has(.sScroll)){overscroll-behavior:contain}
 @media(max-width:740px){
- body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]::after{
+ body:not(.portfolio,.talking,.touring,.looking,.inAtrium) #host[aria-expanded=false]::after{
    content:"Ask";font:500 12px Geist,system-ui,sans-serif;color:#fff6e7;padding-right:11px}
- body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{max-width:89px;gap:0}
+ body:not(.portfolio,.talking,.touring,.looking,.inAtrium) #host[aria-expanded=false]{max-width:89px;gap:0}
 }

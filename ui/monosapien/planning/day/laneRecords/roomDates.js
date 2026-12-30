@@ -4,7 +4,7 @@ const short=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZon
 const weekDay=new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'})
 const plus=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
 const labels={time:'Schedule',people:'Follow-ups & birthdays',work:'Work reviews',brand:'Draft reviews',
-  career:'Milestone reviews',finance:'Funding reviews',identity:'Reflections due',legacy:'Read again',lifestyle:'Planned experiences'}
+  career:'Review dates',finance:'Review dates',identity:'Reflections due',legacy:'Reading dates',lifestyle:'Planned experiences'}
 const fields={people:'next',legacy:'revisit',lifestyle:'planned'}
 
 // Only show weeks with relevant records. Stored dates are local calendar days.

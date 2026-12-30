@@ -78,7 +78,7 @@ export function makeIntake({api,show,btn,main,small,filed,escape:e,compose,icon,
     '<input type="file" accept="'+extensions+'" hidden data-source="file" aria-label="Choose a document or recording">'+
    '</section><div class="iaError" role="alert">'+e(message)+'</div>'+
    row('thought-board',icon('star',22),'Conversation board','Map an idea before filing it')+
-   (memoryLane?.()?row('memory-lane',icon('open',22),'Memory Lane','Visit your twelve rooms'):'')+
+   (memoryLane?.()?row('memory-lane',icon('open',22),'Enter the Atrium','Visit your twelve rooms'):'')+
    row('meeting',icon('sound',22),'Meeting','Record audio or import a transcript')+
    row('rec-scan',cardGlyph,'Name card','Scan and review a new contact')+
    '<div class="iaQuick">'+option('rec-addNote',icon('note',19),'Note')+option('rec-addTask',icon('check',19),'Task')+

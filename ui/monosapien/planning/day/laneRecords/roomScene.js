@@ -4,6 +4,7 @@ import {fundingRing,energyTrend} from './cardForms.js'
 import {svg,path} from './gauge.js'
 import {dailySeries,funding,nextPeople} from './pillarBrief.js'
 import {validDay,timedBlock} from './roomUtilities.js'
+import {openWork} from './roomScopes.js'
 
 const monthDay=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const longDate=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
@@ -38,7 +39,7 @@ const art={
  Cycling:'M1 16a5 5 0 1 0 10 0 5 5 0 1 0-10 0M14 16a5 5 0 1 0 10 0 5 5 0 1 0-10 0M6 16l4-9 4 9H6m8 0 3-9H9m10 9-3-13h-3M7 5h5'
 }
 function icon(parent,key){path(svg(parent),Object.hasOwn(art,key)?art[key]:art.pin)}
-export function scene({key,container,rows,day,el,btn,open,action,create,tools,privacy,toggle,expand,plan}){
+export function scene({key,container,rows,day,el,btn,open,action,create,tools,privacy,toggle,expand,plan,readLesson}){
  const root=el('div',container,null,'roomScene')
  root.dataset.key=key
  const title=el('div',root,null,'sTitle')
@@ -51,8 +52,17 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
  const copy=(parent,text)=>text&&el('p',parent,text,'sCopy')
  const when=d=>d===day?'Today':d&&Date.parse(d)-Date.parse(day)===86400000?'Tomorrow':fmt(d)
  const due=d=>validDay(d)&&d<day?'Overdue · '+fmt(d):when(d)
+ const review=d=>validDay(d)?d<day?due(d):'Review '+when(d):''
  const from=row=>()=>open(row)
  const all=[...rows].sort(latest)
+ // The lead is a record the user can act on. Keep the supporting lists
+ // independent, so pinning the lead never changes a chart or archive sort.
+ function step(parent,text,caption='Next'){
+   if(!text)return
+   const line=el('div',parent,null,'sNext')
+   el('span',line,caption)
+   el('strong',line,text)
+ }
  const hero=(row,kicker,name,sub)=>{
    const b=btn(left,'',from(row),'sHero')
    b.title=name||kicker
@@ -155,7 +165,8 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    const events=nextPeople(all,day),birthdays=events.filter(e=>e.label==='Birthday')
    label(left,events.length?'Keep in touch':'Your people')
    if(events.length)for(const e of events.slice(0,3)){
-     rowLink(left,e.row,'initials',e.row.title,join(e.label,e.description),when(e.date))
+     const item=rowLink(left,e.row,'initials',e.row.title,e.label==='Reach out'&&e.row.fields.promise?e.description:join(e.label,e.description),due(e.date))
+     if(e.date<=day)item.classList.add('dueNow')
    }
    else for(const r of all.slice(0,3))rowLink(left,r,'initials',r.title,r.fields.group||r.fields.promise)
    if(birthdays.length){
@@ -222,11 +233,11 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    for(const t of ['00','06','12','18','24'])el('span',ticks,t)
  }
  function career(){
-   const path=all.sort((a,b)=>Number(b.fields.year||b.date.slice(0,4))-Number(a.fields.year||a.date.slice(0,4))||latest(a,b))
+   const path=[...all].sort((a,b)=>Number(b.fields.year||b.date.slice(0,4))-Number(a.fields.year||a.date.slice(0,4))||latest(a,b))
    const active=path.filter(r=>r.fields.stage!=='Achieved').sort(order('review'))
    const now=active.find(r=>validDay(r.fields.review)&&r.fields.review<=day)||active.find(r=>r.fields.stage==='In progress')||active[0]||path[0]
-   hero(now,now.fields.stage||'Latest milestone',now.title,join(now.fields.company,now.fields.location))
-   if(now.fields.step)copy(left,'Next  ·  '+now.fields.step)
+   const card=hero(now,join(now.fields.stage||'Latest milestone',active.length&&review(now.fields.review)),now.title,join(now.fields.company,now.fields.location))
+   if(active.length)step(card,now.fields.step)
    label(right,'Career path')
    for(const r of path.slice(0,3)){
      const item=rowLink(right,r,null,r.title,join(r.fields.company,r.fields.stage),r.fields.year||r.date.slice(0,4))
@@ -234,23 +245,33 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    }
  }
  function work(){
-   const decisions=all.filter(r=>r.fields.kind==='Decision'&&!['Closed','Decided'].includes(r.fields.status)).sort(order('review'))
-   const next=decisions[0]||all.filter(r=>r.fields.kind!=='Company'&&!['Closed','Decided'].includes(r.fields.status)).sort(order('review'))[0]||all[0],f=next.fields
-   hero(next,join(f.kind||'Latest entry',due(f.review)),next.title,join(f.company,f.location))
-   if(f.owner)copy(left,'Owner  ·  '+f.owner)
-   if(f.step)copy(left,'Next  ·  '+f.step)
-   const other=decisions.length>1?decisions.slice(1):all.filter(r=>r.id!==next.id)
-   if(decisions.length===2){
+   const pending=all.filter(openWork).sort(order('review'))
+   const decisions=pending.filter(r=>r.fields.kind==='Decision')
+   const urgent=pending.find(r=>validDay(r.fields.review)&&r.fields.review<=day)
+   const next=urgent||decisions[0]||pending[0]||all[0],f=next.fields
+   const card=hero(next,join(f.kind||'Latest entry',pending.length?due(f.review):f.status),next.title,join(f.company,f.location))
+   if(f.owner)copy(card,'Owner · '+f.owner)
+   if(pending.length)step(card,f.step)
+   const others=decisions.filter(r=>r!==next)
+   const other=others.length?others:all.filter(r=>r!==next)
+   if(others.length===1){
      const item=other[0],f=item.fields
      label(right,join('Next review',due(f.review)))
      rowLink(right,item,'briefcase',item.title,join(f.company,f.owner))
      if(item.text)copy(right,item.text)
      if(f.step)copy(right,f.step)
-   }else list(decisions.length>1?'Also due for review':'Other records',other,r=>['briefcase',r.title,join(r.fields.company,r.fields.owner),due(r.fields.review)])
+   }else list(others.length?'Also due for review':'Other records',other,r=>['briefcase',r.title,join(r.fields.company,r.fields.owner),openWork(r)?due(r.fields.review):r.fields.status])
  }
  function learning(){
    const r=all[0]
    const cover=hero(r,join(r.kind?r.kind[0].toUpperCase()+r.kind.slice(1):'Latest',fmt(r.date)),r.title,join(r.skill,r.issuer))
+   // A vault index only contains headings. Resolve the featured lesson
+   // without waiting on the photos, or replacing a card that's in focus.
+   if(readLesson)readLesson(r).then(entry=>{
+     if(!cover.isConnected||entry.id!==r.id)return
+     if(!cover.querySelector('.sCopy'))copy(cover,join(entry.skill,entry.issuer))
+     step(cover,entry.apply,'Apply')
+   }).catch(()=>{/* Keep the index link usable if the note is offline. */})
    if(r.photo&&r.photo.startsWith('data:image/')){const img=el('img',cover);img.src=r.photo;img.alt='';cover.prepend(img)}
    else{const book=el('span',cover,null,'sCover');icon(book,r.kind||'book');cover.prepend(book)}
    list('In your collection',all.slice(1),r=>[r.kind||'book',r.title,join(r.skill||r.kind,fmt(r.date))])
@@ -260,7 +281,7 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    const stages=['Idea','Draft','Ready','Published']
    const items=all.filter(r=>brandStage(r)!=='Published').sort(order('review'))
    const r=items[0]||all[0]
-   hero(r,join(brandStage(r),r.fields.channel),r.title,join(r.fields.audience,r.fields.review&&'Review '+when(r.fields.review)))
+   hero(r,join(brandStage(r),r.fields.channel),r.title,join(r.fields.audience,items.length&&review(r.fields.review)))
    label(right,'Publishing queue')
    const grid=el('div',right,null,'sPipeline')
    for(const stage of stages){
@@ -271,14 +292,14 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    }
  }
  function identity(){
-   const ordered=all.sort(order('review')),r=ordered[0]
+   const ordered=[...all].sort(order('review')),r=ordered[0]
    hero(r,r.fields.chapter||'Principle',r.title,r.fields.review&&'Reflect again  ·  '+when(r.fields.review))
    if(r.fields.example||r.text){label(right,'In practice');lead(right,r.fields.example||r.text)}
    if(ordered[1])rowLink(right,ordered[1],'pen',ordered[1].title,ordered[1].fields.chapter)
  }
  function lifestyle(){
    const planned=all.filter(r=>r.fields.trip==='Planned').sort(order('planned'))
-   const r=planned[0]||all[0]
+   const r=planned.find(entry=>validDay(entry.fields.planned)&&entry.fields.planned>=day)||planned.find(entry=>!validDay(entry.fields.planned))||all[0]
    const b=hero(r,join(r.fields.activity,r.fields.planned?when(r.fields.planned):r.fields.trip),r.title,join(r.fields.place,r.fields.with))
    if(r.photo&&r.photo.startsWith('data:image/')){const img=el('img',b);img.src=r.photo;img.alt='';b.prepend(img)}
    list('Places & experiences',all.filter(i=>i!==r),r=>[r.fields.activity,r.title,join(r.fields.place,r.fields.trip)])
@@ -299,10 +320,10 @@ export function scene({key,container,rows,day,el,btn,open,action,create,tools,pr
    rowLink(left,r,'book','Last reflection',r.excerpt||fmt(r.date))
  }
  function legacy(){
-   const r=all.sort(order('revisit'))[0],f=r.fields
-   const b=hero(r,join(f.kind,f.to&&'For '+f.to)||'Family memory',r.title,r.text||fmt(r.date))
+   const r=[...all].sort(order('revisit'))[0],f=r.fields
+   const b=hero(r,join(f.kind,f.to&&'For '+f.to,f.revisit&&'Read again '+when(f.revisit))||'Family memory',r.title,r.text||fmt(r.date))
    if(r.photo&&r.photo.startsWith('data:image/')){const img=el('img',b);img.src=r.photo;img.alt='';b.prepend(img)}
-   list('Family archive',all.slice(1),r=>['letter',r.title,join(r.fields.to,fmt(r.date))])
+   list('Family archive',all.filter(entry=>entry!==r),r=>['letter',r.title,join(r.fields.to,fmt(r.date))])
  }
  const views={health,finance,people,career,work,time,identity,learning,legacy,brand,faith,lifestyle}
  if(all.length)views[key]()

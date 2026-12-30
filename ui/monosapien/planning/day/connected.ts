@@ -1,6 +1,7 @@
 import {laneNote,mountLane,panelTyping,progressArea} from './workspaceLane';
 import {lanePillars,laneRequest,dashboardRequest,visitLane,companyCandidate,reviewPortfolio,createFirstWeek,type LaneRoom} from './memoryLane';
 import {ideaBoard,openArchive,openRecords,desktopRequest,noteRequest} from './memoryLane';
+import {connectionMark,connectionsCommand,openConnections} from './connections';
 import type {ReflectionEditor} from './liveRecords';
 import {hasGrowth} from './growthEvidence';
 import {makeBriefStage} from './briefStage';
@@ -101,8 +102,9 @@ const destinations=[
  ...(release&&!preview?[['thought-board','Board','note']]:[])
 ];
 const workspaceNav=(mobile:boolean)=>destinations.map(([key,label,glyph])=>
+ (key==='pillars'&&release&&!preview?btn('connections',connectionMark+(mobile?'Map':'Connections'),mobile?'liveTab cnLaunch':'dcTab cnLaunch','Connections','hidden aria-haspopup="dialog" title="Connections"'):'')+
  btn(key,(mobile?i(glyph,19):'')+label,mobile?'liveTab':'dcTab','',key==='home'?'aria-current="page"':'')).join('')+
- (release&&!preview?btn('memory-lane',mobile?i('dusk',19)+'Lane':'Memory Lane',mobile?'liveTab':'dcTab','Memory Lane','hidden'):'');
+ (release&&!preview?btn('memory-lane',mobile?'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M4 20V10a8 8 0 0 1 16 0v10M8 20V10a4 4 0 0 1 8 0v10M2 21h20M11 17h2"/></svg>'+'Atrium':'Atrium',mobile?'liveTab':'dcTab','Enter the Atrium','hidden'):'');
 host.innerHTML='<header class="dcHeader"><div class="dcBrand">'+mark+'<span>Monosapiens</span></div><nav aria-label="Workspace">'+
  workspaceNav(false)+
  '</nav><div class="dcTools">'+(release?'':btn('refresh',i('reset',18),'dcIcon','Refresh'))+toolbar+btn(release?'personal':'guide-profile',face('M'),release?'dcProfile cmSwitch':'dcProfile',release?'Profile and settings':'My profile',release?'aria-haspopup="dialog" title="Profile and settings"':'')+'</div></header>'+
@@ -327,6 +329,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  drawerTabs();guidePortrait();dialog.querySelector('button')?.focus({preventScroll:true})
 }
 function login(signingOut=false){
+ dismissConnections?.();
  dismissLane?.();
  threadGuide.clear();voiceGuide=undefined;
  backTo=[];clearSpeed();glide.stop();stopPlanning();configurePillarLayouts(null);
@@ -408,6 +411,7 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal,
    const workspace=session.workspace();
    session.connected(r.headers);
    if(workspace!==session.workspace()||!laneAvailable()){
+    dismissConnections?.();
     dismissLane?.();dismissBoard?.();dismissBoard=undefined;
     if(dialog.querySelector('.portfolioCapture'))close()
    }
@@ -474,14 +478,45 @@ function board(initial:string,readDraft=false,speaking=false){
  return true
 }
 let dismissLane:(()=>void)|undefined;
+let dismissConnections:(()=>void)|undefined;
+function connections(command='',initial?:string){
+ if(!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||dismissLane||composer.active()||
+    meeting?.busy||approveSpeech||intake.busy()||document.querySelector('dialog[open]')||!canLeave())return false;
+ const epoch=sessionEpoch,workspace=session?.workspace()||'';
+ const valid=()=>sessionEpoch===epoch&&!locked&&!!life&&laneAvailable()&&workspace===(session?.workspace()||'');
+ const folders=Object.fromEntries(lanePillars.map((key,index)=>[key,life.pillars?.[index]?.folder||'']));
+ const context=(macDesktop||native)&&/^https?:$/.test(location.protocol)?{desktop:true,workspace,folders}:null;
+ handsFree=false;guide.end();composer.release();speech.stop();
+ if(command&&field.value.trim()===command.trim()){field.value='';inputState()}
+ if(!dialog.hidden)close();
+ // Fetch the compact index once for all the rooms, including Learning.
+ const controller=new AbortController()
+ const projection=context?desktopRequest('/api/vault/notes?view=connections',{
+  signal:controller.signal,mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error'
+ }).then(async response=>{
+  const index=response.ok&&await response.json()
+  if(!valid()||!index?.ok||!Array.isArray(index.notes))throw Error('Room index unavailable')
+  return index
+ }):undefined
+ dismissConnections=openConnections({
+  keys:lanePillars,valid,initial,
+  rooms:async()=> (await openRecords(context)).list(undefined,{projection:await projection}),
+  archive:async()=> (await openArchive(context)).list(await projection),
+  visit(key,id){if(valid())enterLane(key as LaneRoom,'',id?{id,pillar:key}:undefined,undefined,key)},
+  closed(){controller.abort();dismissConnections=undefined}
+ });
+ return true
+}
 function laneAvailable(){
  return guidedSetup()&&!companion&&!macPhone&&!isRemote()&&(macDesktop||native)&&/^https?:$/.test(location.protocol)
 }
-function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string}){
+function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string,review?:string},returnConnections?:string,follow=false){
  if(!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||dismissLane||composer.active()||
     meeting?.busy||approveSpeech||intake.busy()||document.querySelector('dialog[open]')||!canLeave())return false;
  if(approvals.length){queue();return true}
  const returnChat=!!dialog.querySelector('.mainComposer')&&!dialog.hidden;
+ const resumeVoice=follow&&handsFree&&!readSilently&&!returnChat&&!returnConnections&&(!dashboard||dashboard.review==='week')&&
+   !['tour','map','meditation'].includes(room);
  const epoch=sessionEpoch,workspace=session?.workspace()||'';
  const valid=()=>sessionEpoch===epoch&&!locked&&!!life&&laneAvailable()&&workspace===(session?.workspace()||'');
  handsFree=false;guide.end();composer.release();
@@ -489,34 +524,36 @@ function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},da
  if(!dialog.hidden)close();
  speech.stop();fig.pause(true);
  dismissLane=visitLane(room,{
-  valid,
+  valid,resumeVoice,
   context:()=>({
-   workspace,name:assistant(),today:life.today,returnChat,dashboard,
+   workspace,name:assistant(),today:life.today,timezone:life.person?.timezone,returnChat,returnConnections,dashboard,
    focus:record?.id&&record.pillar.toLowerCase()===room?{key:room,id:record.id}:undefined,
    goal:savedStrategies.find(plan=>plan.index===5)?.goal||currentPlans.find(plan=>plan.pillar==='Learning')?.goal||'',
    folders:Object.fromEntries(lanePillars.map((key,index)=>[key,life.pillars?.[index]?.folder||'']))
   }),
-  async send(text){
+  async send(text,guidance){
    if(!valid()||voiceActive||typed||approvals.length||document.hidden)throw Error('Busy');
-   return sendText(text,true,undefined,undefined,true)
+   return sendText(text,true,undefined,undefined,true,guidance)
   },
   exit(changed,failed){
    dismissLane=undefined;fig.pause(false);
    if(!valid())return;
-   if(returnChat&&dialog.hidden&&!typed)handle('chat-main');
-   if(failed)say('I couldn’t open Memory Lane. Check that the latest desktop files are installed.');
+   if(returnConnections&&!failed)whenVisibleForIntro(()=>{if(valid())connections('',returnConnections)});
+   else if(returnChat&&dialog.hidden&&!typed)handle('chat-main');
+   if(failed)say('I couldn’t open the Atrium. Check that the latest desktop files are installed.');
    if(changed&&!typed)queueMicrotask(()=>{if(valid())void refresh()})
   }
  });
  return true
 }
-function specialSpace(text:string,voice=false){
+function specialSpace(text:string,voice=false,follow=false){
+ if(connectionsCommand(addressed(text)))return connections(voice?'':text);
  const note=life&&laneAvailable()?noteRequest(addressed(text),life.today):undefined;
  if(note!==undefined)return board(note,!voice,voice);
  const requested=dashboardRequest(addressed(text));
- if(requested&&laneAvailable())return enterLane(requested.room as LaneRoom,voice?'':text,undefined,requested);
+ if(requested&&laneAvailable())return enterLane(requested.room as LaneRoom,voice?'':text,undefined,requested,undefined,voice&&follow);
  const room=laneRequest(addressed(text));
- if(room&&laneAvailable())return enterLane(room,voice?'':text);
+ if(room&&laneAvailable())return enterLane(room,voice?'':text,undefined,undefined,undefined,voice&&follow);
  const match=boardWords(text);
  if(match!==undefined)return board(match,!voice,voice);
  const area=worldWords(text);
@@ -1330,12 +1367,17 @@ async function refresh(){
   const galleryRequested=!tourRequested&&!recovering&&!life&&(release||native)&&new URLSearchParams(location.search).get('gallery')==='all';
   if(!life){
    life=snap;activity=snap.activity||[];updateClock();ready();
-   host.querySelectorAll<HTMLElement>('[data-act="memory-lane"]').forEach(el=>el.hidden=!laneAvailable());
+   host.querySelectorAll<HTMLElement>('[data-act="memory-lane"],[data-act="connections"]').forEach(el=>el.hidden=!laneAvailable());
    host.classList.toggle('hasLane',laneAvailable());
    if(laneAvailable())firstWeek.prepare({desktop:true,workspace:session?.workspace()||'',folders:Object.fromEntries(lanePillars.map((k,j)=>[k,life.pillars?.[j]?.folder||'']))});
    const directoryRequested=!tourRequested&&!recovering&&!galleryRequested&&new URLSearchParams(location.search).get('view')==='pillars';
    if(directoryRequested)handle('pillar-directory');
-   if(tourRequested){
+   if(!tourRequested&&!recovering&&!galleryRequested&&!wanted&&laneAvailable()&&new URLSearchParams(location.search).get('view')==='connections'){
+    launched=true;
+    const pillar=new URLSearchParams(location.search).get('pillar');
+    whenVisibleForIntro(()=>connections('',lanePillars.find(key=>key===pillar)))
+   }
+   else if(tourRequested){
     launched=true;
     whenVisibleForIntro(()=>{
      guide.quiet();glide.start(false,spokenReplies()&&guide.soundEnabled(),true);
@@ -1559,6 +1601,8 @@ async function submit(){
  const text=field.value.trim();
  if(!text||typed||voiceActive||brief.active()||composer.active()||locked||!life)return;
  guide.end();composer.release();
+ if(connectionsCommand(addressed(text))&&connections(text))return;
+ if(dashboardRequest(addressed(text))?.review==='week'&&specialSpace(text))return;
  if(firstWeek.handles(text)&&firstWeek.open(text))return;
  if(walkthrough?.question(text))return;
  if(guidedSetup()&&!journalIntent(text)&&showRequest(text,false))return;
@@ -1586,9 +1630,9 @@ function beginReply(text:string,inline=false){
 }
 // Both composers post to the same main conversation. The inline view stays
 // open even when the text would normally launch a gallery on the overview.
-async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void,receiveGuide?:(packet:unknown)=>void,fromLane=false){
+async function sendText(text:string,inline:boolean,previewChat?:(draft:string)=>void,receiveGuide?:(packet:unknown)=>void,fromLane=false,roomGuidance?:object){
  threadGuide.dismiss();
- const guidance=journalIntent(text)||text.startsWith('/')?undefined:guideContext();
+ const guidance=text.startsWith('/')?undefined:fromLane&&roomGuidance?roomGuidance:journalIntent(text)?undefined:guideContext();
  let next:unknown;
  const origin=dialog.hidden&&document.visibilityState==='visible';
  const presentAtStart=host.querySelector('.answerWrap');
@@ -1773,7 +1817,7 @@ const voice=makeLiveVoice({
  },
  commit(){voicePrior=null;changes.freeze();pulse('sent')},
  resume(){
-  if(!handsFree||!life||locked||typed||document.hidden||!dialog.hidden||field.value.trim()||
+  if(!handsFree||dismissLane||!life||locked||typed||document.hidden||!dialog.hidden||field.value.trim()||
      brief.active()||guide.active()||approveSpeech||answer.journaling()||phone.classList.contains('voiceReveal'))return false;
   prepareVoice();return true
  },
@@ -1840,7 +1884,7 @@ function reviewCompanies(text:string,voice:boolean,follow:boolean){
 function showRequest(text:string,voice:boolean,follow=false){
  if(!dialog.hidden||brief.active()||!life||locked)return false;
  const clean=addressed(text).replace(/[.!?]+$/,'');
- if(specialSpace(text,voice))return true;
+ if(specialSpace(text,voice,follow))return true;
  const take=()=>{if(!voice){field.value='';inputState()}};
  const target=tourRoute(text);
  if(target){
@@ -1878,6 +1922,7 @@ function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
  if(k==='thought-board'){board(field.value.trim(),true);return}
+ if(k==='connections'){connections();return}
  if(k==='memory-lane'){enterLane('lane');return}
  if(k==='sheet-back'){goBack();return}
  if(k==='strategy'||/^strategy-(?:[0-9]|1[01])$/.test(k)){
@@ -2124,7 +2169,7 @@ document.addEventListener('click',ev=>{
  handle(key)
 });
 document.addEventListener('keydown',e=>{
- if(e.defaultPrevented||dismissLane||plan.active()||document.querySelector('#growthDemo[open],.stOverlay[open]'))return;
+ if(e.defaultPrevented||dismissLane||dismissConnections||plan.active()||document.querySelector('#growthDemo[open],.stOverlay[open]'))return;
  panelTyping(e,dialog);
  if(dialog.hidden&&!locked&&life&&!typed&&!voiceActive&&!guide.active()&&!glide.active()&&!brief.active()&&
    !composer.active()&&!field.disabled&&field.getClientRects().length&&!document.querySelector('dialog[open]')&&

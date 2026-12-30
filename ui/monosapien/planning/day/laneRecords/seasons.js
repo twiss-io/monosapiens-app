@@ -10,7 +10,7 @@ export function flowering(rows,today){
  const anniversary=dates.find(day=>day<today&&day.slice(5)===monthDay)
  if(anniversary)return {level:2,reason:'A memory from '+anniversary.slice(0,4)+' shares today’s date.'}
  if(['01-01','03-31','06-30','09-30','12-31'].includes(monthDay)){
-   return {level:2,reason:monthDay==='01-01'?'A new year in Memory Lane.':'A moment to look back on the quarter.'}
+   return {level:2,reason:monthDay==='01-01'?'A new year in the Atrium.':'A moment to look back on the quarter.'}
  }
  // Mark the third saved day, then each seven distinct days. The current
  // week need not be perfect. Let people see it on a later visit too.

@@ -81,7 +81,7 @@ async function localRecords(){
   }
   async function restore(raw){
     const data=JSON.parse(raw)
-    check(data?.format==='monosapiens-rooms'&&data.version===1&&Array.isArray(data.rows),'Choose a Memory Lane room backup.')
+    check(data?.format==='monosapiens-rooms'&&data.version===1&&Array.isArray(data.rows),'Choose an Atrium room backup.')
     const batch=data.rows.map(r=>{
       check(typeof r?.id==='string'&&/^[a-f0-9]{32}$/.test(r.id)&&Number.isSafeInteger(r.updated)&&r.updated>=0)
       return {...clean(r),id:r.id,version:stamp(),updated:r.updated}
@@ -186,11 +186,16 @@ function vaultRecords(config){
     check(note.id===id&&note.folder===folder,conflict)
     return unpack(note,pillar,validDay(updated)?updated:'')
   }
-  async function list(name){
+  async function list(name,projection){
     if(name)check(known.has(name),'This room is not connected to the vault.')
     const byFolder=new Map([...known].filter(([k])=>!name||name===k).map(([k,v])=>[v,k]))
-    const {notes}=await api()
+    const {notes}=projection||await api()
     const todo=notes.filter(n=>byFolder.has(n.folder)&&valid(n.id,n.folder))
+    // These summaries are read-only. Saves always resolve the original and its version.
+    if(projection)return todo.filter(n=>!n.map?.archived).map(n=>({
+      id:n.id,pillar:byFolder.get(n.folder),title:n.map?.title||n.title,
+      date:n.map?.date||(validDay(n.updated)?n.updated:''),fields:n.map?.fields||{},readOnly:true
+    }))
     const rows=[]
     let at=0
     // Bound I/O while a large archive opens. Never send requests for a
@@ -217,16 +222,20 @@ function vaultRecords(config){
     if(upload)saved.attachment=await uploadPhoto(saved.photo)
     try{
       const payload={title:heading(saved),body:content(saved)}
-      if(old){
-        const {version}=await api('/'+old.id,'PUT',{...payload,version:old.version})
-        check(version,conflict)
-        return {saved:{...saved,id:old.id,version},old}
+      const result=old?await api('/'+old.id,'PUT',{...payload,version:old.version})
+                      :await api('','POST',{...payload,folder})
+      // Read the one affected note after both create and edit. A failed
+      // verification never repeats the write or searches for a similar title.
+      let checked
+      try{
+        checked=await load(old?.id||result.id,data.pillar)
+      }catch{
+        throw Error('The vault accepted the change, but I couldn’t verify it. Check '+data.pillar+' before retrying.')
       }
-      const {id}=await api('','POST',{...payload,folder})
-      const created=await load(id,data.pillar)
-      check(!created.readOnly&&heading(created)===payload.title&&content(created)===payload.body,conflict)
-      if(saved.photo)created.photo=saved.photo
-      return {saved:created}
+      check(!old||result.version&&checked.version===result.version,conflict)
+      check(!checked.readOnly&&heading(checked)===payload.title&&content(checked)===payload.body,conflict)
+      if(saved.photo)checked.photo=saved.photo
+      return {saved:checked,old}
     }catch(error){
       if(upload)throw Error('Your photo is in Inbox files. Check '+data.pillar+' before retrying. '+error.message)
       throw error
@@ -300,8 +309,8 @@ export async function openRecords(context){
       for(const row of entries)history.delete(row.version)
     })
   }
-  async function visible(name,{includeFiled=false}={}){
-    const rows=await list(name)
+  async function visible(name,{includeFiled=false,projection}={}){
+    const rows=await list(name,projection)
     return includeFiled?rows:rows.filter(r=>r.fields?.filedAway!=='yes')
   }
   return {list:visible,save,undo,addGroup,undoGroup,backup,restore}

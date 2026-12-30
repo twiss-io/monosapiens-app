@@ -1,4 +1,11 @@
+import {atriumDock} from './atrium.js'
+import {roomExplore} from './roomExplore.js'
+import {roomDesk} from './roomDesk.js'
+import {installReview,rememberSave,reviewCommand} from './roomReview.js'
+import {roomContext} from './roomContext.js'
 import {scene} from './roomScene.js'
+import {learningWall} from './learningWall.js'
+import {learningDesk} from './learningDesk.js'
 import {openArchive} from './archive.js'
 import {photoCopy} from './capture.js'
 import {flowering} from './seasons.js'
@@ -53,6 +60,7 @@ function wallsFor(rows){
 }
 export function createLane(nav){
  const page=$('page'),archive=$('collection'),receipt=$('receipt')
+ const dock=atriumDock(nav)
  const initialDay=dateNow()
  const today=()=>{
    const local=dateNow()
@@ -69,10 +77,11 @@ export function createLane(nav){
  const bloom=()=>{
    const records=[...rows,...rooms.entries().filter(r=>!r.readOnly)],day=today()
    nav.bloom(flowering(records,day),records,day)
+   explorer.refresh()
  }
  const rooms=createRooms({nav,today,openPage,closePage,btn,el,field,selectBox,bind,warn,fmt,notify,dictation,backup,storage,bloom,
    available:()=>available,draft:()=>dirty=true,expand,collapse:()=>workspace.close(),remember:(key,id)=>workspace.remember(key,id),
-   saved:id=>{workspace.remember(room,id);workspace.saved(id)},refreshDashboard:()=>workspace.refresh()})
+   saved:id=>{workspace.remember(room,id);workspace.saved(id);roomPilot.saved(id);explorer.sync()},refreshDashboard:()=>workspace.refresh()})
  const sample=window.founderDemo
  const example=key=>sample?.story(key,[...rows,...rooms.entries()])
  const seeExample=key=>{
@@ -99,14 +108,16 @@ export function createLane(nav){
    else nav.jump(key,open)
  }
  const guide=companion(nav,{rooms,today,reflect,add,plan,example,seeExample,recall,followEntry,reading:()=>readings?.reading(),library:()=>browse('learning'),browse,quiet,
+   resumeVoice,context:text=>roomContext(room,text,{selected:room==='learning'?gallery.current():null,rows:room==='learning'?[...entries(),...rooms.entries()]:rooms.entries()}),
    tour:()=>tour.start(),tourCommand:text=>tour.command(text),pauseTour:()=>tour.pause(),expand,board:openBoard,notify})
  const hideGuide=guide.hide,chat=guide.chat
  const tour=roomTour({nav,rooms,guide,btn,el,notify,
    story:example,seeExample,
    count:key=>key==='learning'?(available?entries().length:null):key==='faith'?(available?days().length:null):rooms.count(),
-   dashboard:key=>key==='learning'?browse('learning'):key==='faith'?journal():rooms.showDashboard(true),
+   dashboard:key=>key==='learning'?browse('learning'):key==='faith'?journal():explorer.inspect(true),
    act:key=>key==='learning'?add():key==='faith'?quiet():rooms.edit(key)})
  const workspace=roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,add,reflect,
+   connected:embedded,desk:voice=>roomPilot.openAssistant(voice),
    board:openBoard,navigate:expand,
    read:row=>db.read(row),
    readText:embedded?(row,signal)=>db.readText(row,signal):null,
@@ -135,6 +146,7 @@ export function createLane(nav){
  const sheet=$('roomWorkspace')
  sheet.addEventListener('close',()=>{settle=performance.now()+420;travel=0})
  function depth(target){
+   if(room==='learning'||document.body.classList.contains('roomExplore'))return
    if(performance.now()<settle||walking||room==='lane'||page.open||document.querySelector('dialog[open]:not(#roomWorkspace)')||
       document.body.matches('.noCards,.talking,.looking,.touring,.hasWindows')||
       target.closest('input,textarea,select,button,#stick,#guide,#note,.sMatches,[contenteditable]'))return
@@ -174,11 +186,11 @@ export function createLane(nav){
    }
  },{passive:false})
  window.addEventListener('touchcancel',()=>{touch=null})
- function openBoard(initial='',anchor,speaking=false){
-   if(page.open||walking)return
+ function openBoard(initial='',anchor,speaking=false,references){
+   if(page.open&&!references||walking)return
    if(!available)return notify(loadError||'Your rooms are still opening. Please try again.')
    tour.suspend();nav.free();nav.stop();hideGuide();stopVoice();receipt.hidden=true
-   ideaBoard({today,anchor,speaking,connected:embedded,room:room==='lane'?'':room,rooms:rooms.db(),archive:db,
+   ideaBoard({today,references,anchor,speaking,connected:embedded,room:room==='lane'?'':room,rooms:rooms.db(),archive:db,
      async refresh(){
        if(embedded)post({type:'ms-lane:changed'})
        if(!embedded||!['lane','faith','learning'].includes(room))await rooms.load(room)
@@ -188,24 +200,30 @@ export function createLane(nav){
      },
      visit(key,record){
        workspace.close()
-       const reveal=()=>key==='learning'||key==='faith'?detail(record):rooms.visit(key,record.id)
+       const reveal=()=>key==='learning'||key==='faith'?detail((key==='faith'?days():entries()).find(r=>r.id===record.id)||record):rooms.visit(key,record.id)
        if(room===key)reveal()
        else nav.jump(key,reveal)
      }
    },initial)
  }
- const fromOverview=!embedded&&(document.documentElement.hasAttribute('data-concept')||new URLSearchParams(location.hash.split('?')[1]).get('via')==='overview')
+ const entryParams=new URLSearchParams(location.hash.split('?')[1])
+ const fromOverview=!embedded&&(document.documentElement.matches('[data-concept]:not([data-standalone])')||entryParams.get('via')==='overview')
+ let returnConnections=fromOverview&&entryParams.get('from')==='connections'?location.hash.slice(1).split('?')[0]:''
  const exit=()=>{
    if(page.open)return
    workspace.close()
    tour.stop()
    hideGuide();stopTimer()
-   if(fromOverview){input.value='';location.href='./Monosapiens-Executive.html';return}
+   if(fromOverview){
+     input.value=''
+     location.href='./Monosapiens-Executive.html'+(returnConnections?'?view=connections&pillar='+encodeURIComponent(returnConnections):'')
+     return
+   }
    post({type:'ms-lane:close'})
  }
  $('home').hidden=!embedded&&!fromOverview
  let returnChat=false
- if(fromOverview)try{returnChat=sessionStorage.getItem('lane.returnChat')==='1'}catch{}
+ if(fromOverview&&!returnConnections)try{returnChat=sessionStorage.getItem('lane.returnChat')==='1'}catch{}
  function notify(text,action,run,duration=7000){
    clearTimeout(timer)
    receipt.hidden=false;receipt.replaceChildren()
@@ -214,6 +232,7 @@ export function createLane(nav){
    timer=setTimeout(()=>receipt.hidden=true,duration)
  }
  function closePage(){
+   pilot.release()
    stopVoice();dirty=false;saving=false
    page.close();page.replaceChildren()
    document.body.classList.remove('writing')
@@ -230,6 +249,7 @@ export function createLane(nav){
  }
  page.oncancel=e=>{e.preventDefault();dismiss()}
  function openPage(label,title){
+   pilot.release()
    tour.suspend()
    nav.free();nav.stop();hideGuide();stopVoice();receipt.hidden=true
    dirty=false;saving=false
@@ -237,12 +257,12 @@ export function createLane(nav){
    page.replaceChildren()
    const head=el('div',page,null,'bar')
    el('small',head,label)
-   if(returnChat){
-    const back=btn(head,'‹ Chat',()=>{
+   if(returnChat||returnConnections){
+    const back=btn(head,returnConnections?'‹ Connections':'‹ Chat',()=>{
      if(dirty||saving){dismiss();return}
      closePage();leaveLane()
     },'link backToMain')
-    back.setAttribute('aria-label','Back to chat')
+    back.setAttribute('aria-label',returnConnections?'Back to connections':'Back to chat')
    }
    btn(head,'×',dismiss,'close').setAttribute('aria-label','Close panel')
    const body=el('div',page,null,'body stack')
@@ -259,7 +279,7 @@ export function createLane(nav){
  }
  function ready(){
    if(available)return true
-   const body=openPage('Memory Lane','Your collection')
+   const body=openPage('The Atrium','Your collection')
    body.dataset.loadingArchive=''
    el('p',body,loadError||'Opening your saved entries…')
    if(loadError)btn(body,'Try again',async()=>{closePage();await init()})
@@ -276,16 +296,54 @@ export function createLane(nav){
    clearRoom.setAttribute('aria-label',clearRoom.title)
  }
  setCards(true)
+ const gallery=learningWall({nav,entries,readText:(row,signal)=>db.readText(row,signal),select,add:()=>add(),repaint:header,
+   async change(year,quarter,index){selectedYear=year;selectedQuarter=quarter;pageNumber=index;await renderWall()}})
+ const pilot=learningDesk({nav,gallery,workspace,entries,rooms,embedded,today,el,btn,detail,expand,storage,
+   read:(r,photo=false)=>photo?db.read(r):db.readText(r),
+   save:async r=>{
+     const saved=await db.save(r)
+     remember(saved)
+     return saved
+   },
+   showSaved,undoSave,canUndo,add,closePage,open:()=>room==='learning'&&available
+ })
+ const explorer=roomExplore({nav,rooms,today,timezone:()=>context?.timezone,btn,el,reflect,quiet,journal,reading:()=>readings?.reading(),expand})
+ const roomPilot=roomDesk({viewCommand:explorer.command,nav,rooms,workspace,expand,today,reflect,entries:days,detail,embedded,el,btn,
+   open:()=>!walking&&(room!=='faith'||available)&&room!=='learning'&&room!=='lane'?room:''})
+ installReview({nav,rooms,dismiss,workspace,expand,today,entries,days,detail,openBoard,explorer,open:()=>room,notify,
+   read:r=>db.readText(r),
+   visit(key,id){
+     const show=()=>{
+       if(key!=='learning'&&key!=='faith')return rooms.visit(key,id)
+       const row=(key==='faith'?days():entries()).find(r=>r.id===id)
+       if(row)return detail(row)
+       notify('This entry is no longer available.')
+     }
+     if(room===key)show()
+     else nav.jump(key,show)
+   }})
+ function resumeVoice(target){
+   if(!embedded||!context?.desktop||document.hidden||walking||target!==room||document.querySelector('dialog[open]')||
+     document.body.matches('.touring,.meditating,.resting,.looking,.hasWindows'))return
+   if(room==='learning')pilot.resumeVoice()
+   else if(room==='lane')guide.resumeVoice()
+   else roomPilot.resumeVoice()
+ }
  function header(){
+   dock(room==='lane'&&!walking)
+   gallery.show(room==='learning'&&!walking&&available,selectedYear,selectedQuarter)
+   pilot.show()
    archives.replaceChildren()
    if(!walking&&available&&(room==='faith'||room==='learning')){
      scene({key:room,container:archives,day:today(),rows:room==='faith'?days():entries(),
-       el,btn,expand,open:row=>detail(row),action:'Add learning',create:()=>add(),plan})
+       el,btn,expand,open:row=>detail(row),action:'Add learning',create:()=>add(),plan,readLesson:db.readText})
    }
    showReading()
    $('expandDesk').hidden=walking||room==='lane'
    archive.hidden=walking
    rooms.show(room)
+   explorer.show(room,walking)
+   roomPilot.show()
    archive.textContent=room==='faith'?'My reflections'+(days().length?' · '+days().length:''):room==='learning'?'Collection'+(entries().length?' · '+entries().length:''):'All rooms'
    archive.onclick=()=>room==='faith'?journal():room==='learning'?browse('learning'):rooms.directory()
  }
@@ -303,7 +361,7 @@ export function createLane(nav){
  }
  async function renderWall(focus){
    const id=++generation
-   const walls=wallsFor(filtered('learning',selectedYear,selectedQuarter))
+   const walls=wallsFor(gallery.filter(filtered('learning',selectedYear,selectedQuarter),focus))
    if(focus)pageNumber=Math.max(0,walls.findIndex(p=>p.some(x=>x?.id===focus)))
    pageNumber=Math.min(pageNumber,walls.length-1)
    wall=walls[pageNumber]
@@ -320,6 +378,8 @@ export function createLane(nav){
    await Promise.all([load(),load()])
    if(generation!==id)return
    await nav.wall.display(resolved)
+   if(generation!==id)return
+   gallery.sync({wall,pageNumber,pages:walls.length,resolved,focus})
    nav.emit()
    if(error)notify('Some previews couldn’t load. Open the collection to try again.')
  }
@@ -342,8 +402,10 @@ export function createLane(nav){
    try{
      context=await nav.host
      if(context?.returnChat)returnChat=true
-     if(returnChat){
-      $('home').title='Back to chat';$('home').setAttribute('aria-label','Back to chat')
+     if(context?.returnConnections)returnConnections=context.returnConnections
+     if(returnChat||returnConnections){
+      $('home').title=returnConnections?'Back to connections':'Back to chat'
+      $('home').setAttribute('aria-label',$('home').title)
      }
      guide.setup(context)
      if(!embedded)void rooms.load()
@@ -360,7 +422,8 @@ export function createLane(nav){
      // People and the other record tables can open while the separate
      // journal and certificate store is slow or unavailable.
      const needsArchive=room==='learning'||room==='faith'
-     if(desk&&!needsArchive)expand(desk)
+     const weekly=desk?.review==='week'||(initialVisit&&!embedded&&document.documentElement.hasAttribute('data-demo')&&entryParams.get('review')==='week')
+     if(desk&&!needsArchive&&!weekly)expand(desk)
      db=await openArchive(context)
      rows=(await db.list()).sort(newest)
      available=true;loadError=''
@@ -375,7 +438,7 @@ export function createLane(nav){
          void detail(row)
        }
      }
-     if(desk&&needsArchive&&room===destination&&!page.open){
+     if(desk&&needsArchive&&!weekly&&room===destination&&!page.open){
        expand(desk)
      }
      if(!desk&&fromOverview&&room==='learning'){
@@ -386,6 +449,7 @@ export function createLane(nav){
        }catch{}
      }
      await renderWall(focus)
+     if(weekly&&room===destination&&room!=='lane'&&!page.open&&!walking)await reviewCommand({text:'review my week',key:room})
      const index=focus?wall.findIndex(item=>item?.id===focus):-1
      if(index>=0&&room==='learning'&&!walking&&(!page.open||id)){
        const piece=wall[index]
@@ -399,13 +463,45 @@ export function createLane(nav){
      notify(loadError,'Retry',init,15000)
    }
  }
+ const revertReview=new WeakMap()
  function remember(saved){
+   revertReview.set(saved,rememberSave(saved.kind==='reflection'?'faith':'learning',saved))
    workspace.saved(saved.id)
-   const meta={id:saved.id,kind:saved.kind,slot:saved.slot,skill:saved.skill,date:saved.date,title:saved.title}
-   rows=[meta,...rows.filter(x=>x.id!==saved.id)].sort(newest)
+   publishArchive(saved.id,saved)
+ }
+ function publishArchive(id,row){
+   rows=rows.filter(x=>x.id!==id)
+   if(row){
+     const {kind,slot,skill,issuer,date,title,updated}=row
+     rows=[{id,kind,slot,skill,issuer,date,title,updated,excerpt:row.text?.slice(0,106)},...rows].sort(newest)
+   }
    post({type:'ms-lane:changed'})
    bloom()
    header();nav.book.display(days());nav.emit()
+ }
+ function canUndo(saved){return db.canUndo(saved)}
+ async function undoSave(saved){
+   const prior=await db.undoSave(saved)
+   revertReview.get(saved)?.()
+   publishArchive(saved.id,prior)
+   if(saved.kind!=='reflection'){
+     if(!prior&&!embedded)try{if(localStorage.getItem('lane.recent')===saved.id)localStorage.removeItem('lane.recent')}catch{}
+     await renderWall(prior?.id)
+   }
+   if(workspace.open)await workspace.refresh()
+   return prior
+ }
+ function archiveReceipt(saved,text,label,view){
+   notify(text,label,view,12000)
+   receipt.querySelector('button').classList.add('rvFiled')
+   if(!canUndo(saved))return
+   btn(receipt,'Undo',async()=>{
+     for(const b of receipt.querySelectorAll('button'))b.disabled=true
+     try{
+       const restored=await undoSave(saved)
+       notify(restored?'Previous version restored.':'Save undone.')
+     }catch(e){notify(e.message,'Reload',init)}
+   })
  }
  function backup(body){
    if(embedded)return
@@ -437,7 +533,7 @@ export function createLane(nav){
  function browse(mode='learning',year='',quarter='',query=''){
    if(!ready())return
    const faith=mode==='faith'
-   const body=openPage('Memory Lane  /  Archive',faith?'My reflections':'My learning')
+   const body=openPage('The Atrium  /  Archive',faith?'My reflections':'My learning')
    const tabs=el('div',body,null,'row tabs')
    for(const [key,label] of [['learning','Learning'],['faith','Reflections']])btn(tabs,label,()=>browse(key),key===mode?'on':'')
    el('p',body,(faith?'Daily Journal':'Learning')+' · Saved in '+storage+'.','fine')
@@ -476,6 +572,7 @@ export function createLane(nav){
      }
      if(!faith&&matches.length&&!search.value.trim()){
        btn(results,'Visit this wall',async()=>{
+         gallery.reset()
          selectedYear=y.value;selectedQuarter=q.value;pageNumber=offset
          closePage();await renderWall()
          nav.enter()
@@ -515,15 +612,16 @@ export function createLane(nav){
  }
  function bind(form,button,save){
    form.oninput=()=>dirty=true
-   form.onsubmit=async e=>{
-    e.preventDefault()
+   async function commit(byVoice){
     if(saving||button.disabled)return
     stopVoice();saving=true;button.disabled=true
     const original=button.textContent
     button.textContent='Saving…'
-    try{await save()}catch(e){if(form.isConnected)warn(form,e);else notify(e.message)}
+    try{await save(byVoice);return true}catch(e){if(form.isConnected)warn(form,e);else notify(e.message);return false}
     finally{saving=false;button.disabled=false;button.textContent=original}
    }
+   form.onsubmit=e=>{e.preventDefault();void commit(false)}
+   form.saveFromVoice=()=>commit(true)
  }
  async function reflect(draft='',day=today(),editVersion=''){
    if(!ready())return
@@ -551,20 +649,21 @@ export function createLane(nav){
      const saved=await db.save({...data,text:(data.text&&!editVersion?data.text.trimEnd()+'\n\n':'')+entry})
      remember(saved);closePage()
      if(nav.place==='faith')nav.ripple()
-     notify('Saved in '+storage+' · Daily Journal · '+fmt(day),'View entry',()=>detail(saved,journal),10000)
+     archiveReceipt(saved,'Saved in '+storage+' · Daily Journal · '+fmt(day),'View entry',()=>detail(saved,journal))
    })
    if(matchMedia('(pointer:fine)').matches)input.focus()
  }
 
- function formPiece(slot,kind='certificate',title='',old=null){
+ function formPiece(slot,kind='certificate',title='',old=null,attached=''){
    if(!ready())return
    const body=openPage('Learning  /  Frame '+String(slot+1).padStart(2,'0'),old?'Edit your piece':'What did you learn?')
    const form=el('form',body,null,'stack')
    const type=selectBox(form,'Learning type',kinds,kinds[kind]?kind:'practice')
+   type.name='kind'
    const pic=el('div',form,null,'tile stack imagePicker')
    const preview=el('img',pic);preview.alt='Selected photo'
    const opts=el('div',pic,null,'row')
-   let image=old?.image,decoding=0
+   let image=old?.image??attached,decoding=0
    const choose=el('input',pic);choose.type='file';choose.accept='image/*';choose.hidden=true
    btn(opts,'Choose photo',()=>choose.click())
    const camera=choose.cloneNode()
@@ -607,32 +706,44 @@ export function createLane(nav){
      }catch(err){fileStatus.textContent=err.message;e.target.value=''}
      finally{save.disabled=false;opts.inert=false}
    }
-   dirty=!!title
-   bind(form,save,async()=>{
+   dirty=!old&&!!(title||attached)
+   pilot.attach(old,form,save)
+   bind(form,save,async byVoice=>{
      if(!name.value.trim()||!date.value||date.value>today())throw Error('Add a title and a date up to today.')
      const saved=await db.save({...old,...Object.fromEntries(new FormData(form)),kind:type.value,slot,image})
      remember(saved);closePage()
-     selectedYear=selectedQuarter=''
-     await renderWall(saved.id)
-     if(workspace.open){notify('Saved in Learning.');return}
-     const index=wall.findIndex(x=>x?.id===saved.id)
-     if(index<0){notify('Saved in Learning.','View',()=>detail(saved));return}
-     notify('Saved in Learning · '+fmt(saved.date))
-     nav.approach(index,async()=>{
-       receipt.hidden=true
-       await nav.wall.hang(index,nav.reduced)
-       if(wall[index]?.id!==saved.id||nav.place!=='learning')return
-       const line=old?'Your frame is up to date.':'I’ve hung “'+saved.title+'” in Learning.'
-       guide.say(line)
-       notify(line,'View & reflect',()=>detail(saved),10000)
-     },true)
+     await showSaved(saved,old,false,byVoice)
    })
  }
- function add(kind='certificate',title=''){
+ async function showSaved(saved,old,fromPilot=false,byVoice=false){
+     if(!gallery.matches(saved)){selectedYear=selectedQuarter='';gallery.reset()}
+     if(!workspace.open)gallery.insights(false)
+     await renderWall(saved.id)
+     if(workspace.open){
+       if(fromPilot||byVoice)await workspace.refresh()
+       if(!fromPilot)archiveReceipt(saved,'Saved in Learning.','View',()=>detail(saved))
+       return
+     }
+     const index=wall.findIndex(x=>x?.id===saved.id)
+     if(index<0||nav.place!=='learning'){
+       if(!fromPilot)archiveReceipt(saved,'Saved in Learning.','View',()=>detail(saved))
+       return
+     }
+     if(!fromPilot)archiveReceipt(saved,'Saved in Learning · '+fmt(saved.date),'View',()=>detail(saved))
+     nav.approach(index,async()=>{
+       if(wall[index]?.id!==saved.id||nav.place!=='learning'||page.open)return
+       if(!old||old.image!==saved.image)await nav.wall.hang(index,nav.reduced)
+       if(fromPilot||wall[index]?.id!==saved.id||nav.place!=='learning'||page.open)return
+       const line=old?'Your frame is up to date.':'I’ve hung “'+saved.title+'” in Learning.'
+       if(!byVoice)guide.say(line)
+       archiveReceipt(saved,line,'View & reflect',()=>detail(saved))
+     },true)
+ }
+ function add(kind='certificate',title='',image){
    if(!ready())return
    const vacant=wall.findIndex((x,i)=>!x&&nav.wall.pages[i].userData.kind===kind)
    const index=vacant>=0?vacant:Math.max(0,wall.indexOf(null))
-   formPiece(index,kind,title)
+   formPiece(index,kind,title,null,image)
  }
  async function detail(row,back){
    const faith=row.kind==='reflection'
@@ -644,10 +755,12 @@ export function createLane(nav){
    if(!body.isConnected)return
    progress.remove()
    if(faith){
+     body.roomRecord=data
      el('p',body,data.text,'written')
      btn(body,'Add a thought',()=>reflect('',data.date),'primary')
      if(data.version)btn(body,'Edit reflection',()=>reflect('',data.date,data.version),'link')
    }else{
+     pilot.attach(data)
      el('p',body,[fmt(data.date),data.issuer,data.skill].filter(Boolean).join('  ·  '),'fine')
      if(data.image){
        const image=el('img',body);image.alt=data.title;image.src=data.image
@@ -664,7 +777,7 @@ export function createLane(nav){
      }
      if(!data.readOnly)btn(body,'Edit & reflect',()=>formPiece(data.slot,data.kind,data.title,data),'primary')
      btn(body,'Show on the wall',async()=>{
-       selectedYear=selectedQuarter='';closePage();workspace.close()
+       selectedYear=selectedQuarter='';gallery.reset();closePage();workspace.close();gallery.insights(false)
        await renderWall(data.id)
        const i=wall.findIndex(x=>x?.id===data.id)
        if(i>=0)nav.approach(i,()=>notify(data.title,'Details',()=>detail(data)),true)
@@ -756,7 +869,7 @@ export function createLane(nav){
      const saved=await db.save({...day,text:(day.text?day.text.trimEnd()+'\n\n':'')+text})
      input.value='';input.blur()
      remember(saved);nav.ripple()
-     notify('Saved in '+storage+' · Daily Journal','View entry',()=>detail(saved,journal))
+     archiveReceipt(saved,'Saved in '+storage+' · Daily Journal','View entry',()=>detail(saved,journal))
    }catch(e){notify(e.message)}
    finally{input.disabled=voice.disabled=false;save.disabled=!input.value.trim()}
  }
@@ -784,12 +897,27 @@ export function createLane(nav){
  function leaveLane(){
    if(page.open)return
    if(input.disabled){notify('Finishing your journal entry…');return}
-   if(input.value.trim()&&!confirm('Leave Memory Lane and discard the unsaved reflection?'))return
+   if(input.value.trim()&&!confirm('Leave the Atrium and discard the unsaved reflection?'))return
    exit()
  }
  $('home').onclick=leaveLane
+ // A handoff is ephemeral. Never re-enable the microphone from a bookmark,
+ // reload, later return to this tab, or a stale navigation callback.
+ const handoff=new AbortController()
+ const cancelHandoff=()=>handoff.abort()
+ for(const event of ['pointerdown','keydown','visibilitychange','pagehide'])
+   window.addEventListener(event,cancelHandoff,{capture:true,signal:handoff.signal})
+ const deadline=performance.now()+20000
  init().then(()=>{
    const [key,params]=location.hash.split('?')
+   if(embedded&&context?.desktop&&context.resumeVoice===true&&available){
+     const destination=key.slice(1)||'lane'
+     nav.onArrival(()=>{
+       const ok=!handoff.signal.aborted&&performance.now()<deadline
+       cancelHandoff()
+       if(ok)resumeVoice(destination)
+     })
+   }else cancelHandoff()
    if(key==='#map'&&nav.overview)nav.onArrival(nav.overview)
    if(key==='#meditation')nav.onArrival(()=>{
      if(room==='faith'&&!page.open&&$('guide').hidden)quiet()

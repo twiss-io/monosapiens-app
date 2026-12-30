@@ -37,7 +37,7 @@ export function makeCareer(scene,original){
    const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({visible:false}))
    obj.position.set(x,y,z);obj.rotation.y=yaw;obj.userData={action}
    targets.push(obj);scene.add(obj)
-   const sign=new T.Mesh(new T.PlaneGeometry(1.74,.435),notice(action==='exit'?'Memory Lane':'Work  ↗'))
+   const sign=new T.Mesh(new T.PlaneGeometry(1.74,.435),notice(action==='exit'?'The Atrium':'Work  ↗'))
    sign.position.set(x,action==='exit'?1.91:3*rise+1.54,z)
    sign.rotation.y=yaw;sign.translateZ(.012)
    // Sign text is legible from the landing. In the wide view the

@@ -18,6 +18,26 @@ const pillar=t=>names[t.n]||'Choose pillar'
 const caption=t=>t.person?t.person.name:t.text
 const compactWords=text=>text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]
 const time=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
+const dayLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const recordDate=t=>t.n!==9&&/^\d{4}-\d{2}-\d{2}$/.test(t.record?.date)&&Number.isFinite(Date.parse(t.record.date))?
+ dayLabel.format(Date.parse(t.record.date)):''
+// Comparison is a view over the supplied records, not a transcription.
+// Never turn a saved title or a summary into a draft for the note parser.
+function references(rows){
+ const seen=new Set(),result=[]
+ for(const row of rows||[]){
+   const n=names.findIndex(name=>name.toLowerCase()===row?.key)
+   if(n<0||typeof row.id!=='string'||!row.id.trim()||seen.has(n+'|'+row.id))continue
+   seen.add(n+'|'+row.id)
+   const {id,key,date,kind,title,summary}=row
+   const record=n===9?{id,key}:{id,key,date,kind:n===0?'reflection':kind,
+     title:String(title||names[n]),summary:short(String(summary||'').trim(),900)}
+   const t=linkedCard(n,record)
+   if(n===0)t.text=record.title
+   result.push({...t,uid:result.length+1})
+ }
+ return result
+}
 const xGap=254,yGap=148
 export function ideaBoard(ctx,initial='',consumed=false){
  if(document.querySelector('#ideaBoard[open]'))return
@@ -34,7 +54,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
  const top=make(modal,'div','ibHead')
  symbol(press(top,'',()=>leave(),'ibClose'),'close','Close board')
  const heading=make(top,'div','ibName')
- make(heading,'h2','','Conversation board')
+ const boardHeading=make(heading,'h2','','Conversation board')
  const history=make(heading,'select','ibHistory')
  history.setAttribute('aria-label','Open a saved board')
  const grid=make(modal,'div','ibGrid')
@@ -77,6 +97,11 @@ export function ideaBoard(ctx,initial='',consumed=false){
  let factor=1,cards=[],selected=null,trash=[],serial=0,busy=false,dirty=false,restored=false,loading=false
  let boardId=crypto.randomUUID(),changed=false,gesture,session=0,voiceBase='',recording=false
  let selectedBoard='',modified=false,interim=false,beforeSpeech,voiceNote=''
+ const linked=references(ctx.references)
+ const reviewId=linked.length?boardId:null
+ const reviewing=()=>boardId===reviewId
+ let compared=null,layoutEdited=false
+ let autoReview=!!reviewId,hub=null
  const speech=voiceSession(mic,{
    available:()=>live()&&!loading&&!busy&&!restored&&!committed(),
    start(){recording=true;beforeSpeech=selected?.uid;voiceBase=source.value.trim();status(voiceNote);voiceNote=''},
@@ -93,6 +118,19 @@ export function ideaBoard(ctx,initial='',consumed=false){
        const missing=pool().find(t=>t.n<0&&!t.saved)
        if(missing){focusCard(missing);voiceNote='Say “Move this card to” and the pillar name.';return}
        speech.stop();void submit(action.open);return false
+     }
+     if(action?.compare){
+       const t=resolveCard(action.compare)
+       if(!t?.record||t===selected||!selected?.record){voiceNote='Choose a different saved card to compare.';return}
+       compared=t.uid;editor();layout()
+       return
+     }
+     if(action==='link'||action==='unlink'){
+       const control=side.querySelector('.ibRelate')
+       if(!control)voiceNote='Choose two saved records to compare.'
+       else if((control.dataset.linked==='true')===(action==='link'))voiceNote=action==='link'?'These cards are already linked.':'These cards are already separate.'
+       else control.onclick()
+       return
      }
      if(action?.target){
        const t=resolveCard(action.target)
@@ -127,6 +165,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
    if(busy||loading)return
    if(dirty&&!confirm('Discard your unsaved board changes? Items already saved in rooms will stay there.'))return
    shut()
+   ctx.onClose?.()
  }
  modal.oncancel=e=>{e.preventDefault();leave()}
  modal.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()})
@@ -156,8 +195,9 @@ export function ideaBoard(ctx,initial='',consumed=false){
      const loaded=entry?await restoreLayout(entry,ctx):[]
      if(!live())return
      cards=loaded;selected=cards[0]||null;trash=[];selectedBoard=next;boardId=next||crypto.randomUUID()
+     autoReview=false;hub=null
      serial=Math.max(0,...cards.map(c=>c.uid))
-     source.value='';dirty=modified=false;restored=!!next
+     source.value='';dirty=modified=layoutEdited=false;restored=!!next;compared=null
      viewport.scrollTo(0,0)
      loading=false;draw();if(!restored)source.focus()
    }catch(e){loading=false;history.value=selectedBoard;status(e.message)}
@@ -179,7 +219,9 @@ export function ideaBoard(ctx,initial='',consumed=false){
    save.disabled=busy||loading||interim||!list.length||restored&&!dirty
    save.textContent=busy?'Saving…':restored?dirty?'Save layout':'Saved':pending.length?'Save '+pending.length+' card'+(pending.length===1?'':'s'):'Save board'
    modal.classList.toggle('empty',!list.length)
-   msg.textContent=message||(recording?'Listening · Say “Save board” or “Stop listening”.':restored?'Select a card to see its record.':list.length?'Review where each card will go.':'Ideas stay here until you save.')
+   if(reviewing()&&!pending.length&&!busy&&!restored)save.textContent='Save layout'
+   msg.textContent=message||(recording?'Listening · Say “Save board” or “Stop listening”.':
+     reviewing()&&!pending.length?'Only the layout and links will be saved.':restored?'Select a card to see its record.':list.length?'Review where each card will go.':'Ideas stay here until you save.')
  }
  function placement(t,index){
    const cols=viewport.clientWidth>=758?3:2
@@ -190,19 +232,46 @@ export function ideaBoard(ctx,initial='',consumed=false){
      while(pool().some(o=>o!==t&&Math.abs(o.x-t.x)<230&&Math.abs(o.y-t.y)<114))
    }
  }
+ // Let the first review fill the available canvas. Once a card is moved
+ // or zoomed, keep every coordinate in board space, including the hub.
+ function frameReview(list){
+   if(!autoReview||!reviewing()||!list.length)return
+   const w=viewport.clientWidth,h=viewport.clientHeight
+   if(!w||!h)return
+   if(phone.matches||w<560||h<310||list.length>6){
+     if(hub){
+       hub=null;factor=phone.matches?Math.min(.83,w/520):1
+       for(const t of list)t.x=t.y=null
+       list.forEach(placement)
+     }
+     return
+   }
+   const rows=Math.ceil(list.length/2)
+   factor=Math.min(1.28,w/700,h/(rows===3?548:408))
+   hub={x:w/(2*factor),y:h/(2*factor)}
+   const dx=Math.max(209,hub.x*.62),dy=Math.min(190,hub.y-137)
+   list.forEach((t,i)=>{
+     const right=i%2===1,count=right?Math.floor(list.length/2):rows
+     t.x=hub.x+(right?dx:-dx)-115
+     t.y=hub.y-57+(count===1?0:dy*(2*Math.floor(i/2)/(count-1)-1))
+   })
+ }
  function arrange(){
    const rows=pool()
+   autoReview=reviewing()
    for(const t of rows)t.x=t.y=null
    rows.forEach(placement)
-   viewport.scrollTo(0,0);dirty=true;draw()
+   viewport.scrollTo(0,0);dirty=layoutEdited=true;draw()
  }
  function fitAll(){
    const list=pool()
    if(!list.length)return
+   if(autoReview&&hub){viewport.scrollTo(0,0);layout();return}
    factor=Math.max(.25,Math.min(1.15,viewport.clientWidth/Math.max(...list.map(c=>c.x+252)),viewport.clientHeight/Math.max(...list.map(c=>c.y+138))))
    viewport.scrollTo(0,0);layout()
  }
  function zoom(ratio){
+   autoReview=false
    const old=factor
    factor=Math.max(.25,Math.min(1.8,old*ratio))
    layout()
@@ -216,21 +285,35 @@ export function ideaBoard(ctx,initial='',consumed=false){
    pad.style.width=width+'px';pad.style.height=height+'px';pad.style.transform='scale('+factor+')'
    stage.style.width=width*factor+'px';stage.style.height=height*factor+'px'
    svg.setAttribute('viewBox','0 0 '+width+' '+height)
-   const center=Math.min(width/2,Math.max(260,viewport.clientWidth/2/factor))
+   const center=hub?.x??Math.min(width/2,Math.max(260,viewport.clientWidth/2/factor))
    origin.style.left=center+'px'
+   origin.style.top=hub?hub.y-22+'px':''
+   pad.classList.toggle('ibBranches',!!hub)
    scale.textContent=Math.round(factor*100)+'%'
    svg.replaceChildren()
    for(const t of list){
      const parent=list.find(c=>c.uid===t.parent)
-     const x=parent?parent.x+115:center,y=parent?parent.y+58:54,x2=t.x+115,y2=t.y+56
+     const x=parent?parent.x+115:center,y=parent?parent.y+58:hub?.y??54,x2=t.x+115,y2=t.y+57
      const path=document.createElementNS(svg.namespaceURI,'path')
      path.setAttribute('d','M'+x+','+y+' C'+x+','+(y+y2)/2+' '+x2+','+(y+y2)/2+' '+x2+','+y2)
      // Route the longer branches through the gutters between rows.
-     if(!parent&&y2>250&&t.x>=22){
+     if(!parent&&hub){
+       const edge=x2+(x2<x?115:-115),bend=x+(edge-x)*.52
+       path.setAttribute('d','M'+x+','+y+' C'+bend+','+y+' '+bend+','+y2+' '+edge+','+y2)
+     }else if(!parent&&y2>250&&t.x>=22){
        const rail=t.x-12,join=t.y-15
        path.setAttribute('d','M'+x+','+y+' C'+x+',90 '+rail+',65 '+rail+',104 V'+(join-10)+' Q'+rail+','+join+' '+(rail+10)+','+join+' H'+(x2-10)+' Q'+x2+','+join+' '+x2+','+(join+10)+' V'+y2)
      }
      if(t===selected||parent===selected)path.classList.add('active')
+     if(reviewing()&&parent){
+       // Route shared rows outwards, clear of the central review label.
+       if(Math.abs(y-y2)<8){
+         const side=hub&&y<hub.y?-1:1
+         const rail=Math.max(y,y2)+side*72,d=x<x2?12:-12
+         path.setAttribute('d','M'+x+','+(y+side*45)+' Q'+x+','+rail+' '+(x+d)+','+rail+' H'+(x2-d)+' Q'+x2+','+rail+' '+x2+','+(y2+side*45))
+       }
+       path.classList.add('ibLink')
+     }
      svg.append(path)
    }
  }
@@ -245,10 +328,11 @@ export function ideaBoard(ctx,initial='',consumed=false){
    b.querySelector('span').textContent=pillar(t)
    b.querySelector('span').dataset.index=String(pool().indexOf(t)+1)
    b.querySelector('b').textContent=caption(t)||'Untitled'
-   b.querySelector('small').textContent=t.saved?t.record?'Saved  ↗':'Unavailable':t.person?summary(t).slice(t.person.name.length).replace(/^ · /,'')||'Contact':'Draft'
+   b.querySelector('small').textContent=t.saved?t.record?reviewing()?recordDate(t)||'Saved':'Saved  ↗':'Unavailable':t.person?summary(t).slice(t.person.name.length).replace(/^ · /,'')||'Contact':'Draft'
  }
  function choose(t){
    if(!live())return
+   compared=t.uid===compared?selected?.uid:null
    selected=t;pool().forEach(updateCard);layout();editor();status()
  }
  function drag(e,t,button){
@@ -271,10 +355,11 @@ export function ideaBoard(ctx,initial='',consumed=false){
    button.onlostpointercapture=()=>{
      button.onpointermove=null;gesture=null
      if(!t||!moved)return
-     if(pool().some(o=>o!==t&&Math.abs(o.x-t.x)<234&&Math.abs(o.y-t.y)<118)){
+     if((hub&&Math.abs(hub.x-t.x-115)<188&&Math.abs(hub.y-t.y-57)<86)||
+       pool().some(o=>o!==t&&Math.abs(o.x-t.x)<234&&Math.abs(o.y-t.y)<118)){
        const [x,y]=original;t.x=x;t.y=y
        status('Choose an open space for this card.')
-     }else dirty=true
+     }else{autoReview=false;dirty=layoutEdited=true}
      choose(t)
    }
  }
@@ -282,16 +367,21 @@ export function ideaBoard(ctx,initial='',consumed=false){
  function draw(note){
    for(const el of pad.querySelectorAll('.ibCard'))el.remove()
    const list=pool()
+   frameReview(list)
    if(!list.includes(selected))selected=list[0]||null
    list.forEach((t,i)=>{
      placement(t,i)
      const b=t.button=press(pad,'',()=>choose(t),'ibCard')
      make(b,'img','ibMark').alt=''
-     make(b,'span');make(b,'b');make(b,'small')
+     make(b,'span');make(b,'b')
+     if(reviewing()&&t.n!==9&&t.record?.summary)make(b,'em','ibPeek',short(t.record.summary,80))
+     make(b,'small')
      b.onpointerdown=e=>drag(e,t,b)
      updateCard(t)
    })
-   origin.textContent=list.length?'My thoughts':'Speak or type to start'
+   boardHeading.textContent=reviewing()?'Compare records':'Conversation board'
+   origin.textContent=reviewing()?'My review':list.length?'My thoughts':'Speak or type to start'
+   source.placeholder=reviewing()?'Add a thought or next step…':'Tell me what’s on your mind…'
    origin.prepend(seal)
    origin.hidden=!list.length
    layout();editor();status(note)
@@ -321,7 +411,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
      if(matches.length===1)t.parent=matches[0].uid
    }
    selected=pool().find(t=>t.uid===selected?.uid)||pool().at(-1)
-   dirty=!!source.value.trim()||pool().some(c=>!c.saved)
+   dirty=layoutEdited||!!source.value.trim()||pool().some(c=>!c.saved)
    draw()
  }
  source.oninput=read
@@ -336,9 +426,57 @@ export function ideaBoard(ctx,initial='',consumed=false){
    t.removed=false;selected=t;if(!cards.includes(t))cards.push(t)
    dirty=true;draw()
  }
+ function openSource(t){
+   if(dirty&&!confirm('Leave your layout changes unsaved?'))return
+   shut();ctx.visit(names[t.n].toLowerCase(),t.record)
+ }
+ function comparison(t){
+   const other=pool().filter(c=>c!==t&&c.saved&&c.record)
+   const match=other.find(c=>c.uid===compared)||other.find(c=>c.uid===t.parent||c.parent===t.uid)||
+     other.find(c=>c.n!==t.n)||other[0]
+   compared=match?.uid
+   for(const c of pool())c.button.classList.toggle('ibPeer',c===match)
+   function show(card){
+     const box=make(side,'section','ibFact')
+     const date=recordDate(card)
+     make(box,'small','',pillar(card)+(date?'  ·  '+date:''))
+     make(box,'h3','',short(caption(card),150))
+     const note=card.n!==9&&card.record.summary
+     if(note&&note!==caption(card))make(box,'p','',note)
+     press(box,'Open in '+pillar(card)+'  ↗',()=>openSource(card),'ibVisit')
+   }
+   show(t)
+   if(!match)return
+   const row=make(side,'div','ibCompare')
+   const selector=make(row,'select')
+   selector.setAttribute('aria-label','Compare with')
+   selector.dataset.key='compare'
+   for(const c of other)selector.add(new Option(pillar(c)+' · '+short(caption(c)),String(c.uid)))
+   selector.value=String(compared)
+   selector.onchange=()=>{
+     compared=Number(selector.value)
+     editor()
+     side.querySelector('.ibCompare select').focus({preventScroll:true})
+   }
+   show(match)
+   // Each layout node has one parent. A link works in either direction.
+   // Leave an existing parent intact when the other node can host the link.
+   const child=match.parent===t.uid?match:t.parent===match.uid||!t.parent||match.parent?t:match
+   const parent=child===t?match:t
+   const attached=child.parent===parent.uid
+   const button=press(row,attached?'Unlink records':child.parent?'Replace link':'Link records',()=>{
+     child.parent=attached?null:parent.uid
+     dirty=layoutEdited=true
+     layout();editor();status(attached?'Link removed from this board.':'Linked on this board. Save the layout to keep it.')
+     side.querySelector('.ibRelate').focus({preventScroll:true})
+   },'ibRelate')
+   button.dataset.linked=String(attached)
+ }
  function editor(){
    side.replaceChildren()
    const t=selected
+   if(reviewing()&&t?.saved&&t.record){comparison(t);return}
+   for(const c of pool())c.button.classList.remove('ibPeer')
    if(!t){
      make(side,'h3','','Start with a thought')
      make(side,'p','','Speak or type below. I’ll separate your ideas into cards and suggest a room for each one.')
@@ -363,10 +501,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
    }
    if(t.saved){
      make(side,'p','',caption(t))
-     if(t.record)press(side,'Open in '+pillar(t)+'  ↗',()=>{
-       if(dirty&&!confirm('Leave your layout changes unsaved?'))return
-       shut();ctx.visit(names[t.n].toLowerCase(),t.record)
-     })
+     if(t.record)press(side,'Open in '+pillar(t)+'  ↗',()=>openSource(t))
    }else{
      field('Save to','folder',t.n,value=>{
        t.edited=true;t.n=+value
@@ -393,6 +528,12 @@ export function ideaBoard(ctx,initial='',consumed=false){
  }
  function command(text){
    const s=words(text)
+   if(reviewing()){
+     const compare=s.match(/^compare (?:this |it )?(?:with |to )?(card \w+|(?:the )?(?:first|second|third|last) card)$/)
+     if(compare)return {compare:compare[1]}
+     if(/^(?:link|connect) (?:these |the )?(?:cards|records|them)$/.test(s))return 'link'
+     if(/^(?:unlink|disconnect) (?:these |the )?(?:cards|records|them)$/.test(s))return 'unlink'
+   }
    const save=s.match(/^save (?:my |this |the )?board(?: and (?:show|open)(?: me)?(?: my| the)? (\w+))?$/)
    if(save&&(!save[1]||names.some(n=>n.toLowerCase()===save[1])))return {save:true,open:save[1]}
    const move=s.match(/^move (this(?: card)?|it|(?:the )?(?:first|second|third|last) card|card \w+) (?:to|into) (\w+)$/)
@@ -448,9 +589,10 @@ export function ideaBoard(ctx,initial='',consumed=false){
      cards=list;trash=[]
      for(const t of cards){
        delete t.justSaved
-       Object.assign(t,linkedCard(t.n,t.record));delete t.person
+       if(!reviewing()||!t.record?.key)Object.assign(t,linkedCard(t.n,t.record))
+       delete t.person
      }
-     selectedBoard=boardId;restored=true;dirty=false;fillHistory()
+     selectedBoard=boardId;restored=true;autoReview=false;dirty=layoutEdited=false;fillHistory()
      if(consumed&&!modified)ctx.clearSource?.()
      modified=true
      const candidates=open?list.filter(t=>names[t.n].toLowerCase()===open&&t.record):[]
@@ -469,11 +611,20 @@ export function ideaBoard(ctx,initial='',consumed=false){
    }
    if(destination&&live()){shut();ctx.visit(open,destination.record)}
  }
- const resize=new ResizeObserver(()=>{if(live())layout()})
+ const resize=new ResizeObserver(()=>{
+   if(!live())return
+   if(autoReview&&!gesture&&!busy){
+     const list=pool()
+     frameReview(list);list.forEach(updateCard)
+   }
+   layout()
+ })
  resize.observe(viewport)
  modal.showModal();fillHistory()
  if(phone.matches)factor=Math.min(.83,viewport.clientWidth/520)
- if(ctx.anchor&&defaultPillar>=0)cards.push({uid:++serial,...linkedCard(defaultPillar,ctx.anchor)})
+ if(linked.length){
+   cards=linked;serial=cards.length;selected=cards[0]
+ }else if(ctx.anchor&&defaultPillar>=0)cards.push({uid:++serial,...linkedCard(defaultPillar,ctx.anchor)})
  source.value=initial;read()
  if(ctx.speaking)speech.toggle()
  else if(!phone.matches)source.focus({preventScroll:true})

@@ -6,10 +6,13 @@ body .roomScene .sCaption{display:flex;gap:9px;align-items:center}
 body .roomScene .sCaption strong{font-size:16px;line-height:1.3;font-weight:535;letter-spacing:-.021em}
 body .roomScene .sCaption svg{width:18px;height:18px;color:#e4efff}
 body .roomScene .sNote{color:var(--soft);margin-top:5px;font-size:12px}
-body .roomScene .sTotals,body .roomScene .sLookup button.sSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:stretch}
+body .roomScene .sTotals,body .roomScene .sLookup .sSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:stretch}
 body .roomScene .sTotals{margin-top:13px;border-block:1px solid var(--line);padding-block:9px}
 body .roomScene :is(.sTotals,.sSummary)>*{display:flex;flex-direction:column;gap:2px;padding-inline:4px;align-items:center;justify-content:center;text-align:center;min-width:0}
 body .roomScene :is(.sTotals,.sSummary)>*+*{border-left:1px solid var(--line)}
+body .roomScene .sLookup .sSummary button{gap:1px;padding-inline:4px;justify-content:center;text-align:center;border-radius:0}
+body .roomScene .sLookup .sSummary button:disabled{opacity:1;cursor:default;background:none}
+body .roomScene .sLookup .sSummary button:enabled:is(:hover,:focus-visible){background:linear-gradient(150deg,#fff2,#ffffff0a);box-shadow:inset 0 1px #fff2}
 body .roomScene :is(.sTotals,.sSummary) strong{font-size:18px;font-weight:485;line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}
 body .roomScene :is(.sTotals,.sSummary) small,body .roomScene .sExtra small,body .roomScene .sMatches small{font-size:11.5px;color:var(--soft);letter-spacing:0;font-weight:415;line-height:1.4;text-transform:none}
 body .roomScene .sEntries:not(:empty){margin-top:9px}
@@ -48,7 +51,8 @@ body .roomScene .sMatches button{width:100%;display:flex;align-items:center;gap:
   --deck-space:clamp(16px,1.55vw,26px);
   --deck-foot:clamp(94px,12.5dvh,138px);
   --tile:min(348px,(100dvh - var(--deck-y) - var(--deck-foot) - var(--deck-space))/2);
-  --wing:min(30%,(100% - 340px - 2 * var(--deck-space))/2);
+  --room-width:calc(100vw - 2 * var(--deck-x));
+  --wing:min(var(--room-width) * .30,(var(--room-width) - 340px - 2 * var(--deck-space))/2);
   --curve:clamp(22px,2vw,33px);
   --tile-pad:clamp(17px,2.35dvh,26px)
  }
@@ -63,25 +67,26 @@ body .roomScene .sMatches button{width:100%;display:flex;align-items:center;gap:
  body .roomScene.rich .sTitle div{order:-1;font-size:clamp(32px,4.35dvh,49px);font-weight:440;letter-spacing:-.05em;margin:0}
  body .roomScene.rich .sTitle>span{font-size:14px;font-weight:430;letter-spacing:-.01em;opacity:.94}
  body .roomScene.rich .sTitle:before{inset:-35px 0 -20px -70px}
- body .roomScene.rich .sStack{width:100%;display:grid;grid-template-columns:var(--wing) 1fr var(--wing);gap:var(--deck-space);height:100%;align-items:stretch}
+ body .roomScene.rich .sStack{width:100%;display:grid;grid-template-columns:var(--lead-width,var(--wing)) 1fr var(--wing);gap:var(--deck-space);height:100%;align-items:stretch}
  body .roomScene.rich .sColumn{display:grid;grid-template-rows:repeat(2,var(--tile));gap:var(--deck-space);min-width:0}
  body .roomScene.rich .sWest{grid-column:1}
  body .roomScene.rich .sEast{grid-column:3}
  body .roomScene.rich .sColumn .sPanel{min-height:0;max-height:none;margin:0;width:100%;height:var(--tile)}
  body .roomScene.rich .sColumn .sExtra{grid-row:2}
  body .roomScene.rich .sLookup{
-  position:absolute;inset:0 calc(var(--wing) + var(--deck-space)) auto;
+  position:absolute;inset:0 calc(var(--wing) + var(--deck-space)) auto calc(var(--lead-width,var(--wing)) + var(--deck-space));
   width:auto;z-index:2;height:var(--tile);gap:12px;justify-content:space-between;padding:var(--pad)
  }
  body .roomScene.rich[data-key=faith] .sLookup{height:auto;gap:16px}
+ /* In the sanctuary the daily reading leads. Pair the journal with its excerpts. */
+ body .roomScene.rich[data-key=faith] .sWest{grid-area:1/3}
+ body .roomScene.rich[data-key=faith] .sEast{grid-area:1/1}
  body:has(.roomScene.rich[data-key=faith]) #reading{
-  top:var(--deck-y);right:var(--deck-x);transform:none;height:var(--tile);max-height:var(--tile);padding:var(--tile-pad);
-  width:min(calc((100vw - 2 * var(--deck-x)) * .3), (100vw - 2 * var(--deck-x) - 340px - 2 * var(--deck-space))/2);
+  top:var(--deck-y);left:var(--deck-x);right:auto;transform:none;height:var(--tile);max-height:var(--tile);padding:var(--tile-pad);
+  width:var(--lead-width,var(--wing));
   justify-content:space-between;gap:10px;font-family:Geist,system-ui,sans-serif
  }
  body:has(.roomScene.rich[data-key=faith]) #reading blockquote{font:470 clamp(18px,2.25dvh,23px)/1.3 Geist,system-ui;margin:0;letter-spacing:-.024em}
- body .roomScene.rich:is([data-key=learning],[data-key=work]) .sLookup{top:auto;bottom:0}
- body .roomScene.rich:is([data-key=work],[data-key=learning]) .sLookup .sMatches{order:-1}
  body .roomScene.rich .sLookup:has(.sMatches:not([hidden])){height:auto;max-height:100%}
  body .roomScene.rich .sLookup .sSummary{padding:3px 0}
  body .roomScene.rich .sLookup .sSummary strong{font-size:clamp(22px,3dvh,30px);font-weight:470}
@@ -255,4 +260,28 @@ body .roomScene.rich[data-key=lifestyle] .sTitle:before{background:radial-gradie
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  body .roomScene.rich .sPanel,body .roomScene.rich[data-key=health] .sPanel{background:#1a252e!important}
+}
+/* The in-room summary and full records share the same typographic hierarchy.
+   Keep the instrument footprints fixed so they never take over the scene. */
+body .roomScene.rich .sPanel :is(.sAmount,.sSummary strong,.sTotals strong,.sWeek strong,.sMonth){
+ font-variant-numeric:tabular-nums
+}
+body .roomScene.rich .sPanel :is(.sItem,.sMatches span) strong{
+ font-weight:545;letter-spacing:-.014em;line-height:1.34
+}
+body .roomScene.rich .sPanel :is(.sItem,.sMatches span) small{color:#e4ebf4e6}
+body .roomScene.rich .sPanel :is(.sSummary,.sTotals) strong{font-weight:535;letter-spacing:-.026em}
+body .roomScene.rich .sPanel .sField{border-color:#f1f6fc40;background:#0a101a40}
+body .roomScene.rich .sPanel .sField:focus-within{background:#0a101a60;border-color:#fffc}
+body .roomScene.rich .sPanel :is(.sEntry,.sMatches button,.sMonth button,.sWeek button):focus-visible{
+ outline:2px solid #fff2df;outline-offset:-2px
+}
+@media(hover:hover){
+ body .roomScene.rich .sPanel :is(.sEntry,.sMatches button):enabled:hover{background-color:#ffffff0f}
+ body .roomScene.rich .sPanel :is(.sEntry,.sMatches button):enabled:hover svg{color:#fff9ed}
+}
+@media(prefers-reduced-motion:no-preference){
+ body .roomScene.rich .sPanel :is(.sEntry,.sField,.sMatches button,.sMonth button){
+   transition:background-color .16s,border-color .16s
+ }
 }

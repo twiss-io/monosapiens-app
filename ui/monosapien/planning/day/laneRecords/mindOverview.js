@@ -30,6 +30,7 @@ const css=`
  #mindMap button.west i{margin:0 -4px 0 0}
  #mindMap strong{font:400 clamp(15px,2.25vmin,22px)/1.1 Inter,system-ui;letter-spacing:-.025em}
  #mindMap time{display:block;margin-top:5px;font-size:12px;color:#edd1aa}
+ #mindMap time{white-space:nowrap}
  #mindMap time:empty{display:none}
  #mindMap button.recent,#mindMap button:is(:focus-visible,:hover){color:#fff4e5}
  #mindMap button.recent i,#mindMap button:is(:focus-visible,:hover) i{background:#ffe4b9;box-shadow:0 0 0 4px #b38a503d,0 0 20px 3px #eeb16a91}
@@ -66,7 +67,7 @@ export function mindOverview({go,ask,emit}){
  panel.setAttribute('aria-labelledby','mindTitle')
  panel.setAttribute('aria-describedby','mindSub')
  const heading=el('div',panel);heading.id='mindHeading'
- el('h2',heading,'Your twelve rooms').id='mindTitle'
+ el('h2',heading,'Your week').id='mindTitle'
  const subtitle=el('p',heading);subtitle.id='mindSub'
  const close=el('button',panel,'×')
  close.id='mindDismiss';close.setAttribute('aria-label','Close room overview')
@@ -101,14 +102,15 @@ export function mindOverview({go,ask,emit}){
  chat.id='mindAsk'
  chat.onclick=()=>{panel.close();ask()}
  function update(records,day){
-   const today=Date.parse(day),recent=new Map()
+   const today=Date.parse(day),recent=new Map(),counts=new Map()
    for(const row of records){
      const age=(today-Date.parse(row.date))/86400000
-     if(!(age>=0&&age<7))continue
+     if(!(age>=0&&age<7)||row.fields?.filedAway==='yes')continue
      const name=row.pillar||(row.kind==='reflection'?'Faith':'Learning')
+     if(name!=='Finance')counts.set(name,(counts.get(name)||0)+1)
      if(names.includes(name)&&(!recent.has(name)||row.date>recent.get(name)))recent.set(name,row.date)
    }
-   subtitle.textContent=recent.size?'Gold marks entries from the past 7 days.':'Choose a room to explore.'
+   subtitle.textContent=recent.size?recent.size+' of 12 rooms active over the last 7 days':'Choose a room to explore.'
    for(const {name,button,when,line} of nodes){
      const date=recent.get(name)
      button.classList.toggle('recent',!!date)
@@ -117,7 +119,9 @@ export function mindOverview({go,ask,emit}){
      if(!date){when.removeAttribute('datetime');continue}
      const age=(today-Date.parse(date))/86400000
      when.dateTime=date
-     when.textContent=age===0?'Today':age===1?'Yesterday':new Date(date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})
+     const stamp=age===0?'Today':age===1?'Yesterday':new Date(date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})
+     const n=counts.get(name)
+     when.textContent=n?(n>1?n+' · ':'')+stamp:'Private'
    }
  }
  update([])

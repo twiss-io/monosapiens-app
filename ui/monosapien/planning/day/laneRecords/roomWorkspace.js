@@ -1,4 +1,4 @@
-import {roomScope} from './roomScopes.js'
+import {roomScope,summaryMetrics} from './roomScopes.js'
 import {catalog,names} from './roomData.js'
 import {symbol,voiceSession,words} from './contentControls.js'
 import {dashboardRequest} from './dashboardRequest.js'
@@ -15,7 +15,7 @@ const initials=name=>name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]
 
 // This is another view of the room. Forms, version checks and undo still belong
 // to the original record handlers. No second address book or copy of the vault.
-export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,add,reflect,list,read,readText,board,navigate}){
+export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,add,reflect,list,read,readText,board,navigate,desk,connected}){
  const modal=el('dialog',document.body)
  modal.id='roomWorkspace'
  modal.setAttribute('aria-labelledby','wsTitle')
@@ -30,12 +30,19 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  })
  let request=0,preview=0,speech,mic,feedback,firstQuery,remembered
  let brief
+ let sessionView,selectedDetail
  let distribution,breakdown,groupName,jump,scopeLabel,expand,reads
  let allText,loadText,textStatus
  const partialIndex=()=>archive&&!!readText
  const beforeReceipt=receipt.nextElementSibling
  const close=()=>{
    if(!modal.open)return
+   // Keep a single in-memory visit. Nothing about the user's search or
+   // selection survives leaving the room, and Finance never participates.
+   sessionView=key!=='finance'&&grid?{key,query,facets:{...facets},index,selected,groupName,groupPage,
+     order:order&&{column:order.col.id,dir:order.dir},company:rooms.office.active(),
+     table:modal.classList.contains('onlyTable'),inspecting:modal.classList.contains('inspecting')}:null
+   selectedDetail=null
    speech?.stop();speech=null
    brief?.dispose();brief=null
    reads?.abort();distribution=breakdown=groupName=jump=scopeLabel=expand=reads=null
@@ -55,10 +62,21 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  }
  modal.oncancel=e=>{
    e.preventDefault()
+   if(modal.classList.contains('wsDiscuss')){collapseAssistant();return}
    if(narrow.matches&&modal.classList.contains('inspecting'))returnList()
    else close()
  }
  page.addEventListener('close',()=>{if(modal.open&&!page.open)refresh()})
+ function collapseAssistant(){
+   modal.classList.remove('wsDiscuss')
+   modal.querySelector('.wsAsk')?.focus({preventScroll:true})
+ }
+ function openAssistant(voice=false){
+   if(!modal.open||page.open||document.hidden||key==='learning')return
+   speech?.stop()
+   modal.classList.add('wsDiscuss')
+   desk(voice)
+ }
  function show(room,search='',speaking=false,inRoom=false,initial){
    key=room
    name=names.find(n=>n.toLowerCase()===key)
@@ -67,6 +85,14 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    personal=key!=='finance'
    model=roomColumns(key,today())
    facets={};order=null;query=search;firstQuery=!!search;selected=focusId=null;index=0
+   const resume=sessionView?.key===room&&!search&&!initial&&!remembered&&
+     (!['career','work'].includes(room)||sessionView.company===rooms.office.active())?sessionView:null
+   sessionView=null
+   if(resume){
+     initial=resume.facets;inRoom=true
+     query=resume.query;index=resume.index;selected=resume.selected
+     modal.classList.toggle('onlyTable',resume.table)
+   }
    // Carry a record from its detail sheet into this visit only. A new
    // search, an explicit company filter and the finance lock take priority.
    if(!search&&personal&&key===remembered?.room)focusId=remembered.id
@@ -75,11 +101,23 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    if(inRoom&&initial){
      const scope=initial.scope&&roomScope(key,today())
      if(scope){model.filters.push(scope);facets.scope=scope.name}
+     const metric=initial.metric&&summaryMetrics(key,today()).find(m=>m.test&&m.name===initial.metric)
+     if(metric){
+       model.filters.unshift({id:'metric',label:'All records',name:metric.name,
+         prepare:metric.prepare,value:row=>metric.test(row)?metric.name:''})
+       const col=model.columns.find(c=>c.id===metric.sort)
+       if(col)order={col,dir:1}
+     }
      for(const {id} of model.filters)if(typeof initial[id]==='string')facets[id]=initial[id]
      if(initial.periodYear)facets.periodYear=initial.periodYear
      if(initial.quarter)facets.quarter=initial.quarter
    }
    if(Object.keys(facets).length)focusId=null
+   if(resume){
+     facets={...resume.facets};groupName=resume.groupName;groupPage=resume.groupPage
+     const col=model.columns.find(c=>c.id===resume.order?.column)
+     if(col&&resume.order)order={col,dir:resume.order.dir}
+   }
    modal.dataset.room=key
    const top=el('div',modal,null,'wsHead')
    const back=btn(top,'Back to room',close,'wsExit')
@@ -104,7 +142,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    const actions=el('div',top,null,'wsTools')
    body=el('div',modal,null,'wsBody')
    const bottom=el('div',modal,null,'wsBottom')
-   const ask=btn(bottom,'Ask Monosapiens',()=>{close();chat()},'wsAsk')
+   const ask=btn(bottom,'Ask Monosapiens',()=>{if(desk)openAssistant();else{close();chat()}},'wsAsk')
    const dock=el('div',bottom,null,'wsDock')
    dock.append(ask)
    mic=symbol(btn(dock,'',null,'wsMic voiceInput'),'mic','Voice commands')
@@ -119,6 +157,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      ended:msg=>tell(msg)
    })
    mic.disabled=true
+   if(connected&&desk&&key!=='learning')mic.onclick=()=>openAssistant(true)
    ask.setAttribute('aria-label','Ask Monosapiens')
    ask.prepend(document.querySelector('#host img').cloneNode())
    columnTools=el('div',bottom,null,'wsColumns')
@@ -149,7 +188,15 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      if(key==='finance')btn(actions,'Hide',()=>{rooms.mask();receipt.hidden=true;close();show('finance')})
      const caption=label[key]||catalog[key].action
      symbol(btn(actions,caption,()=>{speech.stop();key==='faith'?reflect():key==='learning'?add():rooms.edit(key)},'wsNew'),'add',caption)
-     void refresh().then(()=>{if(speaking&&modal.open&&mic.isConnected&&!mic.disabled&&room===key&&!document.hidden)speech.toggle()})
+     const original=mic
+     void refresh().then(()=>{
+       if(!modal.open||!original.isConnected||room!==key)return
+       if(resume?.inspecting&&narrow.matches&&items?.length)modal.classList.add('inspecting')
+       if(speaking&&!mic.disabled&&!document.hidden){
+         if(connected&&desk&&key!=='learning')openAssistant(true)
+         else speech.toggle()
+       }
+     })
    }
    if(personal)unlock()
    else{
@@ -219,7 +266,9 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    if(token!==request)return
    // Connected archive rows are an index shared with the room scene. Keep
    // any loaded bodies and private answers inside this dashboard's lifetime.
-   rows=data.map(row=>({row:partialIndex()?{...row}:row,search:recordIndex(model,row)}))
+   const current=partialIndex()?data.map(row=>({...row})):data
+   for(const f of model.filters)if(f.prepare)f.prepare(current.filter(row=>!archived(row)))
+   rows=current.map(row=>({row,search:recordIndex(model,row)}))
    resize.disconnect();body.replaceChildren()
    brief?.dispose()
    brief=pillarBrief({key,day:today(),parent:body,pick:pickRow,el,btn})
@@ -268,12 +317,17 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      choose.onchange=()=>{facets[id]=choose.value;filter()}
    }
    for(const f of model.filters){
-     const values=[...new Set(data.map(f.value).filter(Boolean))].sort(compare.compare)
+     // Keep an empty selection if the last matching record was updated.
+     // Otherwise marking the final task done would silently expose all tasks.
+     const values=f.id==='metric'?[f.name]:[...new Set(current.map(f.value).filter(Boolean))].sort(compare.compare)
      if(values.length)addFacet(f.id,f.label,values)
      else delete facets[f.id]
    }
    const years=[...new Set(data.map(entryYear))].sort().reverse()
-   if(years.length>1)addFacet('periodYear','Year',years)
+   if(facets.periodYear&&/^\d{4}$/.test(facets.periodYear)&&!years.includes(facets.periodYear)){
+     years.push(facets.periodYear);years.sort().reverse()
+   }
+   if(years.length>1||facets.periodYear)addFacet('periodYear','Year',years)
    else delete facets.periodYear
    if(years.length)addFacet('quarter','Quarter',['Q1','Q2','Q3','Q4'])
    else delete facets.quarter
@@ -327,7 +381,8 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    if(groupName)items=current?current.rows.slice():[]
    const active=Object.values(facets).filter(Boolean).length
    const archivedCount=rows.reduce((sum,item)=>sum+Number(archived(item.row)),0)
-   filterToggle.textContent=active?'Filters · '+active:'Filters'
+   filterToggle.textContent=facets.metric&&active===1?facets.metric:active?'Filters · '+active:'Filters'
+   filterToggle.setAttribute('aria-label',facets.metric?'Filters · '+facets.metric:filterToggle.textContent)
    filterToggle.title=archivedCount?'Includes '+archivedCount+' archived':'Filter records'
    clearBtn.hidden=!query&&!active&&!groupName
    const noun=({people:'people',faith:'reflections',learning:'entries',career:'milestones',time:'blocks',health:'check-ins',finance:'goals',legacy:'memories'})[key]||'records'
@@ -464,7 +519,10 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      learning:row.learnt||row.apply,career:f.step,work:[f.location,f.step].filter(Boolean).join(' · '),
      brand:f.audience,finance:row.text,lifestyle:f.with||f.favourite,legacy:row.text
    }
-   return String(detail[key]||'').trim()
+   // A quick capture may use the same words as its title and note.
+   // Keep that row to a single line, including after the full note loads.
+   const hint=String(detail[key]||'').trim()
+   return hint===model.columns[0].value(row)?'':hint
  }
  function addAnswers(item,full){
    for(const id of ['text','learnt','changed','apply'])item.row[id]=full[id]
@@ -632,6 +690,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  }
  async function inspect(row){
    const token=++preview
+   selectedDetail=row
    side.replaceChildren();side.scrollTop=0
    const top=el('div',side,null,'wsSideTitle')
    btn(top,'‹  List',returnList,'wsReturn')
@@ -665,6 +724,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      el('div',note,key==='faith'?'Reflection':key==='people'?'What matters to them':key==='brand'?'Draft':key==='legacy'?'Story':'Notes','wsEyebrow')
      el('p',note,notes)
    }
+   selectedDetail=full
    let pairs=model.facts(full)
    if(key==='learning'){
      const prompts=['What I learnt','What changed','How I’ll use it']
@@ -681,6 +741,20 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
      el('dt',facts,field);el('dd',facts,value)
    }
  }
- return {show,close,get open(){return modal.open},saved(id){if(modal.open)focusId=id},refresh,
-   remember(room,id){if(!modal.open)remembered=id?{room,id}:null}}
+ return {show,close,get open(){return modal.open},get selection(){return modal.open?selected:null},saved(id){if(modal.open)focusId=id},refresh,
+   collapseAssistant,
+   continueAssistant(room){
+     // Transfer the current composer, without starting another recording.
+     if(connected&&personal&&modal.open&&key===room&&key!=='learning'&&!page.open&&!document.hidden)
+       modal.classList.add('wsDiscuss')
+   },
+   get current(){return modal.open&&personal&&selected&&selected===selectedDetail?.id?selectedDetail:null},
+   get period(){return modal.open&&personal?[facets.periodYear,facets.quarter,query].filter(Boolean).join(' · '):''},
+   tryCommand(line){
+     if(!modal.open||!personal||!grid||!items)return false
+     const clean=words(line)
+     if(!/^(?:find |search |filter by |look up |show (?:all|everyone|everything)|(?:previous|next) (?:page|columns)|(?:read|open|view) (?:the |this |that )?(?:record|entry|contact|person)|clear(?: filters| search)?$|back to (?:the )?room|close dashboard|exit dashboard)/i.test(clean))return false
+     command(line);return true
+   },
+   remember(room,id){if(!room)sessionView=null;if(!modal.open)remembered=id?{room,id}:null}}
 }

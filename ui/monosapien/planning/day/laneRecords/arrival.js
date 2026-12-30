@@ -9,18 +9,20 @@ const ramp=(at,start,end)=>ease(Math.max(0,Math.min(1,(at-start)/(end-start))))
 export function arrivalPose(key,end,progress){
  const t=ease(progress),left=1-t,arc=4*t*left
  if(key==='lane'){
-   // Through the Learning threshold, up alongside the canopy, then down
-   // into the walking lane. Keep every interrupted pose on a dry surface.
-   const gate=ramp(progress,0,.38),sweep=ramp(progress,.19,1)
-   const crest=ramp(progress,.22,.55)*(1-ramp(progress,.55,1))
-   const finish=ramp(progress,.53,1)
-   const radius=mix(mix(11.55,7.64,gate),Math.hypot(end.x,end.z),finish)
+   // One continuous shot. Skim the sill, clear the bronze jambs before
+   // travelling sideways, then crane over the dry rim to reveal the pool.
+   // Aim at the tree in world space so the canopy stays framed on phones.
+   const gate=ramp(progress,0,.45),sweep=ramp(progress,.145,1)
+   const settle=ramp(progress,.41,1),finish=ramp(progress,.6,1)
+   const radius=mix(mix(11.35,7.73,gate),Math.hypot(end.x,end.z),settle)
    const angle=Math.atan2(end.x,-end.z)
    const azimuth=angle*sweep
    const x=radius*Math.sin(azimuth),z=-radius*Math.cos(azimuth)
-   const y=end.y+.15*left+2.15*crest
-   const yaw=Math.PI+azimuth+(end.yaw-Math.PI-angle)*finish
-   return {x,y,z,yaw,pitch:mix(.069,end.pitch,t)-.247*crest,fov:end.fov-9*left+9*crest}
+   const y=mix(mix(.82,2.96,ramp(progress,.025,.54)),end.y,ramp(progress,.54,1))
+   const yaw=Math.PI+azimuth+(end.yaw-Math.PI-angle)*settle
+   const pitch=mix(Math.atan2(2.23-y,radius),end.pitch,finish)
+   const fov=end.fov-12*left+8*arc
+   return {x,y,z,yaw,pitch,fov}
  }
  if(key==='return'){
    const scale=Math.min(1+.08*left,9.15/Math.hypot(end.x,end.z))

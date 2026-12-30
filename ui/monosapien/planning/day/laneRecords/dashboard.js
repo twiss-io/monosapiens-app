@@ -76,7 +76,7 @@ export function dashboard({key,meta,body,rows,lens,day,el,btn,select,open,add,fm
   lifestyle:'Choose the bicycle, outdoor screen or fruit bowl to begin a collection.',
   brand:'Select the studio microphone to start a draft. Decide who it’s for and where to publish.',
   identity:'Choose the jacket to keep a principle. Open the mirror to see the choices you’ve made.',
-  legacy:'Choose a hanging frame for a family memory or start a new story at the table.'
+  legacy:'Choose a photograph for a family memory or start a new story at the table.'
  })
  let label='Latest entries'
  const pending=all.filter(r=>!['Closed','Decided'].includes(r.fields.status)&&r.fields.stage!=='Achieved')

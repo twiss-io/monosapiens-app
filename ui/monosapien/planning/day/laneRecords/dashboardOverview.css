@@ -122,3 +122,77 @@
  #roomWorkspace .wsBar{flex-wrap:wrap;padding:5px}
  #roomWorkspace .wsFilters.revealed{max-height:58px;flex-wrap:nowrap}
 }
+
+/* Keep the room reflection at the edges. Give fine type a steadier surface
+   over windows and moving highlights, especially when a row is selected. */
+body #roomWorkspace[open]{
+ --lens-border:#ebf3ff35;--line:#eff5ff20;
+ -webkit-backdrop-filter:blur(10px) saturate(.94) brightness(.71);
+ backdrop-filter:blur(10px) saturate(.94) brightness(.71);
+ text-shadow:0 1px 2px #090f1740
+}
+#roomWorkspace[open] :is(.wsGrid,.wsDetails){background:linear-gradient(120deg,#0a101c26,#0e14201c)}
+#roomWorkspace[open] .wsBody :is(.wsList,.wsSide,.wsBrief,.wsBreakdown){border-radius:18px}
+#roomWorkspace[open] .wsBar{background:#10151f1c}
+#roomWorkspace[open] .wsFind input{background:#0a101a38;border-color:#edf5ff26}
+#roomWorkspace[open] .wsFind input:focus{border-color:#fff9;background:#0a101a60}
+#roomWorkspace[open] .wsGrid th{background:#151b26c9}
+#roomWorkspace[open] .wsGrid th span{opacity:.7}
+#roomWorkspace[open] .wsGrid th:not([aria-sort=none]) button{color:white}
+#roomWorkspace[open] .wsGrid :is(td,th){border-bottom-color:#f4f9ff1a}
+#roomWorkspace[open] .wsGrid :is(td,th) button.wsSelect{padding-block:8px}
+#roomWorkspace[open] .wsGrid .wsName{
+ font-weight:540;letter-spacing:-.012em;white-space:normal;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.28
+}
+#roomWorkspace[open] .wsGrid .wsHint{margin-top:3px;color:#e2e8f1e0}
+#roomWorkspace[open] .wsGrid tr.chosen td{background-color:#d4e5ff21}
+#roomWorkspace[open] .wsGrid.scrolled tr.chosen td:first-child{background-color:#394047}
+#roomWorkspace[open] .wsGrid tr.chosen td:first-child{box-shadow:inset 3px 0 #f9e6c9,1px 0 var(--line)}
+#roomWorkspace[open] .wsDetails dt{color:#dce3ec;font-weight:420}
+#roomWorkspace[open] .wsDetails dd{font-weight:515}
+#roomWorkspace[open] .wsDetails .wsNote{padding:12px 14px;background:#0a101b2b;border:1px solid var(--line);border-radius:13px}
+#roomWorkspace[open] .wsDetails .wsNote p{line-height:1.52}
+#roomWorkspace[open] .wsDetails .wsEyebrow{color:#f4dfc4;font-weight:510}
+#roomWorkspace[open] .wsDisplay h2{letter-spacing:-.026em;font-weight:560}
+#roomWorkspace[open] .wsMeter strong{font-weight:570;letter-spacing:-.025em}
+#roomWorkspace[open] .wsMeter span{color:#e0e6ee;letter-spacing:-.01em}
+#roomWorkspace[open] .wsBrief .pbSegments button[aria-pressed=true]{
+ color:#19202a;text-shadow:none;background:linear-gradient(#fff,#e4e9ee);font-weight:550
+}
+#roomWorkspace[open] .wsBrief .pbBody button[aria-pressed=true]:not(.pbDay){
+ background-color:#ebf2ff14;border-color:#f7e6c670
+}
+#roomWorkspace[open] .wsBrief :is(.pbContact,.pbMilestone,.pbBook,.pbPlace,.pbLetter) .pbBold{
+ white-space:normal;overflow-wrap:anywhere;display:-webkit-box;
+ -webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22
+}
+#roomWorkspace[open] .wsGroupPages button{width:31px;min-height:31px}
+#roomWorkspace[open] .wsGroupReset{min-height:31px}
+#roomWorkspace[open] .wsGroup[aria-pressed=true] strong{color:#f9e6cd}
+@media(min-width:851px){
+ #roomWorkspace[open] .wsMeter>div{flex-direction:column;gap:2px;line-height:1.25}
+ #roomWorkspace[open] .wsMeter>div+div{padding-left:clamp(14px,2vw,44px);border-left:1px solid var(--line)}
+ #roomWorkspace[open] .wsMeter strong{font-size:19px}
+ #roomWorkspace[open] .wsMeter span{font-size:12px}
+ #roomWorkspace[open] .wsGrid td .wsSelect{min-height:52px}
+ #roomWorkspace[open] .wsGroupHead h3{font-size:15.5px}
+}
+@media(max-width:850px){
+ #roomWorkspace[open] :is(.wsGroupReset,.wsGroup){min-height:38px;border-radius:11px}
+ #roomWorkspace[open] .wsGroups{scroll-padding-inline:6px;scroll-snap-type:x proximity}
+ #roomWorkspace[open] .wsGroup{scroll-snap-align:start}
+ #roomWorkspace[open] .wsPager:not(:has(button)) span{white-space:nowrap;max-width:none}
+ #roomWorkspace[open] .wsBrief .pbSteps button{width:36px;height:36px}
+ #roomWorkspace[open] .wsGrid .wsName{font-size:13.5px}
+}
+@media(hover:hover){
+ #roomWorkspace[open] .wsBody .wsGroup:hover:enabled{background-color:#f5f9ff12;border-color:#f7faff40}
+ #roomWorkspace[open] .wsGrid tr:not(.chosen):hover td{background-color:#ebf4ff12}
+ #roomWorkspace[open] .wsGrid.scrolled tr:not(.chosen):hover td:first-child{background-color:#30353c}
+}
+@media(prefers-reduced-motion:no-preference){
+ #roomWorkspace[open] :is(.wsGroup,.wsGrid td,.wsFind input,.wsTools button,.wsFooter button){
+   transition:background-color .15s,border-color .15s,box-shadow .15s
+ }
+}

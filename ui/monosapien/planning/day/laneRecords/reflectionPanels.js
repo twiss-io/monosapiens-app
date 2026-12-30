@@ -75,9 +75,8 @@ function learning(rows){
  const focus=skills.length?distribution('Skills explored',skills):distribution('Learning formats',groups(rows,r=>r.kind),'Save a book, course or certificate.')
  const quarters=groups(rows,r=>validDay(r.date)&&'Q'+Math.ceil(+r.date.slice(5,7)/3)+' '+r.date.slice(0,4))
  return [focus,{
-   type:'timeline',title:'By quarter',subtitle:quarters.length?'Open a quarter to compare entries':'Dated milestones will appear here.',
-   items:quarters.slice(0,3).map(({title,total,row})=>({title,filter:{periodYear:title.slice(3),quarter:title.slice(0,2)},meta:row.title,value:count(total,'entry','entries'),row})),
-   stats:[{label:'Entries',value:rows.length},{label:'Formats',value:groups(rows,r=>r.kind).length},{label:'Certificates',value:rows.filter(r=>r.kind==='certificate').length}]
+   type:'timeline',title:'By quarter',subtitle:quarters.length?join(count(groups(rows,r=>r.kind).length,'format'),'Select a quarter to compare'):'Dated milestones will appear here.',
+   items:quarters.slice(0,3).map(({title,total,row})=>({title,filter:{periodYear:title.slice(3),quarter:title.slice(0,2)},meta:row.title,value:count(total,'entry','entries'),row}))
  }]
 }
 

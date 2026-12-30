@@ -1,0 +1,90 @@
+/* One composer follows the room, its record drawer and the detail sheet. */
+body.rdActive :is(#host,#quickMic),#roomDesk[hidden],#roomDesk [hidden]{display:none!important}
+body #roomDesk{
+ position:fixed;z-index:41;bottom:calc(22px + env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));
+ display:flex;flex-direction:column;gap:9px;width:min(360px,39vw);pointer-events:auto;isolation:isolate;
+ color:#fffcf7;text-align:left;font:450 14px/1.45 Geist,Inter,sans-serif;letter-spacing:-.01em
+}
+#roomDesk :is(.rdStrip,.rdMessage){
+ display:flex;align-items:center;gap:4px;box-sizing:border-box;margin:0;
+ border:1px solid #fff3dc4d;background:radial-gradient(100px 2px at 22% 0%,#fffbef9e,transparent),linear-gradient(125deg,#ffeddc25,transparent 50%,#ffffff0c),#191614c2;
+ -webkit-backdrop-filter:blur(28px) saturate(120%);backdrop-filter:blur(28px) saturate(120%);
+ box-shadow:inset 0 1px 1px #ffffff24,0 10px 32px #100b0933
+}
+#roomDesk .rdStrip{height:56px;padding:5px 6px;border-radius:34px}
+#roomDesk .rdMessage{padding:10px 8px 10px 16px;border-radius:20px;font-size:13px;gap:8px;justify-content:space-between}
+#roomDesk .rdMessage span{overflow:auto;max-height:16dvh;overflow-wrap:anywhere}
+#roomDesk :is(.rdStrip,.rdMessage) button{
+ display:inline-flex;justify-content:center;align-items:center;flex:none;min-width:0;min-height:0;cursor:pointer;
+ color:inherit;background:none;border:0;box-shadow:none;width:38px;height:40px;border-radius:28px;padding:0;font:500 16px Geist,Inter,sans-serif
+}
+#roomDesk .rdStrip button:hover{background:#ffffff16}
+#roomDesk .rdStrip button.rdMic{width:42px;height:42px;background:linear-gradient(130deg,#fffaf3,#ead5b9);color:#29231b}
+#roomDesk .rdStrip button:disabled{opacity:.5;cursor:default}
+#roomDesk .rdStrip img{width:39px;height:40px;object-fit:contain;mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent);mix-blend-mode:screen}
+#roomDesk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body #roomDesk .rdStrip input{
+ border:0;box-shadow:none;outline:none;margin:0;padding:0 2px;background:none;color:inherit;flex:1;
+ min-width:0;font:inherit;min-height:36px
+}
+body #roomDesk .rdStrip input::placeholder{color:#fffef5d6}
+#roomDesk .rdStrip:focus-within,#roomDesk[data-voice=listening] .rdStrip{border-color:#f6dbadcc}
+#page[open]>#roomDesk{position:relative;bottom:auto;left:auto;order:3;width:auto;margin:0 12px 12px;flex-shrink:0}
+#page[open]>#roomDesk .rdMessage{padding-block:5px;min-height:38px}
+#page[open]>#roomDesk .rdMessage button{width:30px;height:30px}
+#page[open]>#roomDesk .rdMessage span{max-height:11dvh}
+#roomWorkspace.wsDiscuss .wsBottom>:not(#roomDesk){display:none}
+#roomWorkspace.wsDiscuss #roomDesk{position:relative;left:auto;bottom:auto;width:min(590px,100%);margin:auto}
+#roomWorkspace.wsDiscuss #roomDesk .rdStrip{height:46px}
+#roomWorkspace.wsDiscuss #roomDesk .rdMessage{position:absolute;bottom:calc(100% + 6px);width:100%;background-color:#161513f2}
+#roomWorkspace.wsDiscuss #roomDesk .rdPortrait img{display:none}
+#roomWorkspace.wsDiscuss #roomDesk .rdPortrait::before{content:'‹';font-size:26px;line-height:1}
+body.roomInsights>#roomDesk{bottom:max(14px,env(safe-area-inset-bottom))}
+body.roomInsights.portfolio.rdActive>#roomDesk{width:min(26vw,335px)}
+body.roomInsights.portfolio.rdActive .companies{left:calc(min(26vw,335px) + 36px);max-width:min(35vw,calc(100vw - min(26vw,335px) - 402px))}
+@media(max-width:990px){
+ body.roomInsights.portfolio.rdActive>#roomDesk{width:92px;left:10px}
+ body.roomInsights.portfolio.rdActive .companies{left:111px;max-width:calc(100vw - 476px)}
+ body.roomInsights.portfolio.rdActive>#roomDesk:not(:focus-within) .rdStrip button:not(.rdMic,.rdPortrait){display:none}
+ body.roomInsights.portfolio.rdActive>#roomDesk:not(:focus-within) input{position:absolute;width:1px;padding:0;opacity:0;pointer-events:none}
+ body.roomInsights.portfolio.rdActive>#roomDesk:focus-within{width:min(380px,calc(100vw - 20px))}
+ body.roomInsights.portfolio.rdActive:has(>#roomDesk:focus-within) :is(.companies,.galleryControls){display:none!important}
+ body.roomInsights.portfolio.rdActive>#roomDesk .rdStrip{padding:3px;gap:1px}
+ body.roomInsights.portfolio.rdActive>#roomDesk .rdMessage{width:min(360px,calc(100vw - 24px))}
+}
+@media(max-width:760px){
+ body.roomInsights.portfolio.rdActive .companies{max-width:calc(100vw - 383px)}
+}
+@media(max-width:590px){
+ body.roomInsights.portfolio.rdActive .companies{max-width:calc(44vw - 60px)}
+ body.roomInsights.portfolio.rdActive .companies :is(select,button){max-width:100%;padding-inline:4px;text-overflow:ellipsis}
+ body.roomInsights.portfolio.rdActive .galleryControls{max-width:calc(56vw - 68px);overflow-x:auto;scrollbar-width:none;gap:4px}
+ body.roomInsights.portfolio.rdActive .galleryControls button{flex:none;padding-inline:6px}
+}
+.galleryControls .tourRoom svg{display:none}
+@media(max-width:590px){
+ /* Make an entrance and both milestone arrows reachable together, even
+    when several companies and several floors are present. */
+ body.roomInsights.portfolio.rdActive[data-studio=career] .companies{max-width:calc(100vw - 297px)}
+ body.roomInsights.portfolio.rdActive[data-studio=career] .galleryControls{max-width:none;gap:5px}
+ body.roomInsights.portfolio.rdActive .galleryControls .tourRoom{font-size:0!important;padding:0!important;gap:0;width:41px;min-width:41px;height:41px;justify-content:center}
+ body.roomInsights.portfolio.rdActive .galleryControls .tourRoom svg{display:block;flex:none;width:19px;height:19px}
+ body.roomInsights.portfolio.rdActive .galleryPages{gap:3px}
+ body.roomInsights.portfolio.rdActive .galleryPages button{min-width:36px;min-height:36px}
+}
+@media(max-width:385px){
+ body.roomInsights.portfolio.rdActive[data-studio=career] .companies{max-width:calc(100vw - 255px)}
+ body.roomInsights.portfolio.rdActive .galleryPages span{display:none}
+}
+@media(max-height:470px){
+ body.roomInsights>#roomDesk{bottom:5px}
+ body.roomInsights>#roomDesk .rdStrip{height:46px}
+}
+@media(max-width:760px){
+ body>#roomDesk{left:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}
+ #roomDesk .rdStrip{height:50px;padding:4px}
+ #roomDesk .rdStrip button.rdMic{width:40px;height:40px}
+ body #roomDesk .rdStrip input{font-size:16px}
+ #roomDesk .rdStrip img{width:34px;height:35px}
+}
+@media(prefers-reduced-transparency:reduce){#roomDesk :is(.rdStrip,.rdMessage){background:#191614}}

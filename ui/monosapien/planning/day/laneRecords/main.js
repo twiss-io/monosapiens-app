@@ -19,6 +19,107 @@ const $=id=>document.getElementById(id)
 const {sin,cos,PI,hypot,atan2,min,max,abs,exp}=Math
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 const difference=(a,b)=>atan2(sin(a-b),cos(a-b))
+// Eye positions and points of interest are in the same metres as the room
+// models. Keep these independent of the visitor's private records: an empty
+// collection can still be explored. The first view is always the real entry.
+function roomItinerary(room,concept,entry){
+ const key=room?.key||'faith'
+ const spot=(name,description,x,z,tx,ty,tz,zoom=7)=>({name,description,x,z,tx,ty,tz,zoom})
+ // Minimum visible width at the subject, plus a safe place to stand back
+ // when a phone is too narrow to fit the whole piece in the normal lens.
+ const frame=(view,width,portrait)=>({...view,width,portrait})
+ const first=(name,description)=>({name,description,...entry,zoom:0})
+ if(key==='faith'){
+   const garden=(name,description,x,d,tx,ty,td)=>{
+     const a=faithPoint(x,d),b=faithPoint(tx,td)
+     return spot(name,description,a.x,a.z,b.x,ty,b.z)
+   }
+   return [
+     first('Sanctuary','A quiet place to reflect'),
+     garden('Maple island','Pause under the skylight',-.81,15.99,-3.63,2.25,20.45),
+     garden('Journal','Revisit a daily reflection',.23,18.73,-.16,.94,20.37),
+     garden('Still water','Take a moment by the water',4.84,19.74,-3.5,1.05,20.45)
+   ]
+ }
+ if(key==='career')return [
+   {...first('Sky Gallery','Your career across four landings'),section:true},
+   ...['First steps','New responsibilities','Turning points','Next chapter'].map((name,i)=>{
+     const {x,z}=room.approach(i)
+     return frame(spot(name,'Milestones · Landing '+(i+1),x-(i%2?.6:-.46),z,x,room.floor(x)+(i?1.61:1.74),-1.27,[1,4,4,11][i]),[2.7,3.19,3.2,2.52][i],[x,2.08])
+   })
+ ]
+ if(key==='work')return [
+   first('Boardroom','Companies, locations and decisions'),
+   frame(spot('World map','Explore a location',-1.47,1.79,-1.47,2.12,-2.54,3),6.46,[-1.47,4.01]),
+   spot('Decision table','Review open decisions and owners',-.94,2.35,1.73,.94,.87),
+   spot('Reference shelves','Revisit your company records',-2.98,3.05,-2.98,1.93,5.86,4)
+ ]
+ const welcome=first(catalog[key].place,catalog[key].prompt)
+ if(!concept){
+   // The original circular rooms have a different physical floor plan.
+   // Aim at a real inscription on their perimeter instead of an empty bay.
+   const {x,y,z}=room.plaque(0)
+   const collection=spot('Wall collection','Explore your saved entries',x*.39,z*.39,x,y,z)
+   const stops={
+     identity:[spot('Mirror','Revisit your principles',-1.72,.19,-4.33,1.61,-1.55),spot('Writing desk','Keep a principle',-1.81,-.41,-2.54,.88,-2.15)],
+     health:[spot('Reformer','Log a training session',-2.07,1.22,-2.18,.48,-1.20),spot('Recovery bench','Check in on sleep and energy',.29,.69,-.56,.44,-1.16)],
+     time:[spot('Clock','Review your time blocks',-1.42,.59,-1.88,1.99,-2.99),spot('Planning desk','Protect a focus block',.49,.53,.77,.88,-1.17)],
+     people:[spot('Conversation table','Who would you like to see?',-1.86,1.33,-.8,.8,-1.1),spot('Album','Revisit a connection',.88,.59,-.8,.79,-1.1)],
+     brand:[spot('Editorial board','Develop an idea',-2.49,.37,-3.54,1.74,-2.12),spot('Sketchbook','Review your drafts',-.68,1.47,-1.21,.9,-.28)],
+     finance:[spot('Private vault','Review your goals',-2.72,-.17,-4.65,1.37,-1.97),spot('Ledger','Record a goal',-.51,.64,-.86,.9,-.98)],
+     lifestyle:[spot('Cycling','Keep a favourite ride',-2.05,1.44,-2.6,.66,-.7),spot('Destinations','Remember a trip',1.19,.37,2.24,1.06,-1.54)],
+     legacy:[spot('Reading room','Revisit a family story',.85,1.87,-1.02,.82,-2.08),spot('Album','Keep a memory',-1.34,1.09,-1.02,.56,-.48)]
+   }
+   return [welcome,...stops[key],collection]
+ }
+ const interiors={
+   identity:[
+     spot('The fitting','Keep a principle',-2.36,.24,-2.16,1.48,-2.49),
+     frame(spot('The mirror','Reflect on a recent decision',.05,-1.62,0,2.23,-5.25,-17),3.27),
+     spot('Wardrobe','Look back at a chapter',1.87,-.18,4.23,1.59,-1.46),
+     spot('Writing desk','Record a personal example',1.92,2.84,3.85,.88,2.65)
+   ],
+   health:[
+     spot('Poolside','Review rest and recovery',1.38,3.69,1.86,.24,-3.47),
+     frame(spot('Reformer','Log a training session',-3.18,1.45,-3.61,.56,-1.04),2.96,[-3.16,2.51]),
+     spot('Recovery bench','Check in on sleep and energy',-1.24,.51,-1.99,.48,-1.0),
+     spot('Wellness journal','Compare recent check-ins',-2.44,-5.91,-4.4,.88,-6.3)
+   ],
+   time:[
+     frame(spot('The orrery','Explore the working clock',-3.17,2.46,0,2.29,-1.85,1),4.49),
+     frame(spot('Clock face','Review your time blocks',.65,3.28,0,2.29,-1.85,1),4.65),
+     spot('Planning desk','Protect a focus block',1.74,1.44,3.1,.88,.61)
+   ],
+   people:[
+     frame(spot('Place cards','Choose a person to revisit',-1.83,1.33,-1.06,1.05,-.58,15),1.54),
+     frame(spot('Across the table','Remember a favourite or a promise',.03,1.39,1.07,1.05,-.58,14),1.54),
+     spot('The gathering','See everyone at the table',3.67,.77,0,1.17,-.79,3)
+   ],
+   brand:[
+     spot('Microphone','Capture a new idea',.03,.61,.36,1.63,-1.75,13),
+     spot('Sound wall','Think about your audience',-1.64,-.91,0,2.46,-5.31,1),
+     frame(spot('Editorial shelf','Revisit a draft',-2.37,2.13,-3.22,1.53,.11,9),1.85)
+   ],
+   finance:[
+     spot('Armillary sphere','Review your financial goals',-2.39,.17,-2.93,1.7,-2.76,2),
+     spot('Private ledger','Record a goal',.15,.91,.32,.88,-.93,10),
+     frame(spot('Reference library','Revisit a saved entry',1.75,-3.01,3.46,1.71,-5.21,7),3.05,[1.38,-2.18])
+   ],
+   lifestyle:[
+     frame(spot('Cycling','Keep a favourite ride',-2.23,1.63,-2.6,.61,-.7,10),2.21,[-2.23,2.12]),
+     spot('At the table','Save a place to eat',-.26,1.03,.14,.59,-.42,11),
+     frame(spot('Open-air cinema','Remember a film night',1.29,1.03,3.56,1.93,-1.98,3),3.64),
+     spot('The terrace','Plan your next trip',1.57,-2.12,-1.3,1.28,-11,1)
+   ],
+   legacy:[
+     frame(spot('Family gallery','Revisit a story or a photograph',-1.8,-.45,-1.88,1.86,-3.85,6),4.96,[-1.12,1.65]),
+     spot('Writing table','Keep a letter or recipe',1.35,1.65,.4,.77,.1,10),
+     spot('Reading nook','Take a moment in the garden',1.875,.76,2.54,1.015,-4.4,4),
+     frame(spot('Library','Browse the family archive',-2.38,-1.34,-4.63,1.664,-.56,4),2.81,[-1.26,-1.2])
+   ]
+ }
+ return [welcome,...interiors[key]]
+}
 const canvas=$('space')
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)')
 const reduced=motionPreference.matches
@@ -27,6 +128,9 @@ const loadingMark=$('seal').cloneNode(true)
 loadingMark.removeAttribute('id')
 loadingMark.setAttribute('aria-hidden','true')
 $('loading').prepend(loadingMark)
+const requested=location.hash.slice(1).split('?')[0].toLowerCase()
+const destination=names.find(n=>n.toLowerCase()===requested)
+if(destination)$('loading').querySelector('p').textContent=destination
 async function main(){
  const host=connectHost()
  await Promise.all([document.fonts.load('300 16px Fraunces'),document.fonts.load('14px Inter')])
@@ -36,7 +140,7 @@ async function main(){
  const scene=new T.Scene()
  const camera=new T.PerspectiveCamera(64,1,.037,90)
  camera.rotation.order='YXZ'
- let baseFov=60,sectional=false,fly=null,arrival=null,interrupted=false
+ let baseFov=60,sectional=false,fly=null,arrival=null,landing=null,interrupted=false
  let stageW,stageH,directory=null
  const newSize=()=>{
    // The unobstructed part of the room is still the viewfinder. Extend the
@@ -70,22 +174,25 @@ async function main(){
  // Direct room requests skip the walk. The paths still connect both rooms.
  const target=location.hash.split('?')[0].replace(/^#business$/,'#work')
  const startInGallery=target==='#learning',startInFaith=target==='#faith'||target==='#meditation'
- // Back up on narrow screens so the dry path and the bridge are both visible.
+ // Leave the whole olive and its reflection between the header and the dock.
+ // On wide displays allow a little extra space on the Faith side.
  const portrait=innerWidth<innerHeight
- const [x0,z0]=portrait?[-7.66,4.8]:[-6.2,5.62]
+ const atrium=portrait?faithPoint(-5.97,-6.83):faithPoint(-5.75,-6.73)
+ const atriumView=()=>[PI+atan2(atrium.x,-atrium.z)-clamp((stageW/stageH-.79)*.116,0,.103),.078]
  const galleryEntrance={x:0,z:-16.05},sanctuaryEntrance=faithPoint(.64,13.69)
  const faithView=()=>[FAITH-(innerWidth<innerHeight?.35:.298),.101]
- const p=startInGallery?{...galleryEntrance}:startInFaith?{...sanctuaryEntrance}:faithPoint(x0,-z0)
- let [yaw,pitch]=startInGallery?[0,.036]:startInFaith?faithView():[FAITH+(portrait?.52:.438),portrait?-.081:.018]
+ const p=startInGallery?{...galleryEntrance}:startInFaith?{...sanctuaryEntrance}:{...atrium}
+ let [yaw,pitch]=startInGallery?[0,.036]:startInFaith?faithView():atriumView()
  let pan=null,auto=null,steps=0,held=new Set(),targetAngle=null
  let active=true,dirty=true,details=false,moving=false,previous=0,drawn=-1,idle=0,lane
  const joystick={x:0,y:0}
  const ray=new T.Raycaster()
  const cue='<span class="keys">Drag to turn &nbsp; · &nbsp; Click to walk or select a door</span><span class="swipe">Swipe to turn · Tap to walk</span>'
- canvas.setAttribute('aria-label','Memory Lane. Drag to turn. Select a door or click the path to walk.')
+ const directions='The Atrium. Drag to turn. Select a door or click the path to walk.'
+ canvas.setAttribute('aria-label',directions)
  let bloomReason='',extra=null,firstLook=!target||target==='#lane'
  function courtHint(){
-   if(firstLook)$('hint').textContent='I can guide you through all 12 rooms. Choose Guided tour or pick a door.'
+   if(firstLook)$('hint').textContent='Choose a room, or select the tree to review your week.'
    else if(bloomReason)$('hint').textContent=bloomReason
    else $('hint').innerHTML=cue
  }
@@ -94,6 +201,98 @@ async function main(){
  const inFaith=()=>!extra&&local().d>=11.65
  const passage=()=>local().d>9.42||p.z< -9.42
  let seated=false,sit=0,looking=false,requesting=false,relative=false
+ let itinerary=[],itineraryOwner=null,station=null
+ function stops(){
+   const owner=extra||(inFaith()?'faith':null)
+   if(itineraryOwner!==owner){
+     itineraryOwner=owner
+     station=null
+     const [yaw,pitch]=faithView()
+     itinerary=!owner?[]:roomItinerary(extra,concept,extra?.start||{...sanctuaryEntrance,yaw,pitch})
+   }
+   return itinerary
+ }
+ function roomStops(){return stops().map(({name,description})=>({name,description}))}
+ function stopPosition(stop){
+   return stop.portrait&&stageW/stageH<.79?{x:stop.portrait[0],z:stop.portrait[1]}:stop
+ }
+ function currentStop(){
+   const route=stops()
+   if(!route.length)return -1
+   if(station)return station.index
+   if(sectional)return 0
+   let best=0,score=Infinity
+   for(const [i,stop] of route.entries()){
+     if(stop.section)continue
+     const {x,z}=stopPosition(stop)
+     const angle=stop.yaw??atan2(stop.tx-x,z-stop.tz)
+     const rank=hypot(x-p.x,z-p.z)+.72*abs(difference(angle,yaw))
+     if(rank<score){best=i;score=rank}
+   }
+   return best
+ }
+ function flightFromCamera(duration){
+   return {start:performance.now(),duration,position:camera.position.clone(),
+     yaw:-camera.rotation.y,pitch:camera.rotation.x,fov:camera.fov}
+ }
+ // Keep the landing on the same walking surface used by click-to-walk and
+ // the keyboard. Manual steering takes over from the last *painted* pose.
+ function stopTour(){
+   if(!station)return
+   station=null
+   if(fly?.guided&&!sectional){
+     const {x,z}=camera.position
+     if(!extra){
+       Object.assign(p,nearest(x,z))
+     }else if(extra.key!=='career'||z<2.3){
+       const position={x,z}
+       if(extra.walk)extra.walk(position,0,0)
+       else strideRoom(position,0,0)
+       Object.assign(p,position)
+     }
+     yaw=-camera.rotation.y;pitch=camera.rotation.x
+   }
+   fly=motionPreference.matches?null:flightFromCamera(290)
+   emit()
+ }
+ function viewStop(index){
+   const choices=stops()
+   if(!choices.length||!Number.isInteger(index)||directory||overview?.open||details||!navFree())return false
+   index=(index%choices.length+choices.length)%choices.length
+   const stop=choices[index]
+   stopArrival()
+   auto=null;seated=false;sit=0
+   sectional=!!stop.section
+   document.body.classList.toggle('sectional',sectional)
+   const shot=flightFromCamera(0)
+   const {x,z}=stopPosition(stop)
+   p.x=x;p.z=z
+   if(stop.tx!=null){
+     const eye=1.63+(extra?extra.floor?.(p.x,p.z)||0:.142)
+     yaw=atan2(stop.tx-p.x,p.z-stop.tz)
+     pitch=atan2(stop.ty-eye,hypot(stop.tx-p.x,p.z-stop.tz))
+   }else{
+     yaw=stop.yaw||0;pitch=stop.pitch||0
+   }
+   station={index,zoom:stop.zoom,coverage:stop.width?stop.width/(2*hypot(stop.tx-p.x,stop.tz-p.z)):0}
+   const target=sectional?extra.section(camera.aspect):p
+   const dx=target.x-shot.position.x,dz=target.z-shot.position.z
+   const distance=hypot(dx,dz),turn=abs(difference(shot.yaw,target.yaw??yaw))
+   shot.duration=clamp(620+distance*111+turn*125,750,sectional?1950:1710)
+   shot.guided=true
+   // A slight dolly arc gives the fixtures parallax. Follow the walking
+   // route around the sanctuary pools, and the actual rise of each stair.
+   if(!extra){
+     const path=route(nearest(shot.position.x,shot.position.z),p)
+     if(path.length>1)shot.track=new T.CatmullRomCurve3([shot.position,...path.map(q=>new T.Vector3(q.x,1.772,q.z))])
+   }else if(!sectional&&extra.key==='career'&&shot.position.z<2.3)shot.stairs=true
+   else if(!sectional&&extra.key!=='career'&&distance>.5){
+     shot.arc=new T.Vector3(-dz,.8,dx).normalize().multiplyScalar(min(.38,distance*.09))
+   }
+   fly=reduced||motionPreference.matches?null:shot
+   hud();emit()
+   return true
+ }
  let lastInput=-100,lastMouseX=null,lastMouseY=null
  const feedLook=(dx,dy)=>{
    if(!dx&&!dy)return
@@ -107,7 +306,7 @@ async function main(){
    requesting=false;looking=on;relative=fallback
    lastMouseX=lastMouseY=null;pan=null
    document.body.classList.toggle('looking',on)
-   $('space').setAttribute('aria-label',on?'Mouse look active. Press Escape to release.':'Memory Lane. Drag to turn. Select a door or click the path to walk.')
+   $('space').setAttribute('aria-label',on?'Mouse look active. Press Escape to release.':directions)
    if(!on)clear()
    hud();emit()
  }
@@ -116,6 +315,7 @@ async function main(){
    if(looking||requesting)setLook(false)
  }
  function capture(){
+   stopTour()
    if(sectional){view(false);return}
    if(document.body.classList.contains('hasWindows'))lane?.touch('workspace')
    if(looking||requesting||details)return
@@ -159,7 +359,7 @@ async function main(){
    if(extra){
      const {name,action}=catalog[extra.key]
      $('where').textContent=name
-     $('caption').textContent='Memory Lane'
+     $('caption').textContent='The Atrium'
      $('walk').querySelector('svg').style.display=''
      $('turn').hidden=$('faith').hidden=false
      $('faith').querySelector('span').textContent=action
@@ -171,7 +371,7 @@ async function main(){
        brand:'Select the microphone to capture an idea',
        finance:'Select the globe for your goals, or the desk to begin',
        lifestyle:'Choose the bike, movie screen or fruit bowl',
-       legacy:'Open a hanging frame or write a story at the round table'
+       legacy:'Open a family photograph or write a story at the table'
      })
      const mic=extra.key==='career'||extra.key==='work'?'V to speak   ·   ':''
      $('hint').textContent=looking?'W A S D to walk   ·   E to interact   ·   '+mic+'Esc for controls':cos(yaw)<-.68?'Select the door to return':hints[extra.key]||'Select a frame or the desk to explore'
@@ -180,7 +380,7 @@ async function main(){
      return
    }
    const inside=inFaith(), reading=inHall()
-   $('where').textContent=inside?'Faith':reading?'Learning':passage()?'Passage':'Memory Lane'
+   $('where').textContent=inside?'Faith':reading?'Learning':passage()?'Passage':'The Atrium'
    const goal=seated?'Stand up':inside||reading?'All rooms':'Walk to Faith'
    $('caption').textContent=auto?'Stop here':goal
    $('turn').hidden=!!auto||seated
@@ -197,12 +397,13 @@ async function main(){
    else courtHint()
  }
  function interrupt(){
+   stopTour()
    stopArrival()
    auto=null;targetAngle=null;seated=false;dismiss();hud();emit()
  }
  function arrive(key,done){
    interrupted=false
-   const duration=key==='lane'?3250:key==='learning'||key==='faith'?1350:key==='return'?680:920
+   const duration=key==='lane'?2980:key==='learning'||key==='faith'?1350:key==='return'?680:920
    if(!reduced||done)arrival={key,done,duration:reduced?0:duration}
    emit()
  }
@@ -214,6 +415,9 @@ async function main(){
    if(arrival.key==='lane'&&arrival.pose){
      const pose=arrival.pose
      p.x=pose.x;p.z=pose.z;yaw=pose.yaw;pitch=pose.pitch
+     // Settle only the lens and eye height. Direction and feet are already
+     // under the visitor's control, including a drag begun during the shot.
+     landing={start:performance.now(),y:pose.y,fov:pose.fov}
    }
    arrival=null;hud();emit()
  }
@@ -274,6 +478,7 @@ async function main(){
    if(!extra?.entry)return
    if(!extra.section&&section)return
    if(!navFree()) return
+   stopTour()
    stopArrival()
    const spot=(at>=0?extra.approach?.(at):null)??extra.viewMap?.()
    if(spot){p.x=spot.x;p.z=spot.z;yaw=spot.yaw??yaw;pitch=spot.pitch??pitch}
@@ -290,8 +495,8 @@ async function main(){
    if(key==='business')key='work'
    if(key==='lane'&&!extra&&!inFaith()&&!inHall()){stopArrival();done?.();return}
    if(!['lane','learning','faith'].includes(key)&&!Object.hasOwn(catalog,key))return
-   arrival=null
-   sectional=false;fly=null
+   arrival=landing=null
+   sectional=false;fly=null;station=null;itineraryOwner=null;itinerary=[]
    const from=extra?.key
    release();clear();lane?.hideGuide();auto=targetAngle=null;seated=false;sit=0;dismiss()
    if(extra){extra.dispose();extra=null}
@@ -305,7 +510,7 @@ async function main(){
        const a=pillars.indexOf(catalog[from].name)*PI/6
        p.x=sin(a)*8.05;p.z=-cos(a)*8.05;yaw=a+PI;pitch=.065
      }else{
-       Object.assign(p,faithPoint(x0,-z0));yaw=FAITH+(portrait?.52:.438);pitch=portrait?-.081:.018
+       Object.assign(p,atrium);[yaw,pitch]=atriumView()
      }
    }else{
      const {name}=catalog[key],room=new T.Scene()
@@ -313,6 +518,7 @@ async function main(){
      const factory=key==='career'?makeCareer:key==='work'?makeWork:null
      extra={key,scene:room,...(factory?factory(room,garden,valley):makeRealm(room,name,garden,valley)),elapsed:0}
      const start=extra.entry||{x:0,z:4.2,yaw:['people','health','legacy','time'].includes(key)?-.14:0,pitch:-.043}
+     extra.start=start
      p.x=start.x;p.z=start.z;yaw=start.yaw||0;pitch=start.pitch||0
      sectional=!!extra.section
    }
@@ -364,6 +570,36 @@ async function main(){
    })
    watch.observe(page,{attributes:true,attributeFilter:['open'],childList:true})
  }
+ // Hit feedback uses the same 3D geometry as the click. Only sample on
+ // pointer movement, never keep the GPU running to animate a tooltip.
+ let hoverFrame=0,over
+ const hoverRay=new T.Raycaster()
+ function unmark(){
+   if(hoverFrame)cancelAnimationFrame(hoverFrame)
+   hoverFrame=0
+   canvas.style.cursor=''
+   over?.classList.remove('atDoor')
+   over=null
+ }
+ canvas.addEventListener('pointerleave',unmark)
+ canvas.addEventListener('pointerdown',unmark)
+ canvas.addEventListener('pointermove',e=>{
+   if(e.pointerType!=='mouse'||hoverFrame||pan||looking||requesting)return
+   hoverFrame=requestAnimationFrame(()=>{
+     unmark()
+     if(arrival||auto||pan||fly||looking||directory||details||overview?.open)return
+     hoverRay.setFromCamera(new T.Vector2(2*e.clientX/canvas.clientWidth-1,1-2*e.clientY/canvas.clientHeight),camera)
+     const inside=extra||inHall()||inFaith()
+     const targets=extra?.targets||(inHall()?art:inFaith()?book.targets:doors)
+     const hit=hoverRay.intersectObjects(targets,false)[0]
+     const tree=!inside&&overview&&hoverRay.intersectObject(olive,true)[0]
+     if(tree||hit)canvas.style.cursor='pointer'
+     if(!inside&&hit&&(!tree||hit.distance<tree.distance)){
+       over=[...$('atriumDock').children].find(b=>b.dataset.door===hit.object.name.toLowerCase())
+       over?.classList.add('atDoor')
+     }
+   })
+ },{passive:true})
  function pick(e){
    ray.setFromCamera(new T.Vector2(2*e.clientX/canvas.clientWidth-1,1-2*e.clientY/canvas.clientHeight),camera)
    if(extra){
@@ -421,6 +657,7 @@ async function main(){
      if(sectional){view(false);return}
      const dest=roomDestination(ray.ray,extra)
      if(dest&&hypot(dest.x-p.x,dest.z-p.z)>.08){
+       stopTour()
        clear()
        auto={path:[dest],room:extra,message:'Walking'}
        emit()
@@ -507,9 +744,9 @@ async function main(){
    if(pan||e.button!==0)return
    if(!$('guide').hidden){lane?.hideGuide();return}
    if(e.pointerType==='mouse'&&looking){useCentre();return}
-   const wasBusy=!!auto||details
+   const wasBusy=!!auto||details||!!fly?.guided
    if(wasBusy||targetAngle)interrupt()
-   fly=null
+   if(!wasBusy)fly=null
    pan={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,dragged:false,cancel:wasBusy}
    canvas.setPointerCapture(e.pointerId)
  })
@@ -518,6 +755,7 @@ async function main(){
    const dx=e.clientX-pan.x,dy=e.clientY-pan.y
    if(hypot(dx,dy)>(e.pointerType==='touch'?9:5))pan.dragged=true
    if(!pan.dragged)return
+   stopTour()
    if(sectional){
      const activePan=pan
      view(false)
@@ -550,7 +788,7 @@ async function main(){
  stick.onlostpointercapture=()=>{joystick.x=joystick.y=0;$('thumb').style.transform=''}
  window.addEventListener('keydown',e=>{
    if(e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented)return
-   if($('page').open||overview?.open||$('roomWorkspace')?.open||$('ideaBoard')?.open)return
+   if($('page').open||overview?.open||$('roomWorkspace')?.open||$('ideaBoard')?.open||$('lwFilter')?.open)return
    if(e.target.closest?.('textarea,input,select,[contenteditable]')){
      if(e.key==='Escape'){e.target.blur();lane?.hideGuide()}
      return
@@ -562,7 +800,7 @@ async function main(){
    }
    if(!details&&overview&&!extra&&!inFaith()&&!inHall()&&e.code==='KeyM'&&!e.repeat){e.preventDefault();openOverview();return}
    if(!details&&e.code==='KeyT'&&!e.repeat){e.preventDefault();lane?.chat();return}
-   if(!details&&!e.repeat&&e.code==='KeyV'&&document.body.classList.contains('portfolio')){
+   if(!details&&!e.repeat&&e.code==='KeyV'&&document.body.matches('.portfolio,.inAtrium')){
      e.preventDefault();$('quickMic').click();return
    }
    if(e.key==='Escape'&&!details&&!seated&&!auto&&!looking&&!requesting&&(embedded||lane?.fromOverview)){lane?.exit();return}
@@ -641,6 +879,7 @@ async function main(){
    return true
  }
  lane=createLane({
+   roomStops,viewStop,stopTour,get currentStop(){return currentStop()},
    overview:overview?()=>{if(extra||inFaith()||inHall())jump('lane');openOverview()}:null,
    host,wall,book,reduced,emit,view,enter,goFaith,leave,rest,approach,jump,directory:showDirectory,
    onArrival(action){
@@ -655,6 +894,7 @@ async function main(){
      extra.show(rows,focus)
      const point=focus>=0&&!extra.entry&&extra.plaque(focus)
      if(point){
+       stopTour()
        const gaze=lookAt(point.x,point.z,point.y)
        if(reduced)[yaw,pitch]=gaze
        else targetAngle=gaze
@@ -662,7 +902,7 @@ async function main(){
      emit()
    },
    bloom({level,reason},records,today){
-     if(!embedded&&target==='#bloom'){level=2;reason='Memory Lane  ·  Bloom preview'}
+     if(!embedded&&target==='#bloom'){level=2;reason='The Atrium  ·  Bloom preview'}
      olive.userData.bloom(level,reduced)
      overview?.update(records,today)
      bloomReason=reason||''
@@ -674,9 +914,29 @@ async function main(){
      const angle=art[i].userData.angle
      p.x=1.05*sin(angle);p.z=-17.8-1.05*cos(angle);yaw=angle;pitch=.065;emit()
    },
+   // Browse the actual circular wall. Start the interpolation at the last
+   // painted pose so a quick reversal never jumps to the previous target.
+   frameSlide(i){
+     if(!inHall()||looking||auto||!art[i]||!navFree())return
+     const a=art[i].userData.angle
+     const r=innerWidth<innerHeight?.12:1.02
+     fly=reduced?null:{start:performance.now(),duration:520,position:camera.position.clone(),yaw:-camera.rotation.y,pitch:camera.rotation.x,fov:camera.fov}
+     p.x=r*sin(a);p.z=-17.8-r*cos(a);yaw=a;pitch=.053
+     emit()
+   },
+   nearestFrame(){
+     if(!inHall())return -1
+     let best=-1,distance=.43
+     for(const page of art){
+       const a=page.userData.angle
+       const d=abs(difference(atan2(6.11*sin(a)-p.x,p.z+17.8+6.11*cos(a)),yaw))
+       if(d<distance){best=page.userData.index;distance=d}
+     }
+     return best
+   },
    free(){stopArrival();release();clear();if(details)dismiss()},
    ripple(){if(!reduced){ripple.value.set(.29,20.16,time.value);emit()}},
-   stop(){stopArrival();if(auto)interrupt()},
+   stop(){stopTour();stopArrival();if(auto)interrupt()},
    get place(){return extra?.key||(inFaith()?'faith':inHall()?'learning':'lane')}
  })
  if(Object.hasOwn(catalog,target.slice(1)))jump(target.slice(1))
@@ -696,8 +956,9 @@ async function main(){
    const tap=pan&&!pan.dragged
    if(reduced||motionPreference.matches||looking||requesting||held.size||seated||auto||fly||arrival||
       (busy&&!tap)||overview?.open||(!extra&&!inHall()&&!inFaith())||
-      document.body.matches('.tourPaused,.touring,.noCards,.hasWindows,.writing,.talking,.details,.resting,.meditating')||
-      !document.querySelector('.roomScene')?.offsetWidth){
+      document.body.matches('.tourPaused,.touring,.hasWindows,.writing,.talking,.details,.resting,.meditating')||
+      (inHall()&&(document.body.classList.contains('noCards')||
+        !(document.body.classList.contains('learningWallActive')||document.querySelector('.roomScene')?.offsetWidth)))){
      phase=weight=0
      aiming=probe=false
      return
@@ -722,7 +983,7 @@ async function main(){
      }
    }
    if(!weight)return
-   const scale=weight*(sectional?1.9:1)
+   const scale=weight*(sectional?3.2:inHall()?1:1.66)
    camera.translateX(scale*(.105*sin(.35*phase)+.024*sin(.63*phase)))
    camera.translateY(scale*.024*sin(.46*phase))
    camera.translateZ(-scale*.062*sin(.24*phase))
@@ -743,7 +1004,7 @@ async function main(){
    const settling=Math.abs(sit-Number(seated))>.001
    sit=settling&&!reduced?sit+(Number(seated)-sit)*(1-exp(-dt*4.2)):Number(seated)
    const zooming=!!directory?.duration&&(directory.start==null||now-directory.start<directory.duration)
-   const activeMotion=zooming||!!arrival?.duration||!!fly||walking||!!pan||settling||hanging||now-lastInput<100
+   const activeMotion=zooming||!!arrival?.duration||!!landing||!!fly||walking||!!pan||settling||hanging||now-lastInput<100
    if(!activeMotion&&!dirty&&!moving&&(reduced||now-drawn<(low?69:33)))return
    const d=local().d
    const place=extra?extra.key+(cos(yaw)<-.68?'Return':''):inFaith()?'faith':inHall()?'gallery':passage()?'corridor':'court'
@@ -766,9 +1027,23 @@ async function main(){
    if(section)camera.position.set(section.x,section.y,section.z)
    else camera.position.set(p.x,1.63+terrain-.61*sit+(!reduced&&walking&&!pan&&!targetAngle?sin(steps)*.012:0),p.z)
    let heading=section?.yaw??yaw,tilt=section?.pitch??pitch,fov=section?.fov||baseFov
+   if(!extra&&!inHall()&&!inFaith()&&stageW/stageH<.55){
+     fov=max(fov,min(98,360/PI*atan2(.419,stageW/stageH)))
+   }
+   if(landing){
+     const t=motionPreference.matches?0:1-T.MathUtils.smoothstep(now-landing.start,0,410)
+     camera.position.y+=(landing.y-camera.position.y)*t
+     fov+=(landing.fov-fov)*t
+     if(!t)landing=null
+   }
+   if(station&&!section){
+     const aspect=stageW/stageH
+     fov-=station.zoom*clamp(aspect,.24,1)
+     if(station.coverage)fov=max(fov,min(103,360/PI*Math.atan(station.coverage/aspect)))
+   }
    let landed
    if(arrival){
-     const progress=arrival.duration?clamp((now-(arrival.start??now))/arrival.duration,0,1):1
+     const progress=arrival.duration&&!motionPreference.matches?clamp((now-(arrival.start??now))/arrival.duration,0,1):1
      if(progress===1){
        landed=arrival.done;arrival=null
      }else{
@@ -779,8 +1054,15 @@ async function main(){
      }
    }
    if(fly){
-     const k=1-T.MathUtils.smootherstep(now-fly.start,0,850)
-     camera.position.lerp(fly.position,k)
+     const k=fly.guided&&motionPreference.matches?0:1-T.MathUtils.smootherstep(now-fly.start,0,fly.duration||850)
+     if(fly.track)fly.track.getPointAt(1-k,camera.position)
+     else camera.position.lerp(fly.position,k)
+     if(fly.guided){
+       const arc=4*k*(1-k)
+       if(fly.arc)camera.position.addScaledVector(fly.arc,arc)
+       if(fly.stairs)camera.position.y=1.63+extra.floor(camera.position.x)
+       camera.position.y+=arc*(fly.stairs?.19:.086)
+     }
      heading+=difference(fly.yaw,heading)*k;tilt+=(fly.pitch-tilt)*k;fov+=(fly.fov-fov)*k
      if(!k)fly=null
    }

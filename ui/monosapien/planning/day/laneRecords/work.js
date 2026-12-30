@@ -204,7 +204,7 @@ export function makeWork(scene){
    box(.034,3.12,.096,bronze,x+s*.5,1.56,6.038)
    box(.031,.52,.09,bronze,.32+s*.095,1.19,6.017)
  }
- const sign=new T.Mesh(new T.PlaneGeometry(1.72,.43),notice('Memory Lane'))
+ const sign=new T.Mesh(new T.PlaneGeometry(1.72,.43),notice('The Atrium'))
  sign.position.set(.32,1.848,6.054);sign.rotation.y=PI;scene.add(sign)
  target(2.18,3.2,.32,1.61,5.949,'exit',PI)
  target(5.55,3.38,-1.47,2.147,-2.54,'workspace')

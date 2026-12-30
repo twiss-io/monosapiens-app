@@ -54,59 +54,100 @@ body .roomScene.rich .sPanel .sMeasure i{background:#d9f7ff;box-shadow:0 0 6px #
 /* Both wings turn towards the middle, pivoting at the outside edge.
    The outer height and the gap between stacked panes never change. */
 @media(min-width:1141px) and (min-height:750px){
- body .roomScene.rich .sWest .sPanel{transform-origin:left center;transform:perspective(1220px) rotateY(8deg)}
- body .roomScene.rich .sEast .sPanel,body:has(.roomScene.rich[data-key=faith]) #reading{
-  transform-origin:right center;transform:perspective(1220px) rotateY(-8deg)
+ body .roomScene.rich:not([data-key=faith]) .sWest .sPanel,body .roomScene.rich[data-key=faith] .sEast .sPanel,
+ body:has(.roomScene.rich[data-key=faith]) #reading{transform-origin:left center;transform:perspective(1600px) rotateY(4deg) var(--rv-tilt,translateZ(0px))}
+ body .roomScene.rich:not([data-key=faith]) .sEast .sPanel,body .roomScene.rich[data-key=faith] .sWest .sPanel{
+  transform-origin:right center;transform:perspective(1600px) rotateY(-4deg) var(--rv-tilt,translateZ(0px))
  }
 }
 body .roomScene.rich .sLookup{--shape:var(--round)}
-/* A clear gap between the totals, date strip and search. This is still
-   one search region with its normal focus order and keyboard controls. */
-@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
-@media(min-width:851px) and (min-height:750px) and (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)){
- body .roomScene.rich[data-key] .sPanel.sLookup{
-  border:0;background:none;box-shadow:none;border-radius:0;padding:0;
-  -webkit-backdrop-filter:none;backdrop-filter:none;
-  gap:clamp(10px,1.45dvh,16px);overflow:visible;justify-content:flex-start;
-  pointer-events:auto
- }
- body .roomScene.rich:is([data-key=work],[data-key=learning]) .sPanel.sLookup{justify-content:flex-end}
- body .roomScene.rich .sLookup>:is(.sDates,.sField,.sMatches),body .roomScene.rich .sPanel.sLookup .sSummary>span{
-  border:1px solid var(--lens-border);background:var(--glass);
-  box-shadow:var(--edge-light);border-radius:14px;
-  -webkit-backdrop-filter:var(--room-lens);backdrop-filter:var(--room-lens);
-  pointer-events:auto
- }
- body .roomScene.rich .sPanel.sLookup .sSummary{
-  padding:0;min-height:0;gap:clamp(8px,1vw,16px);background:none
- }
- body .roomScene.rich .sLookup .sSummary>*{gap:1px;padding:clamp(8px,1.15dvh,16px) 3px}
- body .roomScene.rich .sLookup .sSummary strong{font-weight:435;line-height:1.12}
- body .roomScene.rich .sLookup .sSummary small{line-height:1.45}
- body .roomScene.rich .sLookup .sDates{
-  padding:clamp(10px,1.45dvh,18px) clamp(14px,1.4vw,22px);
-  flex:auto;display:flex;flex-direction:column;justify-content:space-between
- }
- body .roomScene.rich .sLookup .sField{
-  padding:6px 6px 6px 17px;border-radius:13px;
-  background:var(--glass),#161c271a
- }
- body .roomScene.rich .sLookup .sField:focus-within{
-  border-color:#fff9;box-shadow:inset 0 1px 1px #fff4,0 0 0 2px #ecf6ff2e
- }
- body .roomScene.rich .sPanel.sLookup .sSummary:hover>span{background-color:#edf6ff17}
- body .roomScene.rich .sLookup .sField button{border-radius:8px;background-color:transparent;border-color:transparent}
- body .roomScene.rich .sLookup .sMatches:not([hidden]){padding:13px 19px;background-color:#10182252}
- body .roomScene.rich .sLookup .sMatches button{border-radius:0}
- body .roomScene.rich .sLookup .sSummary:focus-visible{outline-offset:-3px}
- body .roomScene.rich .sLookup:has(.sMatches:not([hidden])){overflow-y:auto}
- body .roomScene.rich .sLookup:has(.sMatches:not([hidden])) .sDates{flex:none}
- body .roomScene.rich .sLookup .sWeek>*{justify-content:center}
- body .roomScene.rich .sLookup .sWeek{flex:auto}
- body .roomScene.rich .sLookup .sMonth{justify-content:space-between}
- body .roomScene.rich .sLookup .sMonth strong{font-weight:500}
- body .roomScene.rich .sLookup .sWeek button{border-radius:7px}
+/* Give the current commitment a clear first read. Dates, totals and search
+   share one glass surface so the totals don't look like separate actions. */
+body .roomScene.rich .sPanel.sLookup .sDates{padding-top:0;border-top:none}
+body .roomScene.rich .sLookup .sSummary{padding-block:6px;border-radius:10px}
+body .roomScene.rich .sLookup .sSummary strong{font-size:clamp(17px,2.2dvh,22px)}
+body .roomScene.rich .sLookup .sField{border-radius:12px}
+body .roomScene.rich .sLookup .sWeek>*{justify-content:center}
+body .roomScene.rich .sLookup .sWeek button{border-radius:9px}
+body .roomScene.rich .sPanel.sLookup{
+ --room-lens:blur(6px) saturate(.92) contrast(.9) brightness(.59);
+ background-color:#0b141d24
 }
+body .roomScene.rich .sLookup .sField .sShow{background:#fff1;border:0;border-radius:9px}
+body .roomScene.rich .sLookup .sField .sShow:hover{background:#fff3}
+body .roomScene.rich .sLookup .sMatches{flex-shrink:1}
+body .roomScene.rich .sLookup:has(.sMatches:not([hidden])) .sSummary{display:none}
+body .roomScene.rich .sPanel.sLeft{background-color:#15151434}
+body .roomScene.rich .sPanel.sExtra{background-color:#0a111b29}
+body .roomScene.rich .sPanel.sLeft :is(.sHero,.sDial)>.sLabel,
+body .roomScene.rich .sPanel.sLeft>.sLabel{color:#fff0d7}
+body .roomScene.rich .sLeft .sLink.dueNow .sTail{
+ color:#fff1d7;background:#ffdca11f;border:1px solid #ffe3b84a;
+ padding:3px 9px;border-radius:16px;font-weight:510;font-size:12px
+}
+body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sInfo strong{font-size:17px}
+body .roomScene.rich .sPanel.sLeft .sFoot:last-child{
+ border:1px solid #fff3;background:linear-gradient(110deg,#fff4dd1c,#fff1);
+ font-size:13px;font-weight:510;letter-spacing:0;text-transform:none;border-radius:12px
+}
+body .roomScene.rich .sPanel.sLeft .sFoot:last-child:hover{background:#fff3}
+body .roomScene.rich .sNext{
+ display:flex;align-items:baseline;gap:10px;min-width:0;width:100%;
+ border-top:1px solid var(--line);padding-top:9px;line-height:1.35
+}
+body .roomScene.rich .sNext span{font-size:12px;font-weight:500;color:#ffe7c2}
+body .roomScene.rich .sNext strong{
+ font-size:14px;font-weight:490;display:-webkit-box;-webkit-box-orient:vertical;
+ -webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
+}
+body .roomScene.rich .sPanel .sHero:has(.sNext) .sLead{-webkit-line-clamp:2}
+body .roomScene.rich .sPanel .sHero:has(.sNext) .sCopy{-webkit-line-clamp:1}
+body .roomScene.rich[data-key=learning] .sHero:has(.sNext) :is(.sLead,.sCopy,.sLabel){max-width:85%}
+body .roomScene.rich[data-key=learning] .sHero:has(.sNext) .engraving{width:14%;opacity:.3}
+body .roomScene.rich[data-key=work] .sPanel .sHero .sCopy+.sCopy{margin-top:-3px}
+body .roomScene.rich .sPanel .sHero:has(.sNext) .engraving{bottom:30%}
+body .roomScene.rich[data-key=learning] .sHero:has(.sNext) :is(.sCover,img){width:39px;height:43px}
+body .roomScene.rich[data-key=learning] .sHero:has(.sNext) .sCover svg{width:24px}
+@media(min-width:851px) and (min-height:611px){
+ body .roomScene.rich .sLookup .sDates{display:flex;flex-direction:column;flex:1 0 auto}
+ body .roomScene.rich .sLookup .sWeek{flex:1}
+ body .roomScene.rich .sLookup:has(.sMatches:not([hidden])) .sDates{flex:none}
+ body .roomScene.rich .sLookup .sDates+.sSummary{border-top:1px solid var(--line);border-radius:0;padding-top:11px}
+ body .roomScene.rich .sLookup .sSummary>span{gap:1px}
+ body .roomScene.rich .sLookup .sMonth{flex-wrap:wrap}
+ body .roomScene.rich .sLookup .sMonth strong{letter-spacing:.025em}
+ body .roomScene.rich:not([data-key=health],[data-key=faith]) .sLookup{top:auto;bottom:0}
+ body .roomScene.rich:not([data-key=health],[data-key=faith]) .sMatches{order:-1}
+ body .roomScene.rich .sPanel.sLeft .sHero:has(.sNext){justify-content:center;gap:8px}
+ body .roomScene.rich .sPanel .sNext{margin-top:auto}
+ body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type{flex-grow:1.45}
+ body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sInfo strong{font-size:clamp(18px,2.35dvh,23px);letter-spacing:-.035em}
+ body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sInfo span{font-size:13px}
+ body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sSymbol{width:45px;height:45px}
+ body .roomScene.rich .sPanel.sLeft .sHero .sLead{font-size:clamp(24px,min(2.5vw,3.7dvh),38px)}
+ body .roomScene.rich .sLeft .sHero .sCopy{font-size:14px}
+}
+/* Preserve the flight path over the map and the certificate wall. */
+@media(min-width:1141px) and (min-height:750px){
+ body:has(.roomScene.rich){
+  --lead-width:min(var(--room-width) * .35, var(--room-width) - var(--wing) - 2 * var(--deck-space) - 350px)
+ }
+ body .roomScene.rich:is([data-key=health],[data-key=learning]){
+  --lead-width:min(var(--room-width) * .32, var(--room-width) - var(--wing) - 2 * var(--deck-space) - 350px)
+ }
+ body .roomScene.rich[data-key=work]{--lead-width:var(--wing)}
+ body .roomScene.rich[data-key=work] .sWest .sPanel{transform:perspective(1220px) rotateY(8deg) var(--rv-tilt,translateZ(0px))}
+ body .roomScene.rich[data-key=work] .sEast .sPanel{transform:perspective(1220px) rotateY(-8deg) var(--rv-tilt,translateZ(0px))}
+ body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sInfo span{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere
+ }
+}
+@media(max-height:839px),(max-width:1140px){
+ body .roomScene.rich .sPanel .sNext{gap:6px;padding-top:5px}
+ body .roomScene.rich .sPanel .sNext strong{font-size:13px}
+ body .roomScene.rich .sPanel.sLeft .sHero:has(.sNext){gap:5px}
+ body .roomScene.rich .sLookup .sDates+.sSummary{padding-block:6px 2px}
+ body .roomScene.rich[data-key=learning] .sHero .sCover{display:none}
 }
 /* Faith • an open journal, with a quiet spine and a leaf-shaped writing surface. */
 body .roomScene[data-key=faith] .sLeft:has(.sCalendar){
@@ -233,7 +274,6 @@ body .roomScene.rich[data-key=work] .sPanel .sHero .sLabel{
  background:var(--silver);border:1px solid var(--hair);line-height:1.25
 }
 body .roomScene.rich[data-key=work] .sHero>svg:not(.engraving){top:5px}
-body .roomScene.rich[data-key=work] .sLeft>.sCopy:first-of-type{border-top:1px solid var(--line);padding-top:9px}
 /* A shallow tab on desktop uses only the empty area above the file.
    Traditional rounded edges stay in place on engines without shape(). */
 @supports (clip-path:shape(from 0 0,hline to 100%,vline to 100%,close)){
@@ -312,7 +352,6 @@ body .roomScene.rich[data-key=legacy] .sRight .sSymbol svg{width:21px;height:21p
 /* On narrow panes leave the outer corners well outside the tap areas. */
 @media(max-width:1140px),(max-height:839px){
  body .roomScene.rich{--leaf:21px;--round:16px}
- body .roomScene.rich[data-key=work] .sLeft>.sCopy:first-of-type{padding-top:3px}
  body .roomScene.rich[data-key=work] .sPanel .sHero .sLabel{padding:3px 10px}
  body .roomScene.rich[data-key=brand] .sHero>.sLabel:before{margin-bottom:8px;height:22px}
  body .roomScene.rich[data-key=lifestyle] .sLeft .sHero{padding-bottom:9px}

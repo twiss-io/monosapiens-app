@@ -12,7 +12,7 @@ LEGACY = "b854abbef015900ca8e623bf124c65caa454c6af3646136753c313ff435e1eb5"
 GUIDED = "74c16c6a0be354d608bc9aef0453430ad802f868aad2343af882053d20e03eda"
 # Review any changes to the shared helpers and Hermes selection logic
 # before using a newer version in the legacy runtime.
-HELPERS = "625dd676b5a5d7fb74d088772ef694dc6cab77b4eff72f33a584649029e8d62f"
+HELPERS = "0b16b3c9dc7c53cbef80083464420a143352cb93933f633d903e7e7ee219865b"
 SESSION = "44f2d338b70391ad3c514e3877e5da72d7d0b1d82a708cc55247f4f7df2c2cfd"
 
 
