@@ -4,6 +4,7 @@ import {motionAllowed} from './visualMotion';
 import {pulse} from './feedback';
 import {hasGuideVoice} from './guideVoice';
 
+const reviewable=(key:string)=>/^(?:event-\d+|rec-task-\d+|queue)$/.test(key);
 type Reply=[label:string,response:string,draft:string];
 function replies(question:string,period:string):Reply[]{
  if(question==='How did you sleep?')return [
@@ -156,6 +157,9 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
   phone.dataset.period=period;hello=$('hello').textContent||'';
   const line=planQuestion||selection?.[1]||question;
   if(ask.textContent!==line)ask.textContent=line;
+  // A personalised invitation must lead to the thing being discussed.
+  ask.parentElement!.dataset.act=planQuestion&&planQuestion===snapshot.suggestion?'strategy':
+   planQuestion?'day-ask':reviewable(data.action)?data.action:'day-ask';
   const signature=pillars.join(',');
   for(const pin of pins)pin.classList.toggle('dayFocus',pillars.includes(pin.dataset.act!));
   if(signature!==last){
@@ -170,8 +174,7 @@ export function dailyWelcome({host,phone,field,fig,show,btn,compose,escape:e,pre
     const updated=recent.includes(n);
     return btn(updated?'updated-room-'+n:k,'<img src="'+src+'" alt=""><span>'+names[n]+(updated?'<small>Updated</small>':'')+'</span>','dayPillar')
    }).join('');
-   const empty=btn('recall-history',icon('time',21)+'<span>Our conversations</span>'+icon('chev',15),'dayResume')+
-    btn('brief-gallery',icon('star',20)+'<span>Explore the pillars</span>'+icon('chev',15),'dayResume');
+   const empty=btn('recall-history',icon('time',21)+'<span>Our conversations</span>'+icon('chev',15),'dayResume');
    gauge.insertAdjacentHTML('beforebegin','<section class="dayNow">'+
     btn('brief-today','<i class="cmBead"></i><span>'+(entries?'Today’s pillars':'Your day')+'</span><small>Briefing</small>'+icon('chev',14),'cmHead')+
     (entries?'<div class="dayPillars">'+entries+'</div>':empty)+'</section>')

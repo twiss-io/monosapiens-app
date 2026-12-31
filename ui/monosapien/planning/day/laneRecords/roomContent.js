@@ -22,7 +22,7 @@ function summary(row,fmt){
  const pairs={
    health:[hours,energy,f.training,f.duration&&f.duration+' min',f.milestone],time:[f.start,f.minutes&&f.minutes+' min',f.status,f.from],career:[f.company,f.year,f.stage,f.step,f.review&&'Review '+when(f.review,fmt)],
    identity:[f.chapter,f.example],people:[f.group,f.birthday&&'Birthday '+birthdayLabel(f.birthday),f.next&&'Reach out '+when(f.next,fmt)],brand:[f.channel,f.status],
-   finance:[money],work:[f.company,f.location,f.year,f.owner,f.status,f.review&&when(f.review,fmt)],lifestyle:[f.activity,f.trip,f.place,f.with],
+   finance:[f.kind,f.account,money],work:[f.company,f.location,f.year,f.owner,f.status,f.review&&when(f.review,fmt)],lifestyle:[f.activity,f.trip,f.place,f.with],
    legacy:[f.to&&'For '+f.to,f.revisit&&'Revisit '+when(f.revisit,fmt)]
  }
  return pairs[key].filter(Boolean).join('  ·  ')
@@ -310,7 +310,7 @@ export function createRooms(ui){
    date.required=true
    if(!['time','lifestyle','career'].includes(key))date.max=today()
    const optional=el('details',form,null,'tile')
-   el('summary',optional,({career:'Company, year & next step',work:'Company, location & review',health:'Sleep, energy & training',lifestyle:'Collection & details',legacy:'Collection & family',people:'Birthday, plans & personal details',finance:'Savings & review date',brand:'Audience, channel & review',identity:'Chapter & next step'})[key]||c.fields.map(x=>x[1].split(' ·')[0]).join('  ·  '))
+   el('summary',optional,({career:'Company, year & next step',work:'Company, location & review',health:'Sleep, energy & training',lifestyle:'Collection & details',legacy:'Collection & family',people:'Birthday, plans & personal details',finance:'Type, amount & review date',brand:'Audience, channel & review',identity:'Chapter & next step'})[key]||c.fields.map(x=>x[1].split(' ·')[0]).join('  ·  '))
    optional.open=['career','work','health','time','finance','lifestyle','legacy'].includes(key)||!!old||!!proposal
    const fields={},initial={}
    const groups={}
@@ -351,6 +351,17 @@ export function createRooms(ui){
      }
      initial[id]=fields[id].value
    }
+   if(key==='finance'){
+     const updateType=()=>{
+       const goal=!fields.kind.value||fields.kind.value==='Goal'
+       fields.target.disabled=!goal
+       fields.target.closest('label').hidden=!goal
+       if(!goal)fields.target.value=''
+       else if(!fields.target.value)fields.target.value=data.fields.target||''
+       fields.amount.required=fields.currency.required=!goal
+     }
+     fields.kind.addEventListener('change',updateType);updateType()
+   }
    const privateNote={time:data.fields?.checkIn?'I’ll check back in Overview from this date. Your calendar stays unchanged.':'Only a plan. Export a calendar file after saving a start and length.',legacy:'Only saved here. This letter won’t be sent.',brand:'Nothing will be published.',finance:'No accounts are linked or changed.'}
    el('p',form,'Saved in '+storage+' · '+c.name+'. '+(privateNote[key]||'')+
      (embedded&&form.querySelector('.imagePicker')?' Photos are stored as copies in Inbox files.':' '),'fine')
@@ -363,6 +374,11 @@ export function createRooms(ui){
        const value=input.value.trim()
        if(value)f[id]=value
        else delete f[id]
+     }
+     if(key==='finance'&&f.kind&&f.kind!=='Goal'){
+       delete f.target
+       if(!f.currency?.trim()||!String(f.amount??'').trim()||!Number.isFinite(+f.amount)||+f.amount<0)throw Error('Include a currency and a non-negative amount.')
+       f.currency=f.currency.trim().toUpperCase()
      }
      if(key==='career'&&!f.kind)f.kind='Milestone'
      if(key==='time'&&data.fields?.checkIn)f.checkIn=date.value
@@ -466,7 +482,7 @@ export function createRooms(ui){
      const remaining=+fields.target-Number(fields.amount||0)
      el('p',body,reached(fields)?'Target reached':[fields.currency,remaining.toLocaleString('en-GB',{maximumFractionDigits:8}),'to go'].filter(Boolean).join(' '))
    }
-   if(!row.readOnly)btn(body,key==='finance'?'Update savings or goal':'Edit entry',()=>edit(key,'',row))
+   if(!row.readOnly)btn(body,key==='finance'?'Edit financial entry':'Edit entry',()=>edit(key,'',row))
    btn(body,'Show in '+c.place,()=>{
      closePage();ui.collapse();if(nav.place!==key)nav.jump(key)
      lens=key==='time'&&validDay(row.date)?row.date:'';if(key==='finance')privacy=false

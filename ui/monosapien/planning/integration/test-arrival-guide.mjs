@@ -82,7 +82,8 @@ try{
   });
   const welcome=page.locator('#firstDayVoice');
   const stats=()=>page.evaluate(()=>window.welcomeTest);
-  await page.goto(origin+entry);
+  // Normal Atrium launches go directly to the composer. Test the optional welcome explicitly.
+  await page.goto(origin+entry+'?open=welcome');
   if(mode==='muted')await page.getByText('Vault unavailable. Retry',{exact:true}).click();
   if(width===1360||mode==='text'){
    await page.locator('#sessionCode').fill('isolated-access');
@@ -247,7 +248,8 @@ try{
    await target.click({trial:true})
   }
   assert.equal((await stats()).mic,0);assert.deepEqual(issues,[]);
-  await page.reload();await card.waitFor();
+  await page.evaluate(()=>history.replaceState(null,'',location.pathname));
+  await page.reload();await page.locator('#dcInput:visible').waitFor();
   assert.equal(await welcome.count(),0);
   assert.equal(await page.locator('#firstMeeting').count(),0);
   assert.deepEqual(await stats(),{started:0,stopped:0,mic:0});assert.deepEqual(issues,[]);

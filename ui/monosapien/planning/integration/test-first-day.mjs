@@ -190,19 +190,14 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
   await page.goto(origin+entry+'?open=goal');await turn('goal-intake');
   const answer=room.locator('textarea[name=answer]');
   await answer.fill('Deep work');
-  if(interaction==='keyboard')await page.keyboard.press('Enter');else await press('send');
-  await turn('goal-pillar');
-  assert.match(await room.locator('#jrQuestion').innerText(),/Plan this in Time\?/i);
-  assert.match(await button('confirm-pillar').innerText(),/Continue with Time/i);
   await resize(width,interaction==='touch'?628:550);
-  await checkControl('confirm-pillar');onlyProfile();
-  await shot('continue-time');
+  let release;
   if(interaction==='mouse'){
-   // A missing reply from the vault used to leave this screen locked.
-   let release;
    const wait=new Promise(resolve=>{release=resolve});
    await page.route('**/api/vault/doc/current-season',async r=>{await wait;await r.fallback()},{times:1});
-   await press('confirm-pillar');
+  }
+  if(interaction==='keyboard')await page.keyboard.press('Enter');else await press('send');
+  if(interaction==='mouse'){
    await page.locator('.jr[data-turn=goal-error]').waitFor({timeout:13000});
    await checkControl('retry');onlyProfile();
    await press('retry');await turn('goal-start');
@@ -210,11 +205,11 @@ for(const [native,width,height,combined,interaction] of process.env.MS_DEEP_WORK
    await page.waitForTimeout(300);
    assert.equal(await room.getAttribute('data-turn'),'goal-start');
    console.log('PASS delayed vault, retry and ignored late reply')
-  }else if(interaction==='keyboard'){
-   assert(await button('confirm-pillar').evaluate(b=>document.activeElement===b),'Time confirmation is missing from the tab order');
-   await page.keyboard.press('Enter')
-  }else await press('confirm-pillar');
+  }
   await turn('goal-start');
+  assert.equal(await button('confirm-pillar').count(),0);
+  onlyProfile();
+  await shot('continue-time');
   await resize(width,height);
   await follow();
   await press('save-plan');await turn('goal-saved');

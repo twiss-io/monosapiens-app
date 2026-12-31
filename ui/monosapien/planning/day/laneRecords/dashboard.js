@@ -26,6 +26,7 @@ export function prefill(key,lens){
  return {}
 }
 const count=(rows,key)=>new Set(rows.map(r=>r.fields[key]).filter(Boolean)).size
+import {ledger} from './ledger.js'
 export function dashboard({key,meta,body,rows,lens,day,el,btn,select,open,add,fmt,summary,privacy,toggle}){
  const all=rows,visible=lens?rows.filter(r=>relevant(key,r,lens)):rows
  const fields=r=>r.fields||{}
@@ -67,7 +68,7 @@ export function dashboard({key,meta,body,rows,lens,day,el,btn,select,open,add,fm
   legacy:'Add a photo, a family recipe, a story or a letter to revisit together.',
   brand:'Keep your first line, who it’s for and where it might go. Move drafts through to publication here.',
   work:'Keep a decision with its owner and review date. Open the folder on the table to follow up.',
-  finance:'Choose a target and update what you’ve set aside. Figures stay hidden in the room until you reveal them.',
+  finance:'Track goals, balances and cash flow separately by currency. Figures stay hidden in the room until you reveal them.',
   health:'Start with sleep or energy. Choose the equipment to record training, or the bench for recovery.',
   time:'Plan a block here. You can download it for your calendar when you’re ready.'
  }
@@ -153,11 +154,17 @@ export function dashboard({key,meta,body,rows,lens,day,el,btn,select,open,add,fm
    fine('These are your local plans. Open a timed block to export it.')
    return
  }else if(key==='finance'){
-   metric(all.length,'Goals')
+   metric(all.length,'Entries')
    metric(all.filter(r=>reached(r.fields)).length,'Reached')
    btn(body,privacy?'Reveal figures':'Hide figures',toggle,'privacy')
    if(privacy){fine(desc.finance);return}
-   label='Progress by goal'
+   label='Recent entries'
+   const fmtMoney=n=>n.toLocaleString('en-GB',{maximumFractionDigits:2})
+   for(const g of ledger(visible,day)){
+     heading(g.code+' · Recorded figures')
+     if(g.balances)fine('Assets '+fmtMoney(g.Asset)+'  −  liabilities '+fmtMoney(g.Liability)+'  =  '+fmtMoney(g.Asset-g.Liability)+' net')
+     if(g.flow)fine(day.slice(0,7)+'  ·  In '+fmtMoney(g.Inflow)+'  −  out '+fmtMoney(g.Outflow)+'  =  '+fmtMoney(g.Inflow-g.Outflow)+' net')
+   }
  }else if(key==='people'){
    metric(all.length,'Entries');metric(count(all,'group'),'Circles');metric(all.filter(r=>r.fields.birthday).length,'Birthdays')
    label='People & memories'

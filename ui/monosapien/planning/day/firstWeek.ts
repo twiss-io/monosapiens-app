@@ -40,6 +40,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   b.onclick=e=>{e.preventDefault();e.stopPropagation();fn()}
   return b
  }
+ let quickSaves=false
  let memory,seenKey='',last,reminder,epoch=0,pending,active=false,speaking=false,spoken,openingTimer,historySize=0
  let sessionTurns:any[]=[]
  let form:HTMLFormElement|null=null
@@ -55,7 +56,8 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   if(memory&&seenKey===scope)return
   if(memory)reset()
   const db=local?null:ctx
-  memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today})
+  quickSaves=false
+  memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today,quickSaves:()=>quickSaves})
   seenKey='lane.first.v1.'+(local?'browser':ctx.workspace||'desk')
   if(local&&nativeVoice)host.dataset.weekMic=''
  }
@@ -140,6 +142,11 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     buttons.classList.add('filingGlass','weeklyChat')
     el(buttons,'strong','Weekly review','filingHead')
     weekChart(buttons,live.week)
+    for(const point of live.decisions||[]){
+      const line=el(buttons,'p','','weekDecision')
+      el(line,'strong',point.label)
+      el(line,'span',point.text)
+    }
     el(buttons,'span','Recent records','weekCaption')
    }else if(live?.preview?.length){
     buttons.classList.add('filingGlass')
@@ -190,6 +197,13 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
     if(live?.saved&&dest===links[0])roomWindow(b,dest.pillar,'saved',title)
     else{el(b,'span','Atrium  ›  '+dest.pillar);el(b,'strong',title)}
     b.setAttribute('aria-label','Open in '+dest.pillar+' · '+title)
+   }
+   if(live?.quickOption||quickSaves&&live?.saved&&links.some(l=>l.pillar==='People')){
+    const option=el(buttons,'label','','interestOption')
+    const toggle=document.createElement('input')
+    toggle.type='checkbox';toggle.checked=quickSaves
+    toggle.onchange=()=>{if(live===last)quickSaves=toggle.checked}
+    option.append(toggle,'Quick saves this session for “Remember that…” when a known contact has no interests yet.')
    }
    for(const action of live?.actions||[])button(buttons,action,()=>{
     if(last!==live||active)return

@@ -10,7 +10,7 @@ const dimensions={
  career:['Milestones by company','company','No company listed'],
  brand:['Entries by channel','channel','No channel'],
  work:['Entries by company','company','No company listed'],
- finance:['Goals by currency','currency','No currency'],
+ finance:['Entries by currency','currency','No currency'],
  lifestyle:['Experiences by activity','activity','No activity listed'],
  legacy:['Memories by collection','kind','No collection']
 }

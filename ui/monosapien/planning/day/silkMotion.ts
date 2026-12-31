@@ -86,6 +86,8 @@ export function weave(art:HTMLImageElement){
    const ripple=(13.8*ribbon+8.0*wake+4.6*lift)*(1+think*.19+speak*.34-listen*.24);
    const drift=17*(s4*v[p+22]+c4*v[p+9])+6*lift;
    const grain=v[p+11]*(s5*v[p+20]-c5*v[p+7]);
+   const shimmer=think*v[p+11]*Math.max(0,s7*v[p+22]+c7*v[p+9])**4;
+   const ring=confirm*Math.max(0,1-38*(v[p+25]-.23-.48*confirm)**2);
    const skull=v[p+14],rx=v[p+15],ry=v[p+16],shoulder=v[p+18];
    // Inverse-project the neck rotation. Positive pitch lowers the chin.
    // Sampling through the inverse keeps the folds coherent at full lean.
@@ -93,7 +95,7 @@ export function weave(art:HTMLImageElement){
    const sourceX=(u*cosR+w*sinR-v[p+17]*sinY)/cosY;
    const sourceY=(w*cosR-u*sinR-(v[p+17]*cosY-sourceX*sinY)*sinP)/cosP;
    const headX=rx-sourceX,headY=ry-sourceY;
-   const dx=flow*(sx*drift-sy*ripple)+v[p+3]*breath+depth*yaw+grain*5+
+   const dx=flow*(sx*drift-sy*ripple)+v[p+3]*breath+depth*yaw+grain*(5+6*think)+
      skull*headX+shoulder*(shoulderX+rx*reach*.44);
    const dy=flow*(sy*drift+sx*ripple)+v[p+4]*breath+depth*nod-grain*3+
      skull*headY+shoulder*(shoulderY+rx*roll*.27);
@@ -108,7 +110,7 @@ export function weave(art:HTMLImageElement){
    const dist=v[p+25]-pose.wave;
    const pass=pose.strength*.43*Math.max(0,1-dist*dist*46)**2;
    const turnLight=pose.turn*rx*.005*skull;
-   const light=v[p+10]*(sheen+emphasis+glint)+grain*.34+v[p+26]*(pass+turnLight);
+   const light=v[p+10]*(sheen+emphasis+glint)+grain*.34+shimmer*.45+v[p+26]*(pass+turnLight+ring*.18);
    // Subpixel precision at presentation size. Only the pose moves the contour.
    field[i]=dx*opening;field[i+1]=dy*opening;
    field[i+2]=Math.max(-.64,Math.min(.635,light*opening));

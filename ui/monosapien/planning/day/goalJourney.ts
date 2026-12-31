@@ -127,6 +127,9 @@ export function goalJourney(room:ConversationRoom,opts:Options,pillar?:number,in
    if(pillar===undefined)edit(true);
    void preview();return
   }
+  // Keep the destination editable through Back and at review. A clear goal
+  // shouldn't need the user to confirm the filing system before starting.
+  if(pillar!==undefined||n!==1){void checkPillar();return}
   confirmPillar()
  }
  async function timing(){

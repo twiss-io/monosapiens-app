@@ -152,6 +152,12 @@ try{
    const laneBoard=frame.locator('#ideaBoard[open]')
    await page.locator('[data-act="memory-lane"]:visible').first().waitFor()
    if(phone&&process.argv.includes('--room-taps')){
+    const safe=process.argv.includes('--safe')
+    if(safe){
+     await page.setViewportSize({width:440,height:956})
+     const cdp=await page.context().newCDPSession(page)
+     await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}})
+    }
     for(const {title,id} of pillars){
      await command('Visit my '+title+' room')
      const views=id==='06'?'.lwViews':'.rvViews'
@@ -170,11 +176,17 @@ try{
      await scene.tap({position:point})
      await frame.locator(views+' [aria-label="Insights"][aria-pressed=false]').waitFor({state:'attached'})
      await toggle.tap()
+     if(safe&&id==='01')assert((await frame.locator('#reading').boundingBox()).y>=(await frame.locator('#expandDesk').boundingBox()).y+44,'Reading options cover Records')
      await frame.locator('#expandDesk').tap()
      const sheet=frame.locator('#roomWorkspace[open]')
      await sheet.waitFor()
      const box=await sheet.boundingBox()
      assert(box.y>=24,'Room backdrop too small')
+     if(safe){
+      const offset=await sheet.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--host-top'))
+      assert.equal(offset.trim(),'59px')
+      assert(box.y>=70&&box.y+box.height<=907&&box.x>=19&&box.x+box.width<=421,'Safe area for '+title+' '+JSON.stringify(box))
+     }
      await page.touchscreen.tap(160,box.y/2)
      await sheet.waitFor({state:'hidden'})
      await frame.locator('#home').tap()
@@ -197,6 +209,23 @@ try{
     await frame.locator('#expandDesk').click()
     await frame.locator('.wsSelect:has-text("Negotiation certificate")').waitFor()
     await frame.locator('.wsSelect:has-text("Negotiation certificate")').click()
+    if(!phone){
+     const grip=frame.getByRole('separator',{name:'Resize record details'})
+     const panel=frame.locator('.wsSide')
+     const start=(await panel.boundingBox()).width
+     await grip.press('ArrowLeft')
+     assert((await panel.boundingBox()).width>start)
+     await grip.press('Enter')
+     const {x,y}=await grip.boundingBox()
+     await page.mouse.move(x+6,y+78)
+     await page.mouse.down()
+     await page.mouse.move(x-62,y+78,{steps:4})
+     await page.mouse.up()
+     assert((await panel.boundingBox()).width>start+20)
+     await grip.press('Enter')
+     assert(Math.abs((await panel.boundingBox()).width-start)<1)
+     console.log('PASS',platform,'Records divider drag, keyboard and reset')
+    }
     await earn('New live certificate')
     if(phone){
      // A live update must not force a reader back to the list.

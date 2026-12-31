@@ -53,7 +53,7 @@ if(connected){
  pictures.tourAsk=read('tourAsk.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));
 }
-const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy','workspaceLane']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
+const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy','workspaceLane','comfort']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
 let shell=read('shell.html','utf8');
 if(connected)shell=shell.replace('</head>',()=>'<style>'+read('content.css','utf8')+'</style></head>');
 let app=js;

@@ -112,6 +112,15 @@ export function ideaBoard(ctx,initial='',consumed=false){
    },
    accept(text){
      if(interim){interim=false;append('')}
+     const branch=text.trim().match(/^(?:name|rename|call) (?:the )?company (one|two|three|1|2|3) (?:to |as )?(.{1,100})$/i)
+     if(branch){
+       const number=Number(branch[1])||['one','two','three'].indexOf(branch[1].toLowerCase())+1
+       const card=pool().find(t=>t.placeholder&&t.source==='Company '+number&&!t.saved&&t.n===8)
+       if(card){
+         card.text=branch[2].trim().replace(/[.!]$/,'');card.edited=true;dirty=true;selected=card
+         draw('Company '+number+' · '+card.text);return
+       }
+     }
      const action=command(text)
      if(action?.save){
        if(!pool().length){voiceNote='Add a thought before saving.';return}
@@ -202,8 +211,9 @@ export function ideaBoard(ctx,initial='',consumed=false){
      loading=false;draw();if(!restored)source.focus()
    }catch(e){loading=false;history.value=selectedBoard;status(e.message)}
  }
+ const unnamed=t=>t.placeholder&&(!t.text.trim()||/^company \d+$/i.test(t.text.trim()))
  function status(message){
-   const list=pool(),pending=list.filter(t=>!t.saved)
+   const list=pool(),pending=list.filter(t=>!t.saved&&!unnamed(t))
    const total=new Set(list.map(t=>t.n).filter(n=>n>=0)).size
    count.textContent=list.length?list.length+' card'+(list.length===1?'':'s')+' · '+total+(total===1?' pillar':' pillars'):'Live map'
    sourceBox.hidden=restored
@@ -216,12 +226,12 @@ export function ideaBoard(ctx,initial='',consumed=false){
    mic.disabled=busy||loading||committed()
    fit.disabled=!list.length||busy||loading||recording
    viewport.inert=side.inert=busy||loading||recording
-   save.disabled=busy||loading||interim||!list.length||restored&&!dirty
+   save.disabled=busy||loading||interim||list.every(unnamed)||restored&&!dirty
    save.textContent=busy?'Saving…':restored?dirty?'Save layout':'Saved':pending.length?'Save '+pending.length+' card'+(pending.length===1?'':'s'):'Save board'
    modal.classList.toggle('empty',!list.length)
    if(reviewing()&&!pending.length&&!busy&&!restored)save.textContent='Save layout'
    msg.textContent=message||(recording?'Listening · Say “Save board” or “Stop listening”.':
-     reviewing()&&!pending.length?'Only the layout and links will be saved.':restored?'Select a card to see its record.':list.length?'Review where each card will go.':'Ideas stay here until you save.')
+     reviewing()&&!pending.length?'Only the layout and links will be saved.':restored?'Select a card to see its record.':list.length?list.find(t=>t.prompt)?.prompt||'Review where each card will go.':'Ideas stay here until you save.')
  }
  function placement(t,index){
    const cols=viewport.clientWidth>=758?3:2
@@ -401,6 +411,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
      const prior=fallback&&!fallback.edited&&!fallback.removed&&!next.some(p=>p!==t&&p.key===fallback.key)?fallback:null
      return {...t,uid:prior?.uid||++serial,x:prior?.x,y:prior?.y,parent:prior?prior.parent:saved[0]?.uid}
    })
+   for(const t of cards)if(!t.edited&&t.parentIndex!=null&&t.parent===undefined)t.parent=cards[t.parentIndex]?.uid
    for(const old of previous)if(old.edited&&!old.removed&&!cards.includes(old))cards.push(old)
    cards.unshift(...saved)
    const people=pool().filter(t=>t.n===4&&t.person?.name)
@@ -517,7 +528,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
      if(t.person){
        for(const [k,label] of [['name','Name'],['category','Group'],['birthday','Birthday'],['dish','Favourite dish'],['introducedBy','Introduced by'],['notes','Notes']])
          field(label,k,t.person[k],v=>{t.edited=true;t.person[k]=v})
-     }else field('Note','text',t.text,v=>{t.edited=true;t.text=v},null,15500)
+     }else field(t.placeholder?'Company name':'Note','text',t.text,v=>{t.edited=true;t.text=v},null,15500)
    }
    const others=pool().filter(c=>c!==t)
    if(others.length)field('Connect to','parent',t.parent||'',v=>t.parent=Number(v)||null,
@@ -568,7 +579,8 @@ export function ideaBoard(ctx,initial='',consumed=false){
  async function submit(open){
    if(busy||loading||interim)return
    speech.stop()
-   const list=pool()
+   const list=pool().filter(t=>!unnamed(t))
+   if(!list.length){status("Name a company before saving.");return}
    let current,destination
    busy=true;status()
    try{
@@ -626,6 +638,7 @@ export function ideaBoard(ctx,initial='',consumed=false){
    cards=linked;serial=cards.length;selected=cards[0]
  }else if(ctx.anchor&&defaultPillar>=0)cards.push({uid:++serial,...linkedCard(defaultPillar,ctx.anchor)})
  source.value=initial;read()
+ if(cards.some(t=>t.prompt))requestAnimationFrame(()=>{if(live())fitAll()})
  if(ctx.speaking)speech.toggle()
  else if(!phone.matches)source.focus({preventScroll:true})
  return shut

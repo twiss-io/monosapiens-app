@@ -105,6 +105,7 @@ const remaining=money('remaining','Still needed',row=>{
  return Math.max(0,Number(row.fields.target)-Number(row.fields.amount))
 })
 function progress(row){
+ if(row.fields?.kind&&row.fields.kind!=='Goal')return null
  const amount=number(row.fields?.amount),target=number(row.fields?.target)
  return amount!==null&&amount>=0&&target>0?amount/target:null
 }
@@ -207,13 +208,13 @@ export function roomColumns(key,today){
        ['Companies',unique(rows,field('company'))],['Locations',unique(rows,field('location'))],['Owners',unique(rows,field('owner'))]
      ])
  case 'finance':
-   return table([title('Goal'),money('amount','Set aside'),money('target','Target'),
+   return table([title('Entry'),col('kind','Type',132,r=>r.fields?.kind||'Goal'),money('amount','Amount'),col('account','Account or category',182),money('target','Target'),
      col('progress','Progress',116,row=>{
        const percent=fundedPercent(row)
        return percent===null?'':percent+'%'
      },'number',row=>progress(row)??''),remaining,review,col('currency','Currency',125),recorded,notes],
-     ['currency',filter('funding','Progress',funding),reviews],rows=>[
-       ['Goals',rows.length],['In progress',rows.filter(r=>funding(r)==='In progress').length],['Reached',rows.filter(r=>funding(r)==='Reached').length]
+     ['kind','currency','account',filter('funding','Progress',funding),reviews],rows=>[
+       ['Entries',rows.length],['In progress',rows.filter(r=>funding(r)==='In progress').length],['Reached',rows.filter(r=>funding(r)==='Reached').length]
      ])
  case 'lifestyle':
    return table([title('Experience'),col('activity','Collection',165),status('trip'),date('planned','Planned for'),col('place','Place or route',180),

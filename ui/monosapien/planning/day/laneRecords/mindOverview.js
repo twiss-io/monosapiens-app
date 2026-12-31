@@ -1,3 +1,4 @@
+import {weeklyDecisions,reviewRows} from './weeklyDecisions.js'
 import {names} from './roomData.js'
 import {weekSeries,weekChart} from './weekBrief.js'
 
@@ -18,11 +19,20 @@ export function mindOverview({go,ask,emit}){
  close.setAttribute('aria-label','Close room overview')
  close.onclick=()=>panel.close()
  panel.onclose=emit
+ const outside=e=>e.target===panel&&(()=>{const b=panel.getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom})()
+ let down
+ panel.onpointerdown=e=>{down=outside(e)&&e}
+ panel.onpointercancel=()=>{down=null}
+ panel.onclick=e=>{
+  if(down&&outside(e)&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<8)panel.close()
+  down=null
+ }
  const report=el('section',panel,'','mindReport')
  const summary=el('section',report)
  el('h2',summary,'Your week','mindTitle')
  const subtitle=el('p',summary,'','mindSub')
  const chart=el('div',summary)
+ const decisions=el('div',summary,'','weekDecisions')
  const focus=el('p',summary,'','mindFocus')
  const chat=el('button',summary,'Ask Monosapiens','mindAsk')
  chat.onclick=()=>{panel.close();ask()}
@@ -38,20 +48,28 @@ export function mindOverview({go,ask,emit}){
    return {name,button,when}
  })
  function update(records,day){
-   const today=Date.parse(day),counts=new Map(),rows=[]
-   for(const row of records){
-     const age=(today-Date.parse(row.date))/86400000
-     if(!(age>=0&&age<7)||row.fields?.filedAway==='yes')continue
+   const counts=new Map(),{week:rows}=reviewRows(records,day)
+   for(const row of rows){
      const name=row.pillar||(row.kind==='reflection'?'Faith':'Learning')
      if(!names.includes(name)||name==='Finance')continue
      counts.set(name,(counts.get(name)||0)+1)
-     rows.push(row)
    }
    subtitle.textContent=counts.size?counts.size+(counts.size===1?' room':' rooms')+' with entries in the past seven days.':'Choose a room to start your review.'
    chart.replaceChildren()
    weekChart(chart,weekSeries(day,rows),'Entries')
+   decisions.replaceChildren()
+   const agenda=weeklyDecisions(records,day)
+   const calendar=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+   for(const {label,text,room,id} of agenda){
+     const item=el('button',decisions)
+     el('small',item,label+'  ↗')
+     el('span',item,text.replace(/\b\d{4}-\d\d-\d\d\b/g,d=>calendar.format(Date.parse(d)).replaceAll(' ','\u00a0')))
+     item.onclick=()=>{panel.close();go(room.toLowerCase(),id)}
+   }
+   if(agenda.length)chat.textContent='Talk through next week'
+   else chat.textContent='Ask Monosapiens'
    const top=[...counts].sort((a,b)=>b[1]-a[1])
-   focus.textContent=top.length&&top[0][1]>(top[1]?.[1]||0)?top[0][0]+' had the most entries. Does that match what mattered to you this week?':'What would you like to make time for next week?'
+   focus.textContent=agenda.length?'What would you protect next week, and what could you hand over?':top.length&&top[0][1]>(top[1]?.[1]||0)?top[0][0]+' had the most entries. Does that match what mattered to you this week?':'What would you like to make time for next week?'
    for(const {name,button,when} of nodes){
      const n=counts.get(name)
      button.classList.toggle('recent',!!n)
@@ -59,5 +77,24 @@ export function mindOverview({go,ask,emit}){
    }
  }
  update([])
- return {update,get open(){return panel.open},show(){panel.showModal();emit()}}
+ let request=0
+ return {update,get open(){return panel.open},async show(read){
+   if(panel.open)return
+   const ticket=++request
+   panel.showModal();emit()
+   if(!read)return
+   report.setAttribute('aria-busy','true')
+   subtitle.textContent='Checking this week across rooms…'
+   decisions.replaceChildren();chart.replaceChildren();focus.textContent=''
+   for(const {when} of nodes)when.textContent='…'
+   try{
+     const {records,day}=await read()
+     if(panel.open&&ticket===request)update(records,day)
+   }catch{
+     if(panel.open&&ticket===request){
+       subtitle.textContent='The review couldn’t load all rooms. Reopen it to try again.'
+       for(const {when} of nodes)when.textContent='Unavailable'
+     }
+   }finally{if(ticket===request)report.removeAttribute('aria-busy')}
+ }}
 }

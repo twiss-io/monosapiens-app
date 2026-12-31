@@ -1,0 +1,193 @@
+/* Draw the world to the edge. Reserve the inset once for each overlay. */
+@media(max-width:960px), (pointer:coarse){
+ body{
+  --gutter:clamp(16px,5vw,20px);
+  --side:calc(var(--gutter) + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
+  --cap:calc(12px + env(safe-area-inset-top,0px));
+  --base:calc(16px + env(safe-area-inset-bottom,0px))
+ }
+ body dialog#roomWorkspace[open]{
+  --edgeX:var(--side);--edgeBase:var(--base);--edgeTop:max(26px,var(--cap));
+  --pad:clamp(16px,3.7vw,20px);border-radius:26px;
+  padding-inline:var(--pad);font-family:Geist,system-ui,sans-serif
+ }
+ body dialog#roomWorkspace[open] .wsHead{padding-block:12px 10px}
+ body dialog#roomWorkspace[open] .wsBottom{padding-block:8px 12px}
+ body dialog#roomWorkspace[open] .wsBody{gap:14px}
+ body dialog#roomWorkspace[open] :is(.wsList,.wsBrief,.wsSide,.wsBreakdown,.wsBar){
+  box-shadow:none!important;border:0!important;background:#10131738!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+ }
+ body dialog#roomWorkspace[open] :is(.wsFind input,.wsDetails input,.wsDetails textarea),
+ body :is(#roomAsk,.learningDesk input,.learningDesk textarea,#ideaBoard textarea){font-size:16px}
+ body dialog#roomWorkspace[open] :is(.wsExit,.wsNew,.wsMic,.wsAsk,.wsMap,.wsJump,.wsGroup,.wsReturn,.wsSelect,.wsBar button,.wsPager button){min-height:44px}
+ body dialog#roomWorkspace[open] :is(.wsExit,.wsMic,.wsAsk,.wsMap,.wsPager button){min-width:44px}
+ body dialog#roomWorkspace[open] .wsBar{padding:8px;gap:8px}
+ body dialog#roomWorkspace[open] .wsFind{min-width:0}
+ body dialog#roomWorkspace[open] .wsFind input{min-width:0;text-overflow:ellipsis}
+ body dialog#roomWorkspace[open] .wsGrid td{font-size:15px}
+ body dialog#roomWorkspace[open] .wsName{font-size:15px}
+ body dialog#roomWorkspace[open] .wsGrid .wsSelect{height:auto;padding-block:8px;max-width:100%}
+ body dialog#roomWorkspace[open] .wsGrid :is(.wsName,.wsHint){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+ body dialog#roomWorkspace[open] .wsGrid .wsHint{font-size:13px;color:#ddd9d6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ body dialog#roomWorkspace[open].summaryList .wsGrid :is(th,td):not(:first-child){display:none}
+ body dialog#roomWorkspace[open].summaryList .wsGrid :is(th,td):first-child{width:100%!important;box-shadow:none}
+ body dialog#roomWorkspace[open].summaryList .wsGrid table{width:100%!important;min-width:0}
+ body dialog#roomWorkspace[open].summaryList .wsColumns button{display:none}
+ body dialog#roomWorkspace[open] .wsColumns select{font-size:14px;max-width:105px}
+ body .rvBar,body:is(.roomExplore,.roomInsights):not(.talking,.looking,.touring,.resting,.writing,.details,.hasWindows) header{top:var(--cap)}
+ body:is(.roomExplore,.roomInsights) header nav #expandDesk{min-height:44px}
+ body .rvBar{left:var(--side);right:var(--side)}
+ body:is(.roomExplore,.roomInsights):not(.talking,.looking,.touring,.resting,.writing,.details,.hasWindows) header{padding-inline:var(--side)}
+ body:has(.roomScene.rich){--deck-foot:calc(74px + var(--base))}
+ body.roomInsights:has(.roomScene.rich){--deck-foot:calc(74px + var(--base))}
+ body:is(.roomExplore,.roomInsights)>#roomDesk,body:is(.learningInsights,.roomExplore,.roomInsights)>.learningDesk{bottom:var(--base)}
+ body #rvReview{top:var(--cap);width:min(842px,100vw - 2 * var(--side));max-height:calc(100dvh - var(--cap) - var(--base) - 76px)}
+ body #roomTour{bottom:var(--base)}
+}
+@media(max-width:740px){
+ body:is(.roomExplore,.roomInsights)>#roomDesk{left:var(--side);width:calc(100vw - 2 * var(--side))}
+ body>.learningDesk{width:min(440px,100vw - 2 * var(--side))}
+ body dialog#roomWorkspace[open] .wsColumns button{display:none}
+ body dialog#roomWorkspace[open] .wsBottom{gap:6px}
+ body dialog#roomWorkspace[open] .wsDock{gap:4px}
+ body dialog#roomWorkspace[open] .wsGrid .wsRowLabel{min-width:0;flex:1}
+}
+@media(max-width:374px), (max-height:490px){
+ body{--gutter:12px}
+ body dialog#roomWorkspace[open]{--pad:9px}
+ body dialog#roomWorkspace[open] .wsHead,body dialog#roomWorkspace[open] .wsBottom{padding-block:5px}
+ body dialog#roomWorkspace[open] .wsColumns select{max-width:78px}
+}
+
+#weekDecisions button{display:grid;gap:6px;text-align:left;width:100%;padding:16px 0;min-height:48px;border:0;border-bottom:1px solid #ffffff25;color:#f7f4ef;background:none;box-shadow:none;line-height:1.45;border-radius:0;font:440 15px/1.5 Geist,system-ui,sans-serif}
+#weekDecisions button small{color:#eed4ae;font-weight:530;letter-spacing:.02em}
+#weekDecisions button:hover span{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){
+ body #mindOverview{width:calc(100vw - 2 * var(--side));inset:var(--cap) var(--side) var(--base);max-height:calc(100dvh - var(--cap) - var(--base));padding-inline:16px}
+}
+
+#atriumDock [data-door][data-recent] img{filter:brightness(1.24) drop-shadow(0 1px 6px #ecc998c2)}
+#atriumDock [data-recent] span{color:#ffddb2}
+
+@media(max-width:960px){
+ body.roomInsights:has(#reading) #reading{
+  top:calc(var(--cap) + 58px);right:var(--side);width:calc(100vw - 2 * var(--side));overflow:auto;transform:none;
+  max-height:calc(100dvh - var(--cap) - var(--base) - 145px)
+ }
+ body.roomInsights:has(#reading) #reading:not(:has(textarea:focus)){
+  max-height:max(85px,calc(53dvh - var(--cap) - 74px))
+ }
+}
+@media(max-height:510px) and (orientation:landscape){
+ body.roomInsights:has(#reading) #reading{width:calc(47vw - var(--side));right:auto;left:var(--side)}
+}
+
+@media(max-width:790px){
+ body.learningWallActive:not(.touring) header{padding:var(--cap) min(4vw,var(--side)) 10px}
+}
+.wsDivider{display:none}
+@media(min-width:1051px){
+ #roomWorkspace[open]:not(.onlyTable) .wsBody{
+  grid-template-columns:minmax(0,1fr) max(310px,var(--detail-width,35%))
+ }
+ #roomWorkspace[open]:not(.onlyTable) .wsDivider{
+  display:grid;place-items:center;position:absolute;grid-area:1 / 2 / -1 / 3;
+  left:calc(-.5 * clamp(12px,1.1vw,22px));top:0;bottom:0;width:12px;transform:translateX(-50%);
+  touch-action:none;cursor:col-resize;z-index:3
+ }
+ .wsDivider:after{content:"";width:3px;height:42px;border-radius:6px;background:#fff5}
+ .wsDivider:is(:hover,:focus-visible,:active):after{background:#ffe3bb}
+}
+
+#roomWorkspace[open] .wsDivider:focus{outline:none}
+#roomWorkspace[open] .wsDivider:focus-visible:after{box-shadow:0 0 0 2px #25252b,0 0 0 4px #ffdc9d}
+@media(min-width:851px) and (pointer:coarse){
+ body #roomWorkspace[open] .wsGroupPages button{min-width:44px;min-height:44px}
+ body #roomWorkspace[open] .wsGroupHead h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+
+
+/* Preserve desktop precision without shrinking hit areas on touch laptops. */
+body dialog#roomWorkspace[open] :is(button,input:not([type=checkbox]),select,textarea){
+ min-block-size:44px!important;min-inline-size:44px!important
+}
+body #roomWorkspace[open] .wsGroupHead h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #roomWorkspace[open] :is(.wsName,.wsHint){white-space:normal;overflow-wrap:anywhere}
+body #roomWorkspace[open] .wsGroupHead{min-height:44px}
+body #roomWorkspace[open] :is(.wsBrief,.wsBreakdown,.wsSide){border-color:#fff2}
+@media(max-width:850px){
+ body #roomWorkspace[open] .wsHead{touch-action:pan-x pinch-zoom}
+ body #roomWorkspace[open] .wsHead button{touch-action:manipulation}
+}
+
+
+body header button,body header [role=button],body header select,body header button#expandDesk,body header button[id]{
+ min-width:44px!important;min-height:44px!important
+}
+body.roomInsights:has(.roomScene[data-key="lifestyle"]:not([hidden])) .roomScene[data-key="lifestyle"] :is(.sLeft,.sRight){
+ text-shadow:0 1px 4px #0d1119ad
+}
+
+
+/* A detail or edit dialog can sit above Records or above a room directly. */
+@media(max-width:960px),(pointer:coarse){
+ body:is(.dashboard,.writing,:has(#roomWorkspace[open])) dialog#page[open]{
+  inset:var(--cap) var(--side) var(--base) auto;margin-block:auto;
+  width:min(490px,100vw - 2 * var(--side));max-width:calc(100vw - 2 * var(--side));
+  height:auto;max-height:calc(100dvh - var(--cap) - var(--base));border-radius:23px
+ }
+ body dialog#page[open]>.body{min-height:0;scroll-padding-block:16px;padding-inline:clamp(14px,4.2vw,22px)}
+ body dialog#page[open]>.bar{padding:6px 10px 4px 18px}
+ body dialog#page[open]>.bar button{min-height:44px;min-width:44px}
+ body dialog#page[open]>#roomDesk{margin:6px 10px 10px}
+ body dialog#page[open]>#roomDesk button{min-height:44px;min-width:44px}
+ body dialog#page[open] :is(input,textarea,select){font-size:16px}
+}
+@media(max-height:490px){
+ body dialog#page[open]>#roomDesk{margin-block:2px}
+ body dialog#page[open]>.bar{padding-block:0}
+}
+
+
+/* Let the month define its own height. At smaller sizes show the saved
+   dates in a scrollable strip above the quote, with the latest first. */
+body #roomWorkspace[data-room=faith] .wsBrief .pbBody{height:auto}
+body #roomWorkspace[data-room=faith] .pbBody .pbCalendar{
+ grid-template-columns:repeat(7,minmax(44px,1fr));grid-auto-rows:44px;gap:2px;
+ flex:0 0 max(320px,43%)
+}
+body dialog#roomWorkspace[open][data-room=faith] .wsBrief{background:#0c151fc4!important}
+@media(max-width:1100px),(max-height:815px){
+ body #roomWorkspace[data-room=faith] .wsBrief .pbBody{flex-direction:column;height:var(--height)}
+ body #roomWorkspace[data-room=faith] .pbBody .pbCalendar{
+  display:flex;flex:0 0 44px;flex-direction:row-reverse;justify-content:safe flex-end;
+  gap:6px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none
+ }
+ body #roomWorkspace[data-room=faith] .pbCalendar>span{display:none}
+ body #roomWorkspace[data-room=faith] .pbCalendar button{flex:0 0 44px}
+ body #roomWorkspace[data-room=faith] .wsBrief .pbBody .pbQuote{gap:2px;padding:6px 12px}
+ body #roomWorkspace[data-room=faith] .pbQuote .pbBold{font-size:15px;-webkit-line-clamp:1}
+}
+@container brief (max-width:460px){
+ body #roomWorkspace[data-room=health] .pbBody{flex-direction:column;gap:2px}
+ body #roomWorkspace[data-room=health] .pbBody .pbReadout{flex:0 0 26px;flex-direction:row;align-items:center;justify-content:space-between}
+ body #roomWorkspace[data-room=health] .pbTrend{min-height:0;grid-template-columns:repeat(7,minmax(44px,1fr));gap:0;overflow-x:auto;overscroll-behavior:contain}
+ body #roomWorkspace[data-room=health] .pbTrend .pbMeasure{gap:3px;padding-block:2px}
+}
+
+
+#roomWorkspace .wsCompare{margin-block:12px;min-width:0;border-block:1px solid #ffffff21;color:#f6f4ef;font-size:15px}
+#roomWorkspace .wsCompare summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:500}
+#roomWorkspace .wsCompare summary::after{content:"＋"}
+#roomWorkspace .wsCompare[open] summary::after{content:"−"}
+#roomWorkspace .wsCompare label{display:block;min-width:0;color:#e0dacf}
+#roomWorkspace .wsCompare select{display:block;width:100%;max-width:100%;min-height:44px;font:inherit;font-size:16px;color:white;background:#21242a;border:1px solid #ffffff29;border-radius:12px;padding:7px;margin-block:6px}
+#roomWorkspace .wsPairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-wrap:anywhere;margin-block:12px 20px;line-height:1.45}
+#roomWorkspace .wsPairs strong{grid-column:1/-1;font-size:14px;font-weight:500;color:#ead0a8;margin-top:8px}
+#roomWorkspace .wsPairs span:nth-child(3n){padding-left:10px;border-left:1px solid #ffffff28}
+#roomWorkspace .wsDetails{overscroll-behavior:contain}
+#roomWorkspace .wsDisplay h2,#roomWorkspace .wsNote p{overflow-wrap:anywhere}
+#roomWorkspace .wsBottom .wsDock .wsMap{background:transparent;box-shadow:none;border-color:transparent}
+#roomWorkspace .wsBottom .wsDock .wsMap:is(:hover,:focus-visible){background:#ffffff17}
+
+#roomWorkspace .wsCompare .wsComparisonNote{margin:12px 0;line-height:1.45;color:#fff4de;overflow-wrap:anywhere;font-size:15px}

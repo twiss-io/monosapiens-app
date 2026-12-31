@@ -68,6 +68,8 @@ class PhoneUpdate(unittest.TestCase):
         original = profile/"plugins/monosapiens/filer.py"
         previous = original.read_bytes()
         (self.source/"entities.py").write_bytes((ROOT/"server/entities.py").read_bytes())
+        # This checkout's original hook now qualifies for a managed upgrade.
+        (self.source.parent/phone.HOOK).write_bytes((ROOT/phone.HOOK).read_bytes())
         (profile/"SOUL.md").write_bytes(b"personal voice")
         original.write_bytes(b"local code")
         with self.assertRaisesRegex(phone.UpdateError,"unsupported"):

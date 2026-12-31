@@ -47,6 +47,7 @@ SUPPORTED = {
         "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
     },
     "server.py": {
+        "a81dacd40975fbbbd5c2adccfbf56ae2067524d65063fc2d795ff321fa3d0bcb",  # 0305d09
         "6430737f57fce68c73b4528b5bf6b5855186cca797e423a9b4be7788c34949c7",  # 603c2fa
         "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05",  # 5d7c424
         "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",  # 7406ba6
@@ -65,12 +66,14 @@ SUPPORTED = {
     },
     # Install the companion before publishing the page which opens it.
     LANE: {None,
+        "6936538292fe581982221b76f7a69c259d3a798f7d5f3fd730804102502975e6",  # 0305d09
         "9efc4ce856b8e56dbbcca4d08503907e80a9dc19486f87731ee93c40539b3a87",  # 603c2fa
         "32eae84241bb5c38ca1078354581f65064beb42bbfe095481265a8a1b65aaa4f",  # a38b2d7
         "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472",  # 5d7c424
         "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",  # ece866e
     },
     PAGE: {
+        "69abf68a423e020267dcdddca20626d42be229d751da385887721510965932fc",  # 0305d09
         "decaea7d790fe0439604544ccc3315a3054ab456003e370f2f2294b8e9a3ba60",  # 603c2fa
         "e2fc6cd38c9189e946a7631fd85378ae39063a7d586b2c97e5e560cc4c6bf677",  # a38b2d7
         "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322",  # ece866e
@@ -185,11 +188,22 @@ def record_page(history, old, new):
 HOOK = "profile/plugins/monosapiens/__init__.py"
 OLD_HOOK = "6d350f1b7fde14e5d997550943c190b844cb1dbe1a4995a3ef8557c704e5760a"
 # Verify the GitHub ZIP's LF bytes and the previous Windows-packaged CRLF copy.
-NEW_HOOKS = {
+PREVIOUS_HOOKS = {
+    "b6cf81b36bac2a221e6c67203947d7b29ef1848de3c771bdd8131995c89995ce",
+    "0a8bf8e6fc514d1b7a84933fa767b1ebdbb318cfe2872ba479558d764cabfab9",
+    "80a9fafeace296ebd8754406f462f64c62c149bd0ff9ea96f00718768a827812",
+    "43544eda3aa97202384d152346fa60f67b5d70788659442f46929867642b49f9",
+    "03a569d1d437431d3f1c36d08162da4a39ccd8d2b135fa9f3fc02d1faf582858",
+    "6ecdc5b2f752098281724b538d931555dbd43d8f0e0a687bcdf3c38de7907ed4",
     "771e9c5a7ff95f31f89f04edfd3b8e36ebb72edae9787e50ad0ec5817d0eb4c5",
     "b141b0ab89522162d4ee7ec2291e61ce73e481ecd7d687f0e6148a15ea78af93",
 }
 
+
+NEW_HOOKS = {
+    "6fbf2469eacf070897fbfa1e2a92a44604462d35249cc425155a9b5289182d3c",
+    "d66878802603279bdacba2d8377ec6e25256c50c1d8785f6c73340f9e5da91f9",
+}
 
 # Known releases only. A local code change stops the whole transaction.
 for _name, _pins in {
@@ -206,6 +220,7 @@ for _name, _pins in {
         "a4c9d654a9bbb62971d36850c854995fcfb2327b7caac0aa30315e21c7ac0e06"
     ],
     "server.py": [
+        "62f03311b8f46362884d03339d8c17566e783855776462a5a538e44cd6c7c1a0",
         "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",
         "6430737f57fce68c73b4528b5bf6b5855186cca797e423a9b4be7788c34949c7",
         "73f927f859c1f9433531f1c80bb0947796c47a4ce675fb17c7e5850cf1fe0d13",
@@ -236,7 +251,7 @@ EXTRA = {
     "server/forget.py": [
         "84278f486acb8d696e8f8ccf4bca3b49661cc5cd21b3685782df7b7f8b9ddfb6"
     ],
-    "server/room_sync.py": [],
+    "server/room_sync.py": ["2996a0dbac66892152a969aef4c20bffba25bf5a7362817c16388bed6f005e9d", ],
     "profile/plugins/monosapiens/entities.py": [
         "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2"
     ],
@@ -261,8 +276,10 @@ EXTRA = {
     "profile/plugins/monosapiens/tools.py": [
         "6914c824ae6b052582c2f7bdf07d4a40d2e9473e53f10eee589a6053bc532149"
     ],
-    "profile/plugins/monosapiens/room_sync.py": [],
+    "profile/plugins/monosapiens/room_sync.py": ["2996a0dbac66892152a969aef4c20bffba25bf5a7362817c16388bed6f005e9d", ],
+    "profile/scripts/ms_noticed.py": ["e3d05eafa3b2c85b2135d30d2e420cc14103bb03020fd47c9b0f81d9e401b593"],
     "profile/SOUL.md": [
+        "78f3bea98c79e2525b1e14de21cc945c19e672321f597942e02da98b2048df80",
         "7047be1917fc7e53770aa82374b25be5fbe3e1bb0cd729a01191f8f787d0b046"
     ],
     "profile/skills/monosapiens/ms-people/SKILL.md": [
@@ -292,14 +309,14 @@ def extra_changes(base, source, result):
             continue
         dest = destination(base, key)
         if not dest.parent.is_dir():
-            if key.endswith(".md"):
+            if key.endswith(".md") or key == "profile/scripts/ms_noticed.py":
                 continue
             raise UpdateError("Incomplete Hermes installation. Run Setup first.")
         old = read_file(dest)
         if old == new:
             continue
         if old is not None and hashlib.sha256(old.replace(b"\r\n",b"\n")).hexdigest() not in known:
-            if key.endswith(".md"):
+            if key.endswith(".md") or key == "profile/scripts/ms_noticed.py":
                 print("Kept your custom " + key)
                 continue
             raise UpdateError("Custom or unsupported " + key + ". Your installation is unchanged.")
@@ -351,7 +368,7 @@ def changes(base, source):
     target = hook_path(base)
     if target and target.is_file() and not target.is_symlink():
         old = read_file(target)
-        if old and hashlib.sha256(old).hexdigest() == OLD_HOOK:
+        if old and hashlib.sha256(old).hexdigest() in PREVIOUS_HOOKS | {OLD_HOOK}:
             new = read_file(source.parent / HOOK)
             if not new or hashlib.sha256(new).hexdigest() not in NEW_HOOKS:
                 raise UpdateError("The filing hook is missing or changed. Extract the complete update first.")

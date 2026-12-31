@@ -1001,5 +1001,12 @@ export function createLane(nav){
      if(room==='lane'&&!page.open&&$('guide').hidden)tour.start()
    })
  })
- return {dismissInsights,room:changeRoom,directory:rooms.directory,chat,hideGuide,exit:leaveLane,fromOverview,reflect,add,select,journal,touch:rooms.touch,get speaking(){return guide.speaking}}
+ // A weekly meeting must cover unvisited rooms too. Read once on demand,
+ // instead of downloading every room on each Atrium entry or camera move.
+ async function reviewSnapshot(){
+   if(!available||!db)throw Error('Archive still opening')
+   const [stored,archive]=await Promise.all([rooms.db().then(store=>store.list()),db.list()])
+   return {records:[...stored,...archive],day:today()}
+ }
+ return {reviewSnapshot,followEntry,dismissInsights,room:changeRoom,directory:rooms.directory,chat,hideGuide,exit:leaveLane,fromOverview,reflect,add,select,journal,touch:rooms.touch,get speaking(){return guide.speaking}}
 }

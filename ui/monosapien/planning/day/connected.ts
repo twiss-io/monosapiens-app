@@ -165,9 +165,9 @@ const tourKey='ms.pillarTour.v1';
 function tourSeen(){try{return localStorage.getItem(tourKey)==='seen'}catch{return false}}
 function offerTour(){
  if(!life||!guidedSetup()||firstVisit()||document.getElementById('tourInvite'))return;
- const replay=tourSeen();
- $('date').insertAdjacentHTML('beforeend',btn('tour-replay',i('play',12)+(replay?'Replay tour':'Take the tour'),'tourInvite',
-  replay?'Replay tour of the 12 pillars':'Take the 12-pillar tour','id="tourInvite"'))
+ if(release||tourSeen()||life.activity?.length)return;
+ $('date').insertAdjacentHTML('beforeend',btn('tour-replay',i('play',12)+'Take the tour','tourInvite',
+  'Take the 12-pillar tour','id="tourInvite"'))
 }
 function rememberTour(){
  try{localStorage.setItem(tourKey,'seen')}catch{}
@@ -520,6 +520,30 @@ function updatedRooms(rooms:string[]){
  const previous=host.dataset.updatedDay===life.today?(host.dataset.updatedRooms||'').split(','):[];
  const keys=[...new Set([...rooms,...previous])].filter(k=>lanePillars.some(name=>name===k));
  host.dataset.updatedRooms=keys.join(',');host.dataset.updatedDay=life.today
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!keys.length||!visual.isConnected||visual.hidden||!dialog.hidden)return
+ const centre=visual.getBoundingClientRect();
+ if(centre.width&&centre.height){
+  const halo=document.createElement('i')
+  halo.className='msReceiptRing';halo.setAttribute('aria-hidden','true')
+  halo.style.cssText='left:'+(centre.left+centre.width*.5)+'px;top:'+(centre.top+centre.height*.53)+'px;width:'+Math.min(centre.height*.44,centre.width*.52)+'px'
+  document.body.append(halo)
+  const glow=halo.animate([{opacity:0,scale:.67},{opacity:.63,scale:.83,offset:.32},{opacity:0,scale:1.19}],{duration:960,easing:'ease-out'})
+  glow.finished.then(()=>halo.remove(),()=>halo.remove())
+ }
+ for(const key of new Set(rooms)){
+  const pin=host.querySelector<HTMLElement>('#orbit [data-act="pillar-'+lanePillars.indexOf(key as LaneRoom)+'"]');
+  if(!pin||!pin.offsetWidth)continue;
+  const b=pin.getBoundingClientRect();
+  const mote=document.createElement('i');
+  mote.className='msFilingLight';mote.setAttribute('aria-hidden','true');
+  const x=centre.x+centre.width/2,y=centre.y+centre.height/2;
+  mote.style.left=x+'px';mote.style.top=y+'px';document.body.append(mote);
+  const dx=b.x+b.width/2-x,dy=b.y+b.height/2-y;
+  const ray=mote.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'translate('+dx*.52+'px,'+(dy*.52-17)+'px)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.4)'}],{duration:920,easing:'ease-in-out'});
+  ray.onfinish=ray.oncancel=()=>mote.remove();
+  pin.animate([{filter:'brightness(1)'},{filter:'brightness(1.8) drop-shadow(0 0 9px #e1ba82)'},{filter:'brightness(1)'}],{duration:950,delay:480});
+ }
 }
 function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string,review?:string},returnConnections?:string,follow=false){
  if(!laneAvailable()||!life||locked||typed||voiceActive||document.hidden||dismissLane||composer.active()||
@@ -1315,14 +1339,15 @@ function paint(){
   const n=strategy?names.findIndex(name=>strategy.startsWith('strategy-'+name.toLowerCase()+'-')):-1;
   return plan?{...task,n:names.indexOf(plan.pillar)}:n>=0?{...task,n}:task
  });
- const insight=guidedSetup()&&!starting()&&Date.now()>=pauseUntil&&signals[0]?.priority>=3?signals[0]:undefined;
+ const hour=Number(clock(sceneTime()).slice(0,2));
+ const insight=guidedSetup()&&!starting()&&hour>=8&&hour<20&&Date.now()>=pauseUntil&&signals[0]?.priority>=3?signals[0]:undefined;
  const introduce=starting()&&setup?.firstChoice()&&!pending;
  const birthday=release&&!preview&&!starting()&&Date.now()>=pauseUntil?circleReminder(people,life.today):'';
  if(location.protocol==='file:'&&laneAvailable())try{
   const recent=sessionStorage.getItem('lane.changed');
   if(recent){updatedRooms(recent.split(','));sessionStorage.removeItem('lane.changed')}
  }catch{}
- const daily=day.paint({life,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(introduce?'Explore your 12 pillars':undefined));
+ const daily=day.paint({life,suggestion:insight?.question,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(!pending&&!birthday&&insight?insight.question:undefined));
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
  $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
  if(!typed&&!voiceActive){
@@ -1333,10 +1358,10 @@ function paint(){
   else if(pending)say('You have a request to review.','queue');
   else if(step)say(step.when+' · '+step.label,'my-step');
   else if(birthday)say(birthday,'pillar-4');
-  else if(insight)say(names[insight.index]+' · '+insight.headline,'strategy');
+  else if(insight)say((insight.headline.startsWith(names[insight.index])?'':names[insight.index]+' · ')+insight.headline,'strategy');
   else if(growthHint&&!starting()&&Date.now()>=pauseUntil&&currentInvitation(growthHint,life,signals,Number(clock(sceneTime()).slice(0,2))))say(growthHint.revisit?growthHint.label:'A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
-  else if(introduce&&!trail.step())say('Plan a different goal','goal');
+  else if(introduce&&!trail.step())say('Choose a goal','goal');
   else if(starting())say('','compose');
   else if(native){
    if(release&&!fixture&&!localTrial)say(tasks.some(t=>!t.done&&t.tags?.includes('focus')&&t.tags.includes('on-'+life.today))?'Review today’s focus':'Plan my day','coach');
@@ -2020,7 +2045,7 @@ function handle(k:string){
  }
  if(k==='assistant-name'&&canName()&&!voiceActive&&!typed&&canLeave()){renameAssistant();return}
  if(!typed&&!voiceActive&&!locked&&guidedSetup())trail.action(k);
- if(k==='day-ask'&&starting()&&setup?.firstChoice()&&!approvals.length)k='guide-resume';
+ // A check-in should open the check-in, even while setup is optional.
  if(guidedSetup()&&/^first-(?:2|3|4|help)$/.test(k)){
   if(!typed&&!voiceActive&&canLeave()){
    const n=Number(k.slice(6)),word={2:'Take a walk',3:'Deep work',4:'Family time'}[n];

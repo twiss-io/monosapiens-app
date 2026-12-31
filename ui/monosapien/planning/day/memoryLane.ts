@@ -50,6 +50,22 @@ export function visitLane(room:LaneRoom,options:Options){
   [{opacity:0,transform:'scale(.975)'},{opacity:1,transform:'scale(1)'}],
   {duration:370,easing:'cubic-bezier(.23,.78,.32,1)'}
  );
+ // A full-screen iframe may report zero for the host phone's cutouts.
+ // Pass only lengths, and let each overlay take the larger inset once.
+ const probe=document.createElement('div');
+ probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;box-sizing:content-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+ holder.append(probe);
+ function syncInsets(){
+  const root=frame.contentDocument?.documentElement;
+  if(!root||!holder.isConnected)return;
+  const style=getComputedStyle(probe);
+  for(const edge of ['top','right','bottom','left']){
+   root.style.setProperty('--host-'+edge,style.getPropertyValue('padding-'+edge));
+  }
+ }
+ const insets=new ResizeObserver(syncInsets);
+ insets.observe(probe,{box:'border-box'});
+ frame.addEventListener('load',syncInsets);
  const origin=location.origin,seen=new Set<string|number>();
  const changes=new Set<string>();
  let ready=false,changed=false,closed=false,sending=false;
@@ -63,6 +79,7 @@ export function visitLane(room:LaneRoom,options:Options){
  function finish(failed=false){
   if(closed)return;
   closed=true;
+  insets.disconnect();frame.removeEventListener('load',syncInsets);
   window.clearTimeout(timeout);
   window.removeEventListener('message',receive);
   document.removeEventListener('visibilitychange',cancelHandoff);

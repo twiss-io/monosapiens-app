@@ -1,5 +1,6 @@
 // The daily composer and the immersive rooms use the same records. A proposal
 // stays in memory until confirmed. Unrecognised requests go back to chat.
+import {weeklyDecisions,reviewRows} from './weeklyDecisions.js'
 import {weekSeries} from './weekBrief.js'
 import {personQuery,personMatches,personIndex,peopleQuestion,personCapture,personWhy} from './peopleProfile.js'
 import {catalog,names,parseRoom,seed} from './roomData.js'
@@ -20,6 +21,7 @@ const describe=({fields:f={},title,text,learnt,skill,kind})=>[
  f.review?'Review '+dateLabel(f.review):'',
  f.start&&f.minutes?f.start+' · '+f.minutes+' min':'',
  f.favourite&&!text?'Likes '+f.favourite:'',
+ f.recreation&&!text?'Interests · '+f.recreation:'',
  f.birthday&&!text?'Birthday '+f.birthday:'',
  kind==='reflection'?'':kind,skill,learnt===title?'':learnt,text===title?'':text
 ].filter(Boolean).join(' · ')
@@ -143,7 +145,7 @@ function query(input,day){
  if(/^(?:review my week|weekly review|show (?:me )?my week|how was my week|what happened this week|what did i do this week|my week)$/.test(text))return {week:true,from:shift(day,-6),to:day}
  if(peopleQuestion(text))return {name:'People',term:text,context:true}
  const person=text.match(/^(?:what (?:does|did) (.+?) (?:like|love|enjoy|prefer)|what(?:'s| is) (.+?)'s favou?rite (?:food|dish)|when(?:'s| is) (.+?)'s birthday)$/)
- if(person)return {name:'People',term:person[1]||person[2]||person[3],field:person[3]?'birthday':'favourite'}
+ if(person)return {name:'People',term:person[1]||person[2]||person[3],field:person[3]?'birthday':person[1]?'interests':'favourite'}
  let q=text.replace(/^(?:show(?: me)?|find|recall|read(?: back)?|list|what did i (?:say|save|log|record|write|tell you)|what do you (?:know|remember)|tell me)(?: about)? /,'')
  if(q===text&&!parseRoom(text)?.name)return null
  const date=q.match(/(?:^| )(?:from |on |for )?(today|yesterday|tomorrow|\d{4}-\d{2}-\d{2})$/)
@@ -171,17 +173,28 @@ async function lookup(q,rooms,archive){
    q.name&&!archiveRoom(q.name)?[]:archive.then(db=>db.list())
  ])
  const search=q.context?personQuery(q.term):null
- const matches=[...regular,...special].filter(r=>{
+ const all=[...regular,...special]
+ if(q.week){
+   const {visible,week}=reviewRows(all,q.to)
+   const decisions=weeklyDecisions(visible,q.to)
+   if(!week.length&&!decisions.length)return {message:'Nothing is dated this week yet. What would you like to remember?',follow:true}
+   const evidence=decisions.map(d=>visible.find(r=>r.id&&r.id===d.id&&pillar(r)===d.room)).filter(Boolean)
+   const entries=[...new Set([...evidence,...week])].slice(0,5).map(r=>entry(r,true))
+   const count=new Set(week.map(pillar)).size
+   const total=week.length?week.length+(week.length===1?' entry':' entries')+' across '+count+(count===1?' pillar':' pillars')+' in the last seven days.':'No new entries this week.'
+   const lead=decisions.find(d=>d.label==='Check back')||decisions[0]
+   return {message:total+' '+lead.text,entries,follow:true,week:weekSeries(q.to,week),decisions}
+ }
+ const matches=all.filter(r=>{
    if(q.name&&pillar(r)!==q.name||q.kind&&r.kind!==q.kind)return false
-   if(q.week&&(!r.date||r.date<q.from||r.date>q.to)||q.when&&q.when!==r.date)return false
+   if(q.when&&q.when!==r.date)return false
    if(r.fields?.filedAway==='yes')return false
    if(q.context)return personMatches(personIndex(r),search)
    if(q.field)return norm(r.title)===q.term||norm(r.title).split(' ')[0]===q.term
    return !q.term||[r.title,r.text,r.skill,r.issuer,r.excerpt,...Object.values(r.fields||{})].some(v=>norm(v).includes(q.term))
  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0))
- // A credential can be visible in Learning and Career but was earned once.
- const rows=q.week?[...new Map(matches.map(r=>[r.sourceId||r.id,r])).values()]:matches
- if(!rows.length)return {message:q.week?'Nothing is dated this week yet. What would you like to remember?':'I couldn’t find a matching entry'+(q.name?' in '+q.name:'')+'.',follow:true}
+ const rows=matches
+ if(!rows.length)return {message:'I couldn’t find a matching entry'+(q.name?' in '+q.name:'')+'.',follow:true}
  if(q.context){
    const hits=rows.slice(0,5)
    const entries=hits.map(r=>({...entry(r),detail:short(personWhy(r,q.term)||r.text||r.fields.group||r.title,150)}))
@@ -189,13 +202,14 @@ async function lookup(q,rooms,archive){
    return {message:line,entries,follow:true,personId:rows.length===1?rows[0].id:null}
  }
  if(q.field){
-   const found=rows.filter(r=>r.fields?.[q.field])
+   const valueOf=r=>q.field==='interests'?[...new Set([r.fields?.recreation,r.fields?.favourite].filter(Boolean))].join(', '):r.fields?.[q.field]
+   const found=rows.filter(valueOf)
    const choices=[...new Set(rows.map(r=>r.title))]
    if(choices.length===1&&rows.length>1)return {message:'Several people share that name. Check the profile before using these details.',entries:rows.slice(0,5).map(r=>entry(r,true)),follow:true}
    if(choices.length>1)return {message:'Which one did you mean? '+choices.slice(0,4).join(' or ')+'?',entries:rows.slice(0,4).map(r=>entry(r,true)),follow:true,choices}
    if(found.length){
      const r=found[0]
-     const value=r.fields[q.field]
+     const value=valueOf(r)
      const label=q.field==='birthday'?birthdayLabel(value):value
      return {message:'On '+dateLabel(r.date)+', you noted '+r.title+(q.field==='birthday'?'’s birthday is ':' likes ')+label+'.',entries:[entry(r,true)]}
    }
@@ -206,13 +220,6 @@ async function lookup(q,rooms,archive){
    return entry(r,true)
  }))
  const top=entries[0]
- if(q.week){
-   const count=new Set(matches.map(pillar)).size
-   const due=rows.filter(r=>r.fields?.review&&r.fields.review>=q.to&&r.fields.review<=shift(q.to,7)&&!['Closed','Decided','Published'].includes(r.fields.status)&&r.fields.stage!=='Achieved').sort((a,b)=>a.fields.review.localeCompare(b.fields.review))[0]
-   const lead=due?'Coming up, '+due.title+' · '+dateLabel(due.fields.review)+'.':short(top.title)+' was your latest entry.'
-   const message=rows.length+(rows.length===1?' entry':' entries')+' across '+count+(count===1?' pillar':' pillars')+' in the last seven days. '+lead+' What deserves time next week?'
-   return {message,entries,follow:true,week:weekSeries(q.to,rows)}
- }
  const count=rows.length>1?' I found '+rows.length+' entries.':''
  const words=top.pillar==='Faith'?top.detail:top.title+(top.detail?' · '+top.detail:'')
  return {message:top.pillar+' — '+short(words,240)+'.'+count,entries}
@@ -228,7 +235,7 @@ export function recallEntries(q,rooms,archive){
  return lookup(q,Promise.resolve(rooms),Promise.resolve(archive))
 }
 
-export function createDailyMemory({rooms,archive,today}){
+export function createDailyMemory({rooms,archive,today,quickSaves=()=>false}){
  rooms=Promise.resolve(rooms)
  archive=Promise.resolve(archive)
  let draft,receipt,reminder,clarify,personFocus,busy=false,version=0
@@ -377,6 +384,26 @@ export function createDailyMemory({rooms,archive,today}){
          delete answer.choices
        }
        return answer
+     }
+     // Explicit single-interest updates only. Ambiguous people, overwrites,
+     // instructions and multi-part requests still need a decision.
+     const interest=raw.match(/^remember that ([\p{L}’'-]+(?: [\p{L}’'-]+){0,3}) (?:likes|enjoys|loves) ([\p{L} '’-]{2,50})$/iu)
+     if(!clarify&&interest&&!external.test(raw)&&!/(?:\band\b|\bor\b|\bbut\b|\bthen\b|\bexcept\b|\bnot\b)/i.test(interest[2])){
+       const profiles=(await (await rooms).list('People')).filter(r=>!r.archived&&r.fields?.filedAway!=='yes')
+       if(token!==version)return null
+       const who=norm(interest[1])
+       const same=profiles.filter(r=>norm(r.title)===who||norm(r.title).split(' ')[0]===who)
+       if(same.length>1)return {message:'I found more than one '+interest[1]+'. Please repeat that with their full name.',follow:true}
+       const person=same[0]
+       if(person&&!person.readOnly&&person.version){
+        const before=person.fields?.recreation||''
+        if(before.split(/[,;\n]/).some(v=>norm(v)===norm(interest[2])))return {message:'Already on '+person.title+'’s card.',entries:[entry(person,true)]}
+        const row={...person,fields:{...person.fields,recreation:[before,interest[2]].filter(Boolean).join(', ')}}
+        draft={raw,date:today(),company:'',rows:[row]}
+        const simple=!before&&interest[2].split(' ').length<=4&&!/\b(?:if|when|because|while|after|before|unless|instead|without|sometimes|only|maybe|never|also|doesn't|often|may|might|despite)\b/i.test(interest[2])
+        if(simple&&quickSaves())return await commit(false)
+        return {...preview(draft,'Add “'+interest[2]+'” to '+person.title+'’s interests? '),quickOption:simple&&!quickSaves()}
+       }
      }
      let source=raw,date=today(),company=''
      if(clarify?.question){

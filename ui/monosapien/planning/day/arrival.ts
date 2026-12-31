@@ -105,7 +105,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
   const main=(id:string,s:string)=>'<button type="button" id="'+id+'" class="arrBegin">'+s+icon('next',18)+'</button>';
   const detail=at('#arrivalContent');
   at('#arrivalBack').hidden=n===1;
-  at('#arrivalSkip').innerHTML=(n===3?'Overview':'Skip')+icon('next',16);
+  at('#arrivalSkip').innerHTML=(n===1&&!sample?'Type instead':n===3?'Overview':'Skip')+icon('next',16);
   const steps=guided?.()?[1,2]:[1,2,3];
   at('#arrivalSteps').innerHTML=steps.map(i=>'<i '+(n===i?'class="active"':'')+'></i>').join('');
   at('#arrivalSteps').setAttribute('aria-label','Step '+n+' of '+steps.length);
@@ -121,7 +121,7 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     '<div id="arrivalCaption" aria-live="polite"></div>'+talk+foot;
    if(!still())wake.prepare(from=>{if(active&&step===1)page(2,from)});
    else detail.innerHTML='<div class="stillMark">MONOSAPIENS</div>'+title('Meet your <em>digital alter ego.</em>')+
-    '<p class="arrLead">What would you like to change? I’ll help you find a first step.</p>'+
+    '<p class="arrLead">What’s on your mind? I’ll help you sort it out.</p>'+
     (canTalk?'<div class="arrivalRoutes">'+talk+main('arrivalNext','Set up profile')+'</div>':main('arrivalNext','Get started'))+foot
   }else if(n===2){
    detail.innerHTML=title('Let’s make this <em>yours.</em>')+
@@ -247,7 +247,11 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
    catch{wake.cancel();if(active&&step===1)page(2)}
   }
   if(id==='arrivalBack'){pulse('step');page(Math.max(1,step-1))}
-  if(id==='arrivalSkip')finish(true)
+  if(id==='arrivalSkip'){
+   const type=step===1&&!sample
+   finish(true)
+   if(type)field.focus({preventScroll:true})
+  }
  });
  document.addEventListener('keydown',e=>{
   if(!active||host.inert||busy||phone.classList.contains('dcRecording')||e.defaultPrevented||e.isComposing||document.querySelector('#modelPicker[open]'))return;

@@ -2,6 +2,7 @@ type Linked = {n?:number; pillars?:(string|number)[]};
 type Event = Linked & {title?:string; summary?:string; start?:string; time?:string; done?:boolean; all_day?:boolean};
 type Task = Linked & {id?:string|number; text?:string; title?:string; done?:boolean; due?:string; tags?:string[]; star?:boolean; project?:string};
 type Snapshot = {
+ suggestion?:string;
  life?:{today?:string; person?:{timezone?:string}; activity?:(Linked & {ts?:string})[]; pillars?:{id:string;updated?:string}[]}|null;
  events?:Event[]; open?:Task[]; people?:{id:string;name?:string;last_met?:string}[]; approvals?:unknown[];
  calendarState?:string; taskState?:string; queueState?:string;
@@ -60,21 +61,26 @@ export function dailyInsight({life,events=[],open=[],people=[],approvals=[],cale
   const due=tags.find(tag=>/^on-\d{4}-\d\d-\d\d$/.test(tag))?.slice(3)||t.due||'';
   const label=dateOnly.test(due)&&due<=day?(due===day?'Today':'Overdue'):
    fresh&&tags.includes('today')?'Today':t.star?'Priority':'';
-  return label?[{task:t,label}]:[]
- });
+  const age=label==='Overdue'?Math.round((Date.parse(day)-Date.parse(due))/86400000):0
+  return label?[{task:t,label,age}]:[]
+ }).sort((a,b)=>b.age-a.age);
  const person=people.find(p=>p.last_met===day&&clean(p.name)&&p.id&&/^[a-z0-9-]{1,80}$/.test(p.id));
  const late=period==='night'||hour>=20;
  const timed=next&&!next.event.all_day;
  const review=!queueState&&approvals.length>0;
- const remember=person&&period==='evening'&&!timed&&!review;
+ const remember=person&&period==='evening'&&!timed&&!review&&!priorities.length;
  const first=clean(person?.name).split(' ')[0];
- const dateNumber=Number(day.slice(-2)),alternate=dateNumber%2;
- const question=period==='night'?'What’s on your mind tonight?':
-  hour<10?(dateNumber%4?'How did you sleep?':'How are you feeling this morning?'):
-  period==='morning'?(agenda.length>=3?'What would you like to make time for?':alternate?'What would make today feel worthwhile?':'How are you feeling this morning?'):
-  period==='afternoon'?(alternate?'How’s your day going?':'What would you like to do next?'):
+ const question=late?'What’s on your mind tonight?':
+  review?'Would you like to review what’s waiting for you?':
+  timed&&priorities.length?'What needs your attention before '+next.when+'?':
+  timed?'What would make your next appointment worthwhile?':
+  priorities[0]?.age>=7?'This was due '+priorities[0].age+' days ago. Keep it, move it or let it go?':
+  priorities[0]?.label==='Overdue'?'Is this still worth keeping on your list?':
+  priorities.length>1?'Which priority deserves your time first?':
+  priorities.length?'What would help you finish this today?':
   remember&&/^[\p{L}\p{M}’'-]{1,18}$/u.test(first)?'How was your time with '+first+'?':
-  alternate?'What stayed with you today?':'What was the best part of your day?';
+  period==='morning'?'How are you feeling this morning?':
+  period==='afternoon'?'What would you like to do next?':'What stayed with you today?';
 
  // The preview supplies zero-based n. Vault records use one-based IDs.
  // Keep an empty orbit selection on quiet days instead of filling slots.
@@ -94,14 +100,14 @@ export function dailyInsight({life,events=[],open=[],people=[],approvals=[],cale
  for(const p of life?.pillars||[])if(p.updated&&date(p.updated)===day)add({pillars:[p.id]});
 
  const show=(detail:string,action:string):DailyInsight=>({question,detail:short(detail),action,pillars:[...featured],period});
- if(timed)return show(next.when+' · '+next.title,'event-'+next.index);
+ if(late)return show('Write in your journal','rec-journal');
  if(review)return show(approvals.length===1?'One request to review':approvals.length+' requests to review','queue');
+ if(timed)return show(next.when+' · '+next.title,'event-'+next.index);
  if(remember)return show('Met today · '+clean(person.name),'rec-person-'+person.id);
  if(!late&&priorities.length){
   const {task,label}=priorities[0];
   return show(label+' · '+(clean(task.text)||clean(task.title)||'Open task'),/^\d+$/.test(String(task.id))?'rec-task-'+task.id:'rec-tasks')
  }
- if(late)return show('Write in your journal','rec-journal');
  if(next)return show('All day · '+next.title,'event-'+next.index);
  if(tasks.length)return show(tasks.length===1?'One open task':tasks.length+' open tasks','rec-tasks');
  if(person)return show('Met today · '+clean(person.name),'rec-person-'+person.id);

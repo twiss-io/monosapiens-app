@@ -81,8 +81,8 @@ export function setupNudge(host:HTMLElement,wide:MediaQueryList,zone:()=>string|
   card.classList.toggle('firstChoice',firstChoice);
   if(firstChoice){
    card.innerHTML='<div class="snFirst"><span class="snMeta">One small step</span>'+
-    '<strong>What would you make time for?</strong>'+
-    '<span class="snHint">Pick one. I’ll find a time for you to review.</span>'+
+    '<strong>Make time for one thing</strong>'+
+    '<span class="snHint">I’ll suggest a time. You decide.</span>'+
     '<div class="snChoices">'+[[2,'Walk'],[3,'Focus'],[4,'Family']].map(([n,label])=>
      '<button type="button" data-act="first-'+n+'">'+engraving(Number(n))+'<span>'+label+'</span></button>').join('')+'</div>'+
     '<button type="button" data-act="first-help">Help me choose '+icon('next',15)+'</button>'+

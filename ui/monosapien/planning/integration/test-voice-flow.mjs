@@ -86,7 +86,7 @@ async function exercise(browser,mobile,chat){
  });
  await page.routeWebSocket(/.*/,ws=>{
   if(ws.url()!==origin.replace(/^http/,'ws')+'/ws'){errors.push('Unexpected socket');return ws.close()}
-  const t={silent:()=>ws.send(Buffer.alloc(64000)),send:data=>ws.send(JSON.stringify(data)),bytes:0,commands:[]};
+  const t={sendCue:()=>{ws.send(Buffer.alloc(1600));ws.send(Buffer.alloc(1600))},silent:()=>ws.send(Buffer.alloc(64000)),send:data=>ws.send(JSON.stringify(data)),bytes:0,commands:[]};
   turns.push(t);
   ws.onMessage(packet=>{
    if(typeof packet==='string'){
@@ -246,7 +246,11 @@ async function exercise(browser,mobile,chat){
   await page.evaluate(()=>localStorage.setItem('ms.interaction.speak','on'));
   const fourth=await begin(4);await send(fourth);
   fourth.send({type:'transcript',text:'Any other time?'});
+  fourth.send({type:'agent_status',state:'thinking',cue_bytes:3200});
+  fourth.sendCue();
+  await page.waitForFunction(()=>window.micTest.plays===2);
   fourth.send({type:'reply_delta',text:'Before lunch.'});fourth.silent();
+  await page.waitForFunction(()=>window.micTest.plays===3);
   await cue.filter({hasText:'Speaking'}).waitFor();
   await tap(chat?back:page.locator('#micCue [data-act=read-reply]'));
   await afterBack(4);
@@ -260,6 +264,7 @@ async function exercise(browser,mobile,chat){
    const speed=await page.locator('.replySpeed').innerText();
    for(const time of ['0.25 s','0.52 s','0.15 s','1.25 s'])assert(speed.includes(time));
    assert(!speed.includes('Before lunch.'));
+   assert(speed.includes('Mic stop to scheduled cue')&&speed.includes('Mic stop to scheduled reply'),speed);
    await tap(page.locator('#dialog .sheetTop [data-act=close]'));
   }
   const last=await begin(5);await send(last);
@@ -289,7 +294,27 @@ async function exercise(browser,mobile,chat){
    await reply.filter({hasText:response}).waitFor();
    await wave.waitFor()
   }
-  const plan=await begin(chat?7:6);await send(plan);
+  // A short status cue does not replace an answer if upstream speech fails.
+  const fallback=await begin(chat?7:6);await send(fallback);
+  await page.evaluate(()=>{
+    window.micTest.local=[];
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+    speechSynthesis.getVoices=()=>[{localService:true,default:true,name:'Test',lang:'en-SG',voiceURI:'test'}];
+    speechSynthesis.speak=line=>{
+      window.micTest.local.push(line.text);
+      line.onstart();line.onend();
+    }
+  });
+  fallback.send({type:'transcript',text:'Show my open tasks'});
+  fallback.send({type:'agent_status',state:'thinking',cue_bytes:3200});
+  fallback.sendCue();
+  commit(fallback,'Show my open tasks','You have one task.');
+  await page.waitForFunction(()=>window.micTest.local.length);
+  assert.deepEqual(await page.evaluate(()=>window.micTest.local),['You have one task.']);
+  await page.evaluate(()=>{speechSynthesis.getVoices=()=>[]});
+  // After speech finishes the hands-free session should listen again on its own.
+  await until(()=>turns[chat?7:6]?.bytes>0,'Hands-free mode did not resume after device speech');
+  const plan=turns.at(-1);await send(plan);
   const request='Okay, 2027 I have career plan.';
   plan.send({type:'transcript',text:request});
   plan.send({type:'career_plan',year:2027});
@@ -297,7 +322,7 @@ async function exercise(browser,mobile,chat){
   commit(plan,request,'What would you like to achieve?');
   await page.locator('.cpPlan #sheetTitle').filter({hasText:'Career 2027'}).waitFor();
   assert.equal(await page.locator('.cpMonths button').count(),12);
-  assert.equal(turns.length,chat?7:6);
+  assert.equal(turns.length,chat?8:7);
   assert(await page.evaluate(()=>window.micTest.tracks.every(t=>t.readyState==='ended')));
   assert.deepEqual(errors,[]);
   console.log('PASS',name,'voice entry, Back to chat, preview, muted reply, stale timeout, spoken career handoff')

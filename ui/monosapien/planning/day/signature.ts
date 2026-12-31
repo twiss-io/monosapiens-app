@@ -114,7 +114,7 @@ export function signatureStudio(ctx){
    '<div class="psGrid">'+names.map((name,n)=>{
     const p=pInfo(n),desc=amount(p.pct)+'% known';
     return btn('pillar-'+n,'<div class="psCover">'+cover(n)+(n===3?coverClock():'')+numbered(n)+'</div>'+
-     '<div class="psName"><span>'+name+'</span><small>'+(p.pct?amount(p.pct)+'%':icon('open',14))+'</small></div>'+track(p.pct/100),'psTile',name+' · '+desc)
+     '<div class="psName"><span>'+name+'</span><small>'+(p.pct?amount(p.pct)+'% known':icon('open',14))+'</small></div>'+track(p.pct/100),'psTile',name+' · '+desc)
    }).join('')+'</div>'+(preview?small('tour-intro','About this sample day','note'):small('guide-profile','Edit my profile','edit'))
  }
  function artwork(root:HTMLElement,n:number,compact=false,expanded=false){

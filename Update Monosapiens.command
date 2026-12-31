@@ -11,9 +11,9 @@ python="$HOME/.monosapiens/app/server/.venv/bin/python"
 
 # Keep the input list fixed. Never let a supplied manifest choose which files to check.
 files=(install/pair_phone.py server/mac_actions.py server/mac_pairing.py
-       server/vault_api.py server/entities.py server/schema.json server/extract.py server/forget.py server/room_sync.py profile/plugins/monosapiens/entities.py profile/plugins/monosapiens/extract.py profile/plugins/monosapiens/filer.py profile/plugins/monosapiens/forget.py profile/plugins/monosapiens/plugin.yaml profile/plugins/monosapiens/schema.json profile/plugins/monosapiens/schemas.py profile/plugins/monosapiens/tools.py profile/plugins/monosapiens/room_sync.py profile/SOUL.md profile/skills/monosapiens/ms-people/SKILL.md profile/plugins/monosapiens/__init__.py server/pages_api.py server/server.py
+       server/vault_api.py server/entities.py server/schema.json server/extract.py server/forget.py server/room_sync.py profile/plugins/monosapiens/entities.py profile/plugins/monosapiens/extract.py profile/plugins/monosapiens/filer.py profile/plugins/monosapiens/forget.py profile/plugins/monosapiens/plugin.yaml profile/plugins/monosapiens/schema.json profile/plugins/monosapiens/schemas.py profile/plugins/monosapiens/tools.py profile/plugins/monosapiens/room_sync.py profile/scripts/ms_noticed.py profile/SOUL.md profile/skills/monosapiens/ms-people/SKILL.md profile/plugins/monosapiens/__init__.py server/pages_api.py server/server.py
        server/requirements.txt server/hud/cockpit/memory-lane.html server/hud/cockpit/index.html)
-for folder in app install server server/hud server/hud/cockpit profile profile/plugins profile/plugins/monosapiens profile/skills profile/skills/monosapiens profile/skills/monosapiens/ms-people; do
+for folder in app install server server/hud server/hud/cockpit profile profile/scripts profile/plugins profile/plugins/monosapiens profile/skills profile/skills/monosapiens profile/skills/monosapiens/ms-people; do
   [[ -d "$folder" && ! -L "$folder" ]] || fail 'Extract the entire update into its own folder first.'
 done
 for file in "${files[@]}"; do

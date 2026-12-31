@@ -235,6 +235,26 @@ export function strategySignals({life,seasons,strategies,book,events,today}:Snap
    const interval=cadence==='Daily'?1:cadence==='Monthly'?30:cadence==='Every two weeks'?14:7;
    const reviewDate=reviewTask?.due||plan.review;
    const reviewDue=reviewDate?reviewDate<=today&&last<reviewDate&&!reviewTask?.done:days(last,today)>=interval;
+   // A checkpoint is an invitation, never an additional task. A rescheduled
+   // review or recent result takes precedence over the default cadence.
+   if(strategy&&duration===90&&plan.review&&age>=0){
+    const checkpoint=[
+     [1,'What will you measure before you begin?','Save your starting point and the result you want.'],
+     [3,'What happened when you tried the first step?','Name one obstacle or one result.'],
+     [7,'Which obstacle has cost you the most time?','Choose one change to test this week.'],
+     [14,'What evidence would change your approach?','Compare the latest result with your baseline.'],
+     [30,'What has changed in the first month?','Compare the result with the first milestone.'],
+     [60,'Which assumption needs another look?','Keep, change or drop one part of the plan.'],
+     [90,'What changed over these ninety days?','Capture the outcome before you renew this plan.']
+    ] as const;
+    const point=checkpoint.find(([d])=>age+1===d);
+    const moved=reviewTask?.due&&reviewTask.due!==strategy.review&&reviewTask.due>today;
+    if(point&&!(result.cash&&age===0)&&!moved&&review?.day!==today&&result.check!==today&&!(reviewTask?.done&&reviewTask.due===today)){
+     const completed=owned.filter(t=>t.done&&t!==reviewTask).length;
+     const metric=index===9?'your private measure':short(strategy.metric,68);
+     return signal(4,pillar+' · Day '+point[0]+' of 90',metric+' · '+completed+' linked steps marked done. Outcomes need a separate check.',point[1],point[2],'review')
+    }
+   }
    if(reviewDue){
     const prior=owned.filter(t=>t!==reviewTask&&t.due>=last&&t.due<today);
     const summary=prior.length?'Steps planned since '+last+' · '+prior.filter(t=>t.done).length+' of '+prior.length+' marked done.':

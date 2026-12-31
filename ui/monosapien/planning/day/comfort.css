@@ -1,0 +1,39 @@
+/* The background stays full bleed. Text, touch targets and fields follow
+   the visible safe region, including when the keyboard reduces the view. */
+@media(max-width:980px), (pointer:coarse){
+ #phone{
+  --in-x:calc(clamp(16px,5.15vw,24px) + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
+  --in-top:calc(12px + env(safe-area-inset-top,0px));
+  --in-foot:calc(16px + env(safe-area-inset-bottom,0px))
+ }
+ body.linked #phone:not(.inArrival,.inBrief,.dcWriting,.withCue) #desktop.commandDeck:not(.hasReply,[inert]){
+  padding-inline:var(--in-x);padding-top:var(--in-top);padding-bottom:var(--in-foot)
+ }
+ body.linked #phone.inArrival #desktop .dcCore{padding-block:var(--in-top) var(--in-foot)}
+ body.linked #phone #dialog .sheet.wfSheet:not(.chatShort):has(.mainComposer){
+  max-height:calc(100dvh - var(--in-top));padding-inline:var(--in-x);padding-bottom:var(--in-foot);--portrait:clamp(64px,10dvh,100px)
+ }
+ body.linked #phone #dialog .sheet.wfSheet:has(.mainComposer) .sheetTop button,
+ body.linked #phone :is(#arrivalSkip,#arrivalVoice,.liveDock button){min-height:44px}
+ body.linked #phone :is(#dialog .mainComposer textarea,#arrivalName,#dcComposer textarea,.jrForm input,.jrForm textarea){font-size:16px}
+ #phone #dialog .mainComposer textarea{font-family:Geist,system-ui,sans-serif}
+}
+@media(max-height:610px){
+ body.linked #phone:not(.dcWriting) {--in-top:calc(6px + env(safe-area-inset-top,0px));--in-foot:calc(8px + env(safe-area-inset-bottom,0px))}
+}
+
+body.linked #phone #setupNudge:not(.takingTour){
+ background:linear-gradient(129deg,#e7ceb71c,transparent),#19191aca;
+ box-shadow:inset 0 0 0 1px #fff3dd38,inset 0 1px 1px #fff1,0 10px 22px #0002
+}
+body.linked #phone #setupNudge:not(.takingTour)::before{opacity:.19}
+body.linked #phone #setupNudge:not(.takingTour) .snStart{background:linear-gradient(116deg,#f5ebdd,#dac6ae)}
+.msFilingLight{position:fixed;z-index:30;pointer-events:none;width:5px;height:5px;border-radius:50%;background:#ffeace;box-shadow:0 0 9px 3px #edc19096,0 0 20px 7px #e9b17338;opacity:0}
+.laneActions .interestOption{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.45;padding:12px 0;flex-basis:100%;color:#eadfcd}
+.laneActions .interestOption input{accent-color:#edcb9b;flex:none;width:20px;height:20px}
+.weekDecision{display:grid;gap:4px;padding:14px 0;margin:0;border-bottom:1px solid #fff2;font:430 15px/1.5 Geist,system-ui,sans-serif}
+.weekDecision strong{font-size:13px;color:#ecd1aa}
+
+.msReceiptRing{position:fixed;pointer-events:none;border-radius:50%;border:1px solid #f3d7a57a;z-index:3;translate:-50% -50%;aspect-ratio:1;box-shadow:0 0 32px #f6d9a524,inset 0 0 18px #edcd9520}
+body.linked .psName small{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.msReceiptRing{display:none}}

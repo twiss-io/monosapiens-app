@@ -32,12 +32,25 @@ export function illumination(scene,renderer,low){
  scene.environment=pmrem.fromScene(sky,0,.1,50).texture
  scene.environmentIntensity=.18
  pmrem.dispose();shell.geometry.dispose();shell.material.dispose()
- let last=-10,prev=-1
+ let last=-10,prev=-1,minute=-1
+ const noon=new T.Color(0xfff1dc),evening=new T.Color(0xffce97),night=new T.Color(0xbacff6)
+ const skyDay=new T.Color(0xfffbff),skyNight=new T.Color(0xb9c6ee)
+ let daylight=1,amber=0
  return (d,t)=>{
+   // Use the visitor's local clock. Keep the gallery's art lighting stable.
+   const now=Math.floor(Date.now()/60000)
+   if(now!==minute){
+    minute=now
+    const date=new Date(),hour=date.getHours()+date.getMinutes()/60
+    daylight=T.MathUtils.smoothstep(hour,5,9)*(1-T.MathUtils.smoothstep(hour,17,21))
+    amber=4*daylight*(1-daylight)
+   }
    const a=T.MathUtils.smoothstep(d,7.4,11.5)
+   sun.color.copy(noon).lerp(night,(1-daylight)*(1-a)).lerp(evening,amber*(1-a))
+   fill.color.copy(skyDay).lerp(skyNight,.65*(1-daylight)*(1-a))
    const wind=.049*Math.sin(.32*t)+.025*Math.sin(.64*t+.5)
-   sun.intensity=(4.15+a*.78)*(1+wind)
-   rim.intensity=.69+.16*a+.056*Math.sin(.48*t+.7)
+   sun.intensity=(4.15+a*.78)*(1+wind)*(1-.24*(1-daylight)*(1-a))
+   rim.intensity=.69+.20*(1-daylight)*(1-a)+.16*a+.056*Math.sin(.48*t+.7)
    fill.intensity=.97-.11*a+.028*Math.sin(.47*t+.6)
    if(t-last>(low?.155:.076)||Math.abs(prev-a)>.005){
      last=t;prev=a
@@ -54,6 +67,12 @@ export function illumination(scene,renderer,low){
 
 // Focus distance in metres, highlight spread and atmospheric perspective.
 // Keep the courtyard's skylight out of the ten independent room scenes.
+// Match the gradient of the existing practical lights to the room key.
+const roomLight={
+ identity:[1,.84,.69],health:[.78,.93,1],time:[.71,.82,1],people:[1,.78,.55],
+ career:[1,.81,.61],brand:[1,.68,.51],work:[.89,.91,1],finance:[.91,.85,.72],
+ lifestyle:[1,.9,.73],legacy:[1,.82,.63]
+}
 const lenses={
  faith:[6.8,.26,0],identity:[6,.23,.045],health:[7.2,.21,.07],
  time:[5.8,.22,.04],people:[5.4,.24,.035],learning:[6.1,.22,0],
@@ -88,6 +107,7 @@ export function optics(renderer,camera,scene,low){
  }))
  const post=new T.Mesh(plane,new T.ShaderMaterial({
   uniforms:{clock:time,frame:{value:image.texture},zMap:{value:image.depthTexture},bloom:{value:glow.texture},px:resolution,eye:{value:camera.position},
+   daylightTint:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},
    ray:{value:new T.Matrix4()},lens:{value:new T.Vector3()},nearFar:{value:new T.Vector2(camera.near,camera.far)}},
   vertexShader,depthTest:false,
   fragmentShader:`
@@ -97,7 +117,7 @@ export function optics(renderer,camera,scene,low){
   uniform vec3 eye;
   uniform mat4 ray;
   uniform float clock;
-  uniform vec3 lens;
+  uniform vec3 lens,daylightTint,sunDir;
   float depthOf(vec2 st){
    float f=nearFar.y,n=nearFar.x;
    return n*f/(f-texture2D(zMap,st).r*(f-n));
@@ -126,7 +146,17 @@ export function optics(renderer,camera,scene,low){
    float l=min(depth,21.);
    if(lens.z>0.){
     float haze=lens.z*smoothstep(5.,26.,depth);
-    c=mix(c,vec3(.46,.54,.66),haze);
+    // Integrate distance through the window light. A narrow forward
+    // highlight follows the direction of the real key as the visitor turns.
+    vec3 eyeRay=normalize(d);
+    float cosine=max(0.,dot(eyeRay,sunDir));
+    float facing=cosine*cosine;
+    vec3 air=mix(vec3(.38,.45,.54),daylightTint,.32+.38*facing);
+    float veil=1.-exp(-.092*max(0.,depth-1.2));
+    c=mix(c,air,haze);
+    c+=daylightTint*(.004+.035*facing*facing)*veil;
+    // Localised halation on bright fixtures. Keep deep shadows neutral.
+    c+=max(c-1.,vec3(0.))*daylightTint*.018;
    }else for(int i=0;i<12;i++){
     vec3 p=eye+d*((float(i)+rnd)*l/12.);
     vec2 up=p.xz+vec2(-.54,-.39)*(7.92-p.y);
@@ -200,6 +230,11 @@ export function optics(renderer,camera,scene,low){
    const u=post.material.uniforms
    const [focus,spread,haze]=lenses[key]||[0,.25,0]
    u.lens.value.set(key==='career'&&sectional?32:focus,spread,haze)
+   if(haze){
+     const keyLight=room.children.find(obj=>obj.isDirectionalLight)
+     u.sunDir.value.copy(keyLight?.position||camera.up).normalize()
+     u.daylightTint.value.fromArray(roomLight[key]||[1,.91,.78])
+   }
    u.ray.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse)
    renderer.setRenderTarget(null);renderer.render(post,screen)
    reflect(key,room,moving,post,screen)

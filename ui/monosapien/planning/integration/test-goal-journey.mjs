@@ -172,10 +172,8 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   await turn('goal-intake');
   await send(goal);
-  await turn('goal-pillar');
-  assert((await room.innerText()).includes('Learning'));
-  await action('confirm-pillar').click();
   await turn('goal-start');
+  assert.equal(await action('confirm-pillar').count(),0,'An unambiguous learning goal should skip filing confirmation');
   await send('I can introduce myself but need notes for my project.');
   await turn('goal-step');
   await send('Practise my opening sentences with a friend');

@@ -1,3 +1,4 @@
+import {recordCompare} from './recordCompare.js'
 import {roomScope,summaryMetrics} from './roomScopes.js'
 import {catalog,names} from './roomData.js'
 import {symbol,voiceSession,words} from './contentControls.js'
@@ -23,8 +24,57 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  const narrow=matchMedia('(max-width: 850px)')
  let key,name,model,rows,items,facets,index,order,selected,query,terms,archive,personal
  let queryBox,filters,grid,meter,body,side,pager,clearBtn,focusId
- let columnTools,prev,next,stops=[],filterToggle
+ let columnTools,prev,next,stops=[],filterToggle,summary=true
  let groupLimit,groupPage=0
+ const widthsByRoom=new Map()
+ // Never steal text editing, list scrolling or horizontal table gestures.
+ modal.addEventListener('keydown',e=>{
+   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
+     modal.classList.contains('wsDiscuss')||!['/','c'].includes(e.key)||
+     e.target.closest('input,textarea,select,[contenteditable]')||!queryBox?.isConnected)return
+   if(e.key==='c'){
+     const trigger=side?.querySelector('.wsCompare summary')
+     if(!trigger||!trigger.offsetWidth||e.repeat)return
+     e.preventDefault();trigger.focus();trigger.click();return
+   }
+   e.preventDefault()
+   if(narrow.matches)modal.classList.remove('inspecting')
+   queryBox.focus();queryBox.select()
+ })
+ function addDivider(){
+   // Span both rows to resize the breakdown and detail column together.
+   const grip=el('div',body,null,'wsDivider')
+   grip.tabIndex=0
+   grip.setAttribute('role','separator')
+   grip.setAttribute('aria-orientation','vertical')
+   grip.setAttribute('aria-label','Resize record details')
+   grip.setAttribute('aria-valuemin','30')
+   grip.setAttribute('aria-valuemax','49')
+   function change(percent){
+     const value=Math.max(30,Math.min(49,Math.round(percent)))
+     body.style.setProperty('--detail-width',value+'%')
+     grip.setAttribute('aria-valuenow',String(value))
+     widthsByRoom.set(key,value)
+   }
+   change(widthsByRoom.get(key)??35)
+   grip.onpointerdown=e=>{
+     if(!e.isPrimary||e.button!==0)return
+     e.preventDefault()
+     grip.focus({preventScroll:true})
+     grip.setPointerCapture(e.pointerId)
+   }
+   grip.onpointermove=e=>{
+     if(!grip.hasPointerCapture(e.pointerId))return
+     const box=body.getBoundingClientRect()
+     if(box.width)change(100*(box.right-e.clientX)/box.width)
+   }
+   grip.ondblclick=()=>change(35)
+   grip.onkeydown=e=>{
+     const current=widthsByRoom.get(key)
+     const value={ArrowLeft:current+2,ArrowRight:current-2,Home:30,End:49,Enter:35}[e.key]
+     if(value!==undefined){e.preventDefault();change(value)}
+   }
+ }
  const resize=new ResizeObserver(()=>{
    fitColumns()
    if(distribution?.isConnected&&breakdown&&groupLimit!==groupsPerPage())drawGroups()
@@ -79,6 +129,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    desk(voice)
  }
  function show(room,search='',speaking=false,inRoom=false,initial){
+   if(modal.open)return
    key=room
    name=names.find(n=>n.toLowerCase()===key)
    if(!name||modal.open)return
@@ -121,6 +172,19 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    }
    modal.dataset.room=key
    const top=el('div',modal,null,'wsHead')
+   let start
+   top.onpointerdown=e=>{
+     if(!narrow.matches||e.pointerType==='mouse'||!e.isPrimary||e.target.closest('button,input,a,select'))return
+     start=e;top.setPointerCapture(e.pointerId)
+   }
+   top.onpointercancel=()=>{start=null}
+   top.onpointerup=e=>{
+     const down=start;start=null
+     if(!down||down.pointerId!==e.pointerId||e.clientY-down.clientY<72||Math.abs(e.clientX-down.clientX)>48)return
+     if(modal.classList.contains('wsDiscuss'))collapseAssistant()
+     else if(modal.classList.contains('inspecting'))returnList()
+     else close()
+   }
    const back=btn(top,'Back to room',close,'wsExit')
    symbol(back,'close','Close records',true)
    // Mobile browsers may suppress the click immediately after a swipe.
@@ -165,12 +229,17 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    columnTools.hidden=true
    prev=btn(columnTools,'‹',()=>stepColumns(-1))
    prev.setAttribute('aria-label','Previous columns')
+   summary=true
    jump=el('select',columnTools,null,'wsJump')
    jump.setAttribute('aria-label','Jump to a field')
    jump.add(new Option(model.columns.length+' fields',''))
+   jump.add(new Option('List view','list'))
    model.columns.forEach((c,i)=>jump.add(new Option(c.label,String(i))))
    jump.onchange=()=>{
      if(jump.value==='')return
+     summary=jump.value==='list'
+     fitColumns()
+     if(summary){grid.scrollLeft=0;jump.value='';return}
      const col=Number(jump.value)
      const head=grid.querySelector('thead tr')?.cells[col]
      if(!head)return
@@ -185,6 +254,9 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    modal.append(receipt)
    modal.showModal()
    function unlock(){
+     // Restore focus before replacing the unlock button so keyboard events
+     // still reach the dialog when the financial records finish loading.
+     if(!personal)back.focus({preventScroll:true})
      personal=true
      if(key==='finance')btn(actions,'Hide',()=>{rooms.mask();receipt.hidden=true;close();show('finance')})
      const caption=label[key]||catalog[key].action
@@ -216,6 +288,14 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  }
  function command(line){
    const text=words(line)
+   if(/^(?:please )?compare(?: these| two| the)? (?:entries|records|check ins|contacts|blocks)$/.test(text)){
+     const toggle=side?.querySelector('.wsCompare')
+     if(!toggle)return tell('Show at least two records to compare them.')
+     if(narrow.matches)modal.classList.add('inspecting')
+     toggle.open=true
+     toggle.scrollIntoView({block:'start'})
+     return tell('Comparing the selected entry with another result.')
+   }
    if(board&&/^(?:please )?(?:take (?:some )?notes|start taking notes|jot this down)$/.test(text)){openBoard(true);return false}
    if(/^(?:back to (?:the )?room|close dashboard|exit dashboard)$/.test(text)){close();return false}
    if(board&&/^(?:open|show|start) (?:a |the |my )?(?:miro |conversation )?board$/.test(text)){openBoard(true);return false}
@@ -284,7 +364,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    const field=el('label',bar,null,'wsFind')
    queryBox=el('input',field)
    queryBox.type='search';queryBox.value=query
-   queryBox.placeholder=partialIndex()?'Search index & loaded text…':key==='people'?'Name, interest, place or introducer…':key==='learning'?'Find a skill, source or lesson…':'Search '+name.toLowerCase()+'…'
+   queryBox.placeholder=partialIndex()?'Search index & loaded text…':key==='people'?'Find anyone…':key==='learning'?'Search learning…':'Search '+name.toLowerCase()+'…'
    queryBox.setAttribute('aria-label','Search '+name)
    queryBox.oninput=()=>{query=queryBox.value;filter(true)}
    queryBox.onkeydown=e=>{
@@ -348,6 +428,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    grid.onscroll=columnStatus
    resize.observe(grid)
    side=el('div',body,null,'wsSide')
+   addDivider()
    // A saved record can acquire a new ID or move out of the current filters.
    apply()
    if(focusId){
@@ -395,7 +476,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    filterToggle.setAttribute('aria-label',facets.metric?'Filters · '+facets.metric:filterToggle.textContent)
    filterToggle.title=archivedCount?'Includes '+archivedCount+' archived':'Filter records'
    clearBtn.hidden=!query&&!active&&!groupName
-   const noun=({people:'people',faith:'reflections',learning:'entries',career:'milestones',time:'blocks',health:'check-ins',finance:'goals',legacy:'memories'})[key]||'records'
+   const noun=({people:'people',faith:'reflections',learning:'entries',career:'milestones',time:'blocks',health:'check-ins',finance:'entries',legacy:'memories'})[key]||'records'
    scopeLabel.textContent=(items.length===rows.length?'All '+noun+' · '+items.length:items.length+' of '+rows.length+' '+noun)
    const context=[groupName,...Object.values(facets)].filter(Boolean).join(' · ')
    scopeLabel.title=context||scopeLabel.textContent
@@ -418,7 +499,10 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  }
  function groupsPerPage(){
    if(narrow.matches)return Infinity
-   return distribution.clientHeight>=207?5:4
+   // Reserve header, gap and card padding before paginating. A touch
+   // laptop has desktop columns but still needs full-height controls.
+   const space=distribution.clientHeight-83
+   return Math.max(1,Math.min(5,Math.floor(space/44)))
  }
  function drawGroups(){
    const prior=distribution.querySelector('.wsGroups')
@@ -489,6 +573,10 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
  function fitColumns(){
    const table=grid?.querySelector('table')
    if(!table||!grid.clientWidth)return
+   const mobile=matchMedia('(max-width:740px)').matches
+   modal.classList.toggle('summaryList',mobile&&summary)
+   jump.options[0].text=mobile&&summary?'Fields':model.columns.length+' fields'
+   jump.options[1].hidden=!mobile||summary
    const heads=[...table.rows[0].cells]
    const widths=model.columns.map(c=>c.width)
    let offset=0
@@ -517,6 +605,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    next.disabled=grid.scrollLeft>=grid.scrollWidth-grid.clientWidth-1
  }
  function stepColumns(dir){
+   if(modal.classList.contains('summaryList')){summary=false;fitColumns();return}
    const x=grid.scrollLeft
    const pos=dir>0?stops.find(s=>s>x+2):stops.findLast(s=>s<x-2)
    grid.scrollLeft=pos??(dir>0?grid.scrollWidth:0)
@@ -527,7 +616,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    const detail={
      identity:f.example,health:f.milestone,time:row.text,people:personWhy(row,query)||f.promise||row.text,
      learning:row.learnt||row.apply,career:f.step,work:[f.location,f.step].filter(Boolean).join(' · '),
-     brand:f.audience,finance:row.text,lifestyle:f.with||f.favourite,legacy:row.text
+     brand:f.audience,finance:[f.kind,f.account,row.text].filter(Boolean).join(' · '),lifestyle:f.with||f.favourite,legacy:row.text
    }
    // A quick capture may use the same words as its title and note.
    // Keep that row to a single line, including after the full note loads.
@@ -731,6 +820,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    if(key==='people')personPanel(scroll,row,rows.map(x=>x.row),target=>{
      reset();queryBox.value=query='';filter();pickRow(target)
    })
+   recordCompare({key,row,items,model,el,scroll})
    const notes=full.text||full.excerpt
    if(notes&&notes!==full.fields?.promise){
      const note=el('div',scroll,null,'wsNote')
@@ -766,7 +856,7 @@ export function roomWorkspace({el,btn,nav,today,rooms,page,receipt,chat,detail,a
    tryCommand(line){
      if(!modal.open||!personal||!grid||!items)return false
      const clean=words(line)
-     if(!/^(?:find |search |filter by |look up |show (?:all|everyone|everything)|(?:previous|next) (?:page|columns)|(?:read|open|view) (?:the |this |that )?(?:record|entry|contact|person)|clear(?: filters| search)?$|back to (?:the )?room|close dashboard|exit dashboard)/i.test(clean))return false
+     if(!/^(?:(?:please )?compare(?: these| two| the)? (?:entries|records|check ins|contacts|blocks)$|find |search |filter by |look up |show (?:all|everyone|everything)|(?:previous|next) (?:page|columns)|(?:read|open|view) (?:the |this |that )?(?:record|entry|contact|person)|clear(?: filters| search)?$|back to (?:the )?room|close dashboard|exit dashboard)/i.test(clean))return false
      command(line);return true
    },
    remember(room,id){if(!room)sessionView=null;if(!modal.open)remembered=id?{room,id}:null}}

@@ -185,6 +185,8 @@ export function pillarBrief({key,day,parent,pick,el,btn}){
      if(p.row)line(track,'').style.height=(peak?p.value/peak*100:0)+'%'
      line(bar,p.date.slice(-2),'pbTick')
    }
+   // Keep the newest observation visible on very narrow screens.
+   requestAnimationFrame(()=>{if(graph.isConnected)graph.scrollLeft=graph.scrollWidth})
  }
  function time(){
    const timed=rows.filter(r=>validDay(r.date)&&timedBlock(r.fields))

@@ -1,3 +1,4 @@
+import {visibleInAtrium} from './weeklyDecisions.js'
 import * as T from 'three'
 import {portraitImage} from './portraitImage.js'
 import { plantOlive } from './olive.js'
@@ -170,17 +171,18 @@ async function main(){
  const concept=document.documentElement.hasAttribute('data-concept')
  // A direct record link can spend its entire visit inside one room.
  // Build the courtyard once, only when its camera will actually be used.
- let floor,doors,olive,bloomLevel
+ let floor,doors,olive,bloomLevel,recentDoors=new Set()
  function prepareCourt(){
    if(doors)return
    floor=reflectingFloor(scene,low)
    doors=architecture(scene,marks)
+   doors.recent(recentDoors)
    olive=plantOlive(scene)
    hangSilk(scene)
    if(bloomLevel!=null)olive.userData.bloom(bloomLevel,reduced)
    renderer.shadowMap.needsUpdate=true
  }
- const overview=concept?mindOverview({go:jump,ask:()=>lane?.chat(),emit:()=>emit()}):null
+ const overview=concept?mindOverview({go:(key,id)=>id?lane?.followEntry({pillar:key,id}):jump(key),ask:()=>lane?.chat(),emit:()=>emit()}):null
  const gallery=new T.Group()
  scene.add(gallery)
  const wall=addExhibits(gallery),art=wall.pages
@@ -534,6 +536,25 @@ async function main(){
      room.userData.invalidate=emit;room.environment=scene.environment;room.environmentIntensity=.18
      const factory=key==='career'?makeCareer:key==='work'?makeWork:null
      extra={key,scene:room,...(factory?factory(room,garden,valley):makeRealm(room,name,garden,valley)),elapsed:0}
+     // Ground each room in the same local hour as the courtyard. Changes
+     // affect light colour only, preserving cached shadows and art lighting.
+     const lights=room.children.filter(o=>o.isDirectionalLight||o.isHemisphereLight||o.isPointLight)
+       .map(o=>[o,o.color.clone()])
+     const cool=new T.Color(0xb7ceef),warm=new T.Color(0xffcb93)
+     let lastMinute=-1
+     extra.refreshLight=()=>{
+       const minute=Math.floor(Date.now()/60000)
+       if(lastMinute===minute)return
+       lastMinute=minute
+       const clock=new Date(),hour=clock.getHours()+clock.getMinutes()/60
+       const sun=T.MathUtils.smoothstep(hour,5,9)*(1-T.MathUtils.smoothstep(hour,17,21))
+       for(const [light,base] of lights){
+         light.color.copy(base)
+         if(light.isPointLight)light.color.lerp(warm,.16*(1-sun))
+         else light.color.lerp(cool,(light.isHemisphereLight?.34:.2)*(1-sun)).lerp(warm,.55*sun*(1-sun))
+       }
+       room.environmentIntensity=.134+.065*sun
+     }
      const start=extra.entry||{x:0,z:4.2,yaw:['people','health','legacy','time'].includes(key)?-.14:0,pitch:-.043}
      extra.start=start
      p.x=start.x;p.z=start.z;yaw=start.yaw||0;pitch=start.pitch||0
@@ -546,7 +567,7 @@ async function main(){
  }
  function openOverview(){
    release();clear();interrupt()
-   overview.show()
+   overview.show(()=>lane.reviewSnapshot())
  }
  function showDirectory(body){
    prepareCourt()
@@ -925,9 +946,17 @@ async function main(){
    },
    bloom({level,reason},records,today){
      if(!embedded&&target==='#bloom'){level=2;reason='The Atrium  ·  Bloom preview'}
+     const editedToday=r=>{
+       if(!Number.isSafeInteger(r.updated)||!Number.isFinite(+new Date(r.updated)))return false
+       const date=new Date(r.updated)
+       return new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,10)===today
+     }
+     recentDoors=new Set(records.filter(r=>visibleInAtrium(r)&&(r.date===today||editedToday(r))).map(r=>r.pillar||(r.kind==='reflection'?'Faith':'Learning')))
+     doors?.recent(recentDoors)
+     document.querySelectorAll('#atriumDock [data-door]').forEach(b=>b.toggleAttribute('data-recent',[...recentDoors].some(n=>n.toLowerCase()===b.dataset.door)))
      bloomLevel=level
      olive?.userData.bloom(level,reduced)
-     overview?.update(records,today)
+     if(!overview?.open)overview?.update(records,today)
      bloomReason=reason||''
      if(!extra&&!auto&&!looking&&!details&&!inHall()&&!inFaith())courtHint()
      emit()
@@ -1044,6 +1073,7 @@ async function main(){
      floor.position.y=-poolDepth
      light(0,time.value)
    }else if(extra){
+     extra.refreshLight()
      extra.elapsed+=dt
      extra.update(dt,reduced?0:extra.elapsed)
    }else{

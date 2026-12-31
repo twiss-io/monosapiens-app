@@ -159,6 +159,8 @@ export function makeLiveVoice(ui:VoiceHooks){
     let finalText='',stopPlan:(()=>void)|undefined;
     let recording=false, full=false, flushing=false, sent=false, done=false, run='', approvalId='';
     let speaking=false, skipAudio=false, audibleAt=0, firstAudibleAt=0;
+    let finishedAt=0,playbackDelay:number|undefined,cueDelay:number|undefined;
+    let cueBytes=0,answerAudio=false,readAfterCue='';
     const limit=90, bytesPerSecond=16000*2;
     let bytes=0, seconds=0, heardSound=false, lastPacket=0, watch=0;
     const disconnected='Voice disconnected. Check the server and sign in again if needed.';
@@ -216,6 +218,11 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function complete(){
       if(signal.aborted)return;
+      if(readAfterCue&&!skipAudio){
+        const text=readAfterCue;readAfterCue='';
+        if(localReply(text))return;
+        end();ui.unavailable?.();return
+      }
       if(continuous&&!guidedTurn&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
         // Leave a brief gap for the speaker tail. There is no live input
         // during the reply. Ending or hiding the session cancels this gap.
@@ -292,6 +299,7 @@ export function makeLiveVoice(ui:VoiceHooks){
     }
     function finish(){
       if(signal.aborted||sent||flushing||(!recording&&!full))return;
+      finishedAt=performance.now();
       recording=false;flushing=true;ui.commit?.();
       ui.level(0);ui.phase('think');
       if(full){submit();return}
@@ -340,7 +348,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(!speaking){speaking=true;ui.phase('speak')}
       // The final duration is unknown until done. Use the audio device clock
       // so captions stay with the voice even if a render frame is delayed.
-      if(done&&playhead>firstAudibleAt)
+      if(done&&firstAudibleAt&&ctx.currentTime>=firstAudibleAt&&playhead>firstAudibleAt)
         ui.progress?.(Math.min(1,(ctx.currentTime-firstAudibleAt)/(playhead-firstAudibleAt)));
       meter.getFloatTimeDomainData(samples);
       let power=0;
@@ -348,7 +356,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       ui.output(Math.min(1,Math.sqrt(power/samples.length)*5));
       frame=requestAnimationFrame(animate);
     }
-    function play(buffer:ArrayBuffer){
+    function play(buffer:ArrayBuffer,isCue:boolean){
       if(skipAudio)return;
       if(document.hidden){textOnly();return}
       if(ctx.state!=='running'){playbackFailed=true;textOnly();return}
@@ -381,9 +389,18 @@ export function makeLiveVoice(ui:VoiceHooks){
           },220);
         }
       };
-      const at=Math.max(playhead,ctx.currentTime+.045);
-      if(!firstAudibleAt)firstAudibleAt=at;
-      src.start(at);playhead=at+audio.duration/tempo;
+      // Use a shorter lead for the first packet. A queued stream keeps
+      // its existing playhead, including on slower Bluetooth outputs.
+      const at=Math.max(playhead,ctx.currentTime+(firstAudibleAt ? .045 : .022));
+      src.start(at);
+      const delay=finishedAt?(performance.now()-finishedAt)/1000+at-ctx.currentTime:undefined;
+      if(isCue)cueDelay??=delay;
+      else if(!answerAudio){
+        answerAudio=true;
+        firstAudibleAt=at;
+        playbackDelay=delay;
+      }
+      playhead=at+audio.duration/tempo;
       playing.add(src);
       if(playing.size===1){clearTimeout(pauseTimer);audibleAt=at;animate()}
     }
@@ -424,7 +441,10 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(data instanceof ArrayBuffer){
         if(sent){
           timeout(replyWait,timedOut);
-          try{play(data)}catch{playbackFailed=true;textOnly()}
+          // Cue packets are sent separately and never count as the answer.
+          const isCue=cueBytes>0;
+          cueBytes=Math.max(0,cueBytes-data.byteLength);
+          try{play(data,isCue)}catch{playbackFailed=true;textOnly()}
         }
         return;
       }
@@ -516,6 +536,8 @@ export function makeLiveVoice(ui:VoiceHooks){
         case 'agent_status':
           if(event.state==='stopped'){done=true;end()}
           else if(sent){
+            if(event.state==='thinking'&&!answerAudio&&Number.isSafeInteger(event.cue_bytes)
+              &&event.cue_bytes>0&&event.cue_bytes<=320000)cueBytes=event.cue_bytes;
             const phases:Record<string,string>={transcribing:'Transcribing',thinking:'Getting your reply',tool_use:'Checking details',mac_opening:'Opening on your Mac',speaking:skipAudio?'Writing':'Preparing voice'};
             if(Object.hasOwn(phases,event.state))update(phases[event.state])
           }
@@ -575,16 +597,14 @@ export function makeLiveVoice(ui:VoiceHooks){
             // Overview has a dedicated gallery handler. Chat can use one
             // unambiguous plugin destination instead of a model suggestion.
             const pillar=accepted&&!ui.openView&&requestedPillars.size===1?[...requestedPillars][0]:undefined;
-            voiceSpeed(event.timing);ui.reply(response,accepted&&!requestedPillars.size?event.guidance:undefined,pillar)
+            voiceSpeed({...event.timing,client_cue_play:cueDelay,client_first_play:playbackDelay});ui.reply(response,accepted&&!requestedPillars.size?event.guidance:undefined,pillar)
           }
           ui.refresh();
           if(event.timing?.interrupted){end();return}
           // done can arrive several seconds before the scheduled audio ends.
+          if(!answerAudio&&hasReply&&!skipAudio)
+            readAfterCue=typeof event.spoken_text==='string'&&event.spoken_text.trim()?event.spoken_text:response;
           if(!playing.size){
-            if(!playhead&&hasReply&&!skipAudio){
-              if(localReply(typeof event.spoken_text==='string'?event.spoken_text:response))return;
-              end();ui.unavailable?.();return
-            }
             complete()
           }else{
             socket?.close();

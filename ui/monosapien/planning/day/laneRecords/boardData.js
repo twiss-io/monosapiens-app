@@ -10,7 +10,42 @@ const months='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 export const summary=t=>t.person?[t.person.name,t.person.category,t.person.birthday,t.person.dish,t.person.notes,
  t.person.introducedBy?'Introduced by '+t.person.introducedBy:''].filter(Boolean).join(' · '):t.text.trim()
 
+// Draft only. No invented owners, scheduled events or unconfirmed people.
+export function thoughtMap(input){
+ const text=compact(input)
+ if(text.length>600||/[?]/.test(text)||!/^I(?:['’]m|\s+(?:am|want|need|plan|hope|intend|run|own))\b/i.test(text)||
+   /\b(?:not|never|instead|don't|don’t|send|remind|schedule|cancel|draft|make a plan|help me)\b/i.test(text))return
+ const card=(n,value,parentIndex)=>({key:'map-'+n+'-'+value,source:value,text:value,n,parentIndex})
+ if(/\b(?:companies|businesses|firms)\b/i.test(text)&&/\b(?:restructure|reorgani[zs]e|restructuring|delegate|reorgani[sz]ing)\b/i.test(text)){
+   const stem=text.replace(/[.!]$/,'')
+   const [scope,...rest]=stem.split(/\s+(?:and |then )(?=(?:review|decide|assign|clarify|delegate|consider)\b)/i)
+   const root=card(8,scope)
+   root.prompt='Which decision needs an owner first?'
+   const children=rest.map(value=>card(8,value,0))
+   const named=scope.match(/(?:companies|firms|businesses)\s*[:,–—-]\s*(.+)$/i)
+   if(named)for(const name of named[1].split(/,\s*(?:and )?|\s+and\s+/i).filter(Boolean).slice(0,10)){
+     children.push({...card(8,name,0),company:name})
+   }
+   if(!named&&/\b(three|3)\s+(companies|firms|businesses)\b/i.test(scope)){
+     for(let i=1;i<=3;i++)children.push({...card(8,'Company '+i,0),placeholder:true})
+     root.prompt='Name each company, then assign decisions. Empty branches stay unsaved.'
+   }
+   if(children.length)return [root,...children]
+ }
+ const parts=text.replace(/[.!]$/,'').split(/\s*(?:,\s*(?:and\s+)?|;\s*|\s+and\s+)/i)
+ const area=p=>/\b(?:family|children|kids|partner|wife|husband)\b/i.test(p)?4:
+   /\b(?:fit|fitter|fitness|healthier|health|exercise|train|sleep)\b/i.test(p)?2:
+   /\b(?:business|company|career|revenue|sales|startup)\b/i.test(p)?6:-1
+ if(parts.length===3&&parts.every(p=>area(p)>=0)&&new Set(parts.map(area)).size===3){
+   const root=card(3,'Time for my three priorities')
+   root.prompt='These compete for time. Which comes first for the next 90 days?'
+   return [root,...parts.map(p=>({...card(area(p),p,0),goal:true}))]
+ }
+}
+
 export function parseCards(input,day,room){
+ const mapped=thoughtMap(input)
+ if(mapped)return mapped
  return parse(input).map(t=>{
    const structured=suggestRoom(t.source,day)
    if(structured&&!t.person)t.n=names.indexOf(structured.pillar)
@@ -22,6 +57,7 @@ export function parseCards(input,day,room){
 // multiple distinct subjects. Questions and requests for plans stay in Chat.
 export function noteRequest(input,day){
  const text=input.trim()
+ if(thoughtMap(text))return text
  const explicit=text.match(/^(?:(?:can you|could you|please|would you)\s+)*(?:take (?:some |my |these |meeting )?notes(?: for me)?|start (?:taking notes|note[- ]taking)|jot (?:this|these) down|note (?:this|these) down|capture (?:this|these) (?:notes|ideas|thoughts))(?=$|[.!,:\s–-])[.,!:?\s–-]*(.*)$/is)
  if(explicit&&!/^(?:on how|about how|or|if|when|why|while|from my)\b/i.test(explicit[1]))return explicit[1].trim()
  if(text.length>4200||/[?]/.test(text)||!/^I(?:['’]ve|['’]m|\s+(?:slept|ran|finished|learned|learnt|went|met|read|cycled|am|had|spent|did))\b/i.test(text)||
@@ -54,6 +90,8 @@ export function cardData(card,date){
  if(pillar==='Faith')return {kind:'reflection',date,text}
  if(pillar==='Learning')return {kind:'practice',date,title:compact(text).slice(0,260),
    ...(/\b(want|will|plan|hope|need) to\b|^learn\b/i.test(text)?{apply:text}:{learnt:text})}
+ if(pillar==='People'&&card.goal)return {pillar,title:'Family',text,date,fields:{group:'Family'}}
+ if(pillar==='Work'&&(card.placeholder||card.company))return {pillar,title:compact(text),text:'',date,fields:{company:compact(text),kind:'Company'}}
  const inferred=suggestRoom(text,date)
  return inferred?.pillar===pillar?inferred:seed(pillar.toLowerCase(),text,date)
 }

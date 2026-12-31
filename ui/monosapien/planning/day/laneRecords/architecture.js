@@ -118,12 +118,18 @@ export function architecture(scene,marks){
    scene.add(pair)
    gates.push({pair,half,portal})
  }
+ const transom=new T.BoxGeometry(1.35,.032,.032)
+ const brass=new T.MeshBasicMaterial({color:0xffdda5,toneMapped:false})
+ const recentMarks=new Map()
+ doors.recent=names=>{
+   for(const [name,mark] of recentMarks)mark.visible=names.has(name)
+ }
  doors.update=eye=>{
    // In the overhead view the glass links replace the foreshortened signs.
    for(const sign of signs)sign.visible=eye.y<6.5
    for(const {pair,half,portal} of gates){
      const d=Math.hypot(eye.x-pair.position.x,eye.z-pair.position.z)
-     const open=1-T.MathUtils.smoothstep(d,portal?1.73:.61,portal?3.61:2.04)
+     const open=1-T.MathUtils.smoothstep(d,portal?1.73:.86,portal?3.61:2.8)
      pair.visible=open<.999
      if(!pair.visible)continue
      pair.children.forEach((door,i)=>{
@@ -134,6 +140,11 @@ export function architecture(scene,marks){
  }
  for(let i=0;i<12;i++){
   const a=i*PI/6,step=PI/6,portal=i===0||i===7,nextPortal=i===6||i===11,opening=portal?half:.09,right=nextPortal?half:.09
+  // Warm transom over recently updated rooms. One shared geometry and
+  // material across all entrances. Invisible when the room is quiet.
+  const glow=new T.Mesh(transom,brass)
+  glow.position.set(...at(a,9.44,4.36).slice(0,3));glow.rotation.y=-a
+  glow.visible=false;scene.add(glow);recentMarks.set(pillars[i],glow)
   engraving(i,a)
   slidingGate(a,portal)
   arc(9.65,5.43,panes,2.715,0,a+opening,step-opening-right)

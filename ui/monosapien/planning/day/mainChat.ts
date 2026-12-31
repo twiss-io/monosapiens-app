@@ -201,7 +201,7 @@ export function makeMainChat(ui:Context){
   function fit(){
    const h=window.visualViewport?.height||innerHeight;
    sheet.classList.toggle('chatShort',h<540);
-   sheet.classList.toggle('chatTiny',h<330);
+   sheet.classList.toggle('chatTiny',h<390);
    if(input.hidden||!input.offsetWidth)return;
    input.setAttribute('aria-label','Message '+assistant());
    input.placeholder=input.clientWidth<105?'Ask…':input.clientWidth<205?'Message…':'Message '+assistant()+'…';

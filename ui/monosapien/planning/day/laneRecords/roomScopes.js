@@ -59,7 +59,7 @@ export function summaryMetrics(key,day){
    case 'brand':return [all('Pieces'),group('Channels','channel'),
      subset('Due for review',r=>r.fields?.status!=='Published'&&validDay(r.fields?.review)&&r.fields.review<=day,'review')]
    case 'work':return [group('Companies','company'),group('Locations','location'),group('Owners','owner')]
-   case 'finance':return [all('Goals'),...['In progress','Reached'].map(s=>subset(s,r=>funding(r)===s))]
+   case 'finance':return [all('Entries'),...['In progress','Reached'].map(s=>subset(s,r=>funding(r)===s))]
    case 'lifestyle':return [all('Experiences'),group('Activities','activity'),group('Places','place')]
    case 'legacy':return [all('Memories'),group('Collections','kind'),revisited]
  }

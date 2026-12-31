@@ -56,3 +56,16 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
  body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{background:#24272c}
  body #ideaBoard .ibCard[aria-pressed=true]{background:#514435}
 }
+
+
+/* The board mounts in either the host or an inset Atrium frame. */
+@media(max-width:740px), (max-height:510px){
+ body dialog#ideaBoard[open] .ibHead{
+  padding-top:calc(8px + env(safe-area-inset-top,0px));
+  padding-inline:calc(12px + env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-right,0px))
+ }
+ body dialog#ideaBoard[open] .ibFoot{padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))}
+ body dialog#ideaBoard[open] .ibHead :is(button,select){min-height:44px}
+ body dialog#ideaBoard[open] .ibHead button{min-width:44px}
+ body dialog#ideaBoard[open] .ibTools{max-width:100%;overflow-x:auto;scrollbar-width:none}
+}

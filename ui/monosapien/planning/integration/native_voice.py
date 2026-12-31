@@ -43,15 +43,59 @@ class WindowsRecorder:
 
 
 # This offline engine produces a whole utterance before yielding any audio.
-# Prepare just one public line in RAM. No recording, network or personal text.
+# Prepare short, public lines in RAM. No recording, network or personal text.
 _PLAN_INTRO = "I’ll break the next ninety days into three stages."
 _plan_audio = b""
+
+
+_FOLLOW_UP = "I’ll check the follow-up details."
+_TASKS = "Let me check your open tasks."
+_cues = {}
+# Exact model-generated sentences only. This cache never selects content,
+# calls tools or stores user text. It is separate from speculative cues.
+_answer_audio = {}
+_TASK_SAVED = "Task saved."
+
+
+def _cached_answer(phrase):
+    if phrase == _TASK_SAVED:
+        return _answer_audio.get(phrase)
+    return None
+
+
+def _voice_cue(text):
+    """Acknowledge a narrow intent. Never announce a result before a tool returns."""
+    text = " ".join(str(text or "").casefold().replace("’", "'").split()).strip(" .!?")
+    if re.fullmatch(r"(?:what (?:open )?tasks do i have|(?:show|list|read)(?: me)? my (?:open |pending )?tasks)",text):
+        return _TASKS
+    if (re.search(r"\b(?:please (?:set (?:up )?a )?|remind me to |can you )follow[ -]up\b",text)
+            and not re.search(r"\b(?:don't|not|never|avoid|cancel|no|stop|if|unless|instead|said|example|forget)\b",text)):
+        return _FOLLOW_UP
+
+
+async def _send_cue(ws, timing, prefs):
+    # The awaited answer still goes through Hermes. Keep this cue out of the
+    # transcript, usage and first-answer metrics. Never use device TTS twice.
+    if (not prefs.get("stream") or not prefs.get("enabled") or getattr(timing,"speak",True) is False
+            or getattr(timing,"output",None)=="device" or getattr(timing,"interrupted",False)):
+        return
+    line = _voice_cue(timing.transcript)
+    audio = _cues.get(line)
+    if audio:
+        await ws.send_json({"type":"agent_status","state":"thinking","note":line,"cue_bytes":len(audio)})
+        for offset in range(0,len(audio),8192):
+            if getattr(timing,"interrupted",False):
+                return
+            await ws.send_bytes(audio[offset:offset+8192])
 
 
 def _warm_plan_voice():
     global _plan_audio
     try:
         _plan_audio = win_speech.synthesize_neural(_PLAN_INTRO)
+        _answer_audio[_TASK_SAVED] = win_speech.synthesize_neural(_TASK_SAVED)
+        for line in (_FOLLOW_UP, _TASKS):
+            _cues[line] = win_speech.synthesize_neural(line)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
         pass  # A cold or unavailable worker still has the normal speech path.
 
@@ -141,6 +185,7 @@ def install(server):
             opener = (_strategy_opener(timing.transcript, getattr(timing, "guidance_context", None))
                       if prefs.get("enabled") and "stream" in prefs else None)
             if not opener:
+                await _send_cue(ws, timing, prefs)
                 return await super().stream_response_audio(ws, transcript, timing, conn)
             # Play the first sentence immediately and render the user's
             # specific follow-up concurrently with its playback.
@@ -166,7 +211,8 @@ def install(server):
 
         async def _send_tts_sentence(self, ws, sentence, timing):
             """Use the sanitized sentence already processed by the upstream pipeline."""
-            if not sentence or getattr(timing, "tts_failed", False):
+            if (not sentence or getattr(timing, "tts_failed", False) or getattr(timing, "speak", True) is False
+                    or getattr(timing, "output", None) == "device" or getattr(timing, "interrupted", False)):
                 return
             try:
                 # The older Windows host has no per-turn speak field and
@@ -175,7 +221,7 @@ def install(server):
                 if (not hasattr(timing, "speak") and getattr(timing, "llm_provider", "") == "hermes"
                         and getattr(timing, "guidance_context", None) is not None):
                     await ws.send_json({"type": "reply_delta", "text": sentence})
-                await self._speak_sentence(ws, sentence, timing)
+                await self._speak_sentence(ws, getattr(self, "_spoken_dates", str)(sentence), timing)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
                 timing.tts_failed = True
                 timing.errors.append("Windows speech unavailable.")
@@ -188,7 +234,7 @@ def install(server):
             for phrase in _speech_phrases(text[:1800]):
                 if getattr(timing, "interrupted", False):
                     break
-                audio = win_speech.synthesize(phrase)
+                audio = _cached_answer(phrase) or win_speech.synthesize(phrase)
                 server.record_usage(tts_chars=len(phrase))
                 timing.first_tts_audio_byte_monotonic = timing.first_tts_audio_byte_monotonic or time.perf_counter()
                 for i in range(0, len(audio), 8192):

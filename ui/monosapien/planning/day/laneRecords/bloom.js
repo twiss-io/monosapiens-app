@@ -5,6 +5,7 @@ import { time } from './surfaces.js'
 // individually folded around pollen-coloured centres, even at arm's length.
 function flowerSprays(shoots) {
   let seed=31047, first=0
+  const boundaries=[]
   const random=()=> (seed=seed*16807%2147483647)/2147483647
   const {sin,cos,PI}=Math
   const up=new T.Vector3(0,1,0)
@@ -78,6 +79,7 @@ function flowerSprays(shoots) {
         blossom(centre,dir,radius*(.81+.31*random()),delay+.13*t)
         joint=root
       }
+      if(stage===0)boundaries.push(indices.length)
     }
     if(stage===0)first=indices.length
   }
@@ -87,17 +89,18 @@ function flowerSprays(shoots) {
   geometry.setAttribute('flower',new T.Float32BufferAttribute(centres,4))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  return {geometry,first}
+  return {geometry,first,boundaries}
 }
 
 // Create the blossom buffer only on the first occasion. Both densities
 // share the same draw and the tree's wind field in the shadow and colour passes.
 export function oliveBloom(tree,shoots,sway) {
-  let mesh,first,level=0
+  let mesh,first,boundaries,level=0
   const starts={value:new T.Vector2(-10,-10)}
   function create(){
     const sprays=flowerSprays(shoots)
     first=sprays.first
+    boundaries=sprays.boundaries
     mesh=new T.Mesh(sprays.geometry,new T.MeshStandardMaterial({
       vertexColors:true,side:T.DoubleSide,roughness:.78
     }))
@@ -133,7 +136,8 @@ export function oliveBloom(tree,shoots,sway) {
     if(next>0&&!mesh)create()
     if(!mesh)return
     mesh.visible=next>0
-    mesh.geometry.setDrawRange(0,next===1?first:mesh.geometry.index.count)
+    const end=next>0&&next<1?boundaries[Math.ceil(next*boundaries.length)-1]:first
+    mesh.geometry.setDrawRange(0,next<=1?end||0:mesh.geometry.index.count)
     if(reduced)starts.value.set(-10,-10)
     else {
       if(!level&&next)starts.value.x=time.value

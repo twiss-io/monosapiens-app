@@ -137,7 +137,13 @@ def from_rooms(vault, read, split):
             elif room in ("Brand","Work"):
                 f["stage"] = values.get("status","")
             elif room=="Finance":
-                f["saved"] = f.pop("amount","")
+                kind = {"Asset":"asset","Liability":"debt","Inflow":"income","Outflow":"expense"}.get(values.get("kind"))
+                if kind:
+                    t = "money"
+                    f.update(kind=kind, account=values.get("account",""))
+                    f.pop("target",None)
+                else:
+                    f["saved"] = f.pop("amount","")
         if name.strip():
             yield dict(type=t,id="room-"+pid+"-"+file.stem, name=name,fields=f,room=room,
                        path=file.relative_to(vault).as_posix())
@@ -191,7 +197,13 @@ def project(index):
             if name=="Brand":
                 detail.update(channel=field("channel"),audience=field("reach"),status=field("status"))
             if name=="Finance":
-                detail.update(currency=field("currency"),amount=field("saved"),target=field("target") if t=="goal" else "")
+                if t=="money":
+                    kinds = {"asset":"Asset","debt":"Liability","loan":"Liability","income":"Inflow","expense":"Outflow"}
+                    detail.update(kind=kinds.get(field("kind"),field("kind").title() or "Other"),
+                                  account=field("account"), currency=field("currency"), amount=field("amount"),
+                                  frequency=field("frequency"))
+                else:
+                    detail.update(currency=field("currency"),amount=field("saved"),target=field("target") if t=="goal" else "")
             if name=="Lifestyle":
                 detail.update(activity=field("kind"),place=field("place"),trip="Planned" if field("status")=="planned" else "Enjoyed" if t=="event" else "", **{"with":ref("with")})
             if name=="Legacy":

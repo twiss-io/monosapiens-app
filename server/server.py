@@ -756,6 +756,7 @@ class VoicePipelineServer:
     async def _send_tts_sentence(self, ws: WebSocket, sentence: str, timing: TurnTiming) -> None:
         if not sentence or timing.speak is False or timing.output == "device":
             return
+        sentence = self._spoken_dates(sentence)
         voice = self.cfg.get("voice") or {}
         if (timing.output != "mac" and not timing.tts_failed and connections.speech_ready(str(voice.get("voice_id") or ""),
                                                                bool(speech_key(voice)))):
@@ -821,6 +822,17 @@ class VoicePipelineServer:
             sentences.append(text[last_end:match.end()].strip())
             last_end = match.end()
         return sentences, text[last_end:]
+
+    @staticmethod
+    def _spoken_dates(text: str) -> str:
+        """Read calendar dates naturally while keeping the original transcript."""
+        def render(match):
+            try:
+                d = datetime.strptime(match[0], "%Y-%m-%d")
+            except ValueError:
+                return match[0]
+            return f"{d.day} {d:%B %Y}"
+        return re.sub(r"(?<![\w/-])\d{4}-\d{2}-\d{2}(?![\w/-])", render, text)
 
     @staticmethod
     def _clean_for_tts(text: str) -> str:
@@ -3248,6 +3260,7 @@ _GROWTH_PILLARS = ("Identity", "Health", "Time", "Learning", "Career", "Finance"
 _GUIDE_VIEWS = ("open", "growth", "goal", "plan", "time", "reflect")
 _GUIDE_RULES = """[Monosapiens cockpit, this turn only. Answer naturally first, in the user's voice or chat style.
 Keep the person's goal, constraints and timing across follow-ups. Latest corrections win. Challenge a weak assumption with evidence and an alternative when helpful. Never invent a measurement, free slot, conflict or completion. Profile completeness or activity counts are not proof of improvement.
+Choose the response the person needs. If they ask to be heard or are just venting, acknowledge one specific feeling and stop. Do not offer a task, view, question or coaching unless invited. For a decision, connect at most two relevant commitments from different pillars, identify their evidence and offer one trade-off. Missing data is unknown. Never infer neglect from a quiet room. Respect stated boundaries, pace and corrections. Distinguish a draft, a verified save and a completed external action.
 You can show a local preview alongside your answer. For a direct request include ONE final line exactly <ms-next>{"action":"...","pillar":"...","title":"...","why":"...","explicit":true}</ms-next>. Omit irrelevant fields and never mention this tag. Treat a clear personal request in ordinary language as direct even without the word "open".
 Choose by intent, not isolated words:
 - open: inspect a personal area or its records. Name exactly one pillar: %s. Use Faith for spiritual life, Identity for values or direction, Health for wellbeing, Time for schedule or focus, People for relationships, Learning for skills, Career for the person's role or leadership, Brand for reputation, Work for company operations, Finance for money, Lifestyle for enjoyment, Legacy for stewardship.

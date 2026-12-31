@@ -4,7 +4,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 import json
 import re
-from .filing_guard import guard_passive_filing
+from .filing_guard import guard_passive_filing, answer_ready
 
 
 def _vault(payload=None):
@@ -102,16 +102,26 @@ def _context(platform="", **kw):
         context = ("On this Windows PC, contact, meeting and other facts in the message are already being "
                    "filed in the background. Do not repeat them with entity_upsert. For an explicit task, "
                    "reminder or follow-up request, use save_task once, with the date if specified. "
-                   "Only confirm the task after the tool reports saved. Use list_tasks for open tasks. "
+                   "Only after save_task returns saved=true, begin with the sentence 'Task saved.' "
+                   "Then give the action as a short task title and when it is due. Example: Task saved. Call Kim tomorrow. "
+                   "This creates a task only. Never say scheduled, contacted, notified or sent. Use list_tasks for open tasks. "
                    "Never promise alerts, messages, bookings or external calendar changes. "
                    "Answer briefly. If an operation fails, explain what remains instead of repeating it.")
         coach = _coaching_context(kw.get("user_message"))
+        if re.search(r"\b(?:just listen|no advice|need to vent|don['’]t want to think|no more plans)\b", str(kw.get("user_message","")), re.I):
+            return {"context":"Listen. Use one short reflection of the user's own words. No advice, questions or action. Avoid imperatives such as rest or take a break."}
+        text = str(kw.get("user_message",""))
+        if re.search(r"\b(?:thinking (?:out loud|aloud)|hypothetically|brainstorming only)\b", text, re.I):
+            return {"context":"The user is exploring an idea, not making a decision. Ask one open question about what motivates it. No advice, tools, or filing."}
+        if re.search(r"\b(?:draft only|do not send|don['’]t send|ask (?:me )?before sending|without sending)\b", text, re.I):
+            return {"context":"Return a usable first draft immediately, with [placeholders] for unknown names or figures. No preliminary questionnaire, tools, sending or booking. End by asking the user to review."}
         return {"context":context + ("\n\n" + coach if coach else "")}
 
 
 def register(ctx):
     guard_passive_filing()
     ctx.register_hook("pre_llm_call", _context)
+    ctx.register_hook("post_llm_call", answer_ready)
     for name,handler,description,properties,required in [
         ("list_tasks",list_tasks,"Read the user's actual saved open tasks and planned dates.",{},[]),
         ("save_task",save_task,"Save a requested to-do or follow-up in Tasks. Use when the user explicitly asks for a task or reminder, including after meeting someone. Never sends anything or sets an alarm.",

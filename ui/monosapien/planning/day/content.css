@@ -133,7 +133,7 @@ body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#f4dab3aa;box-shadow:in
  #ideaBoard .ibGrid{grid-template-columns:minmax(0,1fr) 284px}
 }
 @media(max-width:740px){
- #ideaBoard .ibHead{flex-wrap:wrap;gap:7px 10px;padding:max(9px,env(safe-area-inset-top)) 12px 8px}
+ #ideaBoard .ibHead{flex-wrap:wrap;gap:7px 10px;padding:max(9px,max(var(--host-top,0px),env(safe-area-inset-top,0px))) 12px 8px}
  #ideaBoard .ibName{flex-direction:row;align-items:center;gap:8px;justify-content:space-between}
  #ideaBoard .ibName h2{font-size:16px;white-space:nowrap}
  #ideaBoard .ibHistory{max-width:38%;min-height:36px}
@@ -146,7 +146,7 @@ body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#f4dab3aa;box-shadow:in
  #ideaBoard .ibEdit{padding:14px 18px 22px;border-block:1px solid var(--hairline)}
  #ideaBoard .ibEdit h3{font-size:16px;margin-bottom:10px}
  #ideaBoard .ibEdit :is(input,textarea,select){font-size:16px;min-height:41px}
- #ideaBoard .ibFoot{flex-direction:row;justify-content:space-between;gap:8px;padding:10px 14px max(10px,env(safe-area-inset-bottom))}
+ #ideaBoard .ibFoot{flex-direction:row;justify-content:space-between;gap:8px;padding:10px 14px max(10px,max(var(--host-bottom,0px),env(safe-area-inset-bottom,0px)))}
  #ideaBoard .ibSave{width:auto;min-width:111px;flex:none;font-size:13px}
  #ideaBoard .ibTools:has(button:first-of-type:not([hidden])) button[aria-label="Arrange cards"]{font-size:0;gap:0}
  #ideaBoard .ibZoom button{padding-inline:3px}
@@ -483,6 +483,19 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
  #ideaBoard .ibAtmosphere{display:none}
  body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{background:#24272c}
  body #ideaBoard .ibCard[aria-pressed=true]{background:#514435}
+}
+
+
+/* The board mounts in either the host or an inset Atrium frame. */
+@media(max-width:740px), (max-height:510px){
+ body dialog#ideaBoard[open] .ibHead{
+  padding-top:calc(8px + env(safe-area-inset-top,0px));
+  padding-inline:calc(12px + env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-right,0px))
+ }
+ body dialog#ideaBoard[open] .ibFoot{padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))}
+ body dialog#ideaBoard[open] .ibHead :is(button,select){min-height:44px}
+ body dialog#ideaBoard[open] .ibHead button{min-width:44px}
+ body dialog#ideaBoard[open] .ibTools{max-width:100%;overflow-x:auto;scrollbar-width:none}
 }
 /* The orbit still opens the original gallery. Keep one route to the rooms
    in primary navigation, with contextual tools inside the conversation. */

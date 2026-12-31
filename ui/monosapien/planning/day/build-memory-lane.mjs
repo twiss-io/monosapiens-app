@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 const root=fileURLToPath(new URL('./laneRecords/',import.meta.url))
 const base=path.join(root,'../../../cockpit')
-const from=(name)=>readFileSync(path.join(root,name),'utf8')
+const from=name=>{
+ const src=readFileSync(path.join(root,name),'utf8')
+ // Standalone pages use their own safe area. Full-screen child views also
+ // respect the parent viewport, including rotations and changes to Safari UI.
+ return name.endsWith('.css')?src.replace(/env\(safe-area-inset-(top|right|bottom|left)(?:,\s*0px)?\)/g,
+  (_,edge)=>'max(var(--host-'+edge+',0px),env(safe-area-inset-'+edge+',0px))'):src
+}
 const three=path.join(base,'node_modules/three')
 const bundle=await rolldown({
  input:path.join(root,'main.js'),
@@ -31,6 +37,6 @@ let html=from('template.html').replace('/*STYLE*/',()=>from('style.css'))
 html=html.replace('<!--LICENSES-->',()=>['node_modules/three/LICENSE','public/fonts/OFL-Fraunces.txt','public/fonts/OFL-Inter.txt'].map(f=>'<!--\n'+readFileSync(f.endsWith('OFL-Inter.txt')?path.join(root,'assets/OFL-Inter.txt'):path.join(base,f),'utf8').replaceAll('--','- -')+'\n-->').join('\n'))
 html=html.replace('<html lang="en">','<html lang="en" data-concept data-standalone>')
  .replace('</style>',()=>from('concept.css')+'</style>')
-html=html.replace('</style>',()=>from('roomScene.css')+from('roomInstruments.css')+from('pearl.css')+from('cardForms.css')+from('timeDial.css')+from('dashboardOverview.css')+from('detailGlass.css')+from('arrivalPolish.css')+from('learningWall.css')+from('learningDesk.css')+from('roomExplore.css')+from('roomDesk.css')+'</style>')
+html=html.replace('</style>',()=>from('roomScene.css')+from('roomInstruments.css')+from('pearl.css')+from('cardForms.css')+from('timeDial.css')+from('dashboardOverview.css')+from('detailGlass.css')+from('arrivalPolish.css')+from('learningWall.css')+from('learningDesk.css')+from('roomExplore.css')+from('roomDesk.css')+from('comfort.css')+'</style>')
 writeFileSync(path.join(root,'../../../../../server/hud/cockpit/memory-lane.html'),html.trimEnd()+'\n')
 writeFileSync(path.join(root,'../content.css'),from('ideaBoard.css')+'\n'+geistCss)
