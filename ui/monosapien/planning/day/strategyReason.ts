@@ -25,8 +25,11 @@ export function strategyIntent(input:string){
  if(/\b(?:cancel|stop (?:my|the)|no longer (?:want|need)|delete|forget|erase|remove|discard|don['’]?t want|do not want|do not need|don['’]?t need)\b/i.test(s))return '';
  if(quarter.test(s)&&/^(?:please )?(?:review|check|show|revisit|open)\b/i.test(s)&&/\bplans?\b/i.test(s))return 'review';
  if(/^(?:don['’]?t|do not|cancel|stop|never|no need|avoid)\b/i.test(s)||/\b(?:don['’]?t|do not|not to|no need to) (?:make|create|plan|build|start|draft|give)\b/i.test(s))return '';
- if(/^(?:please |can you |could you )?(?:challenge me|challenge my (?:plan|priorities|assumptions)|what am i missing|what (?:should i focus on|needs my attention) across (?:all |my )*(?:12 |twelve )?pillars|(?:show(?: me)?|open|review|revisit|check)(?: my| the| all)* (?:priorities|strategy|strategies|(?:12|twelve) pillars review|(?:90|ninety)[ -]day plans?))$/i.test(s)
+ if(/^(?:please |can you |could you )?(?:what (?:should i focus on|needs my attention) across (?:all |my )*(?:12 |twelve )?pillars|(?:show(?: me)?|open|review|revisit|check)(?: my| the| all)* (?:priorities|strategy|strategies|(?:12|twelve) pillars review|(?:90|ninety)[ -]day plans?))$/i.test(s)
   ||/^(?:please )?review (?:(?:all|my|the|12|twelve) )*pillars$/i.test(s))return 'review';
+ // A time horizon in a question is context, not an order to draft a plan.
+ if(/^(?:(?:hey|hi|please)[, ]+)*(?:what|how|why|when|where|which|who|should|would (?:it|i|we)|could (?:it|i|we)|can (?:i|we)|is|are|does|do you think|will (?:it|i|we))\b/i.test(s)||
+    /\b(?:what if|whether|pros and cons|thinking (?:aloud|out loud)|talk (?:about|through)|think (?:about|through)|weigh up|challenge|critique|understand|explain|compare|brainstorm|is (?:it|this|that) realistic)\b/i.test(s))return '';
  if(!quarter.test(s)||/\b(?:last|past|previous) (?:90|ninety|three|3)\b/i.test(s))return '';
  return /\b(?:plan|roadmap|strategy|goal|grow|increase|build|reach|improve|achieve|help me|i want|i need|go from|raise|reduce|launch)\b/i.test(s)?'draft':''
 }

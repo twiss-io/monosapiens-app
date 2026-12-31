@@ -45,6 +45,7 @@ import {growthIntent,growthInvitation,currentInvitation,type GrowthHint} from '.
 import {needsOutcome,requestStrategy,type StrategyRequest} from './strategyRequest';
 import {strategyIntent,focusFor} from './strategyReason';
 import {strategyPanel} from './strategyPanel';
+import {asksForDiscussion} from './laneRecords/dailyMemory.js';
 import {actionLabel,automatic,guideThread,proposal,shouldOffer,type Proposal} from './guidance';
 import {guideSignals,strategySignals,type Signal} from './strategySignals';
 import {readStrategies,type StrategyPlan} from './strategyExecute';
@@ -596,7 +597,7 @@ function laneRequest(text:string):LaneRoom|undefined{
 }
 function specialSpace(text:string,voice=false,follow=false){
  if(connectionsCommand(addressed(text)))return connections(voice?'':text);
- const note=life&&laneAvailable()?noteRequest(addressed(text),life.today):undefined;
+ const note=life&&laneAvailable()&&!asksForDiscussion(text)?noteRequest(addressed(text),life.today):undefined;
  if(note!==undefined)return board(note,!voice,voice);
  const requested=dashboardRequest(addressed(text));
  if(requested&&laneAvailable())return enterLane(requested.room as LaneRoom,voice?'':text,undefined,requested,undefined,voice&&follow);
@@ -665,7 +666,7 @@ const conversation=makeMainChat({
   }
  },
  interrupted(){if(!locked){reply='Check the conversation before sending again.';say(reply);watchVault()}},
- heard(text){lastQuestion=text;say('Thinking…');beginReply(text,true)},
+ heard(text){firstWeek.pauseDraft();lastQuestion=text;say('Thinking…');beginReply(text,true)},
  answered(text){reply=text;say(text);watchVault()}
 });
 const chat={...conversation,mount(...args:Parameters<typeof conversation.mount>){firstWeek.mount(conversation,...args)}};
@@ -1101,7 +1102,8 @@ function guideContext(){
  const view=sheet?.classList.contains('strategyPanel')?'plan':sheet?.classList.contains('isReflection')?'reflect':
   sheet?.querySelector('[data-growth][aria-pressed=true]')?'growth':sheet?.dataset.pillar==='3'?'time':
   sheet?.classList.contains('psSheet')?'open':undefined;
- return {...threadGuide.context(Date.now()<pauseUntil?[]:guideSignals(signals)),...(view?{view}:{})}
+ const draftPillar=firstWeek.draftPillar()
+ return {...threadGuide.context(Date.now()<pauseUntil?[]:guideSignals(signals)),...(view?{view}:{}),...(draftPillar?{draftPillar}:{})}
 }
 function openProposal(item:Proposal,spoken:boolean,response:string,accepting=''){
  if(!guidedSetup()||!life||locked||typed||voiceActive||document.hidden||brief.active()||
@@ -1185,6 +1187,7 @@ function planRequest(raw:string,spoken=false,current?:number,fromTour=false,live
   return !spoken
  }
  if(chosen&&(!field.value.trim()||field.value.trim()===raw.trim()))return openProposal(chosen,spoken&&(!liveReply||follow),'',raw.trim());
+ if(asksForDiscussion(text)&&strategyIntent(text)!=='review')return false;
  const reflection=dailyReflection(text),health=healthIntent(text),quick=firstAction(text),timed=timedPriority(text);
  if(reflection||health||quick||timed){
   if(!dialog.hidden&&!canLeave())return true;
@@ -1903,7 +1906,7 @@ const voice=makeLiveVoice({
  phase:microphone,level:v=>{fig.presence(v);stage.level(v)},output:v=>{if(v>.01)voiceAudible=true;fig.output(v);stage.level(v)},
  transcript:(text,final)=>{
   if(final&&text.trim()&&!locked&&!voicePrior&&!lastQuestion){
-   lastQuestion=text;via='voice';beginReply(text)
+   firstWeek.pauseDraft();lastQuestion=text;via='voice';beginReply(text)
   }
   stage.transcript(text)
  },
@@ -1968,6 +1971,7 @@ function showRequest(text:string,voice:boolean,follow=false){
   take();handle('mac-access');return true
  }
  if(planRequest(text,voice,undefined,false,voice,follow))return true;
+ if(asksForDiscussion(clean))return false;
  if(trail.respond(addressed(text),voice)){
   if(voice){handsFree=false;clearForGuide();paint()}else take();return true
  }
@@ -1980,7 +1984,7 @@ function showRequest(text:string,voice:boolean,follow=false){
   const routes={calendar:'calendar',tasks:'rec-tasks','to-do list':'rec-tasks',journal:'rec-journal',notes:'rec-notes',contacts:'rec-people',people:'rec-people',files:'rec-files',messages:'chat-main',chat:'chat-main',settings:'tools-settings',tools:'tools-all',timeline:'timeline',goals:'coach',plan:'coach','business card scanner':'rec-scan'};
   take();handle(routes[open[1].toLowerCase()]);return true
  }
- if(/^(?:help me (?:get started|choose)|how do i (?:begin|get started)|i (?:don.t|dont) know (?:where|how) to start|i.m not sure(?: where to start)?|not sure|no idea)$/i.test(clean)||
+ if(/^(?:help me (?:get started|choose)|how do i (?:begin|get started)|i (?:don.t|dont) know (?:where|how) to start|i.m not sure where to start)$/i.test(clean)||
     starting()&&/^where (?:do|should) i start$/i.test(clean)){
   take();handle('first-help');return true
  }

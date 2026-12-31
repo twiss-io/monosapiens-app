@@ -15,7 +15,7 @@ const spokenNumbers='zero one two three four five six seven eight nine ten'.spli
 const monthPattern=/^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/
 
 // A due date belongs to a decision, not to the company's founding year.
-function dueDate(source,today){
+export function dueDate(source,today){
  source=source.replace(/, ((?:19|20)\d\d)$/,' $1')
  const hit=source.match(/(?:^| )(?:is )?(?:due )?(?:by |on |for )?(today|tomorrow|(?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d{4}-\d\d-\d\d|\d{1,2}(?:st|nd|rd|th)? [a-z]{3,9}(?: \d{4})?|[a-z]{3,9} \d{1,2}(?:st|nd|rd|th)?(?: \d{4})?)$/i)
  if(!hit)return {line:source}

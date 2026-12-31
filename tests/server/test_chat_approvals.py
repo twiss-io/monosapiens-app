@@ -107,6 +107,13 @@ def test_finds_the_sessions_open_runs_newest_first(tmp_path):
     assert active_run_ids(p, "s1") == ["run_b", "run_a"]
 
 
+def test_read_only_lookup_handles_uri_characters(tmp_path):
+    folder = tmp_path / "Founder #1 100%"
+    folder.mkdir()
+    db = _db(folder, [("run_pending", "s1", "started")])
+    assert active_run_ids(db, "s1") == ["run_pending"]
+
+
 def test_missing_db_or_table_gives_nothing(tmp_path):
     assert active_run_ids(tmp_path / "nope.db", "s1") == []
     bare = tmp_path / "bare.db"; sqlite3.connect(bare).close()

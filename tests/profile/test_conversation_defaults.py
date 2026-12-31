@@ -48,3 +48,12 @@ def test_challenge_only_uses_grounded_dates():
     assert str(day) not in advice("Just listen, I cannot think about the launch.")
     assert str(day) not in advice("Thinking aloud, should I launch?")
     assert "placeholders" in advice("Draft only, do not send.")
+    assert "2 open tasks" in advice("I need to review the lease tomorrow")
+    assert "Lead with" in advice("What should I focus on this week?")
+    assert "sensitive" not in advice("What am I missing this week?")
+    assert "Ask one question about capacity" not in advice("I plan to hire")
+    assert "two sentences" not in context
+    assert "open tasks" in advice("What am I missing?")
+    assert "opinion" in advice("Thinking out loud, what do you think?")
+    assert "ask one question" not in advice("Draft only, do not send.")
+    assert str(day) not in advice("Just listen. I need to review the lease tomorrow")

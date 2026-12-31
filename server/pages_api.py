@@ -94,16 +94,14 @@ def _learning_messages(payload, evidence, today):
         "add": "Propose a new Learning entry. Extract only the facts I gave you.",
         "edit": "Edit the current entry. Return ONLY changed fields, preserving details not mentioned.",
         "ask": "Answer my question or propose an add or edit if I expressly requested it.",
-        "challenge": "Return action challenge and an empty patch. In text, ask ONE natural question in "
-                     "at most 15 words. Use a real person, task or decision from the current entry to ask "
-                     "how I will test the skill in practice. If details are missing, ask where I can try it. "
-                     "Never mention records, numbers, evidence or sources in text. Put citations only in "
-                     "the evidence array. No preamble or explanation."
+        "challenge": "Return action challenge and an empty patch. Use details from the entry to suggest "
+                     "a concrete way to test the skill or ask a useful question. If I already gave an "
+                     "application, build on it. Put source references in the evidence array."
     }[intent]
     system = """You are Monosapiens in the Learning gallery. You can only suggest, never execute.
 Return exactly one JSON object, no markdown. Use this schema:
-{"action":"add|edit|question|challenge","text":"one brief sentence to the person","patch":{},"evidence":[1]}
-Use question for an answer or clarification. A challenge asks how to test a skill, without assuming proficiency.
+{"action":"add|edit|question|challenge","text":"your conversational reply","patch":{},"evidence":[1]}
+Use question for an answer or clarification. A challenge explores how to test a skill, without assuming proficiency.
 For add/edit, patch contains only requested changes as strings. Allowed fields: title, kind (certificate,
 book, course, practice), date (YYYY-MM-DD), issuer, skill, learnt, changed, apply (where I will use it).
 For example "Change it to the next two reviews" updates apply, keeping the original person and action.

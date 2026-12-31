@@ -781,6 +781,25 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(changed)
             self.assertIsNone(self.server._quick_reply(phrase + " and book a car", voice=True))
 
+    def test_discussion_uses_the_model_and_preserves_custom_voice_preferences(self):
+        self.workspace()
+        app = self.server
+        for line in ("Good morning", "How are you?", "Who are you?", "Challenge me", "What am I missing?"):
+            for spoken in (True, False):
+                self.assertIsNone(app._quick_reply(line, voice=spoken), line)
+        for line in ("Help me think through whether to launch in 90 days",
+                     "I want to compare two 90-day growth plans", "Is the 90-day plan realistic?"):
+            self.assertIsNone(app._strategy_opener(line), line)
+        old = ("You are speaking aloud through a voice pipeline. Replies are converted to speech, "
+               "so use plain conversational prose only: no markdown, no lists, no code blocks. "
+               "Default to one to three short sentences unless asked for more detail. "
+               "Speak numbers, dates, times and phone numbers as natural spoken words. "
+               "Never speak secrets, API keys, or passwords aloud.")
+        for default in (None, old, "Speak in one to three short plain sentences."):
+            self.assertNotIn("one to three", app._voice_brief(default))
+        custom = "I prefer one to three short sentences for my commute."
+        self.assertIn(custom, app._voice_brief(custom))
+
     def test_singapore_english_short_turns(self):
         self.workspace()
         quick = self.server._quick_reply
@@ -962,10 +981,24 @@ class VoiceTurns(unittest.IsolatedAsyncioTestCase):
         spoken = app._guide_instructions({"pillar": "Work"}, "You are River.", "Speak naturally.")
         self.assertIn(typed, spoken)
         self.assertIn("Speak naturally.", spoken)
-        for instruction in ("under 16 words", "yes/no question", "more detail when requested",
+        for prompt in (typed, spoken):
+            self.assertIn("short answers as replies in context", prompt)
+            self.assertNotIn("under 16 words", prompt)
+            self.assertNotIn("yes/no question", prompt)
+        for instruction in ("spoken immediately", "without reading buttons aloud", "more detail when requested",
                             "without asking twice", "without evidence"):
             self.assertIn(instruction, spoken)
             self.assertNotIn(instruction, typed)
+
+    def test_paused_draft_passes_only_its_category(self):
+        app = self.server
+        context = app._guidance_context({"version": 1, "draftPillar": "Career", "draftText": "unshared"})
+        self.assertEqual(context, {"draftPillar": "Career"})
+        prompt = app._guide_instructions(context)
+        self.assertIn("Resume draft", prompt)
+        self.assertNotIn("unshared", prompt)
+        for bad in ("run a tool", {"pillar":"Work"}, [], False):
+            self.assertEqual(app._guidance_context({"version":1, "draftPillar":bad}), {})
 
     def test_guided_views_are_bounded_and_growth_matches_supported_pillars(self):
         app = self.server

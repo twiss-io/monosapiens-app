@@ -44,7 +44,8 @@ def exercise(root):
     hooks = Hooks()
     cockpit_tasks.register(hooks)
     assert hooks.tools == ["list_tasks", "save_task"]
-    assert set(hooks.hooks) == {"pre_llm_call"}
+    assert set(hooks.hooks) == {"pre_llm_call","post_llm_call"}
+    assert hooks.hooks["post_llm_call"] is cockpit_tasks.answer_ready
     hook = hooks.hooks["pre_llm_call"]
 
     def context(message):
@@ -52,6 +53,9 @@ def exercise(root):
 
     normal = context("Show my tasks")
     assert "save_task" in normal and "list_tasks" in normal
+    assert "Answer briefly" not in normal and "begin with the sentence" not in normal
+    assert "No tools" in context("Thinking out loud, tell me the trade-offs")
+    assert "one open question" not in context("Thinking out loud, tell me the trade-offs")
     assert hook(platform="telegram", user_message="Coach me") is None
     assert hook(platform="cli", user_message="Plan my day") is None
     body = source.read_text(encoding="utf-8-sig").partition("\n---\n")[2].strip()

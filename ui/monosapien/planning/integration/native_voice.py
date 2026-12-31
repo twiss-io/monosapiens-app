@@ -125,6 +125,11 @@ def _strategy_opener(text: str, guidance: dict | None = None) -> str | None:
     request = re.sub(r"^(?:(?:hey|hello|hi|ok(?:ay)?|so|monosapiens?|please)[ ,.!]+)+", "", line)
     request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
     request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
+    # Requests to discuss a plan stay in the current conversation.
+    if re.search(r"\b(?:what if|whether|pros and cons|thinking (?:aloud|out loud)|"
+                 r"talk (?:about|through)|think (?:about|through)|weigh up|challenge|critique|"
+                 r"understand|explain|compare|brainstorm|is (?:it|this|that) realistic)\b", request):
+        return None
     if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
                     r"turn (?:that|this|it|my goal|my priority|the goal) into|"
                     r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):

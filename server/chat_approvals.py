@@ -88,7 +88,7 @@ def active_run_ids(state_db, session_id: str, limit: int = 3) -> list[str]:
     if not session_id or not Path(state_db).is_file():
         return []
     try:
-        c = sqlite3.connect(f"file:{state_db}?mode=ro", uri=True, timeout=2)
+        c = sqlite3.connect(Path(state_db).resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
         try:
             rows = c.execute("select request_id from session_admissions where target_session_id = ? "
                              "and status not in ('terminal', 'completed', 'failed', 'cancelled') "

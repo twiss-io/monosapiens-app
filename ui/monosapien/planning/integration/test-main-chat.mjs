@@ -221,6 +221,45 @@ for(const width of [390,1440,320,1024]){
   await jump.locator('[data-act=pillars]').click();
   await page.locator('#briefRow .brNow').waitFor({state:'attached'})
  }
+ // Re-open a workspace with the Atrium available. The draft stays on this
+ // device while a short, uncertain follow-up reaches the ongoing chat.
+ endpoints['/api/life'].pillars.forEach((p,i)=>p.folder=p.id+'-'+(i===5?'learning':'pillar'))
+ await page.goto(base+'?open=chat')
+ await input.waitFor()
+ for(const [question,answer] of [
+  ['Challenge me.','The London launch assumes the team has spare capacity.'],
+  ['What am I missing?','The current team still has a client handover.'],
+  ['What if the 90-day plan is too ambitious?','Test the demand before committing to the lease.'],
+  ['I learned that sales slowed, help me decide whether to expand','Compare the renewal pipeline with the cost of another location.']
+ ]){
+  responses.push(answer)
+  await input.fill(question)
+  await press(send)
+  await log.getByText(answer,{exact:true}).waitFor()
+  assert.equal(sent.at(-1).input,question)
+  assert.equal(sent.at(-1).conversation,'monosapiens-main')
+  await page.waitForFunction(()=>!document.querySelector('.mainComposer [data-mic]').disabled)
+  await fits()
+ }
+ const line='I’m not sure.'
+ const next='What worries you most about the deadline?'
+ responses.push(next)
+ await input.fill('I slept 6 hours.')
+ await press(send)
+ await log.locator('.filingGlass[data-live]').waitFor()
+ await page.waitForFunction(()=>!document.querySelector('.mainComposer [data-mic]').disabled)
+ await input.fill(line)
+ await press(send)
+ await log.getByText(next,{exact:true}).waitFor()
+ assert.equal(sent.at(-1).input,line)
+ assert.equal(sent.at(-1).guidance.draftPillar,'Health')
+ assert(!JSON.stringify(sent.at(-1)).includes('6 hours'))
+ await fits()
+ await page.waitForFunction(()=>!document.querySelector('.mainComposer [data-mic]').disabled)
+ await press(form.locator('.resumeNote'))
+ await log.locator('.filingGlass[data-live]').waitFor()
+ assert.equal(sent.length,7)
+ await fits()
  assert.deepEqual(errors,[]);await page.close();console.log('PASS Main chat navigation, typing, reading position, dictation and explicit send',width);
 }
 }finally{await browser.close()}

@@ -150,7 +150,7 @@ def ensure_qr(base):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             import qrcode
         except (ImportError, OSError, subprocess.SubprocessError) as exc:
-            raise UpdateError("Couldn’t install the QR package. Check your internet connection and try again.") from exc
+            raise UpdateError("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t install the QR package. Check your internet connection and try again.") from exc
 
 
 def read_file(path):
@@ -189,6 +189,10 @@ HOOK = "profile/plugins/monosapiens/__init__.py"
 OLD_HOOK = "6d350f1b7fde14e5d997550943c190b844cb1dbe1a4995a3ef8557c704e5760a"
 # Verify the GitHub ZIP's LF bytes and the previous Windows-packaged CRLF copy.
 PREVIOUS_HOOKS = {
+    "e49bd6832cc73ff6a1ce5f97e355a65b7e74beaf20bd159e06a2595d956b58a7",
+    "f91ef806207a84e86967cce5eb97033cd48058f024ef9fe84cc694616a739e86",
+    "6fbf2469eacf070897fbfa1e2a92a44604462d35249cc425155a9b5289182d3c",
+    "d66878802603279bdacba2d8377ec6e25256c50c1d8785f6c73340f9e5da91f9",
     "b6cf81b36bac2a221e6c67203947d7b29ef1848de3c771bdd8131995c89995ce",
     "0a8bf8e6fc514d1b7a84933fa767b1ebdbb318cfe2872ba479558d764cabfab9",
     "80a9fafeace296ebd8754406f462f64c62c149bd0ff9ea96f00718768a827812",
@@ -201,8 +205,8 @@ PREVIOUS_HOOKS = {
 
 
 NEW_HOOKS = {
-    "6fbf2469eacf070897fbfa1e2a92a44604462d35249cc425155a9b5289182d3c",
-    "d66878802603279bdacba2d8377ec6e25256c50c1d8785f6c73340f9e5da91f9",
+    "d0720beff19e5679cd27e07a9fff3c8fcc037c13a7d7eb1d32af1fc4e54e64d7",
+    "a07bb0be9dd2f51fd08a0a9f3a5813270c9248cb6b30f31843d421c54deab6c3",
 }
 
 # Known releases only. A local code change stops the whole transaction.
@@ -215,11 +219,19 @@ for _name, _pins in {
         "fa8e22e84311c5bad3dc1c920d78f03c95e07426d7ab9604897d8078d50bf3c2"
     ],
     "pages_api.py": [
+        "603aba33c393d670a5d6db343958ba2fcd7c3079daf7d923cad9a9a19c81617b",
+        "3abbd9224fdb7b8a2437c1dd71a545f28c70924fb9c2ea98e336227fbf86769e",
         "25702d046d76044371f870520d8130db255dcfb05c9cc1d74df56d018e467ff7",
         "7a540689b03bbfd1a71d371272473be6cbae4c1cfced164cd842c2ecbf990332",
         "a4c9d654a9bbb62971d36850c854995fcfb2327b7caac0aa30315e21c7ac0e06"
     ],
     "server.py": [
+        "1b6eafa752d362b86795c6d6b2bfb27e30d90b8646f6f636e26b7c8a35676554",
+        "8dae0e3a00f738effd003d203061fbfea0402c1aecb5a631c9168f570b972d0b",
+        "422f223b2f326f6077edc28428a92962d7e7fdbc9d7f6023206cfbb5d861e40d",
+        "263d84d07b69acfcc76cdc98c71565ee29cb0d29be77e24de006337fdb966330",
+        "235689cc55182d5f3060ad808ec13d964a8786d6dd7ea0b00afbdba4ef8f2e5d",
+        "b76869604811f2ac7850062cb2e2fdc0172100c1ae7c2a6a70f6372a219c2ee0",
         "62f03311b8f46362884d03339d8c17566e783855776462a5a538e44cd6c7c1a0",
         "22835fc36af28444da625422a7f23bbe7749bb8fad7e49f896f8adcf786e4602",
         "6430737f57fce68c73b4528b5bf6b5855186cca797e423a9b4be7788c34949c7",
@@ -227,6 +239,12 @@ for _name, _pins in {
         "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05"
     ],
     "hud/cockpit/index.html": [
+        "7359e749e2736402fb0053310d31da297e7ebd36d1f2c7335530f0700d5e9ed1",
+        "ff57cee08a2b877954fd7e202024c710d37241a468129315aa527413fe1057c4",
+        "21d516cf20b7eda95fa91f7693af45257ede7392782ddff75b2ae7f578be1b73",
+        "25c3df4cbc43ffb4ea359e9fe8c03ecc5fdfc281462a2ddbaa0a34eac97c8a6a",
+        "79bbe444dd122c9b523e97b9c5f0eec7ced9cdc627532825883fe820d805dfc5",
+        "b2484f0d923cc3f74e6fd6357fbce3dd0983a665563fcbb2eb80400321c7be6a",
         "621fa319c47e50f64a79001a244977aedf0ea704fbb8956a9b0ebb9c8b4600f9",
         "9d32c737b30a8198c6acd4e901cb0a78b6a2ef82e71c1134081ce81413260209",
         "c3a2bfb1f6ae8655b1023f4dbb0d136261e2d33239e7d5b85632b68a2e8f6c82",
@@ -234,6 +252,10 @@ for _name, _pins in {
         "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322"
     ],
     "hud/cockpit/memory-lane.html": [
+        "ad9c3210dee6e076bc600bd181e53ed79b6f69b99d6fd09ad901cb07ca6a8607",
+        "7d8fd4fb108d53fdd7b41b53573e3ea2fbea7d374fb51eca8fc41ff64d19fcde",
+        "6ccd507024564d4563b85447ee103fce5855e70a5a14f7b943e3f511439fd7e2",
+        "2dfe8170e7d5d90c01cb123089f82b487e67ef7c3cf8e1e5d7083c69ebae97c2",
         "01d1259295bbbb184dad03b69c46ba9ecc017dc5e20fa75de4dd05be029615e0",
         "32eae84241bb5c38ca1078354581f65064beb42bbfe095481265a8a1b65aaa4f",
         "f49f65797c49b31be189b109c5bb7c803640d85539d841fa7973fd38b0f3c472"
@@ -242,6 +264,8 @@ for _name, _pins in {
     SUPPORTED[_name].update(_pins)
 
 EXTRA = {
+    "profile/skills/monosapiens/ms-coach/SKILL.md": ["3ad0c5f590844758daa05a1abe46b78d34034fefef8ee651aa07c2d759be49a5"],
+    "server/chat_approvals.py": ["2060014941c296f65c1f03fc745b286ad809a46771c90d50eb22514e4ad68727"],
     "server/schema.json": [
         "7167050c3bc919f195e7a5d90d15b2ea8fa588b697b6914b6b61b32278d140c7"
     ],
@@ -259,6 +283,7 @@ EXTRA = {
         "9f496d87b26f54c64c9398c958e59a5f7cc892c5ecada57f55176407627004a3"
     ],
     "profile/plugins/monosapiens/filer.py": [
+        "6e326c6ca3aa5d5cd32e7536fef0c2058ede6f0a0c70dcd0dff5b7e9d907e864",
         "c87e80b13d4b1a2c27578fc0b16ffcadf1f1365278a6d059c4002d92fa313459"
     ],
     "profile/plugins/monosapiens/forget.py": [
@@ -279,6 +304,10 @@ EXTRA = {
     "profile/plugins/monosapiens/room_sync.py": ["2996a0dbac66892152a969aef4c20bffba25bf5a7362817c16388bed6f005e9d", ],
     "profile/scripts/ms_noticed.py": ["e3d05eafa3b2c85b2135d30d2e420cc14103bb03020fd47c9b0f81d9e401b593"],
     "profile/SOUL.md": [
+        "78c2daa0f68cb12d142a98cb578b59b4d8f4d3f4627ef45b7ae2842e1d7eb910",
+        "696a27accffd8ffaff7061951217203c7f69399d1811d31faf092a2edd08b9ad",
+        "979cca1391f03df2a49fb1f77b16ee9a2f51c0db3d31a8d431556a04f93e1fe1",
+        "452b33c4ae642f88d0adbba83035409f664f4d8640b7bb4476ba18ac7ad7b05e",
         "78f3bea98c79e2525b1e14de21cc945c19e672321f597942e02da98b2048df80",
         "7047be1917fc7e53770aa82374b25be5fbe3e1bb0cd729a01191f8f787d0b046"
     ],
@@ -397,7 +426,7 @@ def replace(path, expected, data):
 
 def install(base, files, was_ready):
     server = base / "app/server"
-    # Share the dashboard updater’s lock. Keep previous files outside the served tree.
+    # Share the dashboard updaterÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s lock. Keep previous files outside the served tree.
     history = base / "cockpit-versions"
     if history.is_symlink():
         raise UpdateError("The update history must be a regular folder.")
@@ -441,8 +470,8 @@ def install(base, files, was_ready):
                 if restarted:
                     restart(was_ready)
             except Exception as recovery:
-                raise UpdateError(f"Couldn’t restart or restore automatically. Previous files are in {backup}.") from recovery
-            raise UpdateError("Couldn’t finish the update. The previous files are back in place.") from exc
+                raise UpdateError(f"CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t restart or restore automatically. Previous files are in {backup}.") from recovery
+            raise UpdateError("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t finish the update. The previous files are back in place.") from exc
     finally:
         lock.rmdir()
 
@@ -479,5 +508,5 @@ if __name__ == "__main__":
     except UpdateError as error:
         print(error)
     except (OSError, EOFError):
-        print("Couldn’t access the local Monosapiens files. Check your Mac installation.")
+        print("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t access the local Monosapiens files. Check your Mac installation.")
     sys.exit(1)

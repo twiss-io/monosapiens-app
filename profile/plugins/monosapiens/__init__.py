@@ -63,12 +63,14 @@ def _guidance(text):
     if not isinstance(text, str):
         return ""
     if _LISTEN.search(text):
-        return "\n[Listen only. Reply with a single specific reflection. Example for a hard day: That sounded exhausting. No imperatives or suggestions, including resting. No questions, tasks, plans or tools.]"
+        return "\n[Respect the person's request to listen. Acknowledge what they shared in their own terms. No unsolicited advice, tasks, filing or tools.]"
     if _THINK.search(text):
-        return "\n[This is thinking aloud. Ask one curious question about the possibility. No recommendations, action, tools or filing. Separate known facts from assumptions.]"
+        return "\n[Think this through with the person. Explore the alternatives or give an opinion if invited. Separate facts from assumptions. No actions, tools or filing.]"
     if _DRAFT.search(text):
-        return "\n[Write a first draft here now using placeholders for missing facts, then ask one question. No tools or filing. Never claim to have sent, saved or scheduled it. Ask for approval before any external action.]"
-    if not re.search(r"\b(launch|delegate|restructur\w+|prioriti[sz]\w+|commitments?|review my week|plan|decide|decision|trade-offs?)\b", text, re.I):
+        return "\n[Discuss or draft as requested. Use placeholders for missing facts where appropriate. No tools or filing. Never claim to have sent, saved or scheduled it. Ask for approval before any external action.]"
+    weekly = re.search(r"\b(?:weekly review|review my week|what (?:am i missing|should i (?:focus on|prioriti[sz]e)) this week)\b", text, re.I)
+    commitment = re.search(r"\b(?:review|finish|meet|move|due|reschedule|promised|deadline|need to|have to)\b", text, re.I)
+    if not (weekly or commitment or re.search(r"\b(launch|delegate|restructur\w+|prioriti[sz]\w+|commitments?|plan|decide|decision|trade-offs?|challenge|blind spots?|overlooking|what am i missing)\b", text, re.I)):
         return ""
     import datetime as dt
     today = dt.date.today()
@@ -97,15 +99,31 @@ def _guidance(text):
         proof += f" Oldest due date {overdue[0]}."
     if upcoming:
         proof += f" Next due date {upcoming[0]}."
-    if re.search(r"\b(?:challenge|overlooking|blind spots?)\b", text, re.I):
+    if re.search(r"\b(?:challenge|overlooking|blind spots?|what am i missing)\b", text, re.I):
         nearest = upcoming[0] if upcoming else overdue[-1]
         count = dates.count(nearest)
         unit = "task is" if count==1 else "tasks are"
-        return (f"\n[The user asks for a personal challenge. Start with this evidence from Tasks: "
+        return (f"\n[Consider these dates from Tasks only if relevant to the current topic: "
                 f"{count} open {unit} dated {nearest.isoformat()}. Today is {today.isoformat()}. "
-                "Ask what could move if the new commitment needs that time. Do not assume a clash or neglected work. "
-                "No generic launch checklist. Keep your challenge to two sentences.]")
-    return "\n[" + proof + " If relevant, cite Tasks and the dates. Ask one question about capacity. A due date alone cannot establish failure or neglect.]"
+                "Challenge the assumption at issue and explain the alternative. A date alone cannot prove a clash.]")
+    if weekly:
+        return ("\n[" + proof + " Lead with the most consequential dated commitment you can verify. "
+                "Weigh priorities and explain the trade-offs. A due date alone does not prove a clash.]")
+    # Ground a suggestion in the date mentioned, even when it isn't the nearest task.
+    if commitment and upcoming:
+        for day in sorted(set(upcoming)):
+            labels = {day.isoformat(), day.strftime("%A").lower()}
+            if day == today:
+                labels.add("today")
+            elif day == today + dt.timedelta(days=1):
+                labels.add("tomorrow")
+            if any(re.search(r"\b" + re.escape(label) + r"\b", text, re.I) for label in labels):
+                count = upcoming.count(day)
+                unit = "task" if count == 1 else "tasks"
+                return (f"\n[Tasks shows {count} open {unit} dated {day}. Check whether the user means an existing item. "
+                        "If distinct commitments compete, briefly suggest what to protect or delegate and why. "
+                        "Never assume a time conflict or reschedule anything without permission.]")
+    return "\n[" + proof + " If relevant, cite Tasks and suggest one useful next step. Skip routine questions. A due date alone cannot establish failure or neglect.]"
 
 
 
@@ -161,7 +179,8 @@ def _before_answer(session_id="", platform="", turn_id="", user_message="", **_)
                 today += "\n[Read-only request. Do not save to the vault or invoke a tool that changes anything.]"
         except Exception:
             log.warning("Could not prepare optional planning context")
-    done = filer.last_filed(session_id)        # what the filer made of their previous message (and what to ask)
+    listening = isinstance(user_message, str) and _LISTEN.search(user_message)
+    done = "" if listening else filer.last_filed(session_id)
     try:
         if passive:
             filer.start(session_id, user_message)
@@ -169,6 +188,10 @@ def _before_answer(session_id="", platform="", turn_id="", user_message="", **_)
         log.warning("monosapiens: couldn't start filing", exc_info=True)
     if done:
         today += "\n" + done
+    if passive and platform == "api_server":
+        today += ("\n[Background filing handles the facts in this turn. Do not duplicate them or claim a save "
+                  "without a receipt. Prioritise the person's actual request. For clear commitments, do useful "
+                  "work now when requested. Leave room for discussion.]")
     if platform == "telegram" and turn_id:
         try:
             thread.append(thread.THREAD, "telegram", session_id, user_message, "", turn=turn_id)

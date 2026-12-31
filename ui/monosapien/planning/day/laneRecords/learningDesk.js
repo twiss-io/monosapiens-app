@@ -3,6 +3,7 @@ import {photoCopy} from './capture.js'
 import {desktopRequest} from './request.js'
 import {askModel} from './companion.js'
 import {listenOnly,roomContext} from './roomContext.js'
+import {requestedCertificate,certificateCommand} from './certificateIntent.js'
 import {reviewCommand,reviewContext} from './roomReview.js'
 
 const $=id=>document.getElementById(id)
@@ -255,7 +256,7 @@ export function learningDesk({nav,gallery,workspace,entries,rooms,embedded,today
    if(turn!==seq||!live)return ''
    if(page.open)closePage()
    showReceipt(saved,old)
-   speak?.(old?'Updated in Learning.':'Saved in Learning.')
+   speak?.(old?'Updated in Learning.':saved.title+' is in your Learning gallery.')
    const receipt=speak?'':reply.textContent
    try{await showSaved(saved,old,true)}
    catch{
@@ -317,7 +318,7 @@ export function learningDesk({nav,gallery,workspace,entries,rooms,embedded,today
      said.textContent=text
      showLine(intent==='edit'?'Checking this frame…':adding?'Preparing your frame…':'Looking at your learning…','working')
      photoThumb()
-     if(adding&&photo)speak?.('I have the photo. Let’s check the details before I hang it.')
+     if(adding&&photo&&!certificateCommand.test(text))speak?.('I have the photo. I’m checking the details.')
      // Everyday questions belong to the same Hermes thread as Overview.
      // Filing, corrections and proactive challenges still use the verified
      // coach protocol with its record-version and field checks.
@@ -360,6 +361,9 @@ export function learningDesk({nav,gallery,workspace,entries,rooms,embedded,today
      const base=draft||source||{date:today(),kind:photo?'certificate':'practice',slot:0,image:photo||''}
      draft={...base,...patch}
      if(!draft.title){draft.title=draft.skill||'';if(!draft.title){draft=null;return showLine('What title should I use for this frame?','answer')}}
+     if(speak&&adding&&photo&&!source&&res.action==='add'&&requestedCertificate(text,patch)){
+       return await commit(turn,speak)
+     }
      return paintDraft()
    }catch(e){
      if(turn!==seq||!live)return ''

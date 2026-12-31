@@ -17,6 +17,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
  '.cockpit [data-act="memory-lane"][hidden]{display:none!important}',
  '.cockpit .dcTab[data-act="memory-lane"]{white-space:nowrap}',
  '.cockpit #desktop .liveDock:has([data-act="memory-lane"]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}',
+ '.mainComposer .resumeNote{grid-column:1/-1;justify-self:start;max-width:100%;min-height:36px;padding:6px 14px;border:1px solid #ead0a34a;border-radius:22px;background:#ecc99908;color:#ecd2aa;font:inherit;font-size:14px;cursor:pointer}',
  '.wfLog article .laneActions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 3px;align-items:center}',
  '.wfLog article .laneActions button,.mainComposer .laneVoice button{border:1px solid #ead0a34a;border-radius:24px;padding:10px 16px;min-height:41px;font:inherit;font-size:14px;line-height:1.3;color:#ecd2aa;background:#ecc99908;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}',
  '.wfLog article .laneActions .primary{background:#edd6b6;color:#201c18}',
@@ -57,7 +58,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   if(memory)reset()
   const db=local?null:ctx
   quickSaves=false
-  memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today,quickSaves:()=>quickSaves})
+  memory=createDailyMemory({rooms:openRecords(db),archive:openArchive(db),today,quickSaves:()=>quickSaves,canDiscuss:!local||nativeVoice})
   seenKey='lane.first.v1.'+(local?'browser':ctx.workspace||'desk')
   if(local&&nativeVoice)host.dataset.weekMic=''
  }
@@ -211,6 +212,18 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    },/^(Save(?! without)|Review for|Mark reviewed)/.test(action)?'primary':'').toggleAttribute('data-file',/^Save/.test(action))
   })
  }
+ function draftControl(){
+  if(!form?.isConnected)return
+  form.querySelector('.resumeNote')?.remove()
+  if(!memory?.paused||voiceOn)return
+  const chip=button(form,'Resume draft',()=>{if(!active&&!input()?.value.trim())submit('Resume draft')},'resumeNote')
+  form.prepend(chip)
+ }
+ function pauseDraft(){
+  if(active)return
+  memory?.pauseDraft()
+  draftControl()
+ }
  function mount(original,root,initial,updateLog){
   form=root.querySelector('.mainComposer')
   const log=root.querySelector('.wfLog')
@@ -229,7 +242,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   })
   leave.observe(dialog,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})
   input()?.addEventListener('input',ev=>{if(ev.isTrusted)pause()})
-  showVoice()
+  showVoice();draftControl()
   if(reminder&&!last){
    const check=el(form,'div','','chatGuide laneReminder')
    el(check,'p',reminder.message)
@@ -254,9 +267,11 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   reminder=null
   let result
   try{
-   if(last?.plan&&!memory.pending&&/^(?:save(?: it| this| the plan| this plan)?|review for career)[.!?]*$/i.test(text)){
+   if(last?.plan&&!memory.pending&&voice&&/^(?:yes(?: please)?|keep it|save(?: it| this| the plan| this plan)?)[.!?]*$/i.test(text)){
+    result=await memory.keepPlan(last.plan,last.message)
+   }else if(last?.plan&&!memory.pending&&/^(?:save(?: it| this| the plan| this plan)?|review for career)[.!?]*$/i.test(text)){
     result=memory.plan(last.plan,last.message)
-   }else if(!memory.pending&&/^(?:i[’']?m not sure|not sure|i (?:don't|don’t|do not) know)[.?!]*$/i.test(text)){
+   }else if(local&&!nativeVoice&&!last&&!memory.pending&&/^(?:i[’']?m not sure|not sure|i (?:don't|don’t|do not) know)[.?!]*$/i.test(text)){
     result={message:'Tell me one thing you’d like me to remember about someone. For example, “Maya loves spicy noodles.”'}
    }else if(local&&!memory.pending&&/^(?:my name is|call me) [\p{L}][\p{L} ’'-]{0,38}[.!]?$/iu.test(text)){
     const name=text.replace(/^(?:my name is|call me) /i,'').replace(/[.!]$/,'').trim()
@@ -270,7 +285,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
      pendingCard.setAttribute('aria-busy','true')
     }
     react('think')
-    try{result=await memory.handle(text)}finally{
+    try{result=await memory.handle(text,{voice:!!voice})}finally{
      pendingCard?.removeAttribute('aria-busy')
      if(id===epoch)react('idle')
     }
@@ -305,12 +320,13 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    if(id!==epoch)return
    return result?.message||'I couldn’t get a reply. Check the connection and try again.'
   }finally{
-   if(id===epoch)active=false
+   if(id===epoch){active=false;draftControl()}
    if(current!==form&&form?.isConnected&&id===epoch)settled()
    voice?.(readback(result))
   }
  }
  function readback(result){
+  if(result?.spoken)return result.spoken
   const text=result?.message||''
   // Keep a complete transcript, but don't narrate dates and navigation labels.
   if(result?.saved&&result.entries?.length)return text.split(/\.\s/)[0].replace(/\.$/,'')+'.'
@@ -341,7 +357,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
   status(state,text=''){
    statusText=state==='working'?'Working on your reply…':text;voiceOn=state!=='off'
    host.dataset.weekState=state
-   showVoice()
+   showVoice();draftControl()
   },
   submit:text=>new Promise<string>(resolve=>{
    const dest=laneRequest(text)
@@ -369,5 +385,5 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  window.addEventListener('pagehide',pause)
  new MutationObserver(()=>{if(dialog.hidden){cancelOpening();pause()}}).observe(dialog,{attributes:true,attributeFilter:['hidden']})
- return {prepare,start,reset,open,handles,chatApi,mount,send,busy:()=>active}
+ return {prepare,start,reset,open,handles,chatApi,mount,send,pauseDraft,draftPillar:()=>memory?.draftPillar,busy:()=>active}
 }

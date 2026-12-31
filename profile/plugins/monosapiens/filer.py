@@ -443,5 +443,5 @@ def _receipt(d):
     if d.get("answered"):
         parts.append(f"Onboarding answer saved for: {d['answered']}")
     if d.get("questions"):
-        parts.append("Still needed (ask, with choices where they fit): " + " ".join(d["questions"]))
+        parts.append("Missing details (ask only if essential to the current request, never repeat a save question): " + " ".join(d["questions"]))
     return "[Filing] " + " ".join(parts) if parts else ""

@@ -2,6 +2,8 @@
 // inactivity is failure, a booking is attendance, or an entry is progress.
 const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 const name=r=>String(r.pillar||(r.kind==='reflection'?'Faith':'Learning')).trim()
+const spokenDay=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})
+const workLabel=r=>['Work','Career'].includes(name(r))&&r.title?String(r.title).replace(/\s+/g,' ').slice(0,66):name(r)+' follow-up'
 const outcomes=new Set(['Achieved','Done','Closed','Decided','Published','Enjoyed'])
 // Filter before creating *any* preview, total, chart, link or spoken line.
 export const visibleInAtrium=r=>r&&!r.private&&!r.hidden&&!r.archived&&!r.unconfirmed&&!r.guess&&
@@ -19,12 +21,18 @@ export function reviewRows(records,day){
  })
  return {visible,week:visible.filter(r=>Date.parse(day)-Date.parse(r.date)<7*86400000)}
 }
+const done=r=>[r.fields?.status,r.fields?.stage,r.fields?.trip].some(v=>outcomes.has(v))
+export function sameDayFollowUp(records,day,review){
+ if(!date(review)||review<day)return
+ return records.find(r=>visibleInAtrium(r)&&date(r.date)&&r.date<=day&&!done(r)&&
+   ['Health','People','Faith'].includes(name(r))&&
+   [r.fields?.review,r.fields?.next,r.fields?.checkIn,r.fields?.revisit].includes(review))
+}
 export function weeklyDecisions(records,day){
  const {visible,week}=reviewRows(records,day)
  const delta=d=>(Date.parse(d)-Date.parse(day))/86400000
  const points=[]
  const add=(label,text,room,source)=>points.push({label,text,room,...(source?.id?{id:source.id}:{})})
- const done=r=>[r.fields?.status,r.fields?.stage,r.fields?.trip].some(v=>outcomes.has(v))
  const completed=week.filter(done)
  const prior=visible.filter(r=>delta(r.date)>=-13&&delta(r.date)<-6)
  const previous=prior.filter(done)
@@ -39,7 +47,7 @@ export function weeklyDecisions(records,day){
   return d&&delta(d)<=7?[{r,d}]:[]
  }).sort((a,b)=>a.d.localeCompare(b.d))
  const due=dates.find(x=>x.d<=day),upcoming=dates.find(x=>x.d>day)
- if(due)add('Check back',name(due.r)+' has a review or follow-up dated '+due.d+'. Is it still open?',name(due.r),due.r)
+ if(due)add('Check back',workLabel(due.r)+' was due for review on '+spokenDay(due.d)+'. Is it still open?',name(due.r),due.r)
  const nextWork=dates.filter(x=>['Work','Career'].includes(name(x.r)))
  const privateDates=dates.filter(x=>['Health','People','Faith'].includes(name(x.r)))
  // Both lists are ordered by date. Prefer commitments on the same day,
@@ -57,8 +65,8 @@ export function weeklyDecisions(records,day){
    }
  }
  if(personal&&other){
-   add('A trade-off to check',name(other.r)+' review · '+other.d+'. '+name(personal.r)+' follow-up · '+personal.d+
-     '. Could you delegate the first to protect the second?',name(other.r),other.r)
+   add('A trade-off to check',workLabel(other.r)+' is down for '+spokenDay(other.d)+'. Your '+name(personal.r)+' follow-up is '+
+     (other.d===personal.d?'on the same day':'on '+spokenDay(personal.d))+'. Could you delegate the review to protect that time?',name(other.r),other.r)
  }else if(nextWork.length>=2){
    const {r,d}=nextWork[0]
    add('A decision to delegate',nextWork.length+' work or career reviews by next week. The earliest is '+d+'. Does it need your decision?',name(r),r)
@@ -80,7 +88,7 @@ export function weeklyDecisions(records,day){
   },0)
   if(mins)add('Time protected',mins+' minutes in completed blocks.'+(before?' Previous week · '+before+' minutes.':'')+' What did that time make possible?','Time',focused[0])
  }
- if(upcoming)add('Next seven days',name(upcoming.r)+' has a follow-up on '+upcoming.d+'. Keep it or choose another date?',name(upcoming.r),upcoming.r)
+ if(upcoming)add('Next seven days',workLabel(upcoming.r)+' is coming up on '+spokenDay(upcoming.d)+'. What needs to be ready beforehand?',name(upcoming.r),upcoming.r)
  if(week.length&&!points.length)add('Look back','Your latest entry was in '+name(week[0])+'. What changed as a result?',name(week[0]),week[0])
  return points
 }

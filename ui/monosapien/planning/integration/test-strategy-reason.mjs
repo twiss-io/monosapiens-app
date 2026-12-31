@@ -41,12 +41,15 @@ for(const line of [goal,'Make me a 90-day plan','I want to improve my sleep over
  'Give me a three-month roadmap','Help me launch a product in 3 months']){
  assert.equal(strategyIntent(line),'draft',line)
 }
-for(const line of ['Challenge me!','Could you challenge my assumptions?', 'What am I missing?',
+for(const line of [
  'What should I focus on across all my 12 pillars?', 'Please review all twelve pillars.',
  'Show me my 90-day plans','Open my strategy','Review my 90-day plan for finance']){
  assert.equal(strategyIntent(line),'review',line)
 }
-for(const line of ['','Plan my day','Build a four-week roadmap','Summarize the last 90 days',
+for(const line of ['Challenge me!','Could you challenge my assumptions?', 'What am I missing?',
+ 'What if the 90-day plan fails?', 'Can we talk about my 90-day plan?',
+ 'Help me think through whether I can launch in 90 days','Is three months enough to grow the team?',
+ '','Plan my day','Build a four-week roadmap','Summarize the last 90 days',
  'I hit my goal in the past three months','90 days','Never make a 90-day plan',
  'Please don’t start a ninety-day plan',"I don't want a 90-day plan",'I do not need a 90-day plan',
  'Please cancel my 90-day plan','I want to cancel my 90-day plan','Delete my 90-day plan']){

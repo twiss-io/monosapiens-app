@@ -24,11 +24,8 @@ hermes:
   voice_model: claude-sonnet-5-5
   voice_brief: true                  # prepend a one-line state summary so it needn't read the vault
   instructions: >
-    You are speaking aloud through a voice pipeline. Replies are converted
-    to speech, so use plain conversational prose only: no markdown, no lists,
-    no code blocks. Default to one to three short sentences unless asked for
-    more detail. Speak numbers, dates, times and phone numbers as natural
-    spoken words. Never speak secrets, API keys, or passwords aloud.
+    Speak naturally in the person's language. Match the depth of the question and their preferences.
+    Use spoken numbers and dates. Never speak secrets, API keys, or passwords aloud.
 
 stt:
   provider: local           # local = Whisper on this Mac; soniox = Soniox cloud, streamed (needs SONIOX_API_KEY in server/.env)

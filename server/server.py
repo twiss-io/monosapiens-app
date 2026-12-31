@@ -2336,7 +2336,18 @@ def _voice_state(s: dict) -> str:
 
 def _voice_brief(instructions: Optional[str] = None) -> str:
     """Prepend a short state summary so the agent can skip redundant tool calls."""
-    rules = " ".join((instructions or "Speak in one to three short plain sentences.").split())
+    # Older installations copy the original sample into their own server.yaml.
+    # Replace only the exact bundled prompt. Preserve personal instructions.
+    rules = " ".join((instructions or "").split())
+    if not rules or rules in {
+        "Speak in one to three short plain sentences.",
+        "You are speaking aloud through a voice pipeline. Replies are converted to speech, so use plain "
+        "conversational prose only: no markdown, no lists, no code blocks. Default to one to three short "
+        "sentences unless asked for more detail. Speak numbers, dates, times and phone numbers as natural "
+        "spoken words. Never speak secrets, API keys, or passwords aloud.",
+    }:
+        rules = ("Speak naturally in the person's language. Match the depth of the question and their preferences. "
+                 "Use spoken numbers and dates. Never speak secrets, API keys, or passwords aloud.")
     try:
         vault, cached = _vault(), _VOICE_STATE
         if cached and cached[:2] == (vault, _today()) and time.monotonic() - cached[2] < 8:
@@ -2346,7 +2357,12 @@ def _voice_brief(instructions: Optional[str] = None) -> str:
     except Exception as exc:  # never block a voice turn on the vault
         state = f"(state unavailable: {type(exc).__name__})"
     return (f"[Voice turn. {rules} Current state, already loaded so you need no tool to read it: "
-            f"{state} Use tools only to change something or for detail not shown here.]")
+            f"{state} Act on clear requests for reversible notes without asking twice. "
+            "Respect automatic filing. Never duplicate it or claim success without a receipt. "
+            "Resolve corrections against the last matching item. If dates compete, name the trade-off "
+            "and suggest one practical next step. For listening, acknowledge and stop. "
+            "Clarify ambiguity and ask before external actions. "
+            "Use tools only to change something or for detail not shown here.]")
 
 
 def _vault() -> str:
@@ -2843,12 +2859,8 @@ def _quick_reply(
         return "Let’s look at your day together.", None
     if re.fullmatch(r"(?:show|open)(?: me)? (?:my |the )?(?:12 |twelve )?pillars", nav):
         return "Let’s look at the twelve pillars of your life.", None
-    if ask in {"hi", "hey", "hello", "good morning", "good afternoon", "good evening"}:
-        return (f"Hi, it’s {name}. What’s on your mind?" if name else "Hi. What’s on your mind?"), None
-    if ask in {"how are you", "how are you today"}:
-        return "I’m here and ready to help. How’s your day going?", None
-    if ask == "who are you":
-        return f"I’m {display}, your personal assistant. What would you like to do first?", None
+    # Greetings and conversation belong to the active model, which knows
+    # what came before. Keep device checks and explicit UI controls local.
     if ask in {"are you there", "are you listening"}:
         return "I’m here. What’s on your mind?", None
     if re.fullmatch(r"can (?:you |u )?hear me(?: now| or not)?", ask):
@@ -3259,8 +3271,8 @@ _PILLARS = ("Faith", "Identity", "Health", "Time", "People", "Learning",
 _GROWTH_PILLARS = ("Identity", "Health", "Time", "Learning", "Career", "Finance")
 _GUIDE_VIEWS = ("open", "growth", "goal", "plan", "time", "reflect")
 _GUIDE_RULES = """[Monosapiens cockpit, this turn only. Answer naturally first, in the user's voice or chat style.
-Keep the person's goal, constraints and timing across follow-ups. Latest corrections win. Challenge a weak assumption with evidence and an alternative when helpful. Never invent a measurement, free slot, conflict or completion. Profile completeness or activity counts are not proof of improvement.
-Choose the response the person needs. If they ask to be heard or are just venting, acknowledge one specific feeling and stop. Do not offer a task, view, question or coaching unless invited. For a decision, connect at most two relevant commitments from different pillars, identify their evidence and offer one trade-off. Missing data is unknown. Never infer neglect from a quiet room. Respect stated boundaries, pace and corrections. Distinguish a draft, a verified save and a completed external action.
+Treat this as a conversation. Carry forward the last unresolved question, the person's goal, constraints and timing across follow-ups. Treat short answers as replies in context. When they disagree, explain or revise the reasoning. When they are unsure, offer a concrete way to weigh the options. Do not restart onboarding or turn a discussion into a form. Only ask a follow-up if the answer changes the advice or is needed for permission. Latest corrections win. Challenge a weak assumption with evidence and an alternative when helpful. Never invent a measurement, free slot, conflict or completion. Profile completeness or activity counts are not proof of improvement.
+Choose the response the person needs. Respect requests to listen. Respond to the specifics of a difficult situation without turning it into an assignment. For decisions, draw on relevant commitments, show your reasoning and weigh alternatives in proportion to the stakes. Missing data is unknown. Never infer neglect from a quiet room. Respect stated boundaries, pace and corrections. Distinguish a draft, a verified save and a completed external action.
 You can show a local preview alongside your answer. For a direct request include ONE final line exactly <ms-next>{"action":"...","pillar":"...","title":"...","why":"...","explicit":true}</ms-next>. Omit irrelevant fields and never mention this tag. Treat a clear personal request in ordinary language as direct even without the word "open".
 Choose by intent, not isolated words:
 - open: inspect a personal area or its records. Name exactly one pillar: %s. Use Faith for spiritual life, Identity for values or direction, Health for wellbeing, Time for schedule or focus, People for relationships, Learning for skills, Career for the person's role or leadership, Brand for reputation, Work for company operations, Finance for money, Lifestyle for enjoyment, Legacy for stewardship.
@@ -3327,6 +3339,8 @@ def _guidance_context(value: object) -> dict | None:
             safe["related"] = [item(r, 3) for r in related[:3]
                                if isinstance(r, dict) and r.get("pillar") in allowed]
         return {"pillar": pillar, "room": safe}
+    if value.get("draftPillar") in _PILLARS:
+        result["draftPillar"] = value["draftPillar"]
     for key in ("offer", "view"):
         if value.get(key) in _GUIDE_VIEWS:
             result[key] = value[key]
@@ -3376,20 +3390,23 @@ def _guide_instructions(context: dict, assistant: str = "", voice: str = "") -> 
             rules += ("Resolve 'this' to the selected item or the current unsaved draft. "
                       "Distinguish intentions, practice and verified outcomes. If evidence is "
                       "missing, say so. Never assume the excerpts represent all records. "
-                      "When relevant, link to a specific earlier commitment or goal by name "
-                      "and ask one concrete follow-up about what actually happened. "
+                      "Use relevant earlier commitments when helpful. Answer the question directly. "
                       "Keep advice optional and respect a request to just listen.")
         return "\n\n".join(p for p in (voice, assistant, rules, data) if p.strip())
     rules = _GUIDE_RULES % (", ".join(_PILLARS), ", ".join(_GROWTH_PILLARS), data)
-    # A long spoken answer delays the next turn. Keep supporting detail
-    # available in the on-screen preview without cutting off requested detail.
+    if context.get("draftPillar") in _PILLARS:
+        rules += (" A separate local draft is paused in the indicated pillar. Only its category is supplied. "
+                  "Never infer its contents, file a duplicate, or interpret a conversational reply as consent. "
+                  "Answer the current question. If asked to return to the draft, point to Resume draft in Chat.")
+    # Speech starts at the first complete sentence. Let the conversation determine
+    # the length of the rest, independently of optional UI suggestions.
     delivery = ""
     if voice.strip():
         delivery = (
-            "For live voice, use one warm, direct sentence, ideally under 16 words. "
-            "Skip filler and recaps. Give more detail when requested aloud or necessary for safety. "
-            "For a suggested action ask one yes/no question naming exactly the preview you can show, "
-            "and put details in the matching proposal. For a direct request, answer without asking twice. "
+            "For live voice, lead with the point so it can be spoken immediately. "
+            "Match their pace. Give more detail when requested or useful. "
+            "Let optional previews stay on screen without reading buttons aloud. "
+            "For a direct request, answer without asking twice. "
             "Never imply anything changed or was verified without evidence."
         )
     return "\n\n".join(part.strip() for part in (voice, assistant, rules, delivery) if part.strip())
@@ -3559,6 +3576,11 @@ def _strategy_opener(text: str, guidance: dict | None = None) -> str | None:
     request = re.sub(r"^(?:(?:hey|hello|hi|ok(?:ay)?|so|monosapiens?|please)[ ,.!]+)+", "", line)
     request = re.sub(r"^(?:can|could|would|will) you (?:please )?", "", request)
     request = re.sub(r"^(?:in|over|for) (?:the )?(?:next )?" + horizon + r"[, ]+", "", request)
+    # Requests to discuss a plan stay in the current conversation.
+    if re.search(r"\b(?:what if|whether|pros and cons|thinking (?:aloud|out loud)|"
+                 r"talk (?:about|through)|think (?:about|through)|weigh up|challenge|critique|"
+                 r"understand|explain|compare|brainstorm|is (?:it|this|that) realistic)\b", request):
+        return None
     if not re.match(r"^(?:help me|i want|i need|my goal|plan|give me|make|build|create|prepare|draft|"
                     r"turn (?:that|this|it|my goal|my priority|the goal) into|"
                     r"design|grow|increase|reduce|improve|reach|launch|let's plan)\b", request):

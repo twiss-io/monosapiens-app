@@ -102,19 +102,18 @@ def _context(platform="", **kw):
         context = ("On this Windows PC, contact, meeting and other facts in the message are already being "
                    "filed in the background. Do not repeat them with entity_upsert. For an explicit task, "
                    "reminder or follow-up request, use save_task once, with the date if specified. "
-                   "Only after save_task returns saved=true, begin with the sentence 'Task saved.' "
-                   "Then give the action as a short task title and when it is due. Example: Task saved. Call Kim tomorrow. "
+                   "Confirm a task only when save_task returns saved=true. Include its due date if relevant. "
                    "This creates a task only. Never say scheduled, contacted, notified or sent. Use list_tasks for open tasks. "
                    "Never promise alerts, messages, bookings or external calendar changes. "
-                   "Answer briefly. If an operation fails, explain what remains instead of repeating it.")
+                   "If an operation fails, explain what remains and avoid a duplicate attempt.")
         coach = _coaching_context(kw.get("user_message"))
         if re.search(r"\b(?:just listen|no advice|need to vent|don['’]t want to think|no more plans)\b", str(kw.get("user_message","")), re.I):
-            return {"context":"Listen. Use one short reflection of the user's own words. No advice, questions or action. Avoid imperatives such as rest or take a break."}
+            return {"context":"Listen and acknowledge what matters to the person. Respect their request for no advice or action."}
         text = str(kw.get("user_message",""))
         if re.search(r"\b(?:thinking (?:out loud|aloud)|hypothetically|brainstorming only)\b", text, re.I):
-            return {"context":"The user is exploring an idea, not making a decision. Ask one open question about what motivates it. No advice, tools, or filing."}
+            return {"context":"Explore the idea with the person. Give an opinion when asked. No tools, actions or filing."}
         if re.search(r"\b(?:draft only|do not send|don['’]t send|ask (?:me )?before sending|without sending)\b", text, re.I):
-            return {"context":"Return a usable first draft immediately, with [placeholders] for unknown names or figures. No preliminary questionnaire, tools, sending or booking. End by asking the user to review."}
+            return {"context":"Discuss or draft as requested. Use placeholders where needed. No tools, sending or booking."}
         return {"context":context + ("\n\n" + coach if coach else "")}
 
 
