@@ -53,7 +53,7 @@ if(connected){
  pictures.tourAsk=read('tourAsk.mp3').toString('base64');
  pictures.signatures=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+read('signatures/'+String(i+1).padStart(2,'0')+'.webp').toString('base64'));
 }
-const css=['ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy','workspaceLane','comfort']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
+const css=['platinum','ui','welcome','card','meeting','memo','dining','desktop','insights','respond',...(connected?['connected','liveRecords','liveTools','lifeStudio','signature','innerPanels','growthPanels','outerPanels','workflows','mainChat','modelPicker','controlCenter','command','scenery','briefStage','arrival','presence','intake','recall','shortcuts','composer','awaken','dailyWelcome','timeline','strategy','workspaceLane','comfort','dayBrief']:[])].map(name=>read(name+'.css','utf8')).join('\n').replace(/@font\(([-\w]+)\)/g,(_,n)=>'url('+asset('fonts/'+n+'.woff2','font/woff2')+')');
 let shell=read('shell.html','utf8');
 if(connected)shell=shell.replace('</head>',()=>'<style>'+read('content.css','utf8')+'</style></head>');
 let app=js;
@@ -61,7 +61,7 @@ if(release){
  shell=shell.replace('Monosapiens phone prototype','Monosapiens').replace('>A day in the life<','>Monosapiens<').replace('Thursday &nbsp; / &nbsp; 17 December','Today');
  // A bookmark for fictional data must never silently switch into a writable account.
  app=`if(new URLSearchParams(location.search).get('view')==='showcase'){
- document.body.innerHTML='<main style="max-width:28rem;margin:20vh auto;padding:24px;font:18px/1.5 system-ui;color:#eee"><h1>Monosapiens</h1><p>This link is no longer available.</p><a style="color:#eddbc0" href="./">Open my personal workspace</a></main>';
+ document.body.innerHTML='<main style="max-width:28rem;margin:20vh auto;padding:24px;font:18px/1.5 system-ui;color:#eee"><h1>Monosapiens</h1><p>This link is no longer available.</p><a style="color:#d0d7df" href="./">Open my personal workspace</a></main>';
  }else{${js}}`;
 }
 const style=release?css.split('\n').filter(line=>!line.includes('[data-source="Test vault"]')&&!line.includes('[data-source="Local trial"]')).join('\n'):css;

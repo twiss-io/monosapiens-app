@@ -117,22 +117,23 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
     !!window.AudioContext&&!!window.AudioWorkletNode;
    const talk=canTalk?'<button type="button" id="arrivalVoice" aria-describedby="arrivalFoot">'+icon('mic',18)+'Start by voice</button>':'';
    const foot='<small id="arrivalFoot">'+(canTalk?'Pause to send. Your transcript is saved and may go to your AI provider.':icon('shield',15)+'Microphone off')+'</small>';
-   detail.innerHTML=title('<button type="button" id="arrivalNext">Touch to <em>awaken.</em></button>')+
+   const gesture=matchMedia('(pointer:fine)').matches?'Click':'Touch';
+   detail.innerHTML=title('<button type="button" id="arrivalNext" aria-description="Personalise your greeting and replies">'+gesture+' to <em>awaken.</em></button>')+
     '<div id="arrivalCaption" aria-live="polite"></div>'+talk+foot;
    if(!still())wake.prepare(from=>{if(active&&step===1)page(2,from)});
-   else detail.innerHTML='<div class="stillMark">MONOSAPIENS</div>'+title('Meet your <em>digital alter ego.</em>')+
-    '<p class="arrLead">What’s on your mind? I’ll help you sort it out.</p>'+
+   else detail.innerHTML=title('What needs your <em>attention?</em>')+
+    '<p class="arrLead">Bring me a decision, a deadline or a thought you’d like to keep.</p>'+
     (canTalk?'<div class="arrivalRoutes">'+talk+main('arrivalNext','Set up profile')+'</div>':main('arrivalNext','Get started'))+foot
   }else if(n===2){
-   detail.innerHTML=title('Let’s make this <em>yours.</em>')+
-    '<form id="arrivalProfile"><label class="arrName">What should I call you?<span class="arrField"><input id="arrivalName" maxlength="60" required type="text" autocomplete="given-name" placeholder="Your name" enterkeyhint="done" value="'+escape(name)+'">'+
-    (canDictate()?'<button id="arrivalNameMic" type="button" aria-label="Dictate your name">'+icon('mic',20)+'</button>':'')+'</span></label>'+
+   detail.innerHTML=title('What should I <em>call you?</em>')+
+    '<form id="arrivalProfile"><div class="arrField"><input id="arrivalName" aria-labelledby="arrivalTitle" maxlength="60" required type="text" autocomplete="given-name" placeholder="Your preferred name" enterkeyhint="done" value="'+escape(name)+'">'+
+    (canDictate()?'<button id="arrivalNameMic" type="button" aria-label="Dictate your name">'+icon('mic',20)+'</button>':'')+'</div>'+
     '<div id="arrivalNameVoice" hidden><button id="arrivalNameCancel" type="button" aria-label="Cancel dictation">'+icon('close')+'</button><span id="arrivalNameTimer" role="status"></span><button id="arrivalNameDone" type="button" aria-label="Transcribe name">'+icon('tick')+'</button></div>'+
-    '<fieldset><legend>'+(guided?.()?'How should I welcome you and reply?':'When you speak, I’ll reply with')+'</legend>'+
+    '<fieldset><legend>Replies on this device</legend>'+
     '<label><input type="radio" name="voice" value="both" '+(speak?'checked':'')+'>'+icon('sound',17)+'Voice & text</label>'+
     '<label><input type="radio" name="voice" value="text" '+(!speak?'checked':'')+'>'+icon('note',17)+'Text only</label></fieldset>'+
     (plans()?setupPlan:'')+
-    '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+' The reply preference stays on this device.'+(guided?.()?' Chat and relevant saved details may go to your AI provider.':'')+'</span></p>'+
+    '<p class="arrPrivacy">'+icon('shield',18)+'<span>'+(!release&&sample?'This is a sample day.':'Your name is saved to your profile.')+(guided?.()?' Chat and relevant saved details may go to your AI provider.':'')+'</span></p>'+
     '<p id="arrivalError" role="alert"></p><button class="arrBegin" id="arrivalSave" type="submit">Continue'+icon('next',18)+'</button></form>';
    const form=at('form') as HTMLFormElement;
    modelLabels();
@@ -255,6 +256,13 @@ export function arrival({fig,api,canDictate,handle,escape,icon,host,phone,mark,s
  });
  document.addEventListener('keydown',e=>{
   if(!active||host.inert||busy||phone.classList.contains('dcRecording')||e.defaultPrevented||e.isComposing||document.querySelector('#modelPicker[open]'))return;
+  // A keyboard user can begin a real thought even while the opening is playing.
+  // Let the browser deliver the original keystroke to the overview composer.
+  if(step===1&&!sample&&!document.hidden&&!field.disabled&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+    e.key.length===1&&e.key!==' '&&!document.querySelector('dialog[open]')&&
+    !(e.target as Element)?.closest?.('input,textarea,select,[contenteditable],[role="textbox"]')){
+   finish(true);field.focus({preventScroll:true});return
+  }
   if(e.key==='Escape'){e.preventDefault();if(dictation.active())dictation.cancel();else finish(true)}
  });
  document.addEventListener('visibilitychange',()=>{if(document.hidden){dictation.cancel();wake.quiet()}});

@@ -274,11 +274,11 @@ body .roomScene.rich .sPanel :is(.sSummary,.sTotals) strong{font-weight:535;lett
 body .roomScene.rich .sPanel .sField{border-color:#f1f6fc40;background:#0a101a40}
 body .roomScene.rich .sPanel .sField:focus-within{background:#0a101a60;border-color:#fffc}
 body .roomScene.rich .sPanel :is(.sEntry,.sMatches button,.sMonth button,.sWeek button):focus-visible{
- outline:2px solid #fff2df;outline-offset:-2px
+ outline:2px solid var(--pt-white);outline-offset:-2px
 }
 @media(hover:hover){
  body .roomScene.rich .sPanel :is(.sEntry,.sMatches button):enabled:hover{background-color:#ffffff0f}
- body .roomScene.rich .sPanel :is(.sEntry,.sMatches button):enabled:hover svg{color:#fff9ed}
+ body .roomScene.rich .sPanel :is(.sEntry,.sMatches button):enabled:hover svg{color:var(--pt-white)}
 }
 @media(prefers-reduced-motion:no-preference){
  body .roomScene.rich .sPanel :is(.sEntry,.sField,.sMatches button,.sMonth button){

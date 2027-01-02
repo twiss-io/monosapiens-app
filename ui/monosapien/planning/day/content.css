@@ -1,5 +1,5 @@
 #roomWorkspace .wsDock{display:flex;align-items:center;gap:8px}
-#roomWorkspace .wsMap{color:var(--gold);padding-inline:14px}
+#roomWorkspace .wsMap{color:var(--metal);padding-inline:14px}
 @media(max-width:740px){
  #roomWorkspace .wsDock{gap:3px}
  #roomWorkspace .wsMap{padding-inline:9px}
@@ -8,7 +8,7 @@
  #roomWorkspace .wsPager button{font-size:16px;width:28px;min-width:28px}
 }
 #ideaBoard{
- --ink:#f6f5f3;--muted:#b1b1b6;--hairline:#ffffff16;--gold:#f3d8af;
+ --ink:var(--pt-white);--muted:#b1b1b6;--hairline:#ffffff16;--metal:var(--pt-accent);
  margin:auto;position:fixed;inset:0;max-width:none;max-height:none;width:min(1640px,96vw);height:94dvh;
  border:1px solid #ffffff29;border-radius:27px;background:#18191b;box-shadow:0 26px 110px #0009;
  padding:0;color:var(--ink);overflow:hidden;color-scheme:dark;z-index:999;text-align:left;user-select:text;
@@ -27,14 +27,14 @@
 #ideaBoard button:disabled{cursor:default;opacity:.46}
 #ideaBoard :is(select,button){cursor:pointer}
 #ideaBoard option{background:#26272a;color:var(--ink)}
-#ideaBoard :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#ideaBoard :focus-visible{outline:2px solid var(--metal);outline-offset:-2px}
 #ideaBoard :is(.ibHead,.ibSource,.ibName,.ibTools,.ibFoot,.ibZoom){display:flex;align-items:center;gap:10px}
 #ideaBoard .ibHead{background:linear-gradient(175deg,#2c2c2c,#222326);padding:15px 22px;border-bottom:1px solid var(--hairline);gap:16px}
 #ideaBoard .ibClose{width:36px;flex:none;padding:0;background:#ffffff0f;border-color:var(--hairline)}
 #ideaBoard .ibName{flex:1;min-width:0;gap:16px}
 #ideaBoard :is(h2,h3){font-size:19px;font-weight:560;line-height:1.2;letter-spacing:-.034em;margin:0;color:var(--ink)}
 #ideaBoard h3{margin-bottom:16px}
-#ideaBoard .ibHistory{width:clamp(105px,13vw,224px);font-weight:450;color:#d4d3d1;background:transparent;border:0;border-left:1px solid var(--hairline);border-radius:0;padding:0 8px;text-overflow:ellipsis}
+#ideaBoard .ibHistory{width:clamp(105px,13vw,224px);font-weight:450;color:var(--pt-accent);background:transparent;border:0;border-left:1px solid var(--hairline);border-radius:0;padding:0 8px;text-overflow:ellipsis}
 #ideaBoard .ibTools{gap:7px}
 #ideaBoard .ibCount{color:var(--muted);margin-right:10px;font-size:12px;white-space:nowrap}
 #ideaBoard .ibZoom{gap:0;background:#1112154a;border-radius:20px;padding:0 4px;border:1px solid #ffffff10}
@@ -44,17 +44,17 @@
 #ideaBoard .ibViewport,#ideaBoard .ibEdit{min-width:0;min-height:0;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;scrollbar-color:#7776 transparent}
 #ideaBoard .ibViewport{grid-area:map;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #ideaBoard .ibViewport:active{cursor:grabbing}
-#ideaBoard .ibStage{overflow:hidden;position:relative;background:radial-gradient(#eee8df21 .85px,transparent 1px) 0 0/20px 20px}
+#ideaBoard .ibStage{overflow:hidden;position:relative;background:radial-gradient(#e5e9ec21 .85px,transparent 1px) 0 0/20px 20px}
 #ideaBoard .ibPad{position:relative;transform-origin:0 0}
 #ideaBoard .ibPad svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-#ideaBoard .ibPad path{stroke:#d9d8d45c;fill:none;stroke-width:1.5}
-#ideaBoard .ibPad path.active{stroke:#f2d2a6;stroke-width:2}
-#ideaBoard .ibOrigin{position:absolute;top:26px;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:10px;border-radius:26px;padding:11px 19px;background:linear-gradient(#47423c,#373330);border:1px solid #fde3bb52;color:var(--gold);box-shadow:0 4px 18px #0004;font-weight:500}
-#ideaBoard .ibOrigin:before{content:"";border-radius:50%;width:9px;height:9px;background:#ffdeb2;box-shadow:0 0 0 4px #fce4b921}
+#ideaBoard .ibPad path{stroke:#d6d8da5c;fill:none;stroke-width:1.5}
+#ideaBoard .ibPad path.active{stroke:var(--pt-accent);stroke-width:2}
+#ideaBoard .ibOrigin{position:absolute;top:26px;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:10px;border-radius:26px;padding:11px 19px;background:linear-gradient(#404346,#313436);border:1px solid #dfe6ed52;color:var(--metal);box-shadow:0 4px 18px #0004;font-weight:500}
+#ideaBoard .ibOrigin:before{content:"";border-radius:50%;width:9px;height:9px;background:var(--pt-light);box-shadow:0 0 0 4px #dfe6ed21}
 #ideaBoard .ibCard{
- --tint:#f2d6a3;--panel:#423b31;position:absolute;width:230px;height:114px;display:flex;white-space:normal;
+ --tint:var(--pt-accent);--panel:#383c40;position:absolute;width:230px;height:114px;display:flex;white-space:normal;
  flex-direction:column;align-items:start;text-align:left;justify-content:flex-start;gap:6px;padding:13px 16px;
- border:1px solid #fffbf229;border-radius:17px;background:linear-gradient(115deg,var(--panel),#2b2b2e 106%);
+ border:1px solid #f8fbff29;border-radius:17px;background:linear-gradient(115deg,var(--panel),#2b2b2e 106%);
  box-shadow:0 5px 16px #0003,inset 0 1px #fff1;touch-action:none;cursor:grab
 }
 #ideaBoard .ibCard:is([data-pillar="2"],[data-pillar="0"],[data-pillar="11"]){--tint:#afe1ca;--panel:#273e37}
@@ -62,17 +62,17 @@
 #ideaBoard .ibCard:is([data-pillar="3"],[data-pillar="5"],[data-pillar="8"]){--tint:#b4d5f3;--panel:#293847}
 #ideaBoard .ibCard:active{cursor:grabbing;z-index:3}
 #ideaBoard .ibCard:hover,#ideaBoard .ibCard[aria-pressed=true]{border-color:var(--tint)}
-#ideaBoard .ibCard[aria-pressed=true]{box-shadow:0 0 0 3px #ffe5bb21,0 9px 24px #0004}
+#ideaBoard .ibCard[aria-pressed=true]{box-shadow:0 0 0 3px #e1e8ef21,0 9px 24px #0004}
 #ideaBoard .ibCard span{color:var(--tint);font-size:12px;font-weight:500;display:flex;align-items:center;gap:7px;width:100%}
 #ideaBoard .ibCard span:before{content:attr(data-index);min-width:17px;height:17px;border-radius:6px;background:#ffffff14;display:grid;place-items:center;font-size:11px;font-weight:540}
 #ideaBoard .ibCard span:after{content:"";margin-left:auto;width:9px;height:14px;background:radial-gradient(#fff8 1px,transparent 1.2px) 0 0/4.5px 4.5px}
-#ideaBoard .ibCard b{font-size:16px;line-height:1.26;letter-spacing:-.022em;font-weight:510;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#fffaf6}
+#ideaBoard .ibCard b{font-size:16px;line-height:1.26;letter-spacing:-.022em;font-weight:510;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:var(--pt-white)}
 #ideaBoard .ibCard small{font-size:12px;font-weight:400;color:#d0ced0;margin-top:auto;white-space:nowrap;text-overflow:ellipsis;width:100%;overflow:hidden}
 #ideaBoard .ibSource{grid-area:compose;margin:12px auto 22px;width:min(680px,93%);align-self:center;padding:6px 8px 6px 18px;border-radius:27px;background:linear-gradient(165deg,#343437,#27282b);border:1px solid #ffffff2b;box-shadow:0 8px 26px #0003}
-#ideaBoard .ibSource:focus-within{border-color:#efcf9b8a}
+#ideaBoard .ibSource:focus-within{border-color:#cbd2d98a}
 #ideaBoard .tbSource{display:block;flex:1;resize:none;background:transparent;min-height:42px;height:42px;width:100%;font-size:15px;border:0;border-radius:0;padding:0;user-select:text;line-height:21px;outline:none;scrollbar-width:thin}
 #ideaBoard .tbSource::placeholder{color:#bdbdc2}
-#ideaBoard .ibSpeak{background:#f0eee9;color:#232326;border:0;min-width:44px;height:44px;padding:0 10px;border-radius:25px}
+#ideaBoard .ibSpeak{background:var(--pt-light);color:#232326;border:0;min-width:44px;height:44px;padding:0 10px;border-radius:25px}
 #ideaBoard .ibSpeak:hover:enabled{background:#fff}
 #ideaBoard .ibEdit{grid-area:inspector;padding:24px}
 #ideaBoard :is(.ibEdit,.ibFoot){background:#222326;border-left:1px solid var(--hairline)}
@@ -80,27 +80,27 @@
 #ideaBoard .ibEdit :is(input,textarea,select){display:block;margin-top:4px;padding:6px 11px;border-radius:10px;background:#ffffff0a;width:100%;font-size:14px;font-weight:410;color:var(--ink);user-select:text}
 #ideaBoard .ibEdit textarea{min-height:112px;resize:vertical}
 #ideaBoard .ibEdit p{overflow-wrap:anywhere;white-space:pre-wrap;color:#ccccd2;line-height:1.6}
-#ideaBoard .ibPad path.ibLink{stroke:#ffe2b5;stroke-width:2.4;filter:drop-shadow(0 0 4px #ecb67969)}
-body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#f4dab3aa;box-shadow:inset 0 1px #fff3,0 7px 16px #0002}
+#ideaBoard .ibPad path.ibLink{stroke:var(--pt-light);stroke-width:2.4;filter:drop-shadow(0 0 4px #b7bec569)}
+body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#d6dde4aa;box-shadow:inset 0 1px #fff3,0 7px 16px #0002}
 #ideaBoard .ibCard:has(.ibPeek) b{-webkit-line-clamp:1}
 #ideaBoard .ibBranches .ibCard{padding:10px 15px;gap:2px}
 #ideaBoard .ibBranches .ibCard b{font-size:16px;-webkit-line-clamp:2;line-height:1.2;flex-shrink:0;max-height:2.4em}
 #ideaBoard .ibBranches .ibCard span{margin-bottom:3px}
-#ideaBoard .ibBranches .ibOrigin{box-shadow:inset 0 1px #fff3,0 0 0 6px #fbe6be0d,0 0 0 18px #fbe6be06,0 0 58px #f9d3a02b}
-#ideaBoard .ibCard .ibPeek{display:block;font:420 13px/1.3 Geist,system-ui,sans-serif;color:#e8e5df;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:100%}
+#ideaBoard .ibBranches .ibOrigin{box-shadow:inset 0 1px #fff3,0 0 0 6px #e1e8ef0d,0 0 0 18px #e1e8ef06,0 0 58px #d1d8df2b}
+#ideaBoard .ibCard .ibPeek{display:block;font:420 13px/1.3 Geist,system-ui,sans-serif;color:var(--pt-light);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:100%}
 #ideaBoard .ibFact{
  padding:14px 16px 8px;border:1px solid #fff2;border-radius:17px;
- background:linear-gradient(135deg,#ecd3ab15,#ffffff04);box-shadow:inset 0 1px #fff1,0 9px 20px #0805031c;
+ background:linear-gradient(135deg,#cfd6dd15,#ffffff04);box-shadow:inset 0 1px #fff1,0 9px 20px #0506061c;
  overflow-wrap:anywhere
 }
-#ideaBoard .ibFact small{font-size:12px;font-weight:450;letter-spacing:.01em;color:var(--gold)}
+#ideaBoard .ibFact small{font-size:12px;font-weight:450;letter-spacing:.01em;color:var(--metal)}
 #ideaBoard .ibFact h3{margin:6px 0;font-size:17px;font-weight:530;line-height:1.3}
-#ideaBoard .ibFact p{font-size:14px;line-height:1.5;margin:5px 0;color:#eee8de}
-#ideaBoard .ibFact button.ibVisit{padding-inline:0;background:none;border:0;color:var(--gold);border-radius:5px}
+#ideaBoard .ibFact p{font-size:14px;line-height:1.5;margin:5px 0;color:var(--pt-light)}
+#ideaBoard .ibFact button.ibVisit{padding-inline:0;background:none;border:0;color:var(--metal);border-radius:5px}
 #ideaBoard .ibEdit .ibCompare{display:flex;align-items:center;gap:6px;margin:11px 0}
 #ideaBoard .ibEdit .ibCompare select{margin:0;font-size:13px;flex:1;text-overflow:ellipsis}
 #ideaBoard button.ibRelate{border-color:#fff3;background:#fff1;min-height:38px;padding-inline:11px}
-#ideaBoard button.ibRelate[data-linked=true]{color:var(--gold)}
+#ideaBoard button.ibRelate[data-linked=true]{color:var(--metal)}
 @media(max-width:740px){
  #ideaBoard .ibEdit:has(.ibFact){padding:10px}
  #ideaBoard .ibFact{padding:7px 10px;position:relative;border-radius:12px}
@@ -114,9 +114,9 @@ body #ideaBoard .ibCard.ibPeer[data-pillar]{border-color:#f4dab3aa;box-shadow:in
 #ideaBoard .ibRemove{background:transparent;border:none;color:#efa99e;padding-inline:0}
 #ideaBoard .ibFoot{grid-area:actions;flex-direction:column;padding:13px 23px 18px;border-top:1px solid var(--hairline);justify-content:center}
 #ideaBoard .tbStatus{color:#c5c4c5;font-size:12px;max-height:3em;overflow:auto;overflow-wrap:anywhere;line-height:1.4;min-width:0}
-#ideaBoard .ibSave{background:#f3d9b3;color:#201a15;width:100%;min-height:41px;border-radius:22px;font-size:14px;font-weight:560}
-#ideaBoard .ibSave:hover:enabled{background:#fae6cc}
-#ideaBoard.empty .ibStage:after{content:"";position:absolute;width:108px;height:72px;left:50%;top:43%;transform:translate(-50%,-50%) rotate(-8deg);border:1px solid #f1d9b777;border-radius:14px;background:#403b35;box-shadow:9px 10px 0 -1px #343537,9px 10px 0 #fff3,17px 20px 0 -1px #242527,17px 20px 0 #fff2}
+#ideaBoard .ibSave{background:var(--pt-accent);color:#191b1d;width:100%;min-height:41px;border-radius:22px;font-size:14px;font-weight:560}
+#ideaBoard .ibSave:hover:enabled{background:var(--pt-light)}
+#ideaBoard.empty .ibStage:after{content:"";position:absolute;width:108px;height:72px;left:50%;top:43%;transform:translate(-50%,-50%) rotate(-8deg);border:1px solid #d5dce377;border-radius:14px;background:#393c3f;box-shadow:9px 10px 0 -1px #343537,9px 10px 0 #fff3,17px 20px 0 -1px #242527,17px 20px 0 #fff2}
 @media(max-width:1160px){
  #ideaBoard .ibCount{display:none}
  #ideaBoard .ibHead{gap:10px;padding:13px}
@@ -286,7 +286,7 @@ body:has(>canvas#space) :where(header,footer,#hint,#note,#host,#loading,#tourCon
 #page blockquote,#reading blockquote{font-size:20px;font-weight:390;line-height:1.46}
 :is(#roomWorkspace,#ideaBoard) svg.uiGlyph{width:18px;height:18px;flex:none;pointer-events:none;display:block}
 :is(#roomWorkspace,#ideaBoard) button{transition:background-color .16s,color .16s,box-shadow .16s}
-:is(#roomWorkspace,#ideaBoard) button[aria-pressed=true].voiceInput{background:#f6dbad;color:#271f19;box-shadow:0 0 0 3px #eac89522;font-size:12px}
+:is(#roomWorkspace,#ideaBoard) button[aria-pressed=true].voiceInput{background:var(--pt-accent);color:#1d2023;box-shadow:0 0 0 3px #c5ccd322;font-size:12px}
 @media(prefers-reduced-motion:reduce){:is(#roomWorkspace,#ideaBoard) button{transition:none}}
 /* The connected desktop uses its vault-backed board and confirmation controls. */
 .boardDesk.stOverlay:not(#ideaBoard),.boardDesk.stOverlay:not(#ideaBoard) :where(*:not(svg,svg *)),#mindMap,#mindMap :where(*:not(svg,svg *)){
@@ -340,7 +340,7 @@ body :is(#roomWorkspace,#ideaBoard) button.voiceInput[aria-pressed=true]{backgro
 body:has(#roomWorkspace[open],#ideaBoard[open]) > :is(#compass,#host,#guide,#reading,#hint,#floatingDesk,#quickMic,header:has(#expandDesk),footer:has(#walk),#stick,.companies,.galleryControls,.firstChapter,#aim){visibility:hidden}
 #roomWorkspace::backdrop,#ideaBoard::backdrop{background:#090f1624;backdrop-filter:blur(2px) saturate(.83);-webkit-backdrop-filter:blur(2px) saturate(.83)}
 body #roomWorkspace,body #ideaBoard{
- --line:#ffffff1a;--fog:#c3cad1;--paper:#f7f9fa;--gold:#edf3f9;
+ --line:#ffffff1a;--fog:#c3cad1;--paper:#f7f9fa;--metal:#edf3f9;
  --ibLine:#ffffff1c;--ibGold:#edf3f9;--ibFog:#c3cad1;--ibInk:#f7f9fa;
  --muted:#c6ccd2;--hairline:#ffffff1c;
  margin:auto;height:92dvh;width:94vw;max-width:1830px;--pad:clamp(14px,1.5vw,27px);
@@ -429,8 +429,8 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 /* The same material as the room instruments. The light and the reflected
    image come from the active room, or the sculpture on Overview. */
 body #ideaBoard[open]{
- --ibKey:var(--centre-light,240 216 183);--ibCool:var(--right-light,172 200 212);
- --gold:#f7e1bf;--muted:#d1d1d4;--hairline:#f1f2f334;
+ --ibKey:var(--centre-light,209 219 230);--ibCool:var(--right-light,172 200 212);
+ --metal:var(--pt-light);--muted:#d1d1d4;--hairline:#f1f2f334;
  background:radial-gradient(ellipse at 16% 0,rgb(var(--ibKey)/.09),transparent 44%),
   radial-gradient(ellipse at 82% 92%,rgb(var(--ibCool)/.1),transparent 52%),#101216a1;
  backdrop-filter:blur(24px) saturate(.8);-webkit-backdrop-filter:blur(24px) saturate(.8);
@@ -443,24 +443,24 @@ body #ideaBoard[open]{
 #ideaBoard .ibHead{background:transparent;padding-block:14px}
 #ideaBoard .ibViewport{background:radial-gradient(ellipse at 55% 80%,#1720280a,#08090a40);
  border:1px solid #ffffff1c;border-radius:21px;scrollbar-gutter:stable}
-#ideaBoard .ibStage{background:radial-gradient(#fff3df28 .7px,transparent 1px) 0 0/21px 21px}
-#ideaBoard .ibOrigin{color:#f8e5c6;gap:8px;background:linear-gradient(138deg,#564f45,#262427);
- border-color:#e9d1b771;padding:8px 16px 8px 11px;box-shadow:inset 0 1px 2px #ffffff30,0 7px 18px #0a090942}
+#ideaBoard .ibStage{background:radial-gradient(#eef4fa28 .7px,transparent 1px) 0 0/21px 21px}
+#ideaBoard .ibOrigin{color:var(--pt-light);gap:8px;background:linear-gradient(138deg,#4c5054,#262427);
+ border-color:#cdd4db71;padding:8px 16px 8px 11px;box-shadow:inset 0 1px 2px #ffffff30,0 7px 18px #0a090942}
 #ideaBoard .ibOrigin:before{display:none}
 #ideaBoard .ibOrigin svg{position:static;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1}
-#ideaBoard .ibPad path{stroke:#f6ebd966}
-#ideaBoard .ibPad path.active{stroke:#f6d5a6;filter:drop-shadow(0 0 4px #fbc57a66)}
+#ideaBoard .ibPad path{stroke:#e6ecf266}
+#ideaBoard .ibPad path.active{stroke:var(--pt-accent);filter:drop-shadow(0 0 4px #c4cbd266)}
 body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{
  --face:#171b216b;
  background:radial-gradient(ellipse 50px 2px at 14% 1px,#f6fbffc2,transparent) border-box,
  radial-gradient(ellipse 46px 2px at 86% 100%,rgb(var(--ibCool)/.64),transparent) border-box,
  linear-gradient(135deg,#ffffff24,#ffffff05 47%,#ffffff0c),var(--face);
- border:1px solid #f7f4ef44;box-shadow:inset 1px 1px 3px #fff2,inset 0 -1px 1px #def1ff12,0 8px 20px #060a0f24;
+ border:1px solid #f2f4f744;box-shadow:inset 1px 1px 3px #fff2,inset 0 -1px 1px #def1ff12,0 8px 20px #060a0f24;
  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
 }
-body #ideaBoard .ibCard[data-pillar]{--face:#14161b9e;--tint:#f2ddc1}
+body #ideaBoard .ibCard[data-pillar]{--face:#14161b9e;--tint:var(--pt-accent)}
 body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
- border-color:#ffebcdcc;--face:#544536bc;box-shadow:inset 1px 1px 2px #fff4,0 0 0 3px #fce1b51a,0 10px 25px #09070440
+ border-color:#e6edf4cc;--face:#41474dbc;box-shadow:inset 1px 1px 2px #fff4,0 0 0 3px #dde4eb1a,0 10px 25px #07070840
 }
 #ideaBoard .ibMark{position:absolute;right:10px;top:5px;width:41px;height:32px;object-fit:contain;opacity:.94;pointer-events:none;mix-blend-mode:screen;filter:brightness(1.5)}
 #ideaBoard .ibCard span:after{display:none}
@@ -470,8 +470,8 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 #ideaBoard .ibEdit :is(input,select,textarea){background:#080a0d36;border-color:#ffffff29}
 #ideaBoard .ibFoot{padding:12px 15px}
 #ideaBoard .ibEdit h3{font-size:20px}
-#ideaBoard .ibSave{background:linear-gradient(136deg,#fcf4e9,#dec59e);color:#231d15}
-#ideaBoard.empty .ibStage:after{background:linear-gradient(143deg,#8c7a66,#282a30);border-color:#ffedc885}
+#ideaBoard .ibSave{background:linear-gradient(136deg,var(--pt-white),var(--pt-accent));color:#1b1e20}
+#ideaBoard.empty .ibStage:after{background:linear-gradient(143deg,#767d84,#282a30);border-color:#e7eef585}
 @media(max-width:740px){
  #ideaBoard .ibGrid{gap:8px;padding:8px;overflow-y:auto}
  #ideaBoard .ibSource{width:100%;margin:0}
@@ -482,7 +482,7 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  #ideaBoard .ibAtmosphere{display:none}
  body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{background:#24272c}
- body #ideaBoard .ibCard[aria-pressed=true]{background:#514435}
+ body #ideaBoard .ibCard[aria-pressed=true]{background:#40464b}
 }
 
 
@@ -503,9 +503,9 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 #desktop.hasLane .liveDock{grid-template-columns:repeat(3,1fr)}
 #desktop.hasLane:after{
  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
- background:radial-gradient(ellipse 29% 47% at 49% 53%,#d9bea01b,transparent),
+ background:radial-gradient(ellipse 29% 47% at 49% 53%,#bbc2c91b,transparent),
  radial-gradient(ellipse 37% 25% at 31% 56%,#7295ac10,transparent),
- radial-gradient(ellipse 28% 40% at 69% 44%,#e8be9010,transparent);
+ radial-gradient(ellipse 28% 40% at 69% 44%,#bdc4cb10,transparent);
  mask-image:radial-gradient(ellipse at center,black 32%,transparent 78%)
 }
 @media(prefers-reduced-motion:no-preference){
@@ -522,22 +522,23 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 @keyframes msBoardIn{from{opacity:.4;transform:scale(.985)}}
 body #desktop #dcComposer,body #phone #dialog .mainComposer,body #phone #dialog .wfSheet:has(.mainComposer),body #guide:not([hidden]),body #host[aria-expanded=false]{
  background:radial-gradient(ellipse 54px 2px at 14% 1px,#f8fcffcd,transparent) border-box,
- radial-gradient(ellipse 43px 2px at 87% 100%,#f5dab28f,transparent) border-box,
+ radial-gradient(ellipse 43px 2px at 87% 100%,#d6dde48f,transparent) border-box,
  linear-gradient(125deg,#ffffff1e,#ffffff03 58%,#ffffff0b),#111317a8;
  backdrop-filter:blur(24px) saturate(.86);-webkit-backdrop-filter:blur(24px) saturate(.86);
- border:1px solid #fffbf74d;box-shadow:inset 1px 1px 2px #fff2,inset 0 -1px 2px #cdc9c516,0 10px 32px #03050542
+ border:1px solid #f9fcfe4d;box-shadow:inset 1px 1px 2px #fff2,inset 0 -1px 2px #c7cacc16,0 10px 32px #03050542
 }
-body #desktop #dcComposer:focus-within,body #phone #dialog .mainComposer:focus-within{border-color:#efdabead}
+body #desktop #dcComposer:focus-within,body #phone #dialog .mainComposer:focus-within{border-color:#d6dde4ad}
 body #phone #dialog .wfSheet:has(.mainComposer){background-color:#101114d6}
 body #phone #dialog .wfLog .fromMe{background:#ffffff0b;border-color:#ffffff24}
 body #phone #dialog .wfSheet:has(.mainComposer) :is(textarea,input){background-color:transparent}
 body #roomWorkspace .wsDock .wsMap{padding-inline:10px}
 body #roomWorkspace .wsDock .wsAsk{border:1px solid #ffffff3d;background-color:#0f13196b;padding-inline:11px;border-radius:30px}
-body #host[aria-expanded=false]{color:#fff9f0;font-family:Geist,system-ui,sans-serif}
+body #host[aria-expanded=false]{color:var(--pt-white);font-family:Geist,system-ui,sans-serif}
 body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{
  height:52px;max-height:52px;width:auto;max-width:230px;min-width:54px;
  padding:0 15px 0 3px;gap:4px;border-radius:30px;left:3%;bottom:2.5vh
 }
+body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] img{filter:grayscale(1)}
 body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] span{display:block;max-width:17ch;font-size:13px;font-weight:530}
 body:not(.talking) #host[aria-expanded=false] img{width:47px;height:51px;object-fit:contain}
 body:has(.roomScene) header #expandDesk{background:linear-gradient(135deg,#ffffff1f,#ffffff08),#131514a6;border:1px solid #ffffff5c;color:#fff;box-shadow:inset 0 1px #fff2}

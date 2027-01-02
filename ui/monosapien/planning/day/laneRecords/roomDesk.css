@@ -3,11 +3,11 @@ body.rdActive :is(#host,#quickMic),#roomDesk[hidden],#roomDesk [hidden]{display:
 body #roomDesk{
  position:fixed;z-index:41;bottom:calc(22px + env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));
  display:flex;flex-direction:column;gap:9px;width:min(360px,39vw);pointer-events:auto;isolation:isolate;
- color:#fffcf7;text-align:left;font:450 14px/1.45 Geist,Inter,sans-serif;letter-spacing:-.01em
+ color:var(--pt-white);text-align:left;font:450 14px/1.45 Geist,Inter,sans-serif;letter-spacing:-.01em
 }
 #roomDesk :is(.rdStrip,.rdMessage){
  display:flex;align-items:center;gap:4px;box-sizing:border-box;margin:0;
- border:1px solid #fff3dc4d;background:radial-gradient(100px 2px at 22% 0%,#fffbef9e,transparent),linear-gradient(125deg,#ffeddc25,transparent 50%,#ffffff0c),#191614c2;
+ border:1px solid #edf4fb4d;background:radial-gradient(100px 2px at 22% 0%,#f7fbff9e,transparent),linear-gradient(125deg,#e9f0f625,transparent 50%,#ffffff0c),#151719c2;
  -webkit-backdrop-filter:blur(28px) saturate(120%);backdrop-filter:blur(28px) saturate(120%);
  box-shadow:inset 0 1px 1px #ffffff24,0 10px 32px #100b0933
 }
@@ -19,7 +19,7 @@ body #roomDesk{
  color:inherit;background:none;border:0;box-shadow:none;width:38px;height:40px;border-radius:28px;padding:0;font:500 16px Geist,Inter,sans-serif
 }
 #roomDesk .rdStrip button:hover{background:#ffffff16}
-#roomDesk .rdStrip button.rdMic{width:42px;height:42px;background:linear-gradient(130deg,#fffaf3,#ead5b9);color:#29231b}
+#roomDesk .rdStrip button.rdMic{width:42px;height:42px;background:linear-gradient(130deg,var(--pt-white),var(--pt-accent));color:#212427}
 #roomDesk .rdStrip button:disabled{opacity:.5;cursor:default}
 #roomDesk .rdStrip img{width:39px;height:40px;object-fit:contain;mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent);mix-blend-mode:screen}
 #roomDesk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -27,8 +27,8 @@ body #roomDesk .rdStrip input{
  border:0;box-shadow:none;outline:none;margin:0;padding:0 2px;background:none;color:inherit;flex:1;
  min-width:0;font:inherit;min-height:36px
 }
-body #roomDesk .rdStrip input::placeholder{color:#fffef5d6}
-#roomDesk .rdStrip:focus-within,#roomDesk[data-voice=listening] .rdStrip{border-color:#f6dbadcc}
+body #roomDesk .rdStrip input::placeholder{color:#fcfeffd6}
+#roomDesk .rdStrip:focus-within,#roomDesk[data-voice=listening] .rdStrip{border-color:#d7dee5cc}
 #page[open]>#roomDesk{position:relative;bottom:auto;left:auto;order:3;width:auto;margin:0 12px 12px;flex-shrink:0}
 #page[open]>#roomDesk .rdMessage{padding-block:5px;min-height:38px}
 #page[open]>#roomDesk .rdMessage button{width:30px;height:30px}
@@ -36,7 +36,7 @@ body #roomDesk .rdStrip input::placeholder{color:#fffef5d6}
 #roomWorkspace.wsDiscuss .wsBottom>:not(#roomDesk){display:none}
 #roomWorkspace.wsDiscuss #roomDesk{position:relative;left:auto;bottom:auto;width:min(590px,100%);margin:auto}
 #roomWorkspace.wsDiscuss #roomDesk .rdStrip{height:46px}
-#roomWorkspace.wsDiscuss #roomDesk .rdMessage{position:absolute;bottom:calc(100% + 6px);width:100%;background-color:#161513f2}
+#roomWorkspace.wsDiscuss #roomDesk .rdMessage{position:absolute;bottom:calc(100% + 6px);width:100%;background-color:#131517f2}
 #roomWorkspace.wsDiscuss #roomDesk .rdPortrait img{display:none}
 #roomWorkspace.wsDiscuss #roomDesk .rdPortrait::before{content:'‹';font-size:26px;line-height:1}
 body.roomInsights>#roomDesk{bottom:max(14px,env(safe-area-inset-bottom))}
@@ -87,4 +87,4 @@ body.roomInsights.portfolio.rdActive .companies{left:calc(min(26vw,335px) + 36px
  body #roomDesk .rdStrip input{font-size:16px}
  #roomDesk .rdStrip img{width:34px;height:35px}
 }
-@media(prefers-reduced-transparency:reduce){#roomDesk :is(.rdStrip,.rdMessage){background:#191614}}
+@media(prefers-reduced-transparency:reduce){#roomDesk :is(.rdStrip,.rdMessage){background:#151719}}

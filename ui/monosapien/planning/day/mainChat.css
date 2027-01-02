@@ -10,10 +10,12 @@
 .wfBody:has(.mainComposer) .wfLog{flex:1 1 0;min-height:0;max-height:none;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;padding-block:3px}
 .wfBody:has(.mainComposer) .wfLog:focus-visible{outline-offset:-1px}
 .wfBody .wfLog{overflow-anchor:none;overflow-wrap:anywhere}
+.wfBody .wfLog .wfEmpty{display:flex;flex-direction:column;align-items:center;gap:4px}
+.wfBody .wfLog[data-drafting] .wfEmpty{display:none}
 .wfBody .wfLog .chatEarlier[hidden]{display:none}
-.wfBody .wfLog .chatEarlier{width:100%;min-height:44px;font-size:13px;color:#e8cca7;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.wfBody .wfLog .chatEarlier{width:100%;min-height:44px;font-size:13px;color:var(--pt-accent);margin-bottom:10px;border-bottom:1px solid var(--line)}
 .wfBody .mainComposer{position:relative;flex:none;gap:7px;isolation:isolate}
-.mainComposer button{flex:none;min-width:44px;height:44px;gap:6px;border-radius:50%;color:#f7f5f0}
+.mainComposer button{flex:none;min-width:44px;height:44px;gap:6px;border-radius:50%;color:var(--pt-white)}
 .wfBody .mainComposer [hidden]{display:none}
 .wfBody .mainComposer .chatGuide:empty{display:none}
 .mainComposer :is(.chatEntry,.chatRecording,.chatReview){
@@ -21,7 +23,7 @@
  background:linear-gradient(145deg,#222225,#151517) padding-box,var(--edge) border-box;
  border-radius:29px;border:1px solid transparent;box-shadow:0 6px 28px #0004
 }
-.mainComposer .chatEntry:focus-within{border-color:#e6d5b768}
+.mainComposer .chatEntry:focus-within{border-color:#d0d7de68}
 .wfBody .mainComposer textarea{font:400 16px/23px Manrope,sans-serif;flex:1;background:none;resize:none;outline:none;border:none;
  min-height:44px;padding:10px 1px 10px 12px;margin:0;overscroll-behavior:contain;scrollbar-width:thin;scroll-margin:0}
 .mainComposer textarea::placeholder{color:#aeaeb2;letter-spacing:-.3px}
@@ -32,19 +34,19 @@
 .mainComposer [data-latest] svg{transform:rotate(180deg)}
 .mainComposer [data-approval]{color:var(--accent);border-radius:14px;background:#ffffff0b}
 .wfBody .mainComposer .chatStatus[role=status]{max-width:100%;max-height:min(14vh,84px);overflow:auto;text-align:left;margin-inline:9px;user-select:text}
-.wfBody .mainComposer .chatStatus[data-caption]{padding:6px 10px;border-left:2px solid #e6c29788;line-height:1.45;color:#ece9e4;overflow-wrap:anywhere}
-.mainComposer .chatStatus[data-caption] strong{display:inline-block;margin-right:9px;color:#e6c297;font:600 12px/1.5 Manrope,sans-serif}
+.wfBody .mainComposer .chatStatus[data-caption]{padding:6px 10px;border-left:2px solid #c0c7ce88;line-height:1.45;color:var(--pt-light);overflow-wrap:anywhere}
+.mainComposer .chatStatus[data-caption] strong{display:inline-block;margin-right:9px;color:var(--pt-soft);font:600 12px/1.5 Manrope,sans-serif}
 .wfBody .mainComposer .chatJournal[role=status]{max-width:100%;text-align:left}
 .mainComposer .chatJournal button{max-width:100%;height:auto;min-height:40px;padding:7px 12px;border-radius:18px;
- color:#f6dfae;font:500 13px/1.4 Manrope,sans-serif;background:linear-gradient(112deg,#f7d07e14,#ffeab707);border:1px solid #f9dc992c}
+ color:var(--pt-light);font:500 13px/1.4 Manrope,sans-serif;background:linear-gradient(112deg,#cbd2d914,#e4ebf207);border:1px solid #d6dde42c}
 .chatJournal button svg{flex:none}
 .mainComposer:has([data-approval]:not([hidden])) .chatJournal{display:none}
 .mainComposer .chatRecording{align-items:center;justify-content:space-between;min-height:68px}
-.mainComposer .chatRecording>div{min-width:0;text-align:center;color:#efdbbe;font-size:12px}
+.mainComposer .chatRecording>div{min-width:0;text-align:center;color:var(--pt-accent);font-size:12px}
 .chatLevels{height:27px;display:flex;align-items:center;justify-content:center;gap:3px}
-.chatLevels i{height:3px;width:3px;border-radius:4px;background:#e6c297}
+.chatLevels i{height:3px;width:3px;border-radius:4px;background:var(--pt-soft)}
 .mainComposer :is(.chatReview){display:block;padding:15px 18px 9px;border-radius:22px}
-.mainComposer :is(.chatReview) p{max-height:15vh;overflow:auto;color:#ded7cd;font-size:14px}
+.mainComposer :is(.chatReview) p{max-height:15vh;overflow:auto;color:var(--pt-accent);font-size:14px}
 .mainComposer :is(.chatReview)>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 .mainComposer :is(.chatReview) button{border-radius:22px;font-size:14px}
 .mainComposer :is(.chatReview) [data-start]{padding:0 15px}
@@ -85,65 +87,74 @@
 }
 
 .mainComposer .chatReview p{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
-.mainComposer .chatReview [data-allow]{padding-inline:15px;border:1px solid #e6d5b768;color:var(--accent)}
+.mainComposer .chatReview [data-allow]{padding-inline:15px;border:1px solid #d0d7de68;color:var(--accent)}
 
-.mainComposer .chatRecording [data-cancel].toChat{width:77px;min-height:51px;flex-direction:column;gap:4px;border-radius:16px;font:500 11px/1.2 Manrope;white-space:nowrap;color:#f4dfc6}
+.mainComposer .chatRecording [data-cancel].toChat{width:77px;min-height:51px;flex-direction:column;gap:4px;border-radius:16px;font:500 11px/1.2 Manrope;white-space:nowrap;color:var(--pt-light)}
 .mainComposer .chatRecording [data-cancel].toChat span{display:block;font:inherit}
 .mainComposer[data-speaking] .chatRecording [data-stop]{width:63px;height:51px;flex-direction:column;gap:1px;border-radius:18px;font:600 12px/1.1 Manrope,sans-serif;background:var(--iris);color:#121215}
 .mainComposer[data-speaking] .chatRecording [data-stop] span{display:block;font:inherit}
 .mainComposer[data-speaking] .chatRecording>div{flex:1;line-height:1.35}
+.mainComposer .chatRecording [data-take-floor]{
+ width:70px;height:52px;border-radius:18px;flex-direction:column;gap:3px;
+ font:550 12px/1.1 Geist,Manrope,sans-serif;letter-spacing:-.01em;
+ background:var(--pt-face);color:var(--pt-ink);
+ box-shadow:var(--pt-edge),0 3px 14px #0002
+}
+.mainComposer .chatRecording [data-take-floor]:not([hidden]){display:flex}
+.mainComposer .chatRecording .chatLevels{gap:clamp(1px,1.5%,3px)}
+.mainComposer .chatRecording .chatLevels i{min-width:1px}
 
 /* One pane, with a single polished edge around the actual text field. */
 body.linked #phone #dialog .wfSheet:has(.mainComposer){
- --chat-light:radial-gradient(ellipse 150px 2px at 24% 0,#fff3d29c,transparent),radial-gradient(ellipse 100px 2px at 86% 100%,#bee1f67a,transparent);
- background:var(--chat-light),linear-gradient(126deg,#fff1dd18,transparent 28%,#84969d08 82%,#ffffff12),
- radial-gradient(ellipse 90% 50% at 0 0,#a47c4c32,transparent),#111113c9;
- border:1px solid #fff5df42;backdrop-filter:blur(34px) saturate(1.18);-webkit-backdrop-filter:blur(34px) saturate(1.18);
- box-shadow:inset 0 1px 2px #fff3,inset 0 -1px 2px #d5c8b325,-8px 18px 55px #0006;
+ --chat-light:radial-gradient(ellipse 150px 2px at 24% 0,#ecf3fa9c,transparent),radial-gradient(ellipse 100px 2px at 86% 100%,#bee1f67a,transparent);
+ background:var(--chat-light),linear-gradient(126deg,#ecf3f918,transparent 28%,#84969d08 82%,#ffffff12),
+ radial-gradient(ellipse 90% 50% at 0 0,#7a818832,transparent),#111113c9;
+ border:1px solid #eff6fc42;backdrop-filter:blur(34px) saturate(1.18);-webkit-backdrop-filter:blur(34px) saturate(1.18);
+ box-shadow:inset 0 1px 2px #fff3,inset 0 -1px 2px #c3c9d025,-8px 18px 55px #0006;
  font-family:Geist,Manrope,system-ui,sans-serif
 }
 body.linked #phone #dialog .wfSheet:has(.mainComposer) .sheetTop{background:transparent}
 body.linked #phone #dialog .wfSheet .mainComposer{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.linked #phone #dialog .mainComposer .chatEntry,body.linked #desktop #dcComposer{
- background:radial-gradient(ellipse 92px 2px at 20% 0,#fff9e39e,transparent),linear-gradient(125deg,#fbf2de1a,transparent 60%,#dbecff0d),#19191ab8;
- border:1px solid #fff1d74d;box-shadow:inset 0 1px 1px #fff2,inset 1px -1px 4px #d9eaff0c,0 8px 30px #0003;
+ background:radial-gradient(ellipse 92px 2px at 20% 0,#f3f9fe9e,transparent),linear-gradient(125deg,#edf2f81a,transparent 60%,#dbecff0d),#19191ab8;
+ border:1px solid #ebf2f94d;box-shadow:inset 0 1px 1px #fff2,inset 1px -1px 4px #d9eaff0c,0 8px 30px #0003;
  border-radius:30px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)
 }
-body.linked #phone #dialog .mainComposer .chatEntry:focus-within,body.linked #desktop #dcComposer:focus-within{border-color:#ffe2bca3}
+body.linked #phone #dialog .mainComposer .chatEntry:focus-within,body.linked #desktop #dcComposer:focus-within{border-color:#dfe6eda3}
 @media(min-width:981px) and (min-height:580px){
  body.linked #phone #dialog .wfSheet:has(.mainComposer){top:14px;bottom:14px;right:14px;border-radius:29px;height:calc(100% - 28px);max-height:calc(100% - 28px);padding-inline:clamp(18px,2.1vw,32px)}
 }
-body.linked #phone #dialog .wfLog article.fromMe{background:linear-gradient(120deg,#f5d4a318,#fff1),#1817164d;border:1px solid #fff7e52e;border-radius:22px 22px 6px 22px}
+body.linked #phone #dialog .wfLog article.fromMe{background:linear-gradient(120deg,#d1d8df18,#fff1),#1817164d;border:1px solid #f2f7fd2e;border-radius:22px 22px 6px 22px}
 body.linked #phone #dialog .wfLog article .filingGlass{
  width:100%;min-width:0;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:8px;padding:14px;
- border:1px solid #ffedc94a;border-radius:21px;background:var(--chat-light),linear-gradient(134deg,#ffdfb31a,#ffffff05 48%,#babfcc10),#191818b5;
+ border:1px solid #e7eef54a;border-radius:21px;background:var(--chat-light),linear-gradient(134deg,#dce3ea1a,#ffffff05 48%,#babfcc10),#191818b5;
  box-shadow:inset 0 1px 1px #fff2,0 8px 22px #0002;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
- color:#fbf8f1;font:450 14px/1.42 Geist,Manrope,system-ui,sans-serif
+ color:var(--pt-white);font:450 14px/1.42 Geist,Manrope,system-ui,sans-serif
 }
 .filingHead,.filingDestination{display:flex;align-items:center;gap:8px}
 .filingHead{flex-basis:100%;justify-content:space-between;padding-bottom:9px;border-bottom:1px solid #fff2;font-weight:560}
-.filingHead small{border-radius:15px;background:#fcdfaa14;color:#ffe2b9;font-size:12px;padding:4px 9px}
+.filingHead small{border-radius:15px;background:#dae1e814;color:var(--pt-light);font-size:12px;padding:4px 9px}
 .filingSaved .filingHead small{color:#cee7cc;background:#afdeb61f}
-.filingDestination{color:#f1d7b3;font-size:12px}
+.filingDestination{color:var(--pt-accent);font-size:12px}
 .filingDestination img{width:30px;height:30px;object-fit:cover;mix-blend-mode:screen;mask-image:radial-gradient(ellipse closest-side,black 62%,transparent)}
 .filingContents{flex-basis:100%;max-height:min(32dvh,320px);overflow:auto;scrollbar-width:thin;min-width:0;overflow-wrap:anywhere}
 .filingContents section+section{border-top:1px solid #fff2;padding-top:10px}
 .filingContents strong{display:block;font-size:17px;letter-spacing:-.025em;margin:6px 0}
 .filingContents dl{display:grid;grid-template-columns:minmax(66px,26%) minmax(0,1fr);margin:10px 0;gap:6px 12px;font-size:13px}
-.filingContents dt{color:#c3beb7}.filingContents dd{margin:0;white-space:pre-wrap}
+.filingContents dt{color:var(--pt-soft)}.filingContents dd{margin:0;white-space:pre-wrap}
 body.linked #phone #dialog .wfLog article .filingGlass button{padding:8px 12px;font-size:13px}
 .filingGlass button.primary{order:1;margin-left:auto}
 .filingEdit{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .filingEdit input{width:100%;min-width:0;font:inherit;font-size:16px;border:1px solid #fff3;border-radius:12px;padding:8px;color:inherit}
-.filingEdit label{font-size:12px;display:grid;gap:6px;min-width:0;color:#f0e4d6}
+.filingEdit label{font-size:12px;display:grid;gap:6px;min-width:0;color:var(--pt-light)}
 .filingEdit button{grid-column:1/-1}
 .filingEdit[hidden]{display:none}
 .filingGlass .laneLink{width:100%}
-#desktop.hasLane .dayPillar small{display:block;color:#edd2aa;font-size:11px;font-weight:500}
-#desktop.hasLane .dayPillar:has(small) img{filter:drop-shadow(0 0 6px #eccc8761)}
+#desktop.hasLane .dayPillar small{display:block;color:var(--pt-accent);font-size:11px;font-weight:500}
+#desktop.hasLane .dayPillar:has(small) img{filter:drop-shadow(0 0 6px #c7ced561)}
 #desktop.hasLane .liveDock,.cockpit #desktop.hasLane .liveDock:has([data-act="memory-lane"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
 body.linked #phone :is(#dialog .workspaceJump:has([data-act="memory-lane"]:not([hidden])),#desktop.hasLane .dcHeader nav,#desktop.hasLane .liveDock) :is([data-act="pillars"],[data-act="thought-board"]){display:none!important}
-body.linked #phone [data-act="memory-lane"][data-updated]::after{content:"";position:absolute;top:3px;right:0;width:5px;height:5px;border-radius:50%;background:#edc99a;box-shadow:0 0 7px #fbd09e}
+body.linked #phone [data-act="memory-lane"][data-updated]::after{content:"";position:absolute;top:3px;right:0;width:5px;height:5px;border-radius:50%;background:var(--pt-accent);box-shadow:0 0 7px var(--pt-accent)}
 @media(prefers-reduced-motion:no-preference){
  .filingGlass .filingContents section{animation:msSortIn .32s ease-out both}
  @keyframes msSortIn{from{opacity:.1;transform:translateY(6px)}}
@@ -153,34 +164,34 @@ body.linked #phone [data-act="memory-lane"][data-updated]::after{content:"";posi
 }
 /* Atrium filing window */
 body.linked #phone #dialog .wfSheet:has(.mainComposer){
- --chat-light:radial-gradient(ellipse 40% 2px at 23% 0,#fff9e0e0,transparent),radial-gradient(ellipse 28% 2px at 86% 100%,#bee1f6a8,transparent);
+ --chat-light:radial-gradient(ellipse 40% 2px at 23% 0,#f2f8fee0,transparent),radial-gradient(ellipse 28% 2px at 86% 100%,#bee1f6a8,transparent);
  background:var(--chat-light),linear-gradient(138deg,#ffffff1d 0,#ffffff04 24%,transparent 58%,#accbd51c 95%),
- radial-gradient(ellipse 95% 52% at -30% 2%,#d1ac7770,transparent),radial-gradient(ellipse 94% 60% at 110% 96%,#83979e4a,transparent),#1c1c2073;
- border:1px solid #fff8e856;backdrop-filter:blur(27px) saturate(1.32);-webkit-backdrop-filter:blur(27px) saturate(1.32);
+ radial-gradient(ellipse 95% 52% at -30% 2%,#a9b0b770,transparent),radial-gradient(ellipse 94% 60% at 110% 96%,#83979e4a,transparent),#1c1c2073;
+ border:1px solid #f3f8fd56;backdrop-filter:blur(27px) saturate(1.32);-webkit-backdrop-filter:blur(27px) saturate(1.32);
  box-shadow:inset 0 1px 2px #fff5,inset 0 -2px 6px #fff1,-8px 24px 60px #0005
 }
 body.linked #phone #dialog .mainComposer .chatEntry,body.linked #desktop #dcComposer{
- background:var(--chat-light,radial-gradient(ellipse 140px 2px at 25% 0,#fff6d6bf,transparent)),linear-gradient(125deg,#fef4e32b,transparent 48%,#d9ecff1f),#1c1c224a;
- border-color:#fff9e459;box-shadow:inset 1px 1px 2px #fff3,inset 0 -1px 4px #fff1,0 8px 30px #0003
+ background:var(--chat-light,radial-gradient(ellipse 140px 2px at 25% 0,#eff6fdbf,transparent)),linear-gradient(125deg,#eff5fa2b,transparent 48%,#d9ecff1f),#1c1c224a;
+ border-color:#f3f9fe59;box-shadow:inset 1px 1px 2px #fff3,inset 0 -1px 4px #fff1,0 8px 30px #0003
 }
-body.linked #phone #dialog .wfLog article .filingGlass{background:var(--chat-light),linear-gradient(140deg,#ffe5b922,#fff1 50%,#acc8e01f),#10121471}
+body.linked #phone #dialog .wfLog article .filingGlass{background:var(--chat-light),linear-gradient(140deg,#e0e7ee22,#fff1 50%,#acc8e01f),#10121471}
 body.linked #phone #dialog .wfLog article .filingGlass button{min-height:44px}
 body.linked #phone #dialog .wfLog article .filingSaved button.laneLink:has(.roomWindow){display:block;padding:0;overflow:hidden}
 .filingSaved .laneLink:has(.roomWindow):after{display:none}
 body.linked #phone #dialog .roomWindow{
  display:grid;isolation:isolate;position:relative;width:100%;overflow:hidden;box-sizing:border-box;min-height:clamp(100px,15dvh,148px);
  border-radius:14px;align-content:end;text-align:left;grid-template-columns:54px minmax(0,1fr);padding:13px 12px 12px 6px;
- background:#25211e;border:1px solid #fff3
+ background:#1f2224;border:1px solid #fff3
 }
 #phone #dialog .roomWindow video,#phone #dialog .roomWindow:before{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 #phone #dialog .roomWindow:before{content:"";z-index:-1;background:linear-gradient(0deg,#0d0c0bec,#1212108a 45%,transparent 80%)}
-#phone #dialog .roomWindow img{width:52px;height:52px;align-self:end;grid-column:1;grid-row:1/3;object-fit:cover;filter:drop-shadow(0 3px 8px #1b120b90)}
-body.linked #phone #dialog .roomWindow span,body.linked #phone #dialog .roomWindow strong{grid-column:2;color:#fff4dd;line-height:1.28;font-size:12px;letter-spacing:.005em;margin:0;align-self:end;white-space:normal;overflow-wrap:anywhere}
+#phone #dialog .roomWindow img{width:52px;height:52px;align-self:end;grid-column:1;grid-row:1/3;object-fit:cover;filter:drop-shadow(0 3px 8px #12141590)}
+body.linked #phone #dialog .roomWindow span,body.linked #phone #dialog .roomWindow strong{grid-column:2;color:var(--pt-white);line-height:1.28;font-size:12px;letter-spacing:.005em;margin:0;align-self:end;white-space:normal;overflow-wrap:anywhere}
 body.linked #phone #dialog .roomWindow strong{font-size:17px;letter-spacing:-.02em;font-weight:540;margin-top:3px;color:white}
 #phone #dialog .roomWindow[data-phase=saved]:after{content:'↗';position:absolute;top:9px;right:9px;border-radius:18px;color:#fff;background:#1011148a;padding:5px 8px}
 body.linked #phone #dialog .filingContents{max-height:min(38dvh,356px)}
 body.linked #phone #dialog .filingContents dl{margin-bottom:2px}
-#phone #dialog .weeklyChat .weekCaption{font-size:12px;letter-spacing:.045em;margin-top:5px;color:#ecd2ae}
+#phone #dialog .weeklyChat .weekCaption{font-size:12px;letter-spacing:.045em;margin-top:5px;color:var(--pt-accent)}
 #phone #dialog .chatJournal:has(.roomWindow){display:grid;gap:4px;max-height:24dvh;overflow:auto}
 #phone #dialog .chatJournal .roomWindow{min-height:82px;grid-row:1}
 #phone #dialog .chatJournal[hidden]{display:none!important}
@@ -201,10 +212,10 @@ body.linked #phone #dialog .filingContents dl{margin-bottom:2px}
 @media(prefers-reduced-transparency:reduce){body.linked #phone #dialog .wfSheet:has(.mainComposer),body.linked #phone #dialog .wfLog article .filingGlass{background:#191919}}
 /* Filing motion and light */
 #phone #dialog .roomWindow img{mix-blend-mode:screen;mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent);-webkit-mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent)}
-body.linked #phone #dialog .roomWindow[data-phase=saved]:before{background:linear-gradient(0deg,#12100efa,#17151280 50%,transparent)}
+body.linked #phone #dialog .roomWindow[data-phase=saved]:before{background:linear-gradient(0deg,#0f1012fa,#13151780 50%,transparent)}
 body.linked #phone #dialog .roomWindow[data-phase=saved]:after{content:"✓";font-size:16px;line-height:1;box-shadow:inset 0 1px 1px #fff8;background:#e7f0d9;color:#20331f;padding:7px}
 body.linked #phone #dialog .filingGlass[aria-busy] button{pointer-events:none;opacity:.64}
-body.linked #phone #dialog .filingGlass[aria-busy] .filingHead small{color:#ffefbe}
+body.linked #phone #dialog .filingGlass[aria-busy] .filingHead small{color:var(--pt-light)}
 @media(prefers-reduced-motion:no-preference){
  .roomWindow[data-phase=saved]:after{animation:confirmFile .8s cubic-bezier(.2,.85,.24,1) both}
  @keyframes confirmFile{0%{opacity:0;transform:translate(-56px,30px) scale(1.7) rotate(-20deg)}65%{opacity:1;transform:scale(.85)}}

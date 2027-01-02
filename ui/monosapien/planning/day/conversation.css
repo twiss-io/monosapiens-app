@@ -3,11 +3,11 @@
  position:absolute;inset:var(--roomY,0) 0 auto;display:block;isolation:isolate;
  width:100%;max-width:none;height:var(--roomH,100%);max-height:100%;padding:0;margin:0;border:0;
  border-radius:0;background:#090909;box-shadow:none;text-align:left;overflow:hidden;
- animation:jrOpen .6s cubic-bezier(.18,.78,.2,1) both;color:#f5f3ef
+ animation:jrOpen .6s cubic-bezier(.18,.78,.2,1) both;color:var(--pt-white)
 }
 #phone #dialog .journeySheet>:is(.sheetTop,.grip,#sheetTitle){display:none}
 .jr{
- --accentJ:#eacb9d;--fineJ:#ffffff1c;--mutedJ:#c5c2bd;--spaceJ:clamp(32px,5vw,96px);
+ --accentJ:var(--pt-accent);--fineJ:#ffffff1c;--mutedJ:var(--pt-soft);--spaceJ:clamp(32px,5vw,96px);
  position:relative;overflow:hidden;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);
  background:radial-gradient(ellipse 45% 60% at 27% 42%,#1a191a,transparent),linear-gradient(120deg,#050505,#0b0b0b 64%,#080808);
  font:400 15px/1.55 Manrope,sans-serif;letter-spacing:-.01em
@@ -23,7 +23,7 @@
 .jrKeys{gap:7px}
 .jrKeys button,.jr .jrTop button,.jrSpeaker button,.jrComposer button{
  justify-content:center;display:inline-flex;align-items:center;
- width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--fineJ);color:#dedbd7;background:#ffffff04
+ width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--fineJ);color:var(--pt-accent);background:#ffffff04
 }
 .jr .jrKeys button[aria-pressed=true],.jr button.isReading,.jr .jrKeys button[aria-expanded=true]{background:color-mix(in srgb,var(--accentJ) 13%,transparent);color:var(--accentJ)}
 .jrBody{display:grid;grid-template-columns:1.04fr 1fr;min-height:0;width:min(100%,1660px);margin:0 auto;padding:0 var(--spaceJ) max(4vh,28px) 0}
@@ -40,7 +40,7 @@
 #phone #dialog .jrBust #silk{inset:0;width:100%;height:100%;mask-image:linear-gradient(#000 64%,transparent 92%)}
 .jrRecording .jrBust{scale:1.025}
 .jrTide{display:none;position:absolute;width:144%;height:34%;bottom:7%;left:-31%;color:var(--accentJ);opacity:.56;mask-image:linear-gradient(to right,transparent,#000 25% 75%,transparent);animation:jrDrift 12s ease-in-out alternate infinite}
-.jrVoice{position:absolute;bottom:3%;left:0;right:0;z-index:1;flex-direction:column;justify-content:center;gap:10px;color:#e9e2dc;font-size:13px}
+.jrVoice{position:absolute;bottom:3%;left:0;right:0;z-index:1;flex-direction:column;justify-content:center;gap:10px;color:var(--pt-light);font-size:13px}
 .jrState{letter-spacing:.06em}
 .jrWave,.jrMiniWave{gap:3px;height:22px;color:var(--accentJ)}
 .jrWave i,.jrMiniWave i{width:2px;border-radius:2px;background:currentColor;animation:jrBeat 1.85s ease-in-out infinite alternate;animation-delay:calc(-.38s * var(--k,1))}
@@ -55,7 +55,7 @@
  background:none;
  --padJ:clamp(20px,2.3vw,38px);padding:clamp(22px,3.4vh,36px) 0 clamp(20px,3.4vh,32px)
 }
-.jrTop{gap:12px;margin:0 var(--padJ) 18px;color:#c9c5c1;font-size:13px}
+.jrTop{gap:12px;margin:0 var(--padJ) 18px;color:var(--pt-soft);font-size:13px}
 .jrTop span{flex:none;max-width:80%}
 .jr .jrTop button{width:34px;height:34px;margin-left:-6px}
 .jrTrack,.jrCourseBar{height:4px;overflow:hidden;border-radius:10px;background:#ffffff18;flex:1}
@@ -66,13 +66,13 @@
 .jrScroll{grid-row:2;min-height:0;padding:0 var(--padJ)}
 .jrTurn{overflow-wrap:anywhere;padding:2px 0 4px}
 .jrTurn h3,.jrHistory h3{
- margin:9px 0 18px;color:#fbf6ef;font:300 clamp(29px,2.45vw,40px)/1.14 var(--display);letter-spacing:-.046em;
+ margin:9px 0 18px;color:var(--pt-white);font:300 clamp(29px,2.45vw,40px)/1.14 var(--display);letter-spacing:-.046em;
  text-wrap:pretty;outline:none
 }
 .jr[data-turn=course] h3{font-size:clamp(38px,3.45vw,55px);letter-spacing:-.052em;margin-bottom:12px}
 .jrSpeaker{gap:9px;color:var(--accentJ);font:600 11px/1.36 Manrope,sans-serif;letter-spacing:.145em;text-transform:uppercase}
 .jrSpeaker button{border-color:transparent;background:transparent;border-radius:50%;height:33px;width:33px;color:inherit;margin:-3px 0}
-.jr .jrLast{display:block;width:fit-content;margin:0 1px 18px auto;max-width:86%;padding:10px 17px;background:color-mix(in srgb,var(--accentJ) 10%,#181818);border:1px solid color-mix(in srgb,var(--accentJ) 20%,transparent);border-radius:19px 19px 3px 19px;font-size:14px;color:#f4f1ea}
+.jr .jrLast{display:block;width:fit-content;margin:0 1px 18px auto;max-width:86%;padding:10px 17px;background:color-mix(in srgb,var(--accentJ) 10%,#181818);border:1px solid color-mix(in srgb,var(--accentJ) 20%,transparent);border-radius:19px 19px 3px 19px;font-size:14px;color:var(--pt-light)}
 .jrLast span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .jrNote,.jrCaption,.jrHistory p,.jrHistory small{font:400 15px/1.55 Manrope,sans-serif;margin:8px 0 14px;color:var(--mutedJ)}
 .jrHistory small,.jr small.jrCaption{font-size:13px}
@@ -82,8 +82,8 @@
 .jrComposer{margin-top:16px;border-radius:28px;background:linear-gradient(115deg,#2a2a2b,#1d1d1e);border:1px solid #ffffff38;box-shadow:inset 0 1px #ffffff0b,0 6px 25px #0002;padding:6px 7px 6px 19px;gap:4px;align-items:flex-end}
 .jrComposer:focus-within{border-color:color-mix(in srgb,var(--accentJ) 65%,transparent)}
 #phone #dialog .jrComposer textarea{margin:0;min-width:0;flex:1;display:block;resize:none;white-space:pre-wrap;outline:none;background:none;border:none;padding:10px 0;max-height:112px;min-height:42px;font:400 16px/22px Manrope,sans-serif;color:#fff;border-radius:0}
-.jrComposer textarea::placeholder{color:#b1b0ad}
-.jrComposer button{background:none;border:none;color:#f4f0ec}
+.jrComposer textarea::placeholder{color:var(--pt-muted)}
+.jrComposer button{background:none;border:none;color:var(--pt-light)}
 .jr .jrComposer [data-j=send],.jrRecording .jrComposer [data-j=mic]{background:var(--accentJ);color:#12131a}
 .jrRecording .jrComposer [data-j=send]{display:none}
 .jrLinks,.jrChips{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
@@ -95,7 +95,7 @@
  border-radius:24px;min-height:46px;padding:10px 20px;margin:5px 6px 5px 0;gap:8px;line-height:1.4;
  font-size:14px;font-weight:550;background:#ffffff06
 }
-.jr .jrPrimary{background:linear-gradient(110deg,#fff9f0,var(--accentJ));color:#15141b;box-shadow:0 5px 21px #0002}
+.jr .jrPrimary{background:linear-gradient(110deg,var(--pt-white),var(--accentJ));color:#15141b;box-shadow:0 5px 21px #0002}
 .jr .jrChip{font-size:14px;min-height:41px;padding:8px 15px;margin:0;font-weight:450}
 .jr .jrChip[aria-pressed=true],.jr .jrSlot[aria-pressed=true]{border-color:color-mix(in srgb,var(--accentJ) 49%,transparent);background:color-mix(in srgb,var(--accentJ) 10%,transparent);color:var(--accentJ)}
 .jrChips{margin:10px 0 16px}
@@ -127,7 +127,7 @@
 .jrPlan p{margin:4px 0;color:#cfccd3}
 .jr .jrSlot{gap:16px;padding:12px 16px;font-size:14px;line-height:1.42}
 .jrSlot time{min-width:65px;flex:none;font-size:13px;text-align:center}
-.jrSlot span{color:#f7f3f0;flex:1;border-left:1px solid #ffffff29;padding-left:16px}
+.jrSlot span{color:var(--pt-white);flex:1;border-left:1px solid #ffffff29;padding-left:16px}
 .jrSlot small{margin-top:2px}
 .jrSlot i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid #ffffff40}
 .jrSlot[aria-pressed=true] i{background:var(--accentJ);color:#141414}
@@ -252,21 +252,21 @@
 .jr .jrSlot:disabled{opacity:1}
 .jr .jrSlot:disabled i{display:none}
 .jr .jrChapter{background:linear-gradient(125deg,#ffffff0b,#ffffff03)}
-.jr .jrChapter b{color:#f0ede8}
-.jr .jrChapter[data-status=next]{background:linear-gradient(128deg,#c89c6126,#ffffff06)}
-.jr .jrChapter[data-status=done]{background:#cda97c12}
+.jr .jrChapter b{color:var(--pt-light)}
+.jr .jrChapter[data-status=next]{background:linear-gradient(128deg,#9aa1a826,#ffffff06)}
+.jr .jrChapter[data-status=done]{background:#a7aeb512}
 .jr .jrSlot time{color:var(--accentJ)}
 .jrMoments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:25px 0 4px}
 .jrMoments .jrArea{height:clamp(110px,14vh,145px);overflow:hidden;gap:0;border-radius:20px;border:1px solid #ffffff24;
- background:radial-gradient(ellipse 90% 110% at 45% -13%,#e3dbcd16,transparent 95%),linear-gradient(140deg,#1a1919,#0d0d0d);
+ background:radial-gradient(ellipse 90% 110% at 45% -13%,#d7dce016,transparent 95%),linear-gradient(140deg,#1a1919,#0d0d0d);
  box-shadow:inset 0 1px #ffffff06;justify-content:space-evenly}
 .jrMoments .jrArea ms-art{max-width:none;height:68%;width:100%;filter:none;mix-blend-mode:screen;mask-image:radial-gradient(ellipse closest-side,#000 63%,transparent)}
-.jrMoments .jrArea>span{font-size:15px;font-weight:450;color:#eeeae5}
-.jrMoments .jrArea:hover{border-color:#f8d8a57a;background:radial-gradient(ellipse at 50% 0,#8464404d,transparent 98%),#161411}
+.jrMoments .jrArea>span{font-size:15px;font-weight:450;color:var(--pt-light)}
+.jrMoments .jrArea:hover{border-color:#d4dbe27a;background:radial-gradient(ellipse at 50% 0,#61686f4d,transparent 98%),#121416}
 .jr[data-turn=invitation] .jrTurn h3{font-size:clamp(38px,4vw,61px);line-height:1.05;margin:22px 0 19px;letter-spacing:-.05em}
 .jrTurn h3 em{font:400 1.12em/.97 Script,Georgia,serif;letter-spacing:-.02em;display:block;color:var(--accentJ)}
-.jr[data-turn=invitation] .jrCaption{font-size:clamp(15px,1.2vw,18px);color:#d4cfc9;max-width:28em;line-height:1.55}
-.jr[data-turn=invitation] .jrSpeaker{color:#ead3b2;letter-spacing:.2em}
+.jr[data-turn=invitation] .jrCaption{font-size:clamp(15px,1.2vw,18px);color:var(--pt-accent);max-width:28em;line-height:1.55}
+.jr[data-turn=invitation] .jrSpeaker{color:var(--pt-accent);letter-spacing:.2em}
 .jr[data-turn=invitation] .jrComposer{margin-top:20px}
 .jr[data-turn=invitation] .jrLinks{margin-top:13px}
 .jr[data-turn=invitation] .jrLinks button{font-size:14px}
@@ -275,8 +275,8 @@
 .jr .jrConversation:has(.jrTop[hidden]){grid-template-rows:minmax(0,1fr) auto}
 .jr .jrTop[hidden]+.jrScroll{grid-row:1}
 .jr .jrTop[hidden]~.jrBottom{grid-row:2}
-.jr .jrPrimary{background:linear-gradient(114deg,#e3ded7,#fffdf7 55%,#d3cabf)}
-.jr .jrComposer [data-j=send]:disabled{background:#eeeae6;color:#111}
+.jr .jrPrimary{background:linear-gradient(114deg,var(--pt-accent),var(--pt-white) 55%,var(--pt-accent))}
+.jr .jrComposer [data-j=send]:disabled{background:var(--pt-light);color:#111}
 .jr[data-turn=course] .jrTurn .jrLast,.jr[data-turn=course-loading] .jrSpeaker{display:none}
 @keyframes jrRise{from{opacity:.15;transform:translateY(15px)}to{opacity:1;transform:none}}
 @media(max-width:900px){

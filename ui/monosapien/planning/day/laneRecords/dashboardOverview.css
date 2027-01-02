@@ -29,7 +29,7 @@
 #roomWorkspace .wsBreakdown [aria-pressed=true],#roomWorkspace .wsFilters .active{
  border-color:#e9f4ff66;background-color:#dfedff1c;color:white
 }
-#roomWorkspace .wsGroup[aria-pressed=true]>i>i{background:#ffe0b4}
+#roomWorkspace .wsGroup[aria-pressed=true]>i>i{background:var(--pt-light)}
 #roomWorkspace .wsRowLabel{display:block;min-width:0;text-align:left}
 #roomWorkspace .wsHint{display:block;font-size:12px;letter-spacing:0;font-weight:400;color:#e6ebf2d9;margin-top:2px;
  line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -59,7 +59,7 @@
 #roomWorkspace .wsNote p{font-size:13.5px;margin:5px 0 0}
 #roomWorkspace :is(dd,dt){padding-block:9px}
 #roomWorkspace .wsFooter{padding:12px 16px}
-#roomWorkspace .wsDetails .wsEyebrow{color:#e4d0b6}
+#roomWorkspace .wsDetails .wsEyebrow{color:var(--pt-accent)}
 #roomWorkspace .wsDisplay .wsPhoto{width:62px;max-height:68px;margin:0 0 0 auto;border-radius:3px}
 #roomWorkspace .wsLesson{margin-bottom:14px}
 #roomWorkspace .wsLesson p{margin:4px 0 0;font-size:14px;line-height:1.45;white-space:pre-wrap}
@@ -148,12 +148,12 @@ body #roomWorkspace[open]{
 #roomWorkspace[open] .wsGrid .wsHint{margin-top:3px;color:#e2e8f1e0}
 #roomWorkspace[open] .wsGrid tr.chosen td{background-color:#d4e5ff21}
 #roomWorkspace[open] .wsGrid.scrolled tr.chosen td:first-child{background-color:#394047}
-#roomWorkspace[open] .wsGrid tr.chosen td:first-child{box-shadow:inset 3px 0 #f9e6c9,1px 0 var(--line)}
+#roomWorkspace[open] .wsGrid tr.chosen td:first-child{box-shadow:inset 3px 0 var(--pt-light),1px 0 var(--line)}
 #roomWorkspace[open] .wsDetails dt{color:#dce3ec;font-weight:420}
 #roomWorkspace[open] .wsDetails dd{font-weight:515}
 #roomWorkspace[open] .wsDetails .wsNote{padding:12px 14px;background:#0a101b2b;border:1px solid var(--line);border-radius:13px}
 #roomWorkspace[open] .wsDetails .wsNote p{line-height:1.52}
-#roomWorkspace[open] .wsDetails .wsEyebrow{color:#f4dfc4;font-weight:510}
+#roomWorkspace[open] .wsDetails .wsEyebrow{color:var(--pt-light);font-weight:510}
 #roomWorkspace[open] .wsDisplay h2{letter-spacing:-.026em;font-weight:560}
 #roomWorkspace[open] .wsMeter strong{font-weight:570;letter-spacing:-.025em}
 #roomWorkspace[open] .wsMeter span{color:#e0e6ee;letter-spacing:-.01em}
@@ -161,7 +161,7 @@ body #roomWorkspace[open]{
  color:#19202a;text-shadow:none;background:linear-gradient(#fff,#e4e9ee);font-weight:550
 }
 #roomWorkspace[open] .wsBrief .pbBody button[aria-pressed=true]:not(.pbDay){
- background-color:#ebf2ff14;border-color:#f7e6c670
+ background-color:#ebf2ff14;border-color:#e0e7ee70
 }
 #roomWorkspace[open] .wsBrief :is(.pbContact,.pbMilestone,.pbBook,.pbPlace,.pbLetter) .pbBold{
  white-space:normal;overflow-wrap:anywhere;display:-webkit-box;
@@ -169,7 +169,7 @@ body #roomWorkspace[open]{
 }
 #roomWorkspace[open] .wsGroupPages button{width:31px;min-height:31px}
 #roomWorkspace[open] .wsGroupReset{min-height:31px}
-#roomWorkspace[open] .wsGroup[aria-pressed=true] strong{color:#f9e6cd}
+#roomWorkspace[open] .wsGroup[aria-pressed=true] strong{color:var(--pt-light)}
 @media(min-width:851px){
  #roomWorkspace[open] .wsMeter>div{flex-direction:column;gap:2px;line-height:1.25}
  #roomWorkspace[open] .wsMeter>div+div{padding-left:clamp(14px,2vw,44px);border-left:1px solid var(--line)}

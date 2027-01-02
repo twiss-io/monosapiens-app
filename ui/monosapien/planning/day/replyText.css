@@ -6,14 +6,14 @@
 }
 .replyProse>:not(:first-child),
 #rrRoot .rrTurn .rrSection .replyProse>p:not(:first-child){margin-block-start:.74em}
-.replyProse>:is(h3,h4,h5,h6){font-weight:500;line-height:1.38;text-wrap:balance;letter-spacing:-.015em;color:#f2d6ad}
+.replyProse>:is(h3,h4,h5,h6){font-weight:500;line-height:1.38;text-wrap:balance;letter-spacing:-.015em;color:var(--pt-accent)}
 .replyProse>:is(h3,h4,h5,h6)+:where(p,ul,ol,pre):not(:first-child),
 #rrRoot .rrTurn .rrSection .replyProse>:is(h3,h4,h5,h6)+p{margin-block-start:.34em}
-.replyProse strong{font:inherit;letter-spacing:inherit;font-weight:600;color:#f5dbb8}
+.replyProse strong{font:inherit;letter-spacing:inherit;font-weight:600;color:var(--pt-accent)}
 .replyProse em{font:inherit;font-style:italic;color:inherit}
 .replyProse>:is(ul,ol){padding-inline-start:1.55em}
 .replyProse li+li{margin-block-start:.38em}
-.replyProse li::marker{color:var(--accent,#e5c79e)}
+.replyProse li::marker{color:var(--accent,var(--pt-accent))}
 .replyProse code{
  font-family:ui-monospace,Consolas,monospace;font-size:.92em;white-space:pre-wrap;
  background:#ffffff0e;border-radius:.3em;padding:.06em .28em;

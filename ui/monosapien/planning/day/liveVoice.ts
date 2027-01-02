@@ -24,6 +24,7 @@ type VoiceHooks = {
   discardGuide?:()=>void
   tourStep?:()=>number
   reply:(text:string,guidance?:unknown,openPillar?:string)=>void
+  canTakeFloor?:()=>void
   preview?:(text:string)=>void
   status?:(message:string)=>void
   error:(message:string)=>void
@@ -117,7 +118,7 @@ function quietAfterCaption(levels:number[]){
 }
 
 export function makeLiveVoice(ui:VoiceHooks){
-  let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void,back:()=>boolean}|undefined;
+  let turn:{finish:()=>void,cancel:()=>void,textOnly:()=>void,back:()=>boolean,takeFloor:()=>void}|undefined;
 
   type Device={ctx:AudioContext,mic:MediaStream};
   async function start(continuous=false,device?:Device){
@@ -216,6 +217,17 @@ export function makeLiveVoice(ui:VoiceHooks){
       speaking=false;
       ui.output(0);
     }
+    function canContinue(){
+      return continuous&&!guidedTurn&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&
+        stream?.getAudioTracks()[0]?.readyState==='live'&&ctx.state==='running'
+    }
+    function takeFloor(){
+      // Skip only narration whose complete answer is already in Chat. Never
+      // cancel a pending task, approval or plan in order to start a new turn.
+      if(!done||signal.aborted||!canContinue()||approvalId)return;
+      discardGuide();
+      end('',true)
+    }
     function complete(){
       if(signal.aborted)return;
       if(readAfterCue&&!skipAudio){
@@ -223,7 +235,7 @@ export function makeLiveVoice(ui:VoiceHooks){
         if(localReply(text))return;
         end();ui.unavailable?.();return
       }
-      if(continuous&&!guidedTurn&&!macAction&&hasReply&&!skipAudio&&!document.hidden&&stream&&ctx.state==='running'){
+      if(canContinue()){
         // Leave a brief gap for the speaker tail. There is no live input
         // during the reply. Ending or hiding the session cancels this gap.
         clearTimeout(timer);
@@ -318,7 +330,7 @@ export function makeLiveVoice(ui:VoiceHooks){
       if(sent)releaseMic();
       return true
     }
-    turn={finish,cancel:()=>{discardGuide();end()},textOnly,back};
+    turn={finish,cancel:()=>{discardGuide();end()},textOnly,back,takeFloor};
     window.addEventListener('pagehide',turn.cancel,{signal});
     function textOnly(){
       if(skipAudio||signal.aborted)return;
@@ -416,7 +428,8 @@ export function makeLiveVoice(ui:VoiceHooks){
         line.onstart=()=>{if(!signal.aborted&&fallback===line){
           started=true;
           timeout(Math.min(180000,10000+text.length*130),'Voice playback stopped. Your reply is in Chat.');
-          speaking=true;ui.phase('speak');ui.output(.18)
+          speaking=true;ui.phase('speak');ui.output(.18);
+          if(canContinue())ui.canTakeFloor?.()
         }};
         line.onboundary=e=>{if(!signal.aborted)ui.progress?.(e.charIndex/text.length)};
         // Some installed voices end without ever starting. Never reopen
@@ -498,8 +511,9 @@ export function makeLiveVoice(ui:VoiceHooks){
             finalText=text;
             // Stop capture on the actual final utterance, regardless of how
             // long the acknowledgement takes. A mention or a partial isn't a command.
-            const stop=requestedGuidance&&(!ui.conversation||ui.conversation==='monosapiens-main')&&
-              /^(?:please[ ,]+)?(?:stop listening|stop voice chat|end voice chat|turn off the microphone)(?:[, ]+please)?[.!? ]*$/i.test(text.trim());
+            // Stopping the mic is a local control, including on paired
+            // devices whose relay does not advertise guided navigation.
+            const stop=/^(?:please[ ,]+)?(?:stop listening|stop voice chat|end voice chat|turn off (?:the |my )?(?:mic|microphone))(?:[, ]+please)?[.!? ]*$/i.test(text.trim());
             if(stop){
               guidedTurn=true;discardGuide();releaseMic();ui.discardGuide?.()
             }
@@ -608,6 +622,7 @@ export function makeLiveVoice(ui:VoiceHooks){
             complete()
           }else{
             socket?.close();
+            if(answerAudio&&canContinue())ui.canTakeFloor?.();
             // Some mobile audio routes can disappear without firing onended.
             // The backend result is final even if the playback device fails.
             timeout(Math.max(0,playhead-ctx.currentTime)*1000+3000,'');
@@ -722,5 +737,5 @@ export function makeLiveVoice(ui:VoiceHooks){
       else end('Could not start voice. Check your microphone and connection.');
     }
   }
-  return {start,finish:()=>turn?.finish(),cancel:()=>turn?.cancel(),textOnly:()=>turn?.textOnly(),back:()=>turn?.back()??false};
+  return {start,finish:()=>turn?.finish(),cancel:()=>turn?.cancel(),textOnly:()=>turn?.textOnly(),back:()=>turn?.back()??false,takeFloor:()=>turn?.takeFloor()};
 }

@@ -6,12 +6,12 @@
 .brWorld .lifeWorld{overflow:hidden;z-index:-2}
 .brWorld .lifeWorld:after{content:"";background:linear-gradient(#070709db,transparent 36%,transparent 67%,#060608bd 93%),radial-gradient(ellipse at 50% 49%,#08080a12 15%,#06060966 71%,#050509ab);transition:opacity .56s}
 .brWorld .brSky{opacity:1}
-.brWorld .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#362f27b0,#09090bf5 67%)}
+.brWorld .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#2c3034b0,#09090bf5 67%)}
 .brWorld .lifeWorld:after{opacity:.24}
-.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#423b2f94,#0a0a0cef 67%)}
-@media(max-width:980px){.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 50% 18%,#4a403290,#0a0a0cef 51%)}}
+.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 32% 52%,#373c4094,#0a0a0cef 67%)}
+@media(max-width:980px){.brWorldEntering .lifeWorld{background:radial-gradient(ellipse at 50% 18%,#3c414690,#0a0a0cef 51%)}}
 #briefRow.brWorld .brText{text-shadow:0 2px 8px #050506,0 0 35px #080807}
-#briefRow.brWorld .brText p{color:#e1d9cf}
+#briefRow.brWorld .brText p{color:var(--pt-accent)}
 #briefRow.brWorld #brTrack{transition:opacity .34s ease,transform .63s ease}
 #briefRow.brWorld :is(.brText,.brBelow,header){animation:none;transition:opacity .25s ease}
 #briefRow.brWorld .brPlate:focus-visible{outline-offset:3px}

@@ -11,7 +11,7 @@ export function captureReview(parent,{records,actions},error,stop){
  const controls=[]
  for(const row of records||[]){
    const title=add(root,'details')
-   title.style.cssText='border:1px solid #fff2d42b;padding:11px 13px;border-radius:15px;background:#19171570;font-size:13px;line-height:1.45'
+   title.style.cssText='border:1px solid #ecf3fa2b;padding:11px 13px;border-radius:15px;background:#15171970;font-size:13px;line-height:1.45'
    const closed=add(title,'summary')
    closed.style.cursor='pointer'
    const redraw=()=>{
@@ -22,13 +22,13 @@ export function captureReview(parent,{records,actions},error,stop){
    const initial={...row.fields},source={...row.fields},note=row.text
    for(const [key,label] of [['title','Title'],['company','Company'],['location','City or region'],['role','Role'],['year','Year'],...(row.pillar==='Work'?[['review','Review on']]:[])]){
      const wrap=add(title,'label',label)
-     wrap.style.cssText='display:block;color:#dccbb7;margin-top:10px'
+     wrap.style.cssText='display:block;color:var(--pt-accent);margin-top:10px'
      const input=add(wrap,'input');input.type=key==='review'?'date':'text'
      input.value=key==='title'?row.title:row.fields[key]||''
      input.name=key;input.required=['title','company'].includes(key)
      input.maxLength=key==='title'?320:160
      if(key==='year'){input.pattern='[1-9][0-9]{3}';input.maxLength=4;input.inputMode='numeric'}
-     input.style.cssText='display:block;min-width:0;width:100%;font:inherit;height:37px;background:#100f0f80;color:#fff9ee;border:1px solid #ffe6bf50;padding:6px 9px;border-radius:9px'
+     input.style.cssText='display:block;min-width:0;width:100%;font:inherit;height:37px;background:#100f0f80;color:var(--pt-white);border:1px solid #e2e9f050;padding:6px 9px;border-radius:9px'
      controls.push(input)
      input.onfocus=stop
      input.oninput=()=>{
@@ -52,7 +52,7 @@ export function captureReview(parent,{records,actions},error,stop){
  const buttons=add(root,'div');buttons.style.cssText='display:flex;gap:7px;flex-wrap:wrap'
  for(const [index,[text,run]] of (actions||[]).entries()){
    const button=add(buttons,'button',text);button.type='button'
-   button.style.cssText='min-height:37px;border-radius:22px;padding:7px 15px;font:inherit;font-size:13px;border:1px solid #ffefdc42;cursor:pointer;'+(index===0?'background:#f1dbba;color:#211a13':'background:#1e1b18;color:#fff8eb')
+   button.style.cssText='min-height:37px;border-radius:22px;padding:7px 15px;font:inherit;font-size:13px;border:1px solid #ebf1f842;cursor:pointer;'+(index===0?'background:var(--pt-face);color:var(--pt-ink)':'background:#191b1e;color:var(--pt-white)')
    button.onclick=async e=>{
      e.stopPropagation();stop()
      if(text==='Save'){

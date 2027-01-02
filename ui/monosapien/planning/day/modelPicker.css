@@ -1,8 +1,8 @@
 /* Keep the selected language model with its composer. */
-#phone .chatModel{display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:4px;max-width:140px;min-width:44px;width:auto;height:44px;flex:none;padding:0 8px;border-radius:18px;color:#e1c9a8;font:500 12px/1.35 Manrope,sans-serif;letter-spacing:0;cursor:pointer;touch-action:manipulation}
+#phone .chatModel{display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:4px;max-width:140px;min-width:44px;width:auto;height:44px;flex:none;padding:0 8px;border-radius:18px;color:var(--pt-accent);font:500 12px/1.35 Manrope,sans-serif;letter-spacing:0;cursor:pointer;touch-action:manipulation}
 #phone .chatModel[hidden],#modelPicker [hidden]{display:none!important}
 #phone .chatModel>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#phone .chatModel svg{width:12px;height:12px;flex:none;color:#c8ad8c}
+#phone .chatModel svg{width:12px;height:12px;flex:none;color:var(--pt-muted)}
 #phone .chatModel:disabled{opacity:.64;cursor:default}
 #phone .chatModel:hover:not(:disabled){background:#ffffff0b;color:white}
 #phone .mainComposer .chatModel{align-self:flex-end;max-width:min(32%,140px)}
@@ -26,19 +26,19 @@
  #phone .chatModel{font-size:11px;gap:2px;padding-inline:2px}
  #phone .chatModel span{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 }
-#phone.inArrival #arrivalProfile #arrivalPlan{width:100%;min-height:48px;padding:10px 14px;display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:flex-start;background:linear-gradient(115deg,#2322259c,#ffffff06);border:1px solid #e6d4ba32;border-radius:15px;font:500 14px Manrope;color:#f5f0ea}
+#phone.inArrival #arrivalProfile #arrivalPlan{width:100%;min-height:48px;padding:10px 14px;display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:flex-start;background:linear-gradient(115deg,#2322259c,#ffffff06);border:1px solid #cfd6dd32;border-radius:15px;font:500 14px Manrope;color:var(--pt-light)}
 #arrivalPlan span,#arrivalPlan svg{flex:none}
-#arrivalPlan b{font:500 13px Manrope;color:#e0c59f;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#arrivalPlan svg{color:#dfc29d}
-#modelPicker{width:min(448px,calc(100vw - 26px));max-width:none;max-height:calc(100dvh - 38px);padding:1px;border:1px solid transparent;border-radius:28px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:#f5f3ef;background:linear-gradient(153deg,#212125,#111113 68%,#171617) padding-box,var(--edge) border-box;box-shadow:0 30px 110px #000a}
+#arrivalPlan b{font:500 13px Manrope;color:var(--pt-accent);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arrivalPlan svg{color:var(--pt-soft)}
+#modelPicker{width:min(448px,calc(100vw - 26px));max-width:none;max-height:calc(100dvh - 38px);padding:1px;border:1px solid transparent;border-radius:28px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:var(--pt-white);background:linear-gradient(153deg,#212125,#111113 68%,#171617) padding-box,var(--edge) border-box;box-shadow:0 30px 110px #000a}
 #modelPicker::backdrop{background:rgba(3,3,5,.72);backdrop-filter:blur(11px)}
 #modelPicker section{padding:20px clamp(17px,5vw,29px) 26px}
-#modelPicker header,#modelPicker header span{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#d9c19d;font:600 11px/1.2 Manrope;letter-spacing:.18em}
+#modelPicker header,#modelPicker header span{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--pt-soft);font:600 11px/1.2 Manrope;letter-spacing:.18em}
 #modelPicker header svg{width:27px;height:27px}
 #modelPicker #cancelPlan{height:40px;width:40px;margin-right:-6px;border-radius:50%;border:1px solid #ffffff24;color:#eee}
 #modelPicker #cancelPlan svg{width:18px;height:18px}
 #modelPicker h2{margin:12px 0 8px;font:300 clamp(29px,7vw,36px)/1.08 var(--display);letter-spacing:-.055em}
-#modelPicker em{font:italic 1.2em/1 Script,Georgia,serif;color:#eed0a4;letter-spacing:-.02em}
+#modelPicker em{font:italic 1.2em/1 Script,Georgia,serif;color:var(--pt-accent);letter-spacing:-.02em}
 #modelPicker p{margin:0 0 21px;color:#bcbabc;font:400 14px/1.55 Manrope}
 #modelPicker .planTabs{display:flex;gap:9px;margin:10px 0 20px}
 #modelPicker .planTabs button{display:flex;justify-content:flex-start;align-items:center;flex:1;gap:10px;background:#ffffff04;border:1px solid #ffffff23;border-radius:17px;min-height:75px;text-align:left;padding:11px 13px;font:500 15px/1.4 Manrope}
@@ -47,16 +47,16 @@
 #modelPicker .planTabs.threePlans{flex-wrap:wrap}
 #modelPicker .threePlans button{min-width:104px;padding:10px 7px;justify-content:center}
 #modelPicker .threePlans svg{display:none}
-#modelPicker button[aria-pressed=true]{border-color:#e3bd8788;background:linear-gradient(145deg,#f0c78922,#e1cbb70a);color:#f5debd}
-#modelPicker button[aria-pressed=true] small,#modelPicker .planTabs svg{color:#e0c29e}
-#modelPicker label{display:block;color:#dbd6d0;font:500 13px Manrope}
-#modelPicker select{width:100%;min-height:50px;display:block;appearance:auto;background:#111113;color:#f4f3f0;border:1px solid #ffffff30;padding:9px 12px;border-radius:13px;font:500 16px Manrope;margin:7px 0 15px}
+#modelPicker button[aria-pressed=true]{border-color:#bac1c888;background:linear-gradient(145deg,#c4cbd222,#c7ced50a);color:var(--pt-light)}
+#modelPicker button[aria-pressed=true] small,#modelPicker .planTabs svg{color:var(--pt-soft)}
+#modelPicker label{display:block;color:var(--pt-accent);font:500 13px Manrope}
+#modelPicker select{width:100%;min-height:50px;display:block;appearance:auto;background:#111113;color:var(--pt-white);border:1px solid #ffffff30;padding:9px 12px;border-radius:13px;font:500 16px Manrope;margin:7px 0 15px}
 #modelPicker .planPrimary{background:var(--iris);color:#121214;border-radius:30px;min-height:50px;width:100%;font:600 15px Manrope}
-#modelPicker :is(button,select):focus-visible,#phone .chatModel:focus-visible{outline:2px solid #ecc590;outline-offset:3px}
+#modelPicker :is(button,select):focus-visible,#phone .chatModel:focus-visible{outline:2px solid var(--pt-accent);outline-offset:3px}
 #modelPicker :disabled{opacity:.6;cursor:wait}
-#modelPicker #planNotice{color:#efd2ac;margin:10px 0 16px}
+#modelPicker #planNotice{color:var(--pt-accent);margin:10px 0 16px}
 #modelPicker #planNotice:empty{display:none}
-#modelPicker #checkPlan{color:#ecd3ac;min-height:44px;width:100%;margin-top:4px}
+#modelPicker #checkPlan{color:var(--pt-accent);min-height:44px;width:100%;margin-top:4px}
 @media(max-height:760px){
  #phone.inArrival #arrivalProfile #arrivalPlan{min-height:42px;margin-top:10px}
  #phone.inArrival #arrivalProfile .arrPrivacy{margin:11px auto}
@@ -70,15 +70,15 @@
  @keyframes planIn{from{opacity:.1;transform:translateY(10px) scale(.98)}}
 }
 /* The model list floats next to its own composer in both workspaces. */
-#phone .chatModel[aria-expanded=true]{background:#f7d6a812;color:#ffebcf}
+#phone .chatModel[aria-expanded=true]{background:#d3dae112;color:var(--pt-light)}
 #phone .chatModel[aria-expanded=true] svg{transform:rotate(180deg)}
-#phone .chatModel[aria-disabled=true]{cursor:default;background:none;color:#cebfa9}
+#phone .chatModel[aria-disabled=true]{cursor:default;background:none;color:var(--pt-soft)}
 #phone .chatModel[aria-disabled=true] svg{display:none}
 #quickModels{
  position:fixed;inset:auto;margin:0;max-width:none;overflow:auto;overscroll-behavior:contain;
- padding:5px;border-radius:19px;border:1px solid transparent;color:#edece9;
+ padding:5px;border-radius:19px;border:1px solid transparent;color:var(--pt-light);
  background:linear-gradient(155deg,#2d2b2b,#19191c 46%,#161619) padding-box,
-  linear-gradient(135deg,#a39987,#484749 38%,#39393a 73%,#8c8172) border-box;
+  linear-gradient(135deg,#949a9f,#484749 38%,#39393a 73%,#7d8288) border-box;
  box-shadow:inset 0 1px 5px #fff1,0 16px 46px #0009,0 4px 16px #0004;
  font:400 14px/1.4 Manrope,sans-serif;scrollbar-width:thin
 }
@@ -86,19 +86,19 @@
 #quickModels[open]{display:flex;flex-direction:column}
 #quickModels .quickRows{min-height:64px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #quickModels button{min-height:40px;flex:none;border-radius:11px}
-#quickModels button:focus-visible{outline:1px solid #d4b892;outline-offset:-2px}
-#quickModels .modelGroup{padding:10px 11px 5px;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:#b9b4ac}
+#quickModels button:focus-visible{outline:1px solid var(--pt-soft);outline-offset:-2px}
+#quickModels .modelGroup{padding:10px 11px 5px;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--pt-soft)}
 #quickModels [role=menuitemradio]{width:100%;padding:7px 11px;justify-content:space-between;text-align:left;overflow-wrap:anywhere}
 #quickModels [role=menuitemradio] svg{flex:none}
-#quickModels [aria-checked=true]{background:linear-gradient(110deg,#ebca9324,#ebca930e);color:#f4d9b3}
-#quickModels .quickFooter{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px;margin-top:5px;padding:0 0 0 10px;border-top:1px solid #ffffff1a;color:#b9b6b1}
+#quickModels [aria-checked=true]{background:linear-gradient(110deg,#c6cdd424,#c6cdd40e);color:var(--pt-accent)}
+#quickModels .quickFooter{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px;margin-top:5px;padding:0 0 0 10px;border-top:1px solid #ffffff1a;color:var(--pt-soft)}
 #quickModels .quickFooter.macModelNote{padding:9px 11px 5px;font-size:12px;line-height:1.45}
-#quickModels .quickSettings{gap:4px;color:#e4c7a2;padding:0 10px}
-#quickModels .modelMessage{padding:14px 11px;color:#d8d3cc;font-size:13px;overflow-wrap:anywhere}
-#quickModels .quickRetry{color:#e9c89d;background:#ffffff0a}
+#quickModels .quickSettings{gap:4px;color:var(--pt-accent);padding:0 10px}
+#quickModels .modelMessage{padding:14px 11px;color:var(--pt-accent);font-size:13px;overflow-wrap:anywhere}
+#quickModels .quickRetry{color:var(--pt-accent);background:#ffffff0a}
 #quickModels .quickConfirm{padding:12px 10px 8px;overflow-wrap:anywhere}
-#quickModels .quickConfirm strong{font-weight:500;color:#f6dfbd}
-#quickModels .quickConfirm p{margin:7px 0 12px;color:#d5d2cc;font-size:13px;line-height:1.55}
+#quickModels .quickConfirm strong{font-weight:500;color:var(--pt-light)}
+#quickModels .quickConfirm p{margin:7px 0 12px;color:var(--pt-accent);font-size:13px;line-height:1.55}
 #quickModels .quickConfirm div{display:flex;align-items:center;justify-content:space-between}
 #quickModels .quickConfirm button{padding:0 15px}
 #quickModels .quickConfirm button:last-child{background:var(--iris);color:#171617;border-radius:21px}

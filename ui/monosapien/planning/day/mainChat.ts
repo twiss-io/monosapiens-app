@@ -51,7 +51,8 @@ export const mainComposer=()=>'<div class="chatPortrait" aria-hidden="true"></di
  '<strong>Review this request</strong><p tabindex="0"></p>'+
  '<div><button type="button" data-deny>Deny</button><button type="button" data-allow>Allow once</button></div></div>'+
  '<div class="chatRecording" hidden>'+control('cancel','Cancel recording',icon('close',20))+
- '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span></span></div>'+
+ '<div><div class="chatLevels" aria-hidden="true">'+'<i></i>'.repeat(23)+'</div><span role="status" aria-atomic="true"></span></div>'+
+ '<button type="button" data-take-floor hidden aria-label="My turn, stop playback and listen">'+icon('mic',19)+'<span>My turn</span></button>'+
  control('stop','Send voice message',icon('send',22))+'</div></form>';
 
 // Start typing from the transcript on a computer. Keep native editing,
@@ -95,6 +96,7 @@ export function makeMainChat(ui:Context){
   const mic=get<HTMLButtonElement>('[data-mic]'),voice=get<HTMLButtonElement>('[data-voice]');
   const journalRow=get('.chatJournal'),journalLink=get<HTMLButtonElement>('.chatJournal button');
   const submit=get<HTMLButtonElement>('[type=submit]'),stop=get<HTMLButtonElement>('[data-stop]'),cancel=get('[data-cancel]');
+  const takeFloor=get<HTMLButtonElement>('[data-take-floor]');
   const meter=get('.chatRecording span'),bars=Array.from(get('.chatLevels').children) as HTMLElement[];
   const dialog=root.closest<HTMLElement>('#dialog')!,sheet=root.closest<HTMLElement>('.sheet')!;
   const silk=document.getElementById('silk')!,home=silk.parentNode!,next=silk.nextSibling;
@@ -136,29 +138,41 @@ export function makeMainChat(ui:Context){
   // while the mobile keyboard changes the visual viewport.
   const row=get('.wfBar'),actions=row.nextElementSibling!;
   row.append(...Array.from(actions.children));actions.remove();
-  const atEnd=()=>log.scrollHeight-log.scrollTop-log.clientHeight<32;
-  function bottom(){log.scrollTop=log.scrollHeight;follow=true;latest.hidden=true}
+  const edge=32;
+  const atEnd=()=>log.scrollHeight-log.scrollTop-log.clientHeight<edge;
+  // Captions or the mobile keyboard can shrink the log before its resize
+  // observer fires. A stationary scroll position is still following the
+  // conversation. An upward scroll belongs to the reader.
+  let pinnedAt=0;
+  // The browser may clamp scrollTop as the composer briefly grows and
+  // shrinks within one frame. Apply the same end tolerance to the anchor.
+  // Do not move that anchor up during a series of small manual scrolls.
+  const following=()=>atEnd()||follow&&log.scrollTop>pinnedAt-edge;
+  function bottom(){latest.hidden=true;log.scrollTop=log.scrollHeight;pinnedAt=log.scrollTop;follow=true}
   function showAnswer(){
    const article=log.lastElementChild;
    if(!article?.querySelector('.replyProse')||article.clientHeight<=log.clientHeight){bottom();return}
    // Start long replies at the first line, never at the last paragraph.
    log.scrollTop+=article.getBoundingClientRect().top-log.getBoundingClientRect().top;
-   follow=atEnd();latest.hidden=follow
+   follow=atEnd();latest.hidden=follow;pinnedAt=log.scrollTop
   }
-  log.onscroll=()=>{follow=atEnd();latest.hidden=follow};
+  log.onscroll=()=>{follow=following();latest.hidden=follow;if(atEnd())pinnedAt=log.scrollTop};
   latest.onclick=bottom;
   const size=new ResizeObserver(()=>{if(follow)bottom()});
   size.observe(log);
   function paint(items:Message[]){
    // Scroll events may arrive a frame after a fast network response.
    const y=log.scrollTop;
-   follow=atEnd();
+   follow=following();
    updateLog(items);
    if(follow)showAnswer();else{log.scrollTop=y;latest.hidden=false}
   }
   function notice(message='',busy=false){
+   const caption=status.hasAttribute('data-caption');
+   const stick=caption&&following();
    status.removeAttribute('data-caption');
-   status.textContent=message;status.classList.toggle('pending',busy)
+   status.textContent=message;status.classList.toggle('pending',busy);
+   if(stick)bottom()
   }
   function captionPreview(text:string,sending=false){
    notice();
@@ -227,6 +241,7 @@ export function makeMainChat(ui:Context){
    journalRow.hidden=!currentEntry||mode!=='idle';
    record.hidden=!review.hidden||(mode!=='dictate'&&mode!=='voice');
    form.toggleAttribute('data-speaking',mode==='voice');
+   log.toggleAttribute('data-drafting',has);
    modelLabels();
    get<HTMLButtonElement>('.chatModel').disabled=busy||mode!=='idle';
    fit()
@@ -240,8 +255,8 @@ export function makeMainChat(ui:Context){
   function problem(text:string){notice(text);fig.react('idle')}
   // The API returns the saved thread without message IDs. A confirmed reply
   // remains readable even if rereading history fails. Never repeat the POST.
-  async function reconcile(question:string,response:string|undefined,via:'hud'|'voice'){
-   const previous=messages,revision=++historyRevision;
+  async function reconcile(question:string,response:string|undefined,via:'hud'|'voice',previous=messages){
+   const revision=++historyRevision;
    const user={role:'user',content:question,via};
    let saved:Message[]|undefined;
    try{
@@ -254,7 +269,11 @@ export function makeMainChat(ui:Context){
     (n>=previous.length||m.ts!==previous[n]?.ts||previous[n]?.content!==question||previous[n+1]?.content!==history[n+1].content));
    if(saved&&matched){messages=saved;notice('')}
    else if(response){
-    messages=[...(saved||previous),...(question?[user]:[]),{role:'assistant',via,content:response}];
+    // A history read may return just the question or a stale prefix. Avoid
+    // showing a second copy or losing the preceding confirmed voice reply.
+    const base=saved&&saved.length>=previous.length?saved:previous;
+    const pending=base.length>previous.length&&base.at(-1)?.role==='user'&&base.at(-1)?.content.trim()===question.trim();
+    messages=[...base,...(question&&!pending?[user]:[]),{role:'assistant',via,content:response}];
     notice('Reply received. Saved history couldn’t be confirmed.')
    }else{
     messages=saved||previous;
@@ -342,6 +361,7 @@ export function makeMainChat(ui:Context){
   }
   function elapsed(sec:number){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
   function begin(kind:'dictate'|'voice'){
+   takeFloor.hidden=true;
    // The next utterance can answer an inline suggestion. Leave the buttons
    // usable as an alternative until that recording has actually been sent.
    resetGuide(kind==='voice'&&!!ui.hasOffer?.());voiceVersion=guideVersion;
@@ -360,6 +380,7 @@ export function makeMainChat(ui:Context){
    review.hidden=true;request.textContent='';allow.onclick=deny.onclick=null
   }
   function idle(){
+   takeFloor.hidden=true;
    closeReview();
    if(status.hasAttribute('data-caption'))notice();
    mode='idle';commitVoice=undefined;fig.presence(0);fig.output(0);fig.react('idle');
@@ -434,6 +455,14 @@ export function makeMainChat(ui:Context){
     begin('voice');commitVoice=ui.beforeVoice();return true
    },
    unavailable(){if(valid())notice('Audio unavailable. Your reply is in this chat.')},
+   canTakeFloor(){
+    if(!valid()||!handsFree||inText||mode!=='voice'||!answered||!review.hidden)return;
+    // Revealing the button can wrap the voice controls before the next
+    // ResizeObserver callback. Keep the last line above them immediately.
+    const stick=following();
+    takeFloor.hidden=false;
+    if(stick)bottom()
+   },
    phase(state){
     if(state==='idle'){
      if(inText&&!answered)waiting=false;
@@ -457,7 +486,8 @@ export function makeMainChat(ui:Context){
     }
    },
    recording(sec,limit,full){
-    meter.textContent=full?'Recording stopped · Tap Send':handsFree?(quiet?'Text only · Pause to send':'Listening · Pause to send'):'Tap Send · '+elapsed(sec);
+    const next=full?'Recording stopped · Tap Send':handsFree?(quiet?'Text only · Pause to send':'Listening · Pause to send'):'Tap Send · '+elapsed(sec);
+    if(meter.textContent!==next)meter.textContent=next;
     if(full)fig.react('idle')
    },
    level,output:v=>{if(v>.01)audible=true;fig.output(v);trace(v)},
@@ -465,6 +495,9 @@ export function makeMainChat(ui:Context){
     if(!valid())return;
     if(heard||!text.trim())return;
     if(!final){captionPreview(text);return}
+    // A slow history fetch from the previous spoken answer must never
+    // paint over a new question, even if playback was skipped.
+    historyRevision++;
     guide.replaceChildren();heard=text;ui.heard(text);notice('');
     paint([...messages,{role:'user',via:'voice',content:text}])
    },
@@ -480,9 +513,13 @@ export function makeMainChat(ui:Context){
     const pillar=openPillar&&names[Number(openPillar)-1];
     if(version===guideVersion)voiceGuide=pillar?{action:'open',explicit:true,pillar}:packet;
     answered=true;waiting=true;answer=text;fig.cue(text);ui.answered(text);
-    if(text)paint([...messages,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',content:text,via:'voice'}]);
-    void reconcile(heard,text,'voice').then(current=>{
-     if(current||!valid())return;
+    const previous=messages;
+    if(text){
+     messages=[...previous,...(heard?[{role:'user',content:heard,via:'voice'}]:[]),{role:'assistant',content:text,via:'voice'}];
+     paint(messages)
+    }
+    void reconcile(heard,text,'voice',previous).then(current=>{
+     if(current!==false||!valid())return;
      if(version===guideVersion)dismissOffer();
      else if(version===followupFrom){
       // A newer saved exchange invalidates the preview, not the new recording.
@@ -503,6 +540,7 @@ export function makeMainChat(ui:Context){
    begin('voice');commitVoice=ui.beforeVoice();void live.start(automatic)
   }
   voice.onclick=()=>{if(mode==='idle')startVoice(directMic())};
+  takeFloor.onclick=()=>{if(!takeFloor.hidden&&handsFree&&mode==='voice')live.takeFloor()};
   guide.addEventListener('click',event=>{
    if(mode!=='voice'||!(event.target instanceof Element)||!event.target.closest('button'))return;
    if(sent||!ui.hasOffer?.()){event.stopImmediatePropagation();return}

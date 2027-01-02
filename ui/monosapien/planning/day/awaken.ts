@@ -131,8 +131,8 @@ export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(pa
   function glint(x:number,y:number,size:number,flat:number,power:number,blue=false){
    if(power<.002||!size)return;
    const g=c.createRadialGradient(0,0,0,0,0,size);
-   g.addColorStop(0,'#fffffa');g.addColorStop(.065,blue?'#daf3ffed':'#fff3ddec');
-   g.addColorStop(.23,blue?'#a9cde8a0':'#fccd92a1');g.addColorStop(.54,blue?'#98aabb28':'#e6a86d30');g.addColorStop(1,'#efe2cc00');
+   g.addColorStop(0,'#feffff');g.addColorStop(.065,blue?'#daf3ffed':'#eef4fbec');
+   g.addColorStop(.23,blue?'#a9cde8a0':'#ccd3daa1');g.addColorStop(.54,blue?'#98aabb28':'#abb2b930');g.addColorStop(1,'#dde3ea00');
    c.save();c.globalAlpha=clamp(power);c.translate(x,y);c.scale(1,flat);c.fillStyle=g;c.fillRect(-size,-size,2*size,2*size);c.restore()
   }
   // Two families of filaments share one focal point. The slope is driven by
@@ -146,7 +146,7 @@ export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(pa
    const beat=.65+.19*sin(t*2.14)+.8*peak((p-.12)/.09);
    for(let side=-1;side<2;side+=2){
     const gradient=c.createLinearGradient(x,y,x+side*w*.53,y);
-    gradient.addColorStop(0,'#fff3d8');gradient.addColorStop(.19,'#eed6b2');
+    gradient.addColorStop(0,'#edf4fb');gradient.addColorStop(.19,'#d2d9e0');
     gradient.addColorStop(.48,'#c4c8cd');gradient.addColorStop(.79,'#8a8889a4');gradient.addColorStop(1,'#61697300');
     c.strokeStyle=gradient;
     for(let j=0;j<35;j++){
@@ -164,10 +164,10 @@ export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(pa
    }
    glint(x,y,unit*.29,1,fade*(.14+.04*beat));glint(x,y,unit*.112,.92,fade*beat);
    glint(x,y,unit*.41,.009,fade*beat,true);glint(x,y,unit*.027,1,fade*1.3);
-   c.globalAlpha=fade;c.fillStyle='#fffcf1';c.beginPath();c.arc(x,y,Math.max(2.35,unit*.005)*zoom,0,PI*2);c.fill();
+   c.globalAlpha=fade;c.fillStyle='#f9fcff';c.beginPath();c.arc(x,y,Math.max(2.35,unit*.005)*zoom,0,PI*2);c.fill();
    if(p>0&&p<.64){
     const v=ramp(p,0,.51),xx=sx+(x-sx)*v,yy=sy+(y-sy)*v;
-    c.beginPath();c.lineWidth=.72;c.strokeStyle='#fff0d0';c.globalAlpha=(1-v)*.57;
+    c.beginPath();c.lineWidth=.72;c.strokeStyle='#eaf1f8';c.globalAlpha=(1-v)*.57;
     c.moveTo(sx,sy);c.quadraticCurveTo(xx+sin(v*PI)*29,yy,xx,yy);c.stroke();glint(xx,yy,48,1,1-ramp(p,.41,.63))
    }
   }
@@ -186,7 +186,7 @@ export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(pa
    };
    for(let j=0;j<76;j++){
     const a=j*2*PI/76;
-    c.beginPath();c.strokeStyle=j%7===0?'#c1dcf3':j%3===0?'#fff4df':'#d9c3ae';
+    c.beginPath();c.strokeStyle=j%7===0?'#c1dcf3':j%3===0?'#eff5fb':'#bfc6cd';
     c.globalAlpha=visible*(.1+.36*peak(2.5*sin(a*2-t*2.2)));
     c.lineWidth=j%8===0?1.23:.56;
     for(let k=0;k<=38;k++)path(a,.012+k*k*.00372);
@@ -195,7 +195,7 @@ export function awakening(home:HTMLElement,output:(level:number)=>void,pause:(pa
    for(let j=0;j<36;j++){
     const v=(j/8.4+5.3-sweep)%(36/8.4);
     if(v>=2.81)continue;
-    c.strokeStyle='#ebdac8';c.lineWidth=.56;
+    c.strokeStyle='#d6dce3';c.lineWidth=.56;
     c.globalAlpha=visible*(.04+.18*peak((v-.29)*3))*(1-ramp(v,1.38,2.81));
     c.beginPath();
     for(let k=0;k<=48;k++)path(k*PI/24,v);

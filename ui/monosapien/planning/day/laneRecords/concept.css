@@ -1,46 +1,46 @@
 /* The preview borrows the ink, type and brass from the glass gallery. */
 body:after{background:linear-gradient(#08090bcf,transparent 17%,transparent 78%,#08090c99)}
 #guide,#roomTour{
- background:linear-gradient(124deg,#fae6c31a,transparent 45%),#151412c9;
- box-shadow:inset 0 1px 0 #fff3d522,0 12px 56px #0d09083b;
- border:1px solid #ffebd244;backdrop-filter:blur(30px) saturate(1.12);-webkit-backdrop-filter:blur(30px) saturate(1.12);
+ background:linear-gradient(124deg,#e1e8ef1a,transparent 45%),#121416c9;
+ box-shadow:inset 0 1px 0 #ecf3fa22,0 12px 56px #0d09083b;
+ border:1px solid #e7eef544;backdrop-filter:blur(30px) saturate(1.12);-webkit-backdrop-filter:blur(30px) saturate(1.12);
 }
 #roomTour{padding:22px 23px 19px;border-radius:24px;bottom:max(24px,env(safe-area-inset-bottom))}
 @media(min-width:740px){
  #roomTour{left:3%;transform:none;width:min(500px,94vw)}
  .touring #where{display:none}
- .touring #tourControls{background:#14131096;border:1px solid #fff2d839;backdrop-filter:blur(18px);padding:3px;border-radius:32px;gap:2px}
+ .touring #tourControls{background:#11131596;border:1px solid #ecf3fa39;backdrop-filter:blur(18px);padding:3px;border-radius:32px;gap:2px}
  #tourControls button{background:transparent;border:0;backdrop-filter:none}
- #tourControls button:nth-child(2){color:#221c16;background:#f6e8d0}
+ #tourControls button:nth-child(2){color:#1a1d20;background:var(--pt-light)}
  #tourControls button:hover:not(:nth-child(2)){background:#ffffff14}
  .tourTitle h2{font-size:32px}
  .tourCopy p{font-size:14px;max-width:43ch;text-wrap:pretty}
 }
 #roomTour .tourCopy{gap:0;align-items:flex-start;position:relative}
 #roomTour .tourTitle{padding-right:84px;min-height:35px;align-items:center}
-#roomTour .tourCopy button{position:absolute;right:0;top:0;height:36px;width:auto;min-height:36px;font-size:13px;gap:7px;padding-left:8px;color:#ffe1b7}
+#roomTour .tourCopy button{position:absolute;right:0;top:0;height:36px;width:auto;min-height:36px;font-size:13px;gap:7px;padding-left:8px;color:var(--pt-light)}
 #roomTour .tourCopy button:before{content:'';width:15px;height:12px;display:inline-block;border-radius:7px 7px 7px 1px;border:1.2px solid currentColor}
 #roomTour .tourCopy button:hover{text-decoration:underline;text-underline-offset:5px}
 .routeLine{display:flex;gap:4px;margin:18px 0;height:2px}
-.routeLine i{flex:1;background:#fff7e633;border-radius:2px}
-.routeLine .here{background:#fff0d2;box-shadow:0 0 10px #ffe9b387}
-.routeLine .passed{background:#daba89}
+.routeLine i{flex:1;background:#f2f7fd33;border-radius:2px}
+.routeLine .here{background:var(--pt-light);box-shadow:0 0 10px #e3eaf187}
+.routeLine .passed{background:var(--pt-soft)}
 #roomTour .tourActions{margin-top:0}
 #roomTour .tourActions button{border-radius:14px}
-#roomTour .tourActions button:hover:not(:disabled):not(.tourNext){background:#fae9cb15}
-#roomTour .tourActions .tourNext:hover{background:#ffefd5}
+#roomTour .tourActions button:hover:not(:disabled):not(.tourNext){background:#e4ebf215}
+#roomTour .tourActions .tourNext:hover{background:var(--pt-light)}
 #guide{padding:19px;gap:15px;width:min(397px,94vw);bottom:24px}
-#guide .bar{padding-bottom:10px;border-bottom:1px solid #f2d7a72e;gap:14px}
+#guide .bar{padding-bottom:10px;border-bottom:1px solid #d2d9e02e;gap:14px}
 #guide .bar strong{font:300 24px/1.25 Fraunces,Georgia,serif;letter-spacing:-.045em}
-#guide .bar button{color:#ffebcd}
+#guide .bar button{color:var(--pt-light)}
 #guide #hideGuide{font-size:22px;min-width:34px}
 #guide #messages{font-size:14px;scrollbar-width:thin}
 #guide #messages p{margin:8px 0 15px;line-height:1.62}
 #guide #messages p:last-child{margin-bottom:0}
-#guide #messages .guideLink{display:flex;margin-top:9px;max-width:100%;height:auto;color:#f8dbae;text-align:left;overflow-wrap:anywhere;line-height:1.45;padding:9px 13px;border-radius:12px}
-#guide #messages .mine{margin-left:18%;background:#ead4ab24;color:#ffebcf}
-#guide #suggest button{border:0;border-radius:10px;background:#fff1d911;backdrop-filter:none;color:#f9e2bd;min-height:40px}
-#guide #suggest button:hover{background:#fff1d921}
+#guide #messages .guideLink{display:flex;margin-top:9px;max-width:100%;height:auto;color:var(--pt-accent);text-align:left;overflow-wrap:anywhere;line-height:1.45;padding:9px 13px;border-radius:12px}
+#guide #messages .mine{margin-left:18%;background:#cfd6dd24;color:var(--pt-light)}
+#guide #suggest button{border:0;border-radius:10px;background:#ebf2f911;backdrop-filter:none;color:var(--pt-light);min-height:40px}
+#guide #suggest button:hover{background:#ebf2f921}
 #guide #ask{padding:4px 4px 4px 9px;gap:3px;border-radius:18px}
 #guide #ask input{padding-inline:6px}
 #guide #ask button{border-radius:14px}
@@ -50,10 +50,10 @@ body:after{background:linear-gradient(#08090bcf,transparent 17%,transparent 78%,
 /* The sculpture belongs to the screen, independent of the camera. */
 html[data-concept] #host{
  left:max(3%,env(safe-area-inset-left));right:auto;gap:7px;
- border-color:#f4dbac5c;background:linear-gradient(115deg,#503e2a9c,transparent 57%),#161413bb;
- box-shadow:inset 0 1px #fff1ce1c,0 4px 20px #100c0847
+ border-color:#d6dde45c;background:linear-gradient(115deg,#3b41469c,transparent 57%),#161413bb;
+ box-shadow:inset 0 1px #eaf1f81c,0 4px 20px #0b0d0e47
 }
-html[data-concept] #host:hover{background:#30281edb;border-color:#f4dbacaa}
+html[data-concept] #host:hover{background:#25292ddb;border-color:#d6dde4aa}
 html[data-concept] #host img{flex:none;max-width:100%;max-height:100%}
 html[data-concept] .portfolio #host{left:max(2.6%,env(safe-area-inset-left))}
 html[data-concept] .dashboard #host{left:max(2%,12px,env(safe-area-inset-left))}

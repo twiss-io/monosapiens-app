@@ -21,7 +21,7 @@ body.courtMode #page>.bar {
 }
 body.courtMode #page>.bar .close {
   width:44px; height:44px; font:300 25px/1 Geist,system-ui,sans-serif;
-  color:#fffaf2; background:#16171872; border:1px solid #fffcf13d;
+  color:var(--pt-white); background:#16171872; border:1px solid #f9fcff3d;
 }
 body.courtMode #page .courtDirectory {
   flex:1; flex-direction:row; align-items:flex-end; justify-content:center;
@@ -36,16 +36,16 @@ body.courtMode #page .courtDirectory h2 {
 .courtDirectory .roomGrid {
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
   width:min(117dvh,100vw - 180px); height:calc(100dvh - 194px);
-  display:block; border:1px solid #ffe0aa38; border-radius:50%;
-  box-shadow:inset 0 0 18px #ffde9e07,0 0 12px #ffdfaa08;
+  display:block; border:1px solid #dce3ea38; border-radius:50%;
+  box-shadow:inset 0 0 18px #d9e0e707,0 0 12px #dbe2e908;
 }
 body.courtMode #page .roomLink {
   position:absolute; left:var(--east); top:var(--south); transform:translate(-50%,-50%);
   min-height:46px; width:clamp(124px,11vw,146px); border-radius:28px;
   display:flex; flex-direction:row; justify-content:center; gap:6px; padding:4px 10px;
-  color:#fffaf4; font-weight:450; letter-spacing:-.01em;
+  color:var(--pt-white); font-weight:450; letter-spacing:-.01em;
   border:1px solid #ffffff38;
-  background:linear-gradient(130deg,#fff4e41a 3%,transparent 50%,#a2d7dc0e),#19181a8f;
+  background:linear-gradient(130deg,#f0f5fb1a 3%,transparent 50%,#a2d7dc0e),#19181a8f;
   backdrop-filter:saturate(1.08) blur(16px); -webkit-backdrop-filter:saturate(1.08) blur(16px);
   box-shadow:inset 1px 1px 0 #f2f8ff52,inset -1px -1px 1px #d0f2ef36,0 6px 22px #0003;
   text-shadow:0 1px 5px #000b;
@@ -56,12 +56,12 @@ body.courtMode #page .roomLink img {
   -webkit-mask-image:radial-gradient(ellipse 52% 31%,#000 48%,transparent);
 }
 body.courtMode #page .roomLink:is(:hover,:focus-visible,[aria-current]) {
-  border-color:#ffdfaea6; background:#544128b8; box-shadow:inset 1px 1px 1px #fff6de9c,0 0 26px #ffd1a031;
+  border-color:#dbe2e9a6; background:#3d4349b8; box-shadow:inset 1px 1px 1px #f0f6fc9c,0 0 26px #d1d8df31;
 }
 body.courtMode #page .roomLink:focus-visible {outline:2px solid #fff;outline-offset:3px}
 body.courtMode #page .courtDirectory>button,
 body.courtMode #page .courtDirectory>details {
-  background:#191819af; border:1px solid #ffefde38; border-radius:32px;
+  background:#191819af; border:1px solid #ebf1f838; border-radius:32px;
   font-size:13px; padding:0 16px; min-height:42px; text-align:center; flex-shrink:1;
 }
 body.courtMode #page .courtDirectory>details summary {padding:10px 0;font-size:inherit}
@@ -107,22 +107,22 @@ body.courtMode #page .courtDirectory>details[open] {
    dissolves on the first WebGL frame without a minimum loading timer. */
 #loading:not([hidden]){
  display:grid;place-items:center;overflow:hidden;gap:10px;z-index:200;
- background:radial-gradient(ellipse at 50% 47%,#362d24,#141314 52%,#09090b 86%);
+ background:radial-gradient(ellipse at 50% 47%,#2a2e32,#141314 52%,#09090b 86%);
 }
 #loading:after,#loading:before{content:none}
 #loading .threshold{position:absolute;inset:0;z-index:-1;display:grid;place-items:center;
- background:radial-gradient(ellipse 52% 31% at 50% 88%,#a97b5221,transparent 86%),
- radial-gradient(ellipse 26% 2px at 50% 85%,#f9d29690,transparent)}
+ background:radial-gradient(ellipse 52% 31% at 50% 88%,#7b828921,transparent 86%),
+ radial-gradient(ellipse 26% 2px at 50% 85%,#cfd6dd90,transparent)}
 #loading .threshold i{
  position:absolute;width:max(32vmin,235px);height:max(61vmin,320px);
  border-radius:50% 50% 3% 3% / 28% 28% 1% 1%;
  scale:calc(1 + var(--i) * .105 + var(--i) * var(--i) * .022);
- border:1px solid #f7e7c913;border-block-color:#ffe3b74a;
- box-shadow:inset 0 0 21px #f2c78a0c,0 2px 12px #100c08b3;
+ border:1px solid #e1e8ef13;border-block-color:#dfe6ed4a;
+ box-shadow:inset 0 0 21px #c5ccd30c,0 2px 12px #0b0d0eb3;
  opacity:calc(.86 - var(--i) * .052)
 }
 #loading:not([hidden]) svg{width:clamp(54px,9vmin,82px);stroke-width:.66;margin-bottom:18px}
-#loading:not([hidden]) span{font:500 10px/1.5 Geist,Inter,sans-serif;letter-spacing:.36em;color:#ebd8bb}
+#loading:not([hidden]) span{font:500 10px/1.5 Geist,Inter,sans-serif;letter-spacing:.36em;color:var(--pt-accent)}
 body #loading:not([hidden]) p{font:300 clamp(27px,4vmin,42px)/1.18 Fraunces,Georgia,serif;font-family:Fraunces,Georgia,serif!important;letter-spacing:-.04em;margin:0}
 body #loading:has(button) p{font:400 16px/1.6 Geist,Inter,sans-serif;letter-spacing:0}
 #loading button{padding-inline:17px}
@@ -130,7 +130,7 @@ body #loading:has(button) p{font:400 16px/1.6 Geist,Inter,sans-serif;letter-spac
  #loading .threshold{animation:thresholdApproach 3.6s ease-in-out infinite alternate}
  #loading .threshold i{animation:thresholdSpark 3s calc(var(--i)*-.23s) ease-in-out infinite}
  @keyframes thresholdApproach{from{transform:scale(1)}to{transform:scale(1.22)}}
- @keyframes thresholdSpark{50%{border-color:#fdd79d45;filter:brightness(1.2)}}
+ @keyframes thresholdSpark{50%{border-color:#d4dbe245;filter:brightness(1.2)}}
 }
 
 /* The Atrium. Keep the pool visible between a slim header and the doors. */
@@ -138,33 +138,33 @@ body #loading:has(button) p{font:400 16px/1.6 Geist,Inter,sans-serif;letter-spac
 body.inAtrium:not(.looking,.overview,.details,.touring,.talking,.writing,.courtMode) #atriumDock{
  pointer-events:auto;display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;
  gap:2px;padding:5px;overscroll-behavior:contain;touch-action:pan-x;
- border:1px solid #f1e6d339;border-top-color:#fff5e775;border-radius:26px;
- background:linear-gradient(130deg,#f6ecdc17,transparent 37%,#fff2dd0e),#161517a8;
+ border:1px solid #e1e7ed39;border-top-color:#f1f6fb75;border-radius:26px;
+ background:linear-gradient(130deg,#e8edf217,transparent 37%,#edf3fa0e),#161517a8;
  box-shadow:inset 0 1px #fff2,0 9px 36px #06050552;
  backdrop-filter:blur(28px) saturate(1.18);-webkit-backdrop-filter:blur(28px) saturate(1.18)
 }
 body.inAtrium > header #where{font:300 25px/1.24 Fraunces,Georgia,serif;font-family:Fraunces,Georgia,serif!important;letter-spacing:-.035em}
-body.inAtrium:not(.looking,.touring) > header nav button:not(:hover){border-color:#fff3de3b;background:#17151578;box-shadow:inset 0 .8px #fff2}
+body.inAtrium:not(.looking,.touring) > header nav button:not(:hover){border-color:#eef4fa3b;background:#17151578;box-shadow:inset 0 .8px #fff2}
 body.inAtrium > footer{left:50%;width:min(calc(100vw - 460px),960px);padding:0;translate:-50% 0;bottom:max(22px,env(safe-area-inset-bottom));gap:10px}
-body.inAtrium #hint{font:400 13px/1.55 Geist,Inter,sans-serif;letter-spacing:0;max-width:100%;padding:3px 14px;color:#fff9f0;text-wrap:balance;text-shadow:0 1px 5px #070607,0 1px 13px #070607}
+body.inAtrium #hint{font:400 13px/1.55 Geist,Inter,sans-serif;letter-spacing:0;max-width:100%;padding:3px 14px;color:var(--pt-white);text-wrap:balance;text-shadow:0 1px 5px #070607,0 1px 13px #070607}
 body.inAtrium #atriumDock button{
  flex:0 0 clamp(65px,calc((100vw - 514px)/12),76px);
  min-height:66px;min-width:0;display:flex;flex-direction:column;gap:2px;
  border:0;border-radius:20px;background:transparent;box-shadow:none;
  -webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-x;
- color:#fff9f0df;font:450 12px/1.35 Geist,Inter,sans-serif;letter-spacing:-.012em
+ color:#f6fafddf;font:450 12px/1.35 Geist,Inter,sans-serif;letter-spacing:-.012em
 }
 #atriumDock button img{width:47px;height:36px;object-fit:cover;filter:brightness(1.4);mix-blend-mode:screen;mask-image:radial-gradient(ellipse closest-side,#000 58%,transparent);pointer-events:none}
 body.inAtrium #atriumDock button:is(:hover,:focus-visible,.atDoor){
- background:linear-gradient(#f1d4ae2e,#f4cf940a);color:#fff3d8;box-shadow:inset 0 1px #ffebc752,inset 0 0 0 1px #fae5c81e
+ background:linear-gradient(#d1d8df2e,#ccd3da0a);color:var(--pt-white);box-shadow:inset 0 1px #e6edf452,inset 0 0 0 1px #e1e8ef1e
 }
-#atriumDock button:is(:hover,:focus-visible,.atDoor) img{transform:translateY(-1px) scale(1.11);filter:brightness(1.55) drop-shadow(0 1px 7px #fff3d370)}
-#atriumDock button:focus-visible{outline-offset:-2px;outline:2px solid #ffedcb}
+#atriumDock button:is(:hover,:focus-visible,.atDoor) img{transform:translateY(-1px) scale(1.11);filter:brightness(1.55) drop-shadow(0 1px 7px #ecf3fa70)}
+#atriumDock button:focus-visible{outline-offset:-2px;outline:2px solid var(--pt-light)}
 html[data-concept] body.inAtrium #host{
  max-width:none;max-height:none;bottom:max(34px,calc(env(safe-area-inset-bottom) + 12px));left:max(20px,env(safe-area-inset-left));right:auto;
  justify-content:start;width:207px;height:55px;gap:3px;padding:0 50px 0 2px;border-radius:32px;
  overflow:hidden;background:linear-gradient(116deg,#fcfff820,transparent 57%),#171616a8;
- -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-color:#ffedd647;border-top-color:#fff9ee88;
+ -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-color:#e8eff647;border-top-color:#f6f9fd88;
  box-shadow:inset 0 1px #fff1,0 7px 26px #0003
 }
 html[data-concept] body.inAtrium #host img{width:46px;height:51px;object-fit:contain;filter:brightness(1.18)}
@@ -173,7 +173,7 @@ html[data-concept] body.inAtrium #host span:after{content:none}
 body.inAtrium:not(.writing,.touring,.looking,.details,.talking,.overview,.resting,.courtMode) #quickMic{
  position:fixed;z-index:4;display:flex;bottom:max(39px,calc(env(safe-area-inset-bottom) + 17px));
  left:calc(max(20px,env(safe-area-inset-left)) + 157px);width:45px;height:45px;min-height:45px;
- background:linear-gradient(120deg,#fffbf4,#ebd5b5);color:#26221f;box-shadow:0 3px 12px #0004,inset 0 1px #fff
+ background:linear-gradient(120deg,var(--pt-white),var(--pt-accent));color:#202325;box-shadow:0 3px 12px #0004,inset 0 1px #fff
 }
 body.inAtrium #quickMic:hover{filter:brightness(1.09)}
 body.inAtrium #quickMic svg{width:19px;height:19px}
@@ -224,7 +224,7 @@ body:has(#mindOverview[open]) #quickMic{visibility:hidden}
  body.tourPaused header nav #tourStart:not([hidden]){
    position:fixed;left:50%;top:calc(max(20px,env(safe-area-inset-top)) + 54px);
    transform:translateX(-50%);width:max-content;min-height:40px;padding-inline:16px;
-   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);background:#19150feb;
+   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);background:#141517eb;
    box-shadow:inset 0 1px 1px #fff2,0 5px 20px #0002;z-index:7
  }
  body.tourPaused .rvBrief,body.tourPaused .roomScene,

@@ -16,12 +16,12 @@
 #phone #dialog .workLane[hidden]{display:none}
 #phone #dialog .workLane .guideEntry{width:100%;min-width:0}
 #phone #dialog .workLane .guideEntry input{min-width:0}
-#phone #dialog .workLane .guideEntry:focus-within{border-color:#e9cd9d99;box-shadow:0 0 0 3px #e9cd9d0e}
+#phone #dialog .workLane .guideEntry:focus-within{border-color:#c9d0d799;box-shadow:0 0 0 3px #c9d0d70e}
 @media(max-width:980px){
  #phone #dialog .workLane:is(.reflectionTalk,.spTalk){position:sticky;bottom:-1px;z-index:5;flex:none;order:9;background:linear-gradient(0deg,#121214 75%,transparent);padding:15px 0 max(8px,env(safe-area-inset-bottom));margin-top:auto}
  #phone #dialog .workLane:is(.reflectionTalk,.spTalk) .wlHistory{display:block}
  #phone #dialog .workLane .wlLabel,#phone #dialog .workLane .wlLines p:not(:last-child),#phone #dialog .workLane .wlLines p.wlUser{display:none}
- #phone #dialog .workLane .wlLines p{font-size:13px;color:#efd8b7;text-align:left;line-height:1.4;margin:0 0 9px}
+ #phone #dialog .workLane .wlLines p{font-size:13px;color:var(--pt-accent);text-align:left;line-height:1.4;margin:0 0 9px}
 }
 @media(min-width:981px){
  .cockpit #phone #dialog .sheet:has(.workLane:not([hidden])){animation:none;transform:none;backdrop-filter:none;contain:none}
@@ -33,13 +33,13 @@
   --space:calc(100vw - var(--work-width));--span:min(620px,var(--space) - 9vw);
   position:fixed;inset:auto auto max(28px,5dvh) calc((var(--space) - var(--span)) / 2);z-index:6;width:var(--span);max-width:none;
   flex:none;display:block;margin:0;padding:0;background:none;border:none;box-shadow:none;backdrop-filter:none;
-  color:#f6f0e7;text-align:left;box-sizing:border-box}
+  color:var(--pt-light);text-align:left;box-sizing:border-box}
  .cockpit #phone #dialog .workLane .wlHistory{display:grid;gap:11px;margin:0 auto 15px;text-align:left;width:100%}
- .cockpit #phone #dialog .workLane .wlLabel{display:flex;align-items:center;gap:10px;font:550 11px/1.4 Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e1c299}
- .cockpit #phone #dialog .workLane .wlLabel:after{content:"";height:1px;background:linear-gradient(90deg,#ead1ae39,transparent);flex:1}
- .cockpit #phone #dialog .workLane .wlLines{display:flex;flex-direction:column-reverse;max-height:clamp(105px,16dvh,210px);overflow:auto;scrollbar-width:thin;scrollbar-color:#d3b4894a transparent;overscroll-behavior:contain;text-align:left}
- .cockpit #phone #dialog .workLane .wlLines p{flex:none;width:fit-content;max-width:100%;font:450 clamp(15px,1.15vw,18px)/1.48 Manrope,sans-serif;white-space:pre-line;overflow-wrap:anywhere;margin:0;text-align:left;letter-spacing:0;color:#f7f3ec}
- .cockpit #phone #dialog .workLane .wlLines .wlUser{margin-left:auto;border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:92%;font-size:14px;color:#f3e6d2;background:#dcc09514;border:1px solid #e8cc9d24}
+ .cockpit #phone #dialog .workLane .wlLabel{display:flex;align-items:center;gap:10px;font:550 11px/1.4 Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--pt-soft)}
+ .cockpit #phone #dialog .workLane .wlLabel:after{content:"";height:1px;background:linear-gradient(90deg,#cdd4db39,transparent);flex:1}
+ .cockpit #phone #dialog .workLane .wlLines{display:flex;flex-direction:column-reverse;max-height:clamp(105px,16dvh,210px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b1b8bf4a transparent;overscroll-behavior:contain;text-align:left}
+ .cockpit #phone #dialog .workLane .wlLines p{flex:none;width:fit-content;max-width:100%;font:450 clamp(15px,1.15vw,18px)/1.48 Manrope,sans-serif;white-space:pre-line;overflow-wrap:anywhere;margin:0;text-align:left;letter-spacing:0;color:var(--pt-white)}
+ .cockpit #phone #dialog .workLane .wlLines .wlUser{margin-left:auto;border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:92%;font-size:14px;color:var(--pt-light);background:#bcc3ca14;border:1px solid #c8cfd624}
  .cockpit #phone #dialog .workLane .wlLines p+p{margin-top:12px}
  .cockpit #phone #dialog .workLane .wlLines:empty,.cockpit #phone #dialog .workLane .psSpeakHint:not(:has(button)){display:none}
  .cockpit #phone #dialog .workLane .geHint:not(:empty){position:absolute;top:100%;width:100%;text-align:center;line-height:1.25;margin-top:5px}
@@ -55,8 +55,8 @@
 @media(prefers-reduced-motion:no-preference){
  .workLane .wlLines p:last-child{animation:wlReveal .22s ease-out}
 }
-#phone #dialog .workLane .wlArea{font:500 14px Manrope,sans-serif;color:#f0d9b6;background:#221f1c;border:1px solid #e0c49338;border-radius:18px;max-width:100%;padding:6px 13px;margin:0 0 9px}
-#phone #dialog .timePlanner button[data-tp=save]:enabled{color:#201913}
+#phone #dialog .workLane .wlArea{font:500 14px Manrope,sans-serif;color:var(--pt-accent);background:#1d1f22;border:1px solid #c0c7ce38;border-radius:18px;max-width:100%;padding:6px 13px;margin:0 0 9px}
+#phone #dialog .timePlanner button[data-tp=save]:enabled{color:#181a1c}
 @media(max-width:980px){
  #phone #dialog .sheet.isReflection:has(.workLane){display:flex;flex-direction:column;overflow:hidden}
  #phone #dialog .sheet.isReflection:has(.workLane) .recHost{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 3px}
@@ -88,7 +88,7 @@
  .cockpit #phone #dialog .sheet.psSpace:has(.workLane) .psRail :is(.psCaption,.psRing){display:none}
 }
 #phone #dialog .psSheet:has(.workLane) .brAnother{display:none}
-#phone #dialog .workLane .wlStop{color:#e7cca5;border:1px solid #e7cca536;background:#161515;min-height:40px;display:block;border-radius:22px;margin:6px auto 0;padding:0 16px}
+#phone #dialog .workLane .wlStop{color:var(--pt-accent);border:1px solid #c8cfd636;background:#161515;min-height:40px;display:block;border-radius:22px;margin:6px auto 0;padding:0 16px}
 .wlLines{overflow-anchor:none}
 @keyframes wlReveal{from{opacity:.18}to{opacity:1}}
 

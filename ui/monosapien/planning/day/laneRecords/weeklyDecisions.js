@@ -3,7 +3,7 @@
 const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 const name=r=>String(r.pillar||(r.kind==='reflection'?'Faith':'Learning')).trim()
 const spokenDay=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})
-const workLabel=r=>['Work','Career'].includes(name(r))&&r.title?String(r.title).replace(/\s+/g,' ').slice(0,66):name(r)+' follow-up'
+const workLabel=r=>['Work','Career'].includes(name(r))&&r.title?'“'+String(r.title).replace(/\s+/g,' ').slice(0,66)+'”':name(r)+' follow-up'
 const outcomes=new Set(['Achieved','Done','Closed','Decided','Published','Enjoyed'])
 // Filter before creating *any* preview, total, chart, link or spoken line.
 export const visibleInAtrium=r=>r&&!r.private&&!r.hidden&&!r.archived&&!r.unconfirmed&&!r.guess&&
@@ -28,6 +28,17 @@ export function sameDayFollowUp(records,day,review){
    ['Health','People','Faith'].includes(name(r))&&
    [r.fields?.review,r.fields?.next,r.fields?.checkIn,r.fields?.revisit].includes(review))
 }
+// The spoken opening and the visual agenda should start on the same decision.
+// Keep all evidence available, without asking twice about the same commitment.
+export function meetingAgenda(points){
+ const priority=['A trade-off to check','Check back','A decision to delegate','Next seven days',
+   'From learning to practice','Recorded outcomes','Time protected','Across two weeks','Look back']
+ const sorted=[...points].sort((a,b)=>priority.indexOf(a.label)-priority.indexOf(b.label))
+ const first=sorted[0]
+ if(!first?.other)return sorted
+ return sorted.filter(point=>!['Next seven days','Check back'].includes(point.label)||
+   ![first,first.other].some(ref=>ref.id&&ref.id===point.id&&ref.room===point.room))
+}
 export function weeklyDecisions(records,day){
  const {visible,week}=reviewRows(records,day)
  const delta=d=>(Date.parse(d)-Date.parse(day))/86400000
@@ -46,9 +57,11 @@ export function weeklyDecisions(records,day){
   const d=[f.review,f.next,f.checkIn,f.revisit].filter(date).sort()[0]
   return d&&delta(d)<=7?[{r,d}]:[]
  }).sort((a,b)=>a.d.localeCompare(b.d))
- const due=dates.find(x=>x.d<=day),upcoming=dates.find(x=>x.d>day)
- if(due)add('Check back',workLabel(due.r)+' was due for review on '+spokenDay(due.d)+'. Is it still open?',name(due.r),due.r)
- const nextWork=dates.filter(x=>['Work','Career'].includes(name(x.r)))
+ // A stale review from years ago should never bury today's decision.
+ const due=dates.filter(x=>x.d<=day).pop(),upcoming=dates.find(x=>x.d>day)
+ if(due)add('Check back',workLabel(due.r)+(due.d===day?' is up for review today. What needs your decision?':
+    ' was due for review on '+spokenDay(due.d)+(due.d.slice(0,4)!==day.slice(0,4)?' '+due.d.slice(0,4):'')+'. Is it still open?'),name(due.r),due.r)
+ const nextWork=dates.filter(x=>delta(x.d)>=-6&&['Work','Career'].includes(name(x.r)))
  const privateDates=dates.filter(x=>['Health','People','Faith'].includes(name(x.r)))
  // Both lists are ordered by date. Prefer commitments on the same day,
  // then the closest pair and the smallest distance from today. Avoid a
@@ -60,16 +73,25 @@ export function weeklyDecisions(records,day){
      const gap=Math.abs(delta(work.d)-delta(home.d))
      const distance=Math.max(Math.abs(delta(work.d)),Math.abs(delta(home.d)))
      if(distance>7||gap>2)continue
-     const rank=gap*10+distance
+     const rank=(home.d<day||work.d<day?40:0)+gap*10+distance
      if(rank<best){best=rank;personal=home;other=work}
    }
  }
  if(personal&&other){
-   add('A trade-off to check',workLabel(other.r)+' is down for '+spokenDay(other.d)+'. Your '+name(personal.r)+' follow-up is '+
-     (other.d===personal.d?'on the same day':'on '+spokenDay(personal.d))+'. Could you delegate the review to protect that time?',name(other.r),other.r)
- }else if(nextWork.length>=2){
-   const {r,d}=nextWork[0]
-   add('A decision to delegate',nextWork.length+' work or career reviews by next week. The earliest is '+d+'. Does it need your decision?',name(r),r)
+   const past=personal.d<day||other.d<day
+   const personalLabel=({People:'a personal follow-up',Health:'a health follow-up',Faith:'a Faith follow-up'})[name(personal.r)]
+   const when=d=>d===day?'today':'on '+spokenDay(d)
+   add('A trade-off to check','You planned to revisit '+workLabel(other.r)+' '+when(other.d)+'. You '+(personal.d<day?'had ':'have ')+personalLabel+
+     (other.d===personal.d?' on the same day':' '+when(personal.d))+
+     (past?'. Which still needs your attention?':'. Could you delegate the review and keep the final decision?'),name(other.r),other.r)
+   // Never include the other person's name or private details in a joint review.
+   points.at(-1).other={room:name(personal.r),id:personal.r.id}
+ }else{
+   const pending=nextWork.filter(x=>x.d>=day)
+   if(pending.length>=2){
+     const {r,d}=pending[0]
+     add('A decision to delegate',pending.length+' work or career reviews are coming up. The first is '+workLabel(r)+' on '+spokenDay(d)+'. Which decisions could your team take?',name(r),r)
+   }
  }
  if(prior.length&&week.length){
    const earlier=new Set(prior.map(name)),current=new Set(week.map(name))

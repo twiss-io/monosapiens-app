@@ -1,0 +1,12 @@
+/* Shared by the cockpit and the standalone Atrium. Keep the chrome neutral
+   so room reflections and the data series retain their own colours. */
+:root {
+ --pt-white: #f8f9fa;
+ --pt-light: #e8ecf0;
+ --pt-accent: #d0d7df;
+ --pt-soft: #bbc3cc;
+ --pt-muted: #a4adb7;
+ --pt-ink: #171a1e;
+ --pt-face: linear-gradient(112deg, #c5cbd2 0%, #e5e9ed 24%, #fafbfc 45%, #e5e9ed 67%, #c9cfd6 100%);
+ --pt-edge: inset 0 1px #ffffffdb, inset 0 -1px 2px #7d858f66;
+}

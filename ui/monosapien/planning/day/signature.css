@@ -1,5 +1,5 @@
 /* A consistent metal finish across the collection. Each plate has its own subject and light. */
-.linked #dialog .sheet:is(.psSheet,.psDirectory){--gutter:22px;--pearl:#efd7b5;--thin:#ffffff1f;--smoke:#b6b5b7;background:linear-gradient(149deg,#151517,#0b0b0d 47%,#101012) padding-box,var(--edge) border-box;padding-inline:var(--gutter);color:#f3f1ee;overscroll-behavior:contain}
+.linked #dialog .sheet:is(.psSheet,.psDirectory){--gutter:22px;--pearl:var(--pt-accent);--thin:#ffffff1f;--smoke:#b6b5b7;background:linear-gradient(149deg,#151517,#0b0b0d 47%,#101012) padding-box,var(--edge) border-box;padding-inline:var(--gutter);color:var(--pt-light);overscroll-behavior:contain}
 .cockpit #dialog .sheet:is(.psSheet,.psDirectory){--gutter:32px;width:clamp(480px,39vw,648px)}
 .cockpit #dialog .sheet.psDirectory{width:clamp(527px,40.5vw,756px)}
 @media(max-width:980px){.linked #dialog .sheet.psSheet:not(.psEdit){height:94%}}
@@ -19,21 +19,21 @@
 .psLink{min-height:39px;color:var(--pearl);font-size:13px;text-align:left;gap:5px;line-height:1.4}
 .psLink svg,.psChoice svg{flex:none}
 .psLink:hover,.psLink:focus-visible{color:white}
-.psTile{display:block;position:relative;overflow:hidden;min-width:0;background:linear-gradient(151deg,#1f1f22,#0e0e10);border-radius:16px;border:1px solid #e0d8ce36;box-shadow:inset 0 -1px #0006,0 6px 20px #0004;text-align:left;color:var(--ink)}
-.psTile .psName .ico{color:#dfc6a8;opacity:.85}
+.psTile{display:block;position:relative;overflow:hidden;min-width:0;background:linear-gradient(151deg,#1f1f22,#0e0e10);border-radius:16px;border:1px solid #d5d9dd36;box-shadow:inset 0 -1px #0006,0 6px 20px #0004;text-align:left;color:var(--ink)}
+.psTile .psName .ico{color:var(--pt-accent);opacity:.85}
 .psTile .psName small{display:inline-flex;align-items:center;height:17px}
 .psCover,.psScene{display:block;position:relative;isolation:isolate;overflow:hidden;background:#09090b}
 .psCover img,.psScene img{display:block;width:100%;height:auto;pointer-events:none;user-select:none}
 .psCover ms-art,.psMiniDial{transition:transform .65s cubic-bezier(.21,.66,.26,1)}
 .psMiniDial,.psScene svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.psNumber{position:absolute;left:10px;top:7px;color:#c4bcb2;letter-spacing:1.6px;font:500 10px Manrope;font-variant-numeric:tabular-nums}
+.psNumber{position:absolute;left:10px;top:7px;color:var(--pt-soft);letter-spacing:1.6px;font:500 10px Manrope;font-variant-numeric:tabular-nums}
 .psName{padding:10px 12px 11px;gap:5px}
 .psName span{font:300 18px/1.35 var(--display);letter-spacing:-.046em}
-.psName small{font-variant-numeric:tabular-nums;color:#bbb8b5;font-size:11px}
+.psName small{font-variant-numeric:tabular-nums;color:var(--pt-soft);font-size:11px}
 .psBar{display:block;width:100%;height:3px;background:#ffffff16;overflow:hidden;border-radius:8px}
-.psBar i{height:100%;display:block;background:linear-gradient(95deg,#967d5b,#ebd0a9,#fff6e9)}
+.psBar i{height:100%;display:block;background:linear-gradient(95deg,#798087,var(--pt-accent),var(--pt-white))}
 .psTile>.psBar{width:auto;height:2px;margin:0 12px 13px}
-.psTile:hover,.psTile:focus-visible{border-color:#eed9b896}
+.psTile:hover,.psTile:focus-visible{border-color:#d4dbe296}
 .psTile:hover ms-art,.psTile:hover .psMiniDial,.psTile:focus-visible ms-art,.psTile:focus-visible .psMiniDial{transform:scale(1.085)}
 .linked #phone #dialog .sheet.psDirectory h2{margin:22px 0 4px;text-align:left;font-size:clamp(32px,3vw,44px)}
 .psFlip{display:flex;align-items:center;gap:2px}
@@ -44,8 +44,8 @@
 .psScene{margin:0 calc(-1 * var(--gutter));touch-action:pan-y;border-bottom:1px solid #fff1}
 .psScene:after{content:"";pointer-events:none;position:absolute;inset:0;box-shadow:inset 0 0 29px 3px #07070966}
 .psScene .psCarry{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:100%;width:auto;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);pointer-events:none}
-.psPending{display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid #ede1d116;border-radius:18px;color:#c7bba9;font-size:14px;background:linear-gradient(140deg,#211f1e66,transparent)}
-.psPending i{height:6px;border-radius:4px;background:linear-gradient(90deg,#e3d7cd1a,#fff2dc37,#e3d7cd1a);background-size:230% 100%;width:90%}
+.psPending{display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid #dde2e816;border-radius:18px;color:var(--pt-soft);font-size:14px;background:linear-gradient(140deg,#211f1e66,transparent)}
+.psPending i{height:6px;border-radius:4px;background:linear-gradient(90deg,#d4d9de1a,#edf3fa37,#d4d9de1a);background-size:230% 100%;width:90%}
 .psPending i:last-child{width:58%}
 .psCompact{width:calc(100% + 2 * var(--gutter));height:auto;aspect-ratio:4.25}
 .psCompact ms-art,.psCompact svg{width:51%;position:absolute;left:24.5%;top:50%;height:auto;transform:translateY(-50%);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
@@ -54,12 +54,12 @@
 .psCaption{display:block;color:var(--pearl);font:600 11px/1.55 Manrope;letter-spacing:1.55px;text-transform:uppercase}
 .linked #phone #dialog .psHeading h2{margin:0;font:300 clamp(38px,3.4vw,52px)/1.07 var(--display);letter-spacing:-.057em}
 .linked #phone #dialog .psEdit h2{margin:22px 0 4px;text-align:left}
-.psRing{display:grid;place-content:center;border-radius:50%;width:73px;height:73px;flex:none;background:conic-gradient(#e9cc9f var(--known),#ffffff20 var(--known));font:500 17px Manrope;font-variant-numeric:tabular-nums}
+.psRing{display:grid;place-content:center;border-radius:50%;width:73px;height:73px;flex:none;background:conic-gradient(var(--pt-accent) var(--known),#ffffff20 var(--known));font:500 17px Manrope;font-variant-numeric:tabular-nums}
 .psRing>span{width:68px;height:68px;display:flex;align-content:center;justify-content:center;align-items:baseline;flex-wrap:wrap;background:#0e0e10;border-radius:50%}
 .psRing em{font-size:11px;font-style:normal}
 .psRing small{font-size:11px;width:100%;color:#b8b7bb}
-.psRing:hover>span{background:#1c1b19}
-.psFocus{border:1px solid #f4e5d125;border-radius:18px;padding:18px 20px 15px;background:radial-gradient(ellipse at 15% -32%,#8b7e701f,transparent 79%),linear-gradient(153deg,#1b1b1e,#111113);overflow:hidden;position:relative}
+.psRing:hover>span{background:#191b1d}
+.psFocus{border:1px solid #e0e7ee25;border-radius:18px;padding:18px 20px 15px;background:radial-gradient(ellipse at 15% -32%,#7a80851f,transparent 79%),linear-gradient(153deg,#1b1b1e,#111113);overflow:hidden;position:relative}
 .psFocus .psCaption{font-size:10.5px;letter-spacing:1.6px}
 .psMeta{margin-bottom:9px}
 .psValue{font:300 31px/1.22 Numerals,Manrope;letter-spacing:-1px;font-variant-numeric:tabular-nums}
@@ -67,7 +67,7 @@
 .lsView .psValue small{color:var(--smoke);font:400 13px/1.55 Manrope;letter-spacing:0;margin:4px 0}
 .psHeadline{font:300 23px/1.35 var(--display);letter-spacing:-.035em;text-wrap:pretty;max-width:35ch}
 .psLine{margin:6px 0 4px;color:#c3c1c4;font-size:14px;line-height:1.6;text-wrap:pretty}
-.psChoice{display:flex;justify-content:space-between;min-height:38px;color:#f4f1ee;font:500 15px/1.45 Manrope;text-align:left;width:100%;overflow-wrap:anywhere}
+.psChoice{display:flex;justify-content:space-between;min-height:38px;color:var(--pt-light);font:500 15px/1.45 Manrope;text-align:left;width:100%;overflow-wrap:anywhere}
 .psChoice svg{color:var(--pearl)}
 .psActions{margin:14px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .psActions button{min-height:50px;gap:8px;padding:9px 10px;border-radius:15px;font-size:14px;line-height:1.38}
@@ -84,10 +84,10 @@
 .psTags span{padding:5px 10px;border:1px solid var(--thin);border-radius:30px;font-size:13px}
 .psAbout{font-size:14px}
 
-.psQuote{font:100px/.8 var(--display);position:absolute;top:10px;right:22px;color:#e9cfaa40}
+.psQuote{font:100px/.8 var(--display);position:absolute;top:10px;right:22px;color:#cbd2d940}
 .psReflection .psHeadline{font:400 28px/1.14 Script,Georgia;letter-spacing:0;max-width:85%}
 .psVision,.psLibrary,.psLetter{display:grid;align-items:center;grid-template-columns:77px minmax(0,1fr);gap:20px}
-.psMonogram{width:77px;height:96px;display:grid;place-content:center;text-transform:uppercase;border:1px solid #e2d1bc4f;box-shadow:inset 0 0 0 4px #181717,inset 0 0 0 5px #fff1;border-radius:45%;font:italic 43px Script;background:radial-gradient(ellipse,#443c33,#17171b);color:#f6ead8}
+.psMonogram{width:77px;height:96px;display:grid;place-content:center;text-transform:uppercase;border:1px solid #ccd3da4f;box-shadow:inset 0 0 0 4px #181717,inset 0 0 0 5px #fff1;border-radius:45%;font:italic 43px Script;background:radial-gradient(ellipse,#393d41,#17171b);color:var(--pt-light)}
 .psVitals,.psCash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 14px}
 .psVitals .psValue+.psValue,.psCash>div+div{border-left:1px solid #fff2;padding-left:16px}
 .psScale,.psWave{display:flex;align-items:center;height:33px;gap:3px;margin:14px 0}
@@ -97,32 +97,32 @@
 .psLedger{font-size:14px;font-variant-numeric:tabular-nums;border-top:1px solid var(--thin);padding:6px 0;color:#b9b7ba}
 .psLedger b{font-weight:500;color:#fff}
 .psFaces{display:flex;align-items:center;padding-left:7px}
-.psAvatar{width:45px;height:45px;border-radius:50%;box-shadow:0 0 0 3px #171718;background:linear-gradient(145deg,#4e4944,#141414);border:1px solid #ffffff35;margin-left:-7px;font:300 18px var(--display);color:#f4e3c9}
-.psBooks{height:86px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #d5be9980}
-.psBooks i{display:block;border-radius:2px;height:88%;width:13px;background:linear-gradient(90deg,#565455,#a6a19c,#383739);box-shadow:inset 0 7px #ffffff27,inset 0 -9px #0004}
+.psAvatar{width:45px;height:45px;border-radius:50%;box-shadow:0 0 0 3px #171718;background:linear-gradient(145deg,#474a4d,#141414);border:1px solid #ffffff35;margin-left:-7px;font:300 18px var(--display);color:var(--pt-light)}
+.psBooks{height:86px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #b9c0c780}
+.psBooks i{display:block;border-radius:2px;height:88%;width:13px;background:linear-gradient(90deg,#565455,var(--pt-muted),#383739);box-shadow:inset 0 7px #ffffff27,inset 0 -9px #0004}
 .psBooks i:nth-child(2){height:100%;width:17px}
-.psBooks i:nth-child(3){height:78%;background:linear-gradient(90deg,#594a37,#c1ab8b,#332923)}
+.psBooks i:nth-child(3){height:78%;background:linear-gradient(90deg,#454c52,var(--pt-muted),#272b2f)}
 .psBooks i:nth-child(4){height:71%;width:7px}
 .psBooks i:last-child{transform:rotate(-14deg) translateX(9px);height:82%}
 .psTimeline{margin-left:5px}
-.psTimeline>div{padding:2px 0 8px 20px;position:relative;border-left:1px solid #ebd1b34f}
+.psTimeline>div{padding:2px 0 8px 20px;position:relative;border-left:1px solid #ced5dc4f}
 .psTimeline>div:last-child{border-color:transparent;padding-bottom:0}
-.psTimeline>div:before{content:"";position:absolute;width:7px;height:7px;top:8px;left:-4px;background:#f7dbaa;border-radius:50%;box-shadow:0 0 11px #ffdfa670}
-.psTimeline .psCaption{color:#b4b1ae;letter-spacing:.2px;text-transform:none;font-size:13px}
-.psTimeline .psLine{font-size:15px;color:#f3f0ed}
+.psTimeline>div:before{content:"";position:absolute;width:7px;height:7px;top:8px;left:-4px;background:var(--pt-accent);border-radius:50%;box-shadow:0 0 11px #dbe2e970}
+.psTimeline .psCaption{color:var(--pt-muted);letter-spacing:.2px;text-transform:none;font-size:13px}
+.psTimeline .psLine{font-size:15px;color:var(--pt-light)}
 .psWave{width:36%;margin:0;gap:2px}
-.psWave i{background:linear-gradient(#f9eedb,#8c8273)}
+.psWave i{background:linear-gradient(var(--pt-light),#7e8388)}
 .psFocus8 .psBar{margin-top:13px}
 .psCash{grid-template-columns:1fr 1fr;gap:15px}
 .psCash .psBar{margin-top:14px}
 .psCash>div:last-child i{background:var(--iris)}
-.psPerforated{border-top:1px dashed #f3d3a244;margin:13px 0;position:relative}
+.psPerforated{border-top:1px dashed #cfd6dd44;margin:13px 0;position:relative}
 .psPerforated:before,.psPerforated:after{content:"";position:absolute;width:18px;height:18px;top:-9px;left:-30px;border-radius:50%;background:#0c0c0e;border:1px solid #fff2}
 .psPerforated:after{right:-30px;left:auto}
 .psTicket .ico{color:var(--pearl)}
 .psTicket>.psPair .ico{transform:rotate(53deg)}
 .psLetter{grid-template-columns:minmax(0,1fr) 70px}
-.psStamp{border:1px dashed #dcc6a6;outline:1px solid #dcc6a670;outline-offset:-5px;display:grid;place-content:center;width:62px;height:76px;transform:rotate(8deg);color:#f2d8b3;background:repeating-linear-gradient(45deg,#93785318 0px 1px,transparent 1px 4px)}
+.psStamp{border:1px dashed var(--pt-accent);outline:1px solid #c1c8cf70;outline-offset:-5px;display:grid;place-content:center;width:62px;height:76px;transform:rotate(8deg);color:var(--pt-accent);background:repeating-linear-gradient(45deg,#747b8218 0px 1px,transparent 1px 4px)}
 @media(min-width:620px){.psGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.psName{padding:11px 16px}.psName span{font-size:22px}.psTile>.psBar{margin:0 16px 15px}.psNumber{font-size:11px}.psName small{font-size:13px}}
 @media(max-width:410px){.psFocus{padding:16px}.psValue{font-size:25px}.psActions{gap:7px}.psActions button{font-size:13px;padding-inline:7px;gap:6px}.psHeadline{font-size:21px}.psNav{width:33px}.psVitals .psValue+.psValue{padding-left:11px}.psCaption{letter-spacing:1.1px}}
 @media(max-width:355px){.linked #dialog .sheet:is(.psSheet,.psDirectory){--gutter:16px}.psFlip em,.psActions svg{display:none}.psGrid{gap:7px}.psName{padding:8px}.psName span{font-size:16px}.psRing{width:63px;height:63px}.psRing>span{width:58px;height:58px}.psActions button{font-size:12.5px}.psStamp{justify-self:end}.psScale{gap:1.5px}}
@@ -155,17 +155,17 @@ body:not(.artMotion) ms-art>canvas{display:none}
 #silk.noSurface{overflow:hidden}
 #silk #fallback:has(canvas:not([hidden])){background-image:none!important}
 #playArt[hidden]{display:none!important}
-#playArt{color:#e5c7a4}
+#playArt{color:var(--pt-accent)}
 @media(max-width:420px){.dcHeader:has(#playArt:not([hidden])) .dcBrand span{display:none}}
 
 /* Per-pillar priority without replacing the interactive instruments. */
-.psView>.psLayouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:2px;margin:1px 0 14px;padding:3px;background:#14141682;border:1px solid #e8d6b926;border-radius:24px}
-.psView .psLayouts button{display:block;padding:5px 2px;min-height:38px;font-size:12px;font-weight:500;line-height:1.2;letter-spacing:.005em;color:#bcb8b3;border-radius:22px;border:1px solid transparent;transition:color .2s,background-color .2s}
-.psView .psLayouts button[aria-pressed=true]{color:#f4e7d5;border-color:#e4bf8842;background:linear-gradient(135deg,#f0d3aa25,#b99a7916)}
+.psView>.psLayouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:2px;margin:1px 0 14px;padding:3px;background:#14141682;border:1px solid #d1d8df26;border-radius:24px}
+.psView .psLayouts button{display:block;padding:5px 2px;min-height:38px;font-size:12px;font-weight:500;line-height:1.2;letter-spacing:.005em;color:var(--pt-soft);border-radius:22px;border:1px solid transparent;transition:color .2s,background-color .2s}
+.psView .psLayouts button[aria-pressed=true]{color:var(--pt-light);border-color:#bcc3ca42;background:linear-gradient(135deg,#cfd6dd25,#979ea516)}
 .psView .psLayouts button:hover{color:#fff}
-.psView .psLayouts button:focus-visible{outline:2px solid #f1d3ad;outline-offset:1px}
+.psView .psLayouts button:focus-visible{outline:2px solid var(--pt-accent);outline-offset:1px}
 .psView>.psGoal[hidden]{display:none}
-.psView[data-layout=goals]>.psGoal,.psView[data-layout=activity]>.psActivity{margin:12px 0 0;padding:16px;border:1px solid #c3a67733;border-radius:18px;background:linear-gradient(112deg,#edd2af10,transparent 90%)}
+.psView[data-layout=goals]>.psGoal,.psView[data-layout=activity]>.psActivity{margin:12px 0 0;padding:16px;border:1px solid #a2a9b033;border-radius:18px;background:linear-gradient(112deg,#ced5dc10,transparent 90%)}
 .psView[data-layout=goals]>.psGoal .psLine{margin:7px 0 0;font-size:17px;line-height:1.5;overflow-wrap:anywhere}
 .psView[data-layout=activity]>.psActivity{padding:10px 13px}
 .psView[data-layout=activity]>.psActivity>:first-child{margin-top:5px}
@@ -186,7 +186,7 @@ body:not(.artMotion) ms-art>canvas{display:none}
 #dialog .psSheet:not(.psEdit,.psPreview) .psHeading .psCaption{margin-bottom:3px;letter-spacing:1.45px;font-size:10px;color:rgb(var(--shine))}
 .linked #phone #dialog .psSheet:not(.psEdit,.psPreview) .psHeading h2{font-size:clamp(35px,3.2vw,52px);text-shadow:0 1px 8px #121213}
 #dialog .psSheet:not(.psEdit,.psPreview) .psRing{display:block;position:relative;pointer-events:auto;width:auto;height:auto;background:none;min-height:30px;line-height:1;border-radius:0}
-#dialog .psSheet:not(.psEdit,.psPreview) .psRing>span{height:auto;width:auto;gap:1px;font-size:11px;line-height:1.2;align-items:center;background:none;color:#ddd4c7}
+#dialog .psSheet:not(.psEdit,.psPreview) .psRing>span{height:auto;width:auto;gap:1px;font-size:11px;line-height:1.2;align-items:center;background:none;color:var(--pt-accent)}
 #dialog .psSheet:not(.psEdit,.psPreview) .psRing>span:before{content:'';height:13px;width:13px;margin-right:5px;border-radius:50%;background:conic-gradient(rgb(var(--shine)) var(--known),#ffffff29 var(--known));mask-image:radial-gradient(circle,transparent 46%,#000 50%)}
 #dialog .psSheet:not(.psEdit,.psPreview) .psRing small{width:auto;margin-left:3px}
 #dialog .psSheet:not(.psEdit,.psPreview) .psRing small:after{content:' ›';font-size:14px}
@@ -202,22 +202,22 @@ body:not(.artMotion) ms-art>canvas{display:none}
    Colour distinguishes personal notes, linked records and the current goal. */
 .psRail{display:contents}
 .psView>.psAside{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
-.psView .psActions .psSecondary{font-size:13px;min-height:42px;color:#e8e6e2;background:#ffffff07;border-color:#ffffff21}
+.psView .psActions .psSecondary{font-size:13px;min-height:42px;color:var(--pt-light);background:#ffffff07;border-color:#ffffff21}
 .psView .psActivity{min-width:0}
 .psView .psActivity [hidden]{display:none!important}
 .psView .psRange{display:flex;align-items:center;gap:4px;margin:10px 0 5px}
 .psView .psActivity h3{flex:1;min-width:0;margin:0;padding:6px 0;overflow-wrap:anywhere;line-height:1.5;color:#c7ded7;font-size:10.5px}
 .psView .psNotes h3{color:#c8d8ee}
-.psView .psRange button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;color:#e6dbcf;border-radius:50%;background:#ffffff08;border:1px solid #ffffff1d}
+.psView .psRange button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;color:var(--pt-accent);border-radius:50%;background:#ffffff08;border:1px solid #ffffff1d}
 .psView .psRange button:disabled{opacity:.35}
 .psView .psRange button:enabled:hover{background:#fff1}
-#dialog .psView .psActivity .psFind{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 13px;margin:16px 0 0;font:400 16px/1.4 Manrope,sans-serif;border-radius:14px;background:#ffffff05;border:1px solid #ffffff26;color:#f7f3ec;color-scheme:dark}
-#dialog .psView .psFind::placeholder{color:#bdb7b1;font-size:14px}
-#dialog .psView :is(.psFind,.psRange button,.psLongGoal summary):focus-visible{outline:2px solid #e7c797;outline-offset:2px}
+#dialog .psView .psActivity .psFind{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 13px;margin:16px 0 0;font:400 16px/1.4 Manrope,sans-serif;border-radius:14px;background:#ffffff05;border:1px solid #ffffff26;color:var(--pt-white);color-scheme:dark}
+#dialog .psView .psFind::placeholder{color:var(--pt-soft);font-size:14px}
+#dialog .psView :is(.psFind,.psRange button,.psLongGoal summary):focus-visible{outline:2px solid var(--pt-accent);outline-offset:2px}
 .psView .psLongGoal{white-space:pre-line;overflow-wrap:anywhere}
 .psView .psLongGoal summary{list-style:none;cursor:pointer}
 .psView .psLongGoal summary::-webkit-details-marker{display:none}
-.psView .psLongGoal summary span:not(:first-child){display:block;font-size:13px;color:#e9c796;padding:7px 0}
+.psView .psLongGoal summary span:not(:first-child){display:block;font-size:13px;color:var(--pt-accent);padding:7px 0}
 .psView .psLongGoal:not([open]) summary span:last-child,.psView .psLongGoal[open] summary span:not(:last-child){display:none}
 .psSheet .psActivity .item{
  --card-ink:167,211,196;min-width:0;min-height:58px;padding:12px 14px;gap:10px;border-radius:15px;
@@ -231,7 +231,7 @@ body:not(.artMotion) ms-art>canvas{display:none}
 .psSheet .psActivity .item small:empty{display:none}
 .psSheet .psActivity .item>svg{flex:none;color:rgb(var(--card-ink))}
 .psSheet .psActivity .item>svg:last-child{opacity:.73}
-.psSheet .psGoal{padding:16px;margin:12px 0 0;border-radius:16px;border:1px solid #eac48e33;background:linear-gradient(120deg,#e3c18e12,#edc08905)}
+.psSheet .psGoal{padding:16px;margin:12px 0 0;border-radius:16px;border:1px solid #c1c8cf33;background:linear-gradient(120deg,#bec5cc12,#bfc6cd05)}
 .psSheet .psGoal .psLine{margin:6px 0 0;overflow-wrap:anywhere}
 .psSheet .psAside .psEmpty{margin:14px 0 8px;padding:13px 15px;border-radius:15px;border:1px dashed #ffffff21}
 .psSheet .psAside .psEmpty .psLine{margin:0}
@@ -288,7 +288,7 @@ body:not(.artMotion) ms-art>canvas{display:none}
  #phone #dialog .psSheet .psRail .psRing:hover{background:rgba(var(--shine),.14)}
  #phone #dialog .psSheet .psRail .psAnswer{
   margin:24px 0 0;padding:22px 18px 0;max-width:min(90%,30ch);position:relative;
-  font:400 clamp(14px,1.02vw,18px)/1.55 Manrope,sans-serif;color:#d5cdc1;text-align:center;text-wrap:balance;
+  font:400 clamp(14px,1.02vw,18px)/1.55 Manrope,sans-serif;color:var(--pt-accent);text-align:center;text-wrap:balance;
   display:block;overflow:visible
  }
  .psRail .psAnswer:before{content:'';position:absolute;top:0;left:calc(50% - 25px);width:50px;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--shine),.61),transparent)}

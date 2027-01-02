@@ -224,7 +224,7 @@ export function roomInsights({key,body,rows,day,el,btn,fmt,open}){
    const disc=el('div',plot,null,'graphDisc')
    el('span',disc,total)
    const labels=el('div',plot)
-   const tones=['#f4f6f8','#b1c5ce','#839296','#d1c7bb']
+   const tones=['#f4f6f8','#b1c5ce','#839296','#c4c8cd']
    let sum=0
    const stops=view.data.map((point,i)=>{
      const colour=tones[i],start=sum/total

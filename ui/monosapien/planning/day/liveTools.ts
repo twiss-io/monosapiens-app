@@ -42,12 +42,12 @@ function mark(name:string){
 
 // A small engraved sunrise echoes the overview clock. No external assets.
 const horizon='<svg viewBox="0 0 140 70" class="ltHorizon" aria-hidden="true" fill="none">'+
- '<defs><radialGradient id="ltLight"><stop stop-color="#ffe8bd" stop-opacity=".25"/><stop offset="1" stop-color="#e4bb86" stop-opacity="0"/></radialGradient></defs>'+
+ '<defs><radialGradient id="ltLight"><stop stop-color="#e3eaf1" stop-opacity=".25"/><stop offset="1" stop-color="#b9c0c7" stop-opacity="0"/></radialGradient></defs>'+
  '<ellipse cx="72" cy="35" rx="51" ry="35" fill="url(#ltLight)"/>'+
- '<g class="ltDawn"><path d="M56 38a16 16 0 0 1 32 0" fill="#ffe7bd"/>'+
- Array.from({length:30},(_,n)=>'<path stroke="#ffefce" stroke-width=".55" opacity=".67" transform="rotate('+(n*6-87)+' 72 38)" d="M72 20v-'+(2+6*Math.cos((n-15)*.1))+'"/>').join('')+'</g>'+
- '<path d="M0 38H140" stroke="#e9c698" stroke-width=".6"/>'+
- Array.from({length:11},(_,n)=>'<path stroke="#e9c698" stroke-width=".9" opacity="'+(.82-.065*n)+'" d="M'+(54+n+2*Math.sin(n*8))+' '+(40+n*2.2)+'h'+(35-1.6*n+7*Math.cos(n*1.6))+'"/>').join('')+'</svg>';
+ '<g class="ltDawn"><path d="M56 38a16 16 0 0 1 32 0" fill="#e2e9f0"/>'+
+ Array.from({length:30},(_,n)=>'<path stroke="#e9f0f7" stroke-width=".55" opacity=".67" transform="rotate('+(n*6-87)+' 72 38)" d="M72 20v-'+(2+6*Math.cos((n-15)*.1))+'"/>').join('')+'</g>'+
+ '<path d="M0 38H140" stroke="#c3cad1" stroke-width=".6"/>'+
+ Array.from({length:11},(_,n)=>'<path stroke="#c3cad1" stroke-width=".9" opacity="'+(.82-.065*n)+'" d="M'+(54+n+2*Math.sin(n*8))+' '+(40+n*2.2)+'h'+(35-1.6*n+7*Math.cos(n*1.6))+'"/>').join('')+'</svg>';
 const normalize=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
 // Keep search and descriptions together so a device only advertises actions

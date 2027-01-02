@@ -1,4 +1,4 @@
-.iaPanel{--ia-accent:#eed3ad;--ia-muted:#c3bfbb;--ia-line:1px solid #f4e7d320;display:grid;gap:12px;color:#f5f1ea;font:500 14px/1.4 Manrope,sans-serif;text-align:left;container-type:inline-size;min-width:0}
+.iaPanel{--ia-accent:var(--pt-accent);--ia-muted:var(--pt-soft);--ia-line:1px solid #e2e8ef20;display:grid;gap:12px;color:var(--pt-light);font:500 14px/1.4 Manrope,sans-serif;text-align:left;container-type:inline-size;min-width:0}
 .iaPanel [hidden]{display:none!important}
 .iaHead,.iaFoot,.iaValue,.iaSleep,.iaEnergy,.iaHead small{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .iaHead,.iaEnergy{justify-content:space-between}
@@ -6,18 +6,18 @@
 .iaHead small,.iaEnergy output,.iaInvalid{font-size:12px;color:var(--ia-accent);font-variant-numeric:tabular-nums}
 .iaHead small{gap:4px}
 .iaPanel .ico{flex:none}
-.iaPanel button{display:flex;align-items:center;justify-content:center;gap:6px;font:500 13px/1.35 Manrope,sans-serif;padding:6px 9px;min-width:0;min-height:40px;border-radius:12px;border:var(--ia-line);background:#ffffff04;color:#ddd9d3;letter-spacing:normal;box-shadow:none;overflow-wrap:anywhere}
-.iaPanel button:not(:disabled):hover{background:#efd2a81a;color:#fff}
+.iaPanel button{display:flex;align-items:center;justify-content:center;gap:6px;font:500 13px/1.35 Manrope,sans-serif;padding:6px 9px;min-width:0;min-height:40px;border-radius:12px;border:var(--ia-line);background:#ffffff04;color:var(--pt-accent);letter-spacing:normal;box-shadow:none;overflow-wrap:anywhere}
+.iaPanel button:not(:disabled):hover{background:#ced5dc1a;color:#fff}
 .iaChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.iaChoices button[aria-pressed=true]{background:linear-gradient(157deg,#eac79a21,#b3946914);border-color:#f2d5ac94;color:#ffdfb7}
-.iaPanel :is(input,textarea){font:400 16px/1.4 Manrope,sans-serif;letter-spacing:-.01em;color:#f9f7f3;color-scheme:dark;border-radius:11px;min-width:0;max-width:100%;padding:10px 12px;background:#08080b70;border:var(--ia-line)}
-.iaPanel :is(input,textarea)::placeholder{color:#a39f9a}
+.iaChoices button[aria-pressed=true]{background:linear-gradient(157deg,#c4cbd221,#91989f14);border-color:#d1d8df94;color:var(--pt-light)}
+.iaPanel :is(input,textarea){font:400 16px/1.4 Manrope,sans-serif;letter-spacing:-.01em;color:var(--pt-white);color-scheme:dark;border-radius:11px;min-width:0;max-width:100%;padding:10px 12px;background:#08080b70;border:var(--ia-line)}
+.iaPanel :is(input,textarea)::placeholder{color:var(--pt-muted)}
 .iaPanel :is(input,textarea,button):focus-visible{outline:1px solid var(--ia-accent);outline-offset:2px}
 .iaWords{display:grid;gap:6px;min-width:0}
 .iaWords textarea{width:100%;min-height:58px;resize:vertical}
-.iaMode0 .iaChoices button{position:relative;flex-direction:column;gap:7px;padding:12px 4px;background:radial-gradient(ellipse at 50% 0%,#f5d4a211,transparent 75%)}
-.iaMode0 .iaChoices button[aria-pressed=true]{background:radial-gradient(ellipse at 50% 0%,#f5d4a235,transparent),#d7ad7011}
-.iaMode0 .iaChoices button[aria-pressed=true] svg{filter:drop-shadow(0 0 5px #ffcf7d88);transform:translateY(-2px)}
+.iaMode0 .iaChoices button{position:relative;flex-direction:column;gap:7px;padding:12px 4px;background:radial-gradient(ellipse at 50% 0%,#d1d8df11,transparent 75%)}
+.iaMode0 .iaChoices button[aria-pressed=true]{background:radial-gradient(ellipse at 50% 0%,#d1d8df35,transparent),#abb2b911}
+.iaMode0 .iaChoices button[aria-pressed=true] svg{filter:drop-shadow(0 0 5px #ccd3da88);transform:translateY(-2px)}
 .iaMode1 .iaChoices button{padding:6px;border-radius:19px}
 .iaPanel .iaValue{position:relative}
 .iaValue svg{position:absolute;left:12px;color:var(--ia-accent);transform:rotate(var(--ia-turn,0deg));pointer-events:none}
@@ -28,13 +28,13 @@
 .iaSleep input[aria-invalid=true]{border-color:#f6c595}
 .iaMode2 .iaChoices{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .iaMode2 .iaChoices button{display:grid;grid-template-rows:24px auto;align-items:end;justify-items:center;align-content:start;gap:6px;font-size:12px;padding:9px 1px;line-height:1.2}
-.iaMode2 .iaChoices i{width:7px;border-radius:4px;background:#a8a5a3;transform-origin:bottom}
-.iaMode2 .iaLit i{background:linear-gradient(#fff3de,#cca26a);box-shadow:0 0 12px #e9c68640;transform:scaleX(1.25)}
+.iaMode2 .iaChoices i{width:7px;border-radius:4px;background:var(--pt-muted);transform-origin:bottom}
+.iaMode2 .iaLit i{background:linear-gradient(var(--pt-white),var(--pt-muted));box-shadow:0 0 12px #c2c9d040;transform:scaleX(1.25)}
 .iaFoot{justify-content:flex-end}
 .iaPanel .iaClear{border-color:transparent;background:none;color:var(--ia-muted)}
 .iaPanel .iaSave{border-radius:22px;padding-inline:16px}
 .iaPanel .iaSave:disabled{color:#adaaab;cursor:default}
-.iaPanel .iaSave:enabled{background:linear-gradient(115deg,#d6bb97,#fff0d7 72%,#dabe9b);color:#171311;font-weight:600}
+.iaPanel .iaSave:enabled{background:linear-gradient(115deg,var(--pt-soft),var(--pt-light) 72%,var(--pt-soft));color:#171311;font-weight:600}
 @container(max-width:275px){
  .iaSleep{gap:6px;font-size:13px}
  .iaPanel .iaSleep input{width:68px;padding-inline:4px}
@@ -47,9 +47,9 @@
 }
 
 .iaWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;border-bottom:var(--ia-line);padding-bottom:10px}
-.iaPanel .iaWeek>*{display:grid;gap:3px;place-items:center;justify-content:stretch;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.25;color:#aea9a5;padding:3px 0;min-height:46px}
+.iaPanel .iaWeek>*{display:grid;gap:3px;place-items:center;justify-content:stretch;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.25;color:var(--pt-muted);padding:3px 0;min-height:46px}
 .iaWeek b{font-size:13px;font-weight:500}
-.iaPanel .iaWeek button{color:#f9dfb7;border-color:#e4bb864d;background:radial-gradient(ellipse at top,#f2ca921f,transparent),#f8d7a708}
-.iaPanel .iaWeek button:hover{color:#fff1cf;background:#f2ca9233}
+.iaPanel .iaWeek button{color:var(--pt-light);border-color:#b9c0c74d;background:radial-gradient(ellipse at top,#c8cfd61f,transparent),#d4dbe208}
+.iaPanel .iaWeek button:hover{color:var(--pt-light);background:#c8cfd633}
 .iaWeek button b{font-weight:700}
 .iaWeek [aria-current=date] span{text-decoration:underline;text-underline-offset:2px}

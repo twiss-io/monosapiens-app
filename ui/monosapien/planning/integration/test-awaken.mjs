@@ -19,7 +19,7 @@ const model={
 };
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--mute-audio','--disable-webgl']});
 try{
- for(const mode of ['basic','enhanced','silent','advance']){
+ for(const mode of ['basic','enhanced','silent','advance','type']){
   const small=mode==='silent'||mode==='advance';
   const page=await browser.newPage({viewport:small?{width:390,height:844}:{width:1280,height:800},
    reducedMotion:'no-preference',isMobile:small,hasTouch:small,serviceWorkers:'block'});
@@ -62,13 +62,25 @@ try{
     })
    },true)
   },mode);
-  await page.goto(origin+entry);
+  // Atrium-ready vaults use Overview by default. Exercise the welcome explicitly.
+  await page.goto(origin+entry+'?open=welcome');
+  if(mode==='type'){
+   await page.locator('#arrivalNext').waitFor();
+   await page.keyboard.type('Should I hire a COO?');
+   assert.equal(await page.locator('#dcInput').inputValue(),'Should I hire a COO?');
+   assert.equal(await page.locator('#firstMeeting').count(),0);
+   assert.equal(await page.evaluate(()=>window.awakeTest.mic),0);
+   assert.deepEqual(issues,[]);
+   console.log('PASS first key goes directly to the composer, no mic');
+   await page.close();continue
+  }
   await page.locator('#arrivalNext').click();
   if(mode==='advance')await page.locator('#arrivalForward').click();
   await page.locator('#arrivalName:focus').waitFor({timeout:7000});
   await page.waitForFunction(()=>window.awakeTest.ms!==undefined);
   await page.keyboard.type('Sam');
   assert.equal(await page.locator('#arrivalName').inputValue(),'Sam');
+  if(!small)assert(await page.locator('#dcStage').evaluate(el=>el.clientWidth>innerWidth*.4),'The invitation squeezed the portrait');
   const t=await page.evaluate(()=>window.awakeTest);
   assert.equal(t.mic,0);
   assert(t.ms<6500);

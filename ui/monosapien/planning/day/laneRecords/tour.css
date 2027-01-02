@@ -1,9 +1,9 @@
 /* The tour borrows the stage. A dashboard or form gets the entire stage back. */
 #tourStart,#tourControls button{min-height:42px;padding:0 15px;font:400 13px Inter,sans-serif;white-space:nowrap}
-#tourStart{color:#ffe6be;background:#231e19be;border-color:#efd1a878;gap:8px}
+#tourStart{color:var(--pt-light);background:#1c1f22be;border-color:#ced5dc78;gap:8px}
 #tourStart:before{content:"";height:0;width:0;border:5px solid transparent;border-left:7px solid currentColor;border-right:0}
 #tourControls{display:flex;align-items:center;gap:8px}
-#tourControls [aria-pressed=true]{border-color:#ebc993;color:#ffe0b2}
+#tourControls [aria-pressed=true]{border-color:var(--pt-accent);color:var(--pt-light)}
 .touring :is(footer,#hint,#stick,#host,#quickMic,#reading,#openDesk,.galleryControls,.companies,.firstChapter),
 .touring header nav>:not(#tourControls,#home,#full),
 .tourPaused :is(#collection,#help),
@@ -13,17 +13,17 @@
 #roomTour{
  position:fixed;bottom:max(env(safe-area-inset-bottom),3.5%);left:50%;transform:translateX(-50%);
  z-index:4;width:min(520px,93vw);max-height:calc(100dvh - 104px);overflow:auto;
- padding:19px 21px 18px;border-radius:26px;border:1px solid #f9dfbc51;
- background:linear-gradient(120deg,#70553b45,transparent 58%),#100f0ee0;
- box-shadow:inset 0 1px 0 #fff8ee27,0 13px 55px #0a07064d;
+ padding:19px 21px 18px;border-radius:26px;border:1px solid #dbe2e951;
+ background:linear-gradient(120deg,#52596045,transparent 58%),#100f0ee0;
+ box-shadow:inset 0 1px 0 #f5f9fd27,0 13px 55px #0a07064d;
  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);user-select:text;-webkit-user-select:text
 }
 .tourCopy,.tourTitle,.tourActions{display:flex;align-items:center;gap:14px}
 .tourTitle{gap:10px;line-height:1}
 .tourTitle h2{font:300 29px/1.1 Fraunces,Georgia;letter-spacing:-.032em;margin:0 auto 0 0}
-.tourTitle span{color:#f4d8ac;white-space:nowrap;font:400 12px Inter,sans-serif;font-variant-numeric:tabular-nums}
-.tourTitle span:last-child:not(:empty){padding-left:10px;border-left:1px solid #e7d3b756;color:#dfd9d0}
-.tourCopy p{margin:7px 0 0;font:400 14px/1.52 Inter,sans-serif;color:#f6eee5}
+.tourTitle span{color:var(--pt-accent);white-space:nowrap;font:400 12px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tourTitle span:last-child:not(:empty){padding-left:10px;border-left:1px solid #ced5dc56;color:var(--pt-accent)}
+.tourCopy p{margin:7px 0 0;font:400 14px/1.52 Inter,sans-serif;color:var(--pt-light)}
 .tourCopy>div{flex:1}
 .tourCopy button{width:60px;flex:none;height:74px;background:none;border:none;backdrop-filter:none}
 .tourCopy img{width:60px;height:74px;object-fit:contain;mix-blend-mode:screen;mask-image:radial-gradient(ellipse 55% 52%,black 55%,transparent)}
@@ -31,7 +31,7 @@
 .tourActions button{font-size:13px;padding:5px 12px;min-height:43px;flex:1 0 auto;background:transparent;backdrop-filter:none}
 .tourActions button:first-child{font:26px/1 Inter,sans-serif;flex:none}
 .tourActions button:disabled{opacity:.35;cursor:default}
-.tourActions .tourNext{background:linear-gradient(125deg,#ffefdc,#e7c79b);color:#2a2117;border-color:transparent}
+.tourActions .tourNext{background:linear-gradient(125deg,var(--pt-light),var(--pt-accent));color:#1f2225;border-color:transparent}
 .touring #receipt{bottom:auto;top:83px}
 @media(max-width:930px){
  header:has(#tourStart:not([hidden])) .brand span,.touring header .brand span{display:none}

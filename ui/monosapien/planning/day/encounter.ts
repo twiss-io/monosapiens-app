@@ -20,9 +20,9 @@ export function encounter(canvas:HTMLCanvasElement,still:boolean){
    const a=side*.41+t*.17;
    const rows=tall?62:89,steps=tall?75:120;
    const glow=c.createLinearGradient(w/2,0,side<0?0:w,0);
-   glow.addColorStop(0,'#a6988b00');glow.addColorStop(.22,'#edd4bba3');
-   glow.addColorStop(.38+.055*sin(a),'#fff3e5');glow.addColorStop(.68,'#c8bcadbb');
-   glow.addColorStop(.85+.065*cos(a),'#e3d4c7');glow.addColorStop(1,'#b3aca1a3');
+   glow.addColorStop(0,'#959aa000');glow.addColorStop(.22,'#d1d8dfa3');
+   glow.addColorStop(.38+.055*sin(a),'#eff5fa');glow.addColorStop(.68,'#b8bec3bb');
+   glow.addColorStop(.85+.065*cos(a),'#d1d6dc');glow.addColorStop(1,'#a9adb1a3');
    c.strokeStyle=glow;
    for(let j=0;j<=rows;j++){
     const depth=j/rows,phase=depth*PI;

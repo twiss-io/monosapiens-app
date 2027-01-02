@@ -45,14 +45,14 @@
 }
 .brPlate[data-card] .brFace{background:radial-gradient(ellipse 92% 74% at 64% 33%,rgba(var(--hue),.23),transparent 86%),radial-gradient(ellipse 88% 64% at 28% 112%,rgba(var(--glow),.16),transparent),linear-gradient(153deg,#232326,#101114 38%,#1b1a1d)}
 .brPlate[data-card] .brFace ms-art{width:146%;mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent)}
-.brPlate[data-card] .brFace b{color:#fff9f2}
+.brPlate[data-card] .brFace b{color:var(--pt-white)}
 #phone #dialog .psSheet.psSpace .psRail .psHeading{
  position:relative;display:flex;gap:14px;align-items:center;flex-direction:column;min-height:auto;justify-content:start;
  text-align:center;margin:0;pointer-events:none;padding:0 16px
 }
 #phone #dialog .psSheet.psSpace .psRail .psHeading h2{margin-top:8px;font-size:clamp(44px,4.2vw,76px);text-shadow:0 3px 32px #0006}
 #phone #dialog .psSheet.psSpace .psRail .psHeading .psCaption{letter-spacing:.19em;font-size:11px;color:rgb(var(--shine))}
-#phone #dialog .psSheet.psSpace .psRail .psAnswer{padding:0 12px;margin:16px 0 0;max-width:30ch;font-size:15px;line-height:1.5;color:#eee7e1;text-wrap:balance}
+#phone #dialog .psSheet.psSpace .psRail .psAnswer{padding:0 12px;margin:16px 0 0;max-width:30ch;font-size:15px;line-height:1.5;color:var(--pt-light);text-wrap:balance}
 .psSpace .psAnswer:before{display:none}
 #phone #dialog .psSheet.psSpace .psRing{pointer-events:auto;background:#090b0e44;border:1px solid rgba(var(--shine),.26)}
 #phone #dialog .psSheet.psSpace .psEnlarge{
@@ -65,8 +65,8 @@
 #phone #dialog .sheet.psSheet.psSpace:has(.psRail) .sheetTop:before{background:linear-gradient(90deg,#0b0e1633,#0c0d1199);border:0}
 #phone #dialog .psSheet.psSpace .lsBody{position:relative;z-index:2}
 .psSpace .psView .psLayouts button[aria-pressed=true],.psSpace .psView .grPeriods button[aria-pressed=true]{border-color:rgba(var(--shine),.29);background:rgba(var(--hue),.21);color:rgb(var(--shine))}
-.psSpace .psView .growthReview{--gr-warm:rgb(var(--shine))}
-.psSpace .growthReview .gwWeb{--gwGold:rgb(var(--shine));--gwCream:#e6cdae}
+.psSpace .psView .growthReview{--gr-accent:rgb(var(--shine))}
+.psSpace .growthReview .gwWeb{--gwGold:rgb(var(--shine));--gwCream:var(--pt-accent)}
 .psSpace .psSky svg{opacity:.62}
 .psSpace:has(.gtHero) .psSky svg{opacity:.12}
 .psSpace:has(.gtHero) .psRail .psHeading h2{font-family:Fraunces,Georgia,serif;font-weight:350;letter-spacing:-.045em}
@@ -180,7 +180,7 @@
 #dialog .psSpace .psGoal .psVignette{position:absolute;right:0;top:50%;transform:translateY(-50%);width:min(46%,190px);height:auto;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 23%)}
 #dialog .psSpace .psView[data-layout] .psGoal .psCaption{font-size:10px;letter-spacing:.16em;color:rgb(var(--shine))}
 #dialog .psSpace .psView[data-layout] .psGoal .psLine{
- color:#faf4e9;font:400 clamp(19px,1.52vw,25px)/1.22 var(--display);letter-spacing:-.026em;overflow-wrap:anywhere;text-wrap:pretty;
+ color:var(--pt-white);font:400 clamp(19px,1.52vw,25px)/1.22 var(--display);letter-spacing:-.026em;overflow-wrap:anywhere;text-wrap:pretty;
  margin-top:8px;width:max(60%,calc(100% - 180px))
 }
 #dialog .psSpace .psView[data-layout] .psGoal:has(details[open]) .psVignette{opacity:.1}
@@ -196,8 +196,8 @@
 }
 #dialog .psSpace .psActivity .psFind:focus{border-color:rgb(var(--shine))}
 #dialog .psSpace .psActivity .psRange{margin-block:14px 6px}
-#dialog .psSpace .psActivity h3{color:#f4eee5;text-transform:none;letter-spacing:-.02em;font:500 17px/1.35 Manrope}
-#dialog .psSpace .psActivity h3 span{display:inline-block;margin-left:5px;font:400 12px/1.5 Manrope;letter-spacing:0;white-space:nowrap;color:#b9b6b1}
+#dialog .psSpace .psActivity h3{color:var(--pt-light);text-transform:none;letter-spacing:-.02em;font:500 17px/1.35 Manrope}
+#dialog .psSpace .psActivity h3 span{display:inline-block;margin-left:5px;font:400 12px/1.5 Manrope;letter-spacing:0;white-space:nowrap;color:var(--pt-soft)}
 #dialog .psSpace .psActivity .psRange+div{border:1px solid #ffffff16;border-radius:16px;background:linear-gradient(115deg,#ffffff08,#ffffff04)}
 #dialog .psSpace .psActivity .item{
  --card-ink:var(--shine);gap:12px;padding:12px 13px;min-height:58px;box-shadow:none;margin:0;border-radius:0;border:0;background:none;text-align:left
@@ -207,9 +207,9 @@
 #dialog .psSpace .psActivity .item+.item{border-top:1px solid #ffffff10}
 #dialog .psSpace .psActivity .item:is(:hover,:focus-visible){background:rgba(var(--shine),.08)}
 #dialog .psSpace .psActivity .item>svg:first-child{box-sizing:border-box;width:33px;height:33px;padding:8px;color:rgb(var(--card-ink));border-radius:50%;background:rgba(var(--hue),.24)}
-#dialog .psSpace .psActivity .psNotes .item>svg:first-child{color:#dfc29a;background:#d9a96315;border-radius:8px}
+#dialog .psSpace .psActivity .psNotes .item>svg:first-child{color:var(--pt-soft);background:#a7aeb515;border-radius:8px}
 #dialog .psSpace .psActivity .item>span{min-width:0}
-#dialog .psSpace .psActivity .item small{color:#bab6af;text-transform:capitalize}
+#dialog .psSpace .psActivity .item small{color:var(--pt-soft);text-transform:capitalize}
 #dialog .psSpace .psActivity .item>svg:last-child{margin-left:auto}
 @media (pointer:coarse){#dialog .psSpace .psActivity .psFind{font-size:16px}}
 @media(max-width:1099px){

@@ -50,7 +50,7 @@ function draw(canvas:HTMLCanvasElement,levels:number[]=[],active=false) {
   c.clearRect(0,0,W,H);
   const ink=c.createLinearGradient(0,0,W,0);
   ink.addColorStop(0,'#bec4d000');ink.addColorStop(.23,'#caced8');
-  ink.addColorStop(.5,'#fffdf8');ink.addColorStop(.78,'#e6d2ad');ink.addColorStop(1,'#dfc5a000');
+  ink.addColorStop(.5,'#fbfdff');ink.addColorStop(.78,'#cdd4db');ink.addColorStop(1,'#c1c8cf00');
   c.strokeStyle=ink;c.lineCap='round';
   for(let j=0;j<14;j++){
     c.beginPath();

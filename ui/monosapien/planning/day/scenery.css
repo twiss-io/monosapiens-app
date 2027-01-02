@@ -5,8 +5,8 @@
   z-index:-1;
   pointer-events:none;
   background:
-    radial-gradient(ellipse 42% 42% at 48% 54%,#e1c5960f,transparent),
-    radial-gradient(ellipse 22% 56% at -3% 62%,#f2d3a915,transparent),
+    radial-gradient(ellipse 42% 42% at 48% 54%,#c1c8cf0f,transparent),
+    radial-gradient(ellipse 22% 56% at -3% 62%,#d0d7de15,transparent),
     radial-gradient(ellipse 24% 58% at 102% 50%,#c5c5d117,transparent);
   mask-image:linear-gradient(transparent,#000 23%,#000 75%,transparent);
 }

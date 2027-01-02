@@ -1,6 +1,6 @@
 // Conversation and rooms share records. Only narrow, reversible voice captures
 // bypass the draft. Typed requests and ambiguous changes still use review.
-import {weeklyDecisions,reviewRows,visibleInAtrium,sameDayFollowUp} from './weeklyDecisions.js'
+import {weeklyDecisions,meetingAgenda,reviewRows,visibleInAtrium,sameDayFollowUp} from './weeklyDecisions.js'
 import {weekSeries} from './weekBrief.js'
 import {personQuery,personMatches,personIndex,peopleQuestion,personCapture,personWhy} from './peopleProfile.js'
 import {catalog,names,parseRoom,seed} from './roomData.js'
@@ -180,16 +180,16 @@ async function lookup(q,rooms,archive){
  const all=[...regular,...special]
  if(q.week){
    const {visible,week}=reviewRows(all,q.to)
-   const decisions=weeklyDecisions(visible,q.to)
+   const decisions=meetingAgenda(weeklyDecisions(visible,q.to))
    if(!week.length&&!decisions.length)return {message:'Nothing is dated this week yet. What would you like to remember?',follow:true}
-   const evidence=decisions.map(d=>visible.find(r=>r.id&&r.id===d.id&&pillar(r)===d.room)).filter(Boolean)
-   const entries=[...new Set([...evidence,...week])].slice(0,5).map(r=>entry(r,true))
+   const evidence=decisions.flatMap(d=>d.other?[d,d.other]:[d])
+     .map(d=>visible.find(r=>r.id&&r.id===d.id&&pillar(r)===d.room)).filter(Boolean)
+   const entries=[...new Set([...evidence,...week])].slice(0,5).map(r=>
+     ['Faith','Health','People'].includes(pillar(r))?
+       {pillar:pillar(r),title:dateLabel(r.date),id:r.id}:entry(r,true))
    const count=new Set(week.map(pillar)).size
-   const total=week.length?week.length+(week.length===1?' entry':' entries')+' across '+count+(count===1?' pillar':' pillars')+' in the last seven days.':'No new entries this week.'
-   const lead=decisions.find(d=>d.label==='A trade-off to check')||decisions.find(d=>d.label==='Check back')||
-     decisions.find(d=>d.label==='Next seven days')||decisions.find(d=>d.label==='From learning to practice')||decisions[0]
-   const message=total+' '+lead.text
-   return {message,spoken:lead.text,entries,follow:true,week:weekSeries(q.to,week),decisions}
+   const lead=decisions[0]
+   return {message:lead.text,spoken:lead.text,entries,follow:true,week:weekSeries(q.to,week),decisions,pillarCount:count}
  }
  const matches=all.filter(r=>{
    if(q.name&&pillar(r)!==q.name||q.kind&&r.kind!==q.kind)return false

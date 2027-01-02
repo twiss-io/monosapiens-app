@@ -18,7 +18,7 @@ export type Turn={
  placeholder?:string,prefill?:string,progress?:number,limit?:number,group?:string,respond?:string
 };
 // Chapter identity comes from the original animated engravings.
-export const colour=(_n:number)=>'#e4c497';
+export const colour=(_n:number)=>'#c1c8cf';
 export const control=(id:string,label:string,kind='jrLink',glyph='')=>'<button type="button" class="'+kind+'" data-j="'+id+'">'+(glyph?icon(glyph,17):'')+'<span>'+label+'</span></button>';
 export const card=(n:number,label=names[n],id='area-'+n)=>'<button type="button" class="jrArea" data-j="'+id+'" style="--swatch:'+colour(n)+'">'+engraving(n)+'<span>'+label+'</span></button>';
 

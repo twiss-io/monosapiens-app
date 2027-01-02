@@ -1,4 +1,4 @@
-#phone .relationship,.meetSheet{--accent:#e6caa3;--mist:#d2ae8015}
+#phone .relationship,.meetSheet{--accent:var(--pt-accent);--mist:#acb3ba15}
 #phone .relationship{justify-content:safe center;gap:1.7cqh}
 .meetTabs,.meetPair,.samplePair{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
 .meetTabs{padding:4px;width:max-content;border:1px solid var(--line);border-radius:40px}
@@ -6,7 +6,7 @@
 .meetTabs button[aria-pressed=true]{background:linear-gradient(145deg,#424140,#262527);color:#fff;box-shadow:inset 0 0 0 1px #ffffff29}
 .portraitSeal{position:relative;display:grid;place-items:center;width:118%;height:15.5cqh;isolation:isolate}
 .braid{position:absolute;inset:0;width:100%;height:100%;mask-image:linear-gradient(90deg,transparent,#111 24%,#111 76%,transparent)}
-.portraitSeal div{position:relative;display:grid;place-items:center;width:12cqh;aspect-ratio:1;border-radius:50%;font:300 4.5cqh var(--display);color:#f7ead5;letter-spacing:-.075em;text-indent:-.07em;box-shadow:0 0 0 2px #0c0c0c,0 0 0 3px #e2d8c67d,0 0 0 6px #111,0 0 0 6.7px #e2d8c642,0 15px 36px #000,inset 0 -2px 4px #070707;background:linear-gradient(148deg,#292827,#0c0c0e 67%,#1f2021) padding-box,var(--edge) border-box;border:1px solid transparent}
+.portraitSeal div{position:relative;display:grid;place-items:center;width:12cqh;aspect-ratio:1;border-radius:50%;font:300 4.5cqh var(--display);color:var(--pt-light);letter-spacing:-.075em;text-indent:-.07em;box-shadow:0 0 0 2px #0c0c0c,0 0 0 3px #d3d9de7d,0 0 0 6px #111,0 0 0 6.7px #d3d9de42,0 15px 36px #000,inset 0 -2px 4px #070707;background:linear-gradient(148deg,#292827,#0c0c0e 67%,#1f2021) padding-box,var(--edge) border-box;border:1px solid transparent}
 .portraitSeal .braid{mask-image:radial-gradient(ellipse 49% 54% at center,#000 46%,transparent 100%)}
 .meetTitle p,.planTag{font-size:14px;color:var(--accent);margin-top:7px;overflow-wrap:anywhere}
 .meetTitle,.relationship h1{max-width:100%;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
 #phone .meetSheet h2{margin:7px auto 20px;overflow-wrap:anywhere}
 .meetSheet .item span,.meetSheet .item small{min-width:0;overflow-wrap:anywhere}
 .meetSheet .item{min-height:61px}
-.meetSheet .item>svg:first-child{color:#e0d7cc}
+.meetSheet .item>svg:first-child{color:var(--pt-accent)}
 .meetSheet .metal{margin:10px 1px 14px}
 .meetSheet .finePrint{color:#bbb9ba;line-height:1.52;font-size:14px;margin:4px 0 11px;overflow-wrap:anywhere}
 .meetForm{display:grid;text-align:left;gap:13px;width:100%;padding-top:7px}
@@ -36,7 +36,7 @@
 .meetForm input[type=date]{font-size:14px}
 .meetForm .meetCheck{display:flex;gap:9px;align-items:center;font-size:14px}
 .meetCheck input[type=checkbox]{margin:0;width:17px;height:17px;min-height:0;accent-color:var(--accent)}
-.messageProof{background:linear-gradient(133deg,#edeae3,#cfc9c0);color:#171617;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35cqh;overflow:auto;padding:20px;font:16px/1.52 Manrope;border-radius:19px 19px 4px 19px;margin:8px 0 18px}
+.messageProof{background:linear-gradient(133deg,var(--pt-light),var(--pt-accent));color:#171617;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35cqh;overflow:auto;padding:20px;font:16px/1.52 Manrope;border-radius:19px 19px 4px 19px;margin:8px 0 18px}
 .waOpen{display:grid;place-items:center;text-decoration:none}
 #show:has([data-scene]) .chapter{min-height:min(6.45vh,74px)}
 @container(max-width:378px){.meetTabs button{padding:0 11px}.meetPair .link{font-size:13px}.meetForm :is(input,select){padding:7px}}

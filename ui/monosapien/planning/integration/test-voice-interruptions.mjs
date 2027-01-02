@@ -82,6 +82,35 @@ await check('A final stop command closes the mic before the acknowledgement and 
   f.live.cancel()
  }
 });
+await check('Paired voice respects a final stop command without guidance metadata',async f=>{
+ await f.live.start(true);f.packet();f.live.finish();
+ f.sockets[0].emit({type:'transcript',text:'Turn off my mic, please.'});
+ assert.equal(f.tracks[0].readyState,'ended');
+ f.sockets[0].emit(new ArrayBuffer(1600));f.done(false);f.sources[0].onended();f.fire(230);
+ assert.equal(f.counts().resumes,0)
+});
+await check('My turn only skips a completed answer, retains the transcript and reuses the live mic once',async()=>{
+ for(const kind of ['device','stream','plan','stop']){
+  let ready=0;
+  const f=fixture({canTakeFloor:()=>ready++});
+  await f.live.start(true);f.packet();f.live.finish();
+  const socket=f.sockets[0];
+  socket.emit({type:'transcript',text:kind==='stop'?'Stop listening.':'Explain this'});
+  if(kind==='plan')socket.emit({type:'career_plan'});
+  if(kind!=='device')socket.emit(new ArrayBuffer(1600));
+  f.live.takeFloor();assert.equal(f.counts().resumes,0);
+  f.done(false);
+  if(kind==='device')f.speech.line.onstart();
+  f.live.takeFloor();f.live.takeFloor();f.fire(230);
+  const expected=Number(kind==='stream'||kind==='device');
+  assert.equal(ready,expected,kind);
+  assert.equal(f.counts().resumes,expected,kind);
+  assert.deepEqual(f.replies,['Hello']);
+  if(kind==='stream')assert(f.sources[0].stopped);
+  assert(!socket.sent.some(row=>row.type==='stop_run'));
+  f.live.cancel()
+ }
+});
 await check('Only a completed, opted-in voice turn hands off a suggestion after playback',async()=>{
  const cue={action:'open',pillar:'Career',explicit:true};
  for(const reason of ['ok','legacy','detached','cancel','hidden','pending','approved','direct','ambiguous','routed','empty','interrupted','other']){

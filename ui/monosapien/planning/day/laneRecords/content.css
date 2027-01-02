@@ -19,7 +19,7 @@ body:has(>canvas#space) :where(header,footer,#hint,#note,#host,#loading,#tourCon
 #page blockquote,#reading blockquote{font-size:20px;font-weight:390;line-height:1.46}
 :is(#roomWorkspace,#ideaBoard) svg.uiGlyph{width:18px;height:18px;flex:none;pointer-events:none;display:block}
 :is(#roomWorkspace,#ideaBoard) button{transition:background-color .16s,color .16s,box-shadow .16s}
-:is(#roomWorkspace,#ideaBoard) button[aria-pressed=true].voiceInput{background:#f6dbad;color:#271f19;box-shadow:0 0 0 3px #eac89522;font-size:12px}
+:is(#roomWorkspace,#ideaBoard) button[aria-pressed=true].voiceInput{background:var(--pt-accent);color:#1d2023;box-shadow:0 0 0 3px #c5ccd322;font-size:12px}
 @media(prefers-reduced-motion:reduce){:is(#roomWorkspace,#ideaBoard) button{transition:none}}
 /* The connected desktop uses its vault-backed board and confirmation controls. */
 .boardDesk.stOverlay:not(#ideaBoard),.boardDesk.stOverlay:not(#ideaBoard) :where(*:not(svg,svg *)),#mindMap,#mindMap :where(*:not(svg,svg *)){

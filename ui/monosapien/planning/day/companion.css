@@ -3,7 +3,7 @@ body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
 #companionGate{
  position:fixed;inset:0;z-index:10000;width:100%;height:100dvh;max-width:none;max-height:none;
  margin:0;padding:0;border:0;overflow:auto;overscroll-behavior:contain;isolation:isolate;
- color:#f6f3ee;background:radial-gradient(ellipse 60% 78% at 28% 42%,#1e1f21 0%,#0d0e10 52%,transparent 86%),#060607;
+ color:var(--pt-white);background:radial-gradient(ellipse 60% 78% at 28% 42%,#1e1f21 0%,#0d0e10 52%,transparent 86%),#060607;
  font:400 15px/1.52 Manrope,Arial,sans-serif
 }
 #companionGate::backdrop{background:#060607}
@@ -14,7 +14,7 @@ body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
 }
 #companionGate header{
  display:flex;align-items:center;gap:11px;font:500 12px Manrope,sans-serif;
- text-transform:uppercase;letter-spacing:.19em;color:#dedbd6
+ text-transform:uppercase;letter-spacing:.19em;color:var(--pt-accent)
 }
 #companionGate header svg{width:35px;height:35px}
 #companionGate .pairBody{
@@ -31,46 +31,46 @@ body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
  margin:0;font:300 clamp(42px,4.25vw,64px)/1.04 var(--display);
  letter-spacing:-.055em;text-wrap:balance;outline:none
 }
-#companionGate h1 em{font:normal 1.11em/.98 Script,Georgia,serif;color:#efcfa4;letter-spacing:-.02em}
-#companionLead{margin:15px 0 0;font-size:16px;line-height:1.58;color:#c4c1bd;text-wrap:pretty}
+#companionGate h1 em{font:normal 1.11em/.98 Script,Georgia,serif;color:var(--pt-accent);letter-spacing:-.02em}
+#companionLead{margin:15px 0 0;font-size:16px;line-height:1.58;color:var(--pt-soft);text-wrap:pretty}
 #companionGate form{display:grid;gap:16px;margin:28px 0 0;text-align:left}
-#companionGate label{display:grid;gap:8px;font-size:13px;color:#ddd9d2;font-weight:500}
+#companionGate label{display:grid;gap:8px;font-size:13px;color:var(--pt-accent);font-weight:500}
 #companionGate input{
  width:100%;min-width:0;min-height:54px;padding:12px 16px;border:1px solid #ffffff25;
- color:#fffdf9;border-radius:16px;outline:none;background:linear-gradient(125deg,#ffffff10,#ffffff08);
- font:400 16px Manrope,Arial,sans-serif;caret-color:#f0cba3;scroll-margin-block:30px
+ color:var(--pt-white);border-radius:16px;outline:none;background:linear-gradient(125deg,#ffffff10,#ffffff08);
+ font:400 16px Manrope,Arial,sans-serif;caret-color:var(--pt-accent);scroll-margin-block:30px
 }
 #companionGate #companionCode{font:500 21px Manrope,sans-serif;letter-spacing:.18em;font-variant-numeric:tabular-nums}
 #companionGate input::placeholder{color:#999899;opacity:1}
-#companionGate input:focus{border-color:#e5caa285;box-shadow:0 0 0 3px #edc2950b}
+#companionGate input:focus{border-color:#c6cdd485;box-shadow:0 0 0 3px #c1c8cf0b}
 #companionGate button{font:500 15px/1.4 Manrope,sans-serif;min-height:46px;border-radius:50px}
-#companionGate button:focus-visible{outline:2px solid #edcfa2;outline-offset:4px}
+#companionGate button:focus-visible{outline:2px solid var(--pt-accent);outline-offset:4px}
 #companionGate button:disabled{cursor:wait;opacity:.65}
 #companionGate #companionSend{
  width:calc(100% - 6px);margin:9px 3px 3px;min-height:54px;gap:15px;color:#191716;
- background:linear-gradient(114deg,#c1bcb5,#fffdf6 26%,#e6e0d6 56%,#fbf9f3 77%,#c1bdb6);
- box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #57493421,0 0 0 3px #09090b,0 0 0 4px #edd3b246
+ background:linear-gradient(114deg,var(--pt-soft),var(--pt-white) 26%,var(--pt-light) 56%,var(--pt-white) 77%,var(--pt-soft));
+ box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #444b5121,0 0 0 3px #09090b,0 0 0 4px #cfd6dd46
 }
-#companionReplace{color:#ebd0a9;margin:-6px 0 -8px}
-#companionRetry{width:100%;margin-top:16px;color:#efdfc8;border:1px solid #edcfa245;background:#e8caa10b}
+#companionReplace{color:var(--pt-accent);margin:-6px 0 -8px}
+#companionRetry{width:100%;margin-top:16px;color:var(--pt-light);border:1px solid #cbd2d945;background:#c7ced50b}
 #companionError{margin-top:17px;color:#f1bda7;font-size:14px}
 #companionError:empty{display:none}
 #companionGate .pairPrivate{
- display:flex;align-items:start;gap:9px;margin-top:23px;color:#afadaa;text-align:left;font-size:13px;line-height:1.55
+ display:flex;align-items:start;gap:9px;margin-top:23px;color:var(--pt-muted);text-align:left;font-size:13px;line-height:1.55
 }
-#companionGate .pairPrivate svg{margin-top:2px;color:#d6b993}
+#companionGate .pairPrivate svg{margin-top:2px;color:var(--pt-soft)}
 #companionGate .pairReview{
  position:relative;overflow:hidden;display:grid;justify-items:center;text-align:center;
- padding:24px 12px 23px;margin-top:27px;border:1px solid #eee8dd26;border-radius:25px;
- background:linear-gradient(132deg,#fff1df0b,#f0eeee03),radial-gradient(ellipse at 50% -18%,#edca9b14,transparent 78%)
+ padding:24px 12px 23px;margin-top:27px;border:1px solid #e5e9ec26;border-radius:25px;
+ background:linear-gradient(132deg,#edf3f90b,#f0eeee03),radial-gradient(ellipse at 50% -18%,#c7ced514,transparent 78%)
 }
-#companionDevice{font-size:14px;color:#e8ddcc;max-width:100%}
+#companionDevice{font-size:14px;color:var(--pt-accent);max-width:100%}
 #companionMatch{
  font:400 clamp(37px,5vw,57px)/1.2 Manrope,sans-serif;letter-spacing:.14em;text-indent:.14em;
- font-variant-numeric:tabular-nums;color:#fffbf5;user-select:text;margin-block:10px 15px
+ font-variant-numeric:tabular-nums;color:var(--pt-white);user-select:text;margin-block:10px 15px
 }
-#companionWait{font-size:13px;color:#c5bfb7}
-#companionWait:before{content:'';display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;background:#e1b87d;border-radius:50%}
+#companionWait{font-size:13px;color:var(--pt-soft)}
+#companionWait:before{content:'';display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;background:var(--pt-soft);border-radius:50%}
 @media(max-width:780px){
  #companionGate{background:radial-gradient(ellipse 84% 42% at 50% 26%,#202123 0%,#0d0e10 59%,transparent 94%),#060607}
  #companionGate .pairFrame{padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right))}
@@ -108,7 +108,7 @@ body:has(#companionGate) #show{visibility:hidden!important;pointer-events:none}
  #companionWait:before{animation:pairPulse 2.2s ease-in-out infinite}
 }
 @keyframes pairAppear{from{opacity:0}to{opacity:1}}
-@keyframes pairPulse{50%{opacity:.38;box-shadow:0 0 7px #e5c28c73}}
+@keyframes pairPulse{50%{opacity:.38;box-shadow:0 0 7px #bfc6cd73}}
 
 /* On compact phones keep the manual pairing action within reach. */
 @media(max-width:780px){

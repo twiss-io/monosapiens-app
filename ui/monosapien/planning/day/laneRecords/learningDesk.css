@@ -3,50 +3,50 @@ body:is(.talking,.looking,.touring,.overview):not(.writing) .learningDesk,
 body:has(#ideaBoard[open]) .learningDesk{display:none!important}
 body .learningDesk{
  position:fixed;z-index:41;bottom:max(24px,env(safe-area-inset-bottom));left:max(3%,16px);width:min(375px,43vw);
- display:flex;flex-direction:column;gap:10px;align-items:stretch;color:#fffdf8;pointer-events:auto;
+ display:flex;flex-direction:column;gap:10px;align-items:stretch;color:var(--pt-white);pointer-events:auto;
  font:450 14px/1.45 Geist,Inter,sans-serif;letter-spacing:-.01em;isolation:isolate;text-align:left
 }
 body .learningDesk :is(.ldCard,.ldBar){
  color:inherit;box-shadow:inset 0 1px 1px #ffffff24,0 10px 32px #100b0933;
- border:1px solid #fff3dc4d;
- background:radial-gradient(100px 2px at 22% 0%,#fffbef9e,transparent),linear-gradient(125deg,#ffeddc25,transparent 50%,#ffffff0c),#191614c2;
+ border:1px solid #edf4fb4d;
+ background:radial-gradient(100px 2px at 22% 0%,#f7fbff9e,transparent),linear-gradient(125deg,#e9f0f625,transparent 50%,#ffffff0c),#151719c2;
  -webkit-backdrop-filter:blur(28px) saturate(120%);backdrop-filter:blur(28px) saturate(120%)
 }
 body .learningDesk .ldBar{display:flex;align-items:center;gap:4px;padding:6px 7px;border-radius:34px;margin:0;min-height:58px}
 body .learningDesk .ldBar img{width:41px;height:43px;object-fit:contain;pointer-events:none;mix-blend-mode:screen;mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent)}
 body .learningDesk .ldBar .ldPortrait{padding:0}
 body .learningDesk .ldBar input:not([type=file]){background:none;border:none;box-shadow:none;flex:1;min-width:0;margin:0;color:inherit;font:inherit;padding:6px 2px;outline:none;min-height:40px}
-body .learningDesk .ldBar:focus-within{border-color:#f6dbadcc}
+body .learningDesk .ldBar:focus-within{border-color:#d7dee5cc}
 .learningDesk .ldBar input::placeholder{color:#ffffffd4}
 body .learningDesk button{
- display:inline-flex;justify-content:center;align-items:center;gap:4px;cursor:pointer;color:#fffaf0;background:none;
+ display:inline-flex;justify-content:center;align-items:center;gap:4px;cursor:pointer;color:var(--pt-white);background:none;
  border:0;box-shadow:none;min-width:39px;min-height:39px;border-radius:24px;padding:0 9px;font:500 13px/1.25 Geist,Inter,sans-serif
 }
 body .learningDesk button:disabled{opacity:.55;cursor:default}
 body .learningDesk button:hover{background-color:#ffffff1a}
-body .learningDesk :is(button,textarea,select):focus-visible{outline:2px solid #f8daa5}
-body .learningDesk :is(button.ldTalk,.ldTools .ldPrimary){background:linear-gradient(130deg,#fffaf3,#ead5b9);color:#29231b}
+body .learningDesk :is(button,textarea,select):focus-visible{outline:2px solid var(--pt-accent)}
+body .learningDesk :is(button.ldTalk,.ldTools .ldPrimary){background:linear-gradient(130deg,var(--pt-white),var(--pt-accent));color:#212427}
 body .learningDesk .ldTalk{width:43px;height:43px}
 body .learningDesk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-body .learningDesk[data-voice=listening] .ldBar{border-color:#edd5af;box-shadow:inset 0 0 20px #edd5ae33,0 0 16px #e7c59528}
+body .learningDesk[data-voice=listening] .ldBar{border-color:var(--pt-accent);box-shadow:inset 0 0 20px #d0d7de33,0 0 16px #c2c9d028}
 body .learningDesk .ldCard{padding:13px 17px 16px;border-radius:24px;max-height:calc(100dvh - 222px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere}
 .ldHead,.ldTools{display:flex;gap:8px;align-items:center}
-.ldHead{justify-content:space-between;font-size:12px;font-weight:550;color:#f6dcae;min-height:26px}
+.ldHead{justify-content:space-between;font-size:12px;font-weight:550;color:var(--pt-accent);min-height:26px}
 body .learningDesk .ldClose{min-height:30px;margin-right:-8px}
 body .learningDesk .ldClose svg{width:16px;height:16px}
 .ldTools{flex-wrap:wrap;margin:0}
 .ldTools:not(:empty),.ldPreview:not(:empty){margin-top:12px}
 body .learningDesk .ldTools button{padding:8px 14px;min-height:37px;border:1px solid #ffffff40}
-.ldSaid{font-size:12px;color:#e6e1dc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ldSaid{font-size:12px;color:var(--pt-light);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ldSaid:not(:empty){margin:5px 0 9px}
 .ldReply{font-size:15px;line-height:1.42;text-wrap:pretty}
 .ldPreview{display:flex;gap:14px;align-items:start}
 #learnPhoto{width:80px;height:auto;max-height:126px;object-fit:contain;border-radius:4px;box-shadow:0 3px 9px #100c0c44}
 .ldFacts{flex:1;min-width:0;display:grid;gap:7px}
-body .learningDesk .ldFacts label{font-size:11px;color:#efce9c}
+body .learningDesk .ldFacts label{font-size:11px;color:var(--pt-accent)}
 body .learningDesk .ldFacts :is(input,textarea,select){display:block;padding:3px 2px;font:470 13px/1.4 Geist,sans-serif;resize:vertical;min-height:23px;width:100%;margin:0;border:0;border-bottom:1px solid #fff3;border-radius:0;background:transparent;color:white;color-scheme:dark}
-.ldApply,.ldBasis,.ldQuiet{font-size:13px;color:#e9ded2}
-.ldBasis summary{cursor:pointer;color:#ffdfb3}
+.ldApply,.ldBasis,.ldQuiet{font-size:13px;color:var(--pt-accent)}
+.ldBasis summary{cursor:pointer;color:var(--pt-light)}
 .ldBasis div{padding:3px 0}
 #page.ldWithDesk>.learningDesk{order:3;position:relative;bottom:auto;left:auto;width:auto;margin:0 12px 12px;max-height:50dvh;flex-shrink:0}
 #page.ldWithDesk .ldCard{max-height:28dvh}

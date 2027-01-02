@@ -150,7 +150,7 @@ def ensure_qr(base):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             import qrcode
         except (ImportError, OSError, subprocess.SubprocessError) as exc:
-            raise UpdateError("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t install the QR package. Check your internet connection and try again.") from exc
+            raise UpdateError("Couldn't install the QR package. Check your internet connection and try again.") from exc
 
 
 def read_file(path):
@@ -239,6 +239,10 @@ for _name, _pins in {
         "c9cc6dd63bc006cf86de307508d5dcb3057fc60a2603b0995e1e7af284097e05"
     ],
     "hud/cockpit/index.html": [
+        "f597ed3c76d0b5b5c3167847a951a1c7b009f7d00bdf5cb9bbc77dd5132f4211",
+        "d9192dd365efbc7a3ea2c5536331894723e364760aee627b51ff5867b4f4e713",
+        "347b285b7d9919265b3347283bb90246eada70d87ea2771dcb01bdc1f4788fd9",
+        "676140379fbe4c37804e32182adb051ecc170ac18901515aad7b312e892dc066",
         "7359e749e2736402fb0053310d31da297e7ebd36d1f2c7335530f0700d5e9ed1",
         "ff57cee08a2b877954fd7e202024c710d37241a468129315aa527413fe1057c4",
         "21d516cf20b7eda95fa91f7693af45257ede7392782ddff75b2ae7f578be1b73",
@@ -252,6 +256,8 @@ for _name, _pins in {
         "e8096360162984ed4420d9625ee1c0866cb2c40b3b3bee42aa7d5e858b6f6322"
     ],
     "hud/cockpit/memory-lane.html": [
+        "e73563cd3b7b2b4bd71af4a90de7b6294aacf7f79b2e746c57fd0eb1b31425be",
+        "56f710b2629bc55b0655278a6ec4b48f1b9dd36f2f1a2a450f27f275d7cc2298",
         "ad9c3210dee6e076bc600bd181e53ed79b6f69b99d6fd09ad901cb07ca6a8607",
         "7d8fd4fb108d53fdd7b41b53573e3ea2fbea7d374fb51eca8fc41ff64d19fcde",
         "6ccd507024564d4563b85447ee103fce5855e70a5a14f7b943e3f511439fd7e2",
@@ -426,7 +432,7 @@ def replace(path, expected, data):
 
 def install(base, files, was_ready):
     server = base / "app/server"
-    # Share the dashboard updaterÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s lock. Keep previous files outside the served tree.
+    # Share the dashboard updater's lock. Keep previous files outside the served tree.
     history = base / "cockpit-versions"
     if history.is_symlink():
         raise UpdateError("The update history must be a regular folder.")
@@ -470,8 +476,8 @@ def install(base, files, was_ready):
                 if restarted:
                     restart(was_ready)
             except Exception as recovery:
-                raise UpdateError(f"CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t restart or restore automatically. Previous files are in {backup}.") from recovery
-            raise UpdateError("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t finish the update. The previous files are back in place.") from exc
+                raise UpdateError(f"Couldn't restart or restore automatically. Previous files are in {backup}.") from recovery
+            raise UpdateError("Couldn't finish the update. The previous files are back in place.") from exc
     finally:
         lock.rmdir()
 
@@ -508,5 +514,5 @@ if __name__ == "__main__":
     except UpdateError as error:
         print(error)
     except (OSError, EOFError):
-        print("CouldnÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t access the local Monosapiens files. Check your Mac installation.")
+        print("Couldn't access the local Monosapiens files. Check your Mac installation.")
     sys.exit(1)

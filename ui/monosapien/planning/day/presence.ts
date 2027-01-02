@@ -32,8 +32,8 @@ function waveform(canvas:HTMLCanvasElement){
   const c=ctx,mid=height/2;
   c.clearRect(0,0,width,height);
   const grad=c.createLinearGradient(0,0,width,0);
-  grad.addColorStop(0,'#e5c99a00');grad.addColorStop(.24,'#f3d8b1');
-  grad.addColorStop(.5,'#fffdfa');grad.addColorStop(.76,'#f0d5b0');grad.addColorStop(1,'#e5c99a00');
+  grad.addColorStop(0,'#c5ccd300');grad.addColorStop(.24,'#d4dbe2');
+  grad.addColorStop(.5,'#fbfdff');grad.addColorStop(.76,'#d1d8df');grad.addColorStop(1,'#c5ccd300');
   c.strokeStyle=grad;
   const phase=t*(out?.0072:.005);
   for(let j=0;j<12;j++){

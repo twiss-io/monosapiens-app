@@ -2,7 +2,7 @@ import {scene} from './roomScene.js'
 import {windows} from './panes.js'
 import {locateWork} from './workLocations.js'
 import {roomInsights} from './roomInsights.js'
-const colours=['#efc389','#a9c5a2','#adc8dc','#e3aaa0','#c6b595','#cbadba']
+const colours=['#c1c8cf','#a9c5a2','#adc8dc','#e3aaa0','#afb6bd','#cbadba']
 export const isPortfolio=k=>k==='career'||k==='work'
 const norm=s=>s?.trim().toLowerCase()||''
 const byYear=r=>r.fields.year||r.date?.slice(0,4)||''

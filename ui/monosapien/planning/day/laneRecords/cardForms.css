@@ -80,14 +80,14 @@ body .roomScene.rich .sLookup:has(.sMatches:not([hidden])) .sSummary{display:non
 body .roomScene.rich .sPanel.sLeft{background-color:#15151434}
 body .roomScene.rich .sPanel.sExtra{background-color:#0a111b29}
 body .roomScene.rich .sPanel.sLeft :is(.sHero,.sDial)>.sLabel,
-body .roomScene.rich .sPanel.sLeft>.sLabel{color:#fff0d7}
+body .roomScene.rich .sPanel.sLeft>.sLabel{color:var(--pt-light)}
 body .roomScene.rich .sLeft .sLink.dueNow .sTail{
- color:#fff1d7;background:#ffdca11f;border:1px solid #ffe3b84a;
+ color:var(--pt-white);background:#d8dfe61f;border:1px solid #dfe6ed4a;
  padding:3px 9px;border-radius:16px;font-weight:510;font-size:12px
 }
 body .roomScene.rich .sLeft:not(:has(.sCalendar)) .sLink:first-of-type .sInfo strong{font-size:17px}
 body .roomScene.rich .sPanel.sLeft .sFoot:last-child{
- border:1px solid #fff3;background:linear-gradient(110deg,#fff4dd1c,#fff1);
+ border:1px solid #fff3;background:linear-gradient(110deg,#eef5fb1c,#fff1);
  font-size:13px;font-weight:510;letter-spacing:0;text-transform:none;border-radius:12px
 }
 body .roomScene.rich .sPanel.sLeft .sFoot:last-child:hover{background:#fff3}
@@ -95,7 +95,7 @@ body .roomScene.rich .sNext{
  display:flex;align-items:baseline;gap:10px;min-width:0;width:100%;
  border-top:1px solid var(--line);padding-top:9px;line-height:1.35
 }
-body .roomScene.rich .sNext span{font-size:12px;font-weight:500;color:#ffe7c2}
+body .roomScene.rich .sNext span{font-size:12px;font-weight:500;color:var(--pt-light)}
 body .roomScene.rich .sNext strong{
  font-size:14px;font-weight:490;display:-webkit-box;-webkit-box-orient:vertical;
  -webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
@@ -205,7 +205,7 @@ body .roomScene.rich[data-key=time] .sRight{--shape:18px var(--round) var(--roun
 /* People • the birthday date becomes a medallion, the contact images stay round. */
 body .roomScene.rich[data-key=people] .sLeft{--shape:var(--round) 17px 17px var(--round)}
 body .roomScene.rich[data-key=people] .sLink :is(.sSymbol,img){border-radius:50%}
-body .roomScene.rich[data-key=people] .sSymbol{background:linear-gradient(145deg,#fbe7c534,#baecff14);box-shadow:inset 0 1px #fff3}
+body .roomScene.rich[data-key=people] .sSymbol{background:linear-gradient(145deg,#e2e9f034,#baecff14);box-shadow:inset 0 1px #fff3}
 body .roomScene.rich[data-key=people] .sRight:has(.sBirthday){--shape:17px var(--leaf) 19px 19px}
 body .roomScene.rich[data-key=people] .sBirthday .occasion{
  width:clamp(60px,5.6vw,86px);aspect-ratio:1;align-content:center;flex:none;
@@ -216,11 +216,11 @@ body .roomScene.rich[data-key=people] .sBirthday .occasion strong{font-size:26px
 body .roomScene.rich[data-key=people] .sBirthday>.sDate+div{padding-right:6px}
 /* Learning • the cover follows the proportions of an archival mat. */
 body .roomScene.rich[data-key=learning] .sLeft{
- --shape:10px;box-shadow:var(--edge-light),inset 0 0 0 6px #0000000d,inset 0 0 0 7px #f7f1de4f
+ --shape:10px;box-shadow:var(--edge-light),inset 0 0 0 6px #0000000d,inset 0 0 0 7px #ecf1f64f
 }
 body .roomScene.rich[data-key=learning] .sHero .sCover{
- width:52px;height:59px;border-radius:4px 10px 10px 4px;color:#fff6e2;
- border:1px solid #fffffe61;background:linear-gradient(135deg,#ffe5b622,#fbfaff0b)
+ width:52px;height:59px;border-radius:4px 10px 10px 4px;color:var(--pt-white);
+ border:1px solid #fffffe61;background:linear-gradient(135deg,#e0e7ee22,#fbfaff0b)
 }
 body .roomScene.rich[data-key=learning] .sHero .engraving{width:26%;opacity:.46;bottom:18%}
 body .roomScene.rich[data-key=learning] .sHero:has(.engraving) :is(.sLead,.sCopy,.sLabel){max-width:72%}
@@ -313,7 +313,7 @@ body .roomScene.rich .sCoin{
 }
 body .roomScene.rich .sCoin svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;stroke-width:5}
 body .roomScene.rich .sCoin .sRail{stroke:#ffffff29}
-body .roomScene.rich .sCoin .sLevel{stroke:#fff4d8;filter:drop-shadow(0 0 4px #fff5)}
+body .roomScene.rich .sCoin .sLevel{stroke:var(--pt-white);filter:drop-shadow(0 0 4px #fff5)}
 body .roomScene.rich .sCoin .calibration{stroke:#ffffffaa;stroke-width:1}
 body .roomScene.rich .sCoin b{font-weight:450;font-size:21cqi;letter-spacing:-.055em;line-height:1.2}
 body .roomScene.rich .sCoin span{font-size:clamp(10px,9cqi,14px)}
@@ -343,9 +343,9 @@ body .roomScene.rich[data-key=lifestyle] .sLeft .sStamp svg{width:21px;height:21
 /* Legacy • a letter with an unfolded corner. */
 body .roomScene.rich[data-key=legacy] .sLeft{
  --shape:13px 13px 13px var(--leaf);
- background:var(--glass),linear-gradient(33deg,#e5c79812,transparent 27%)
+ background:var(--glass),linear-gradient(33deg,#c3cad112,transparent 27%)
 }
-body .roomScene.rich[data-key=legacy] .sHero .sLabel{color:#fff4de}
+body .roomScene.rich[data-key=legacy] .sHero .sLabel{color:var(--pt-white)}
 body .roomScene.rich[data-key=legacy] .sLeft .sFoot{margin-left:24px}
 body .roomScene.rich[data-key=legacy] .sRight .sSymbol{height:31px;width:43px;border-radius:5px}
 body .roomScene.rich[data-key=legacy] .sRight .sSymbol svg{width:21px;height:21px}

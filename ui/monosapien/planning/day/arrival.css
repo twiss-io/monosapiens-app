@@ -1,5 +1,5 @@
 #desktop[data-opening]>:not(.arrWait){visibility:hidden!important}
-#desktop .arrWait{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:18px;background:#050506;z-index:25;font:500 12px Manrope;text-transform:uppercase;letter-spacing:.2em;color:#e1d5c6;pointer-events:none}
+#desktop .arrWait{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:18px;background:#050506;z-index:25;font:500 12px Manrope;text-transform:uppercase;letter-spacing:.2em;color:var(--pt-accent);pointer-events:none}
 #desktop .arrWait svg{width:42px;height:42px}
 body.cockpit:has(.inArrival) #show{min-height:0}
 .linked #phone.inArrival{background:#050506}
@@ -13,66 +13,79 @@ body.cockpit:has(.inArrival) #show{min-height:0}
 #phone.inArrival #desktop.commandDeck #dcStage #visual{position:absolute;top:50%;left:50%;translate:-50% -49%;width:min(135cqh,118cqw);height:min(118cqh,146cqw);mix-blend-mode:screen}
 #phone.inArrival #dcStage #silk{mask-image:linear-gradient(#000 68%,transparent 99%);transform-origin:50% 54%}
 #firstMeeting .arrTop{display:flex;order:0;isolation:isolate;align-items:center;width:100%;padding:0 clamp(17px,4vw,66px);flex:none;height:clamp(60px,9.6dvh,102px);z-index:2}
-#firstMeeting .dcBrand{color:#f0ece6;gap:11px}
+#firstMeeting .dcBrand{color:var(--pt-light);gap:11px}
 #firstMeeting .dcBrand svg{width:33px;height:33px}
-#firstMeeting #arrivalSkip,#firstMeeting #arrivalBack{font:500 14px Manrope;color:#dfd7c9;gap:8px;min-height:44px;min-width:44px}
+#firstMeeting #arrivalSkip,#firstMeeting #arrivalBack{font:500 14px Manrope;color:var(--pt-accent);gap:8px;min-height:44px;min-width:44px}
 #firstMeeting #arrivalSkip{margin-left:auto}
 #firstMeeting #arrivalBack{margin-right:10px;justify-content:start}
 #firstMeeting :is(button:hover,button:focus-visible){filter:brightness(1.14)}
 #firstMeeting [hidden]{display:none!important}
 #arrivalContent{order:2;position:relative;flex:none;text-align:center;max-width:100%;width:min(93vw,840px);font-family:Manrope}
-#arrivalTitle{outline:none;font:300 clamp(40px,min(7.1dvh,5.7vw),80px)/1.03 var(--display);letter-spacing:-.055em;color:#f7f3ed;margin:0 auto;text-wrap:balance;overflow-wrap:anywhere}
-#arrivalTitle em{font:normal 1.15em/1.04 Script,Georgia,serif;letter-spacing:-.022em;color:#edcfa2}
-#firstMeeting .arrLead,#firstMeeting #arrivalCaption{font:400 clamp(15px,1.8dvh,18px)/1.57 Manrope;color:#c1bdb7;margin:clamp(11px,1.9dvh,26px) auto 0;max-width:27em;text-wrap:balance}
+#arrivalTitle{outline:none;font:300 clamp(40px,min(7.1dvh,5.7vw),80px)/1.03 var(--display);letter-spacing:-.055em;color:var(--pt-white);margin:0 auto;text-wrap:balance;overflow-wrap:anywhere}
+#arrivalTitle em{font:normal 1.15em/1.04 Script,Georgia,serif;letter-spacing:-.022em;color:var(--pt-accent)}
+#firstMeeting .arrLead,#firstMeeting #arrivalCaption{font:400 clamp(15px,1.8dvh,18px)/1.57 Manrope;color:var(--pt-soft);margin:clamp(11px,1.9dvh,26px) auto 0;max-width:27em;text-wrap:balance}
 #firstMeeting.narrating .arrLead,#arrivalCaption:empty{display:none}
-#firstMeeting #arrivalCaption{color:#f9ebd6;min-height:3.14em}
+#firstMeeting #arrivalCaption{color:var(--pt-light);min-height:3.14em}
 #arrivalKeys{display:flex;align-items:center;justify-content:center;gap:22px;margin:clamp(21px,3.55dvh,44px) auto 0}
-#firstMeeting .arrBegin{display:inline-flex;align-items:center;justify-content:center;min-height:55px;padding:0 28px;min-width:194px;gap:20px;border-radius:100px;color:#161411;font:600 15px Manrope;background:linear-gradient(113deg,#b7b4b1,#fffdf6 30%,#ddd7cf 59%,#faf7f0 77%,#c8beb1);box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #57493421,0 0 0 3px #09090b,0 0 0 4px #edd3b246,0 0 24px #f6d2a315}
-#firstMeeting #arrivalHear{color:#f0e5d5;gap:10px;font:500 15px Manrope;min-height:48px;min-width:95px}
-#firstMeeting #arrivalHear svg{color:#f2d2a5}
-#arrivalFoot,#arrivalAfter{display:flex;align-items:center;justify-content:center;color:#bdb5ac;font:400 13px Manrope;gap:8px;margin:clamp(16px,2.6dvh,36px) auto 0}
-#arrivalFoot svg,#arrivalAfter svg{color:#d1b990}
+#firstMeeting .arrBegin{display:inline-flex;align-items:center;justify-content:center;min-height:55px;padding:0 28px;min-width:194px;gap:20px;border-radius:100px;color:#121416;font:600 15px Manrope;background:var(--pt-face);box-shadow:inset 0 0 0 1px #fff7,inset 0 -2px 6px #444b5121,0 0 0 3px #09090b,0 0 0 4px #cfd6dd46,0 0 24px #d0d7de15}
+#firstMeeting #arrivalHear{color:var(--pt-light);gap:10px;font:500 15px Manrope;min-height:48px;min-width:95px}
+#firstMeeting #arrivalHear svg{color:var(--pt-accent)}
+#arrivalFoot,#arrivalAfter{display:flex;align-items:center;justify-content:center;color:var(--pt-soft);font:400 13px Manrope;gap:8px;margin:clamp(16px,2.6dvh,36px) auto 0}
+#arrivalFoot svg,#arrivalAfter svg{color:var(--pt-soft)}
 #arrivalSteps{order:5;height:clamp(38px,6.2dvh,69px);align-items:center;justify-content:center;display:flex;gap:7px}
 #arrivalSteps i{border-radius:8px;background:#565453;width:5px;height:5px}
-#arrivalSteps .active{width:21px;background:#d4c0a0}
+#arrivalSteps .active{width:21px;background:var(--pt-soft)}
 #arrivalProfile{width:min(92%,396px);margin:clamp(20px,3.8dvh,46px) auto 0;text-align:left}
-#arrivalProfile label,#arrivalProfile legend{font:500 15px Manrope;color:#e7e1da}
-#arrivalProfile .arrName{display:block}
-#arrivalName{width:100%;font:400 19px Manrope;background:#161618;border:1px solid #f7dfb541;color:#f9f5ec;caret-color:#e1be90;outline:none;margin-top:11px;display:block;border-radius:17px;padding:13px 16px}
-#arrivalName:focus{border-color:#ebd2a6}
+#arrivalProfile label,#arrivalProfile legend{font:500 15px Manrope;color:var(--pt-light)}
+#arrivalName{width:100%;font:400 19px Manrope;background:#161618;border:1px solid #dae1e841;color:var(--pt-white);caret-color:var(--pt-soft);outline:none;margin-top:11px;display:block;border-radius:17px;padding:13px 16px}
+#arrivalName:focus{border-color:var(--pt-accent)}
 #arrivalProfile fieldset{display:flex;gap:9px;border:none;margin:23px 0 0;padding:0;min-width:0}
 #arrivalProfile legend{margin-bottom:11px;padding:0}
-#arrivalProfile fieldset label{position:relative;display:flex;flex:1;gap:8px;cursor:pointer;border:1px solid #eee2d035;background:#19191a;align-items:center;justify-content:center;min-height:49px;border-radius:18px;color:#ccc6c1;font-size:14px}
-#arrivalProfile fieldset label:has(:checked){background:linear-gradient(153deg,#38332e,#211e1a);color:#ffe7c2;border-color:#e5c39191}
-#arrivalProfile fieldset label:focus-within{outline:2px solid #e8c294;outline-offset:2px}
+#arrivalProfile fieldset label{position:relative;display:flex;flex:1;gap:8px;cursor:pointer;border:1px solid #dde3e935;background:#19191a;align-items:center;justify-content:center;min-height:49px;border-radius:18px;color:var(--pt-soft);font-size:14px}
+#arrivalProfile fieldset label:has(:checked){background:linear-gradient(153deg,#313437,#1c1e21);color:var(--pt-light);border-color:#c0c7ce91}
+#arrivalProfile fieldset label:focus-within{outline:2px solid var(--pt-accent);outline-offset:2px}
 #arrivalProfile fieldset input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-#arrivalProfile .arrPrivacy{display:flex;align-items:flex-start;gap:11px;color:#b6afa7;margin:21px 0;font:400 13px/1.57 Manrope}
-#arrivalProfile .arrPrivacy svg{flex:none;color:#dbc49e}
+#arrivalProfile .arrPrivacy{display:flex;align-items:flex-start;gap:11px;color:var(--pt-muted);margin:21px 0;font:400 13px/1.57 Manrope}
+#arrivalProfile .arrPrivacy svg{flex:none;color:var(--pt-soft)}
 #arrivalError{color:#ffc9a2;font:500 14px/1.4 Manrope;margin:0 0 15px}
 #arrivalError:empty{display:none}
 #firstMeeting #arrivalSave{width:100%;min-height:52px}
 #phone[data-meeting="2"] #arrivalTitle{font-size:clamp(31px,5.4dvh,54px)}
+#phone[data-meeting="2"] #arrivalTitle em{white-space:nowrap}
+#phone[data-meeting="2"] #arrivalProfile :is(input,legend,label,.arrPrivacy,.arrBegin){font-family:Geist,Manrope,sans-serif}
+#phone[data-meeting="2"] #arrivalName{margin:0;background:linear-gradient(115deg,#eff5fc0d,transparent),#ffffff07;box-shadow:inset 0 1px #fff1}
+#phone[data-meeting="2"] #arrivalName:focus{box-shadow:0 0 0 3px #d0d7de0d,inset 0 1px #fff1}
+#phone[data-meeting="2"] #arrivalName::placeholder{color:var(--pt-muted)}
+#phone[data-meeting="2"] #arrivalProfile fieldset{position:relative;padding:4px;gap:4px}
+#phone[data-meeting="2"] #arrivalProfile fieldset::before{content:"";position:absolute;inset:auto 0 0;height:52px;border-radius:18px;background:#ffffff07;box-shadow:inset 0 0 0 1px #ffffff20;pointer-events:none}
+#phone[data-meeting="2"] #arrivalProfile fieldset label{min-height:44px;border-radius:14px;gap:6px;line-height:1.2}
+#phone[data-meeting="2"] #arrivalProfile fieldset label:not(:has(:checked)){background:transparent;border-color:transparent}
+#phone[data-meeting="2"] #arrivalProfile fieldset label:has(:checked){background:linear-gradient(130deg,#d7dee533,#b2b9c014);box-shadow:inset 0 1px #fff1,0 2px 10px #0003}
+#phone[data-meeting="2"] #arrivalProfile .arrPrivacy{text-wrap:pretty}
+#phone.inArrival[data-meeting="2"] #desktop.commandDeck{overflow:auto;scroll-padding-block:20px}
+#phone.inArrival[data-meeting="2"] #desktop .dcCore{min-height:100%;overflow:visible}
 #phone[data-meeting="2"] #arrCloth{opacity:.42;height:55%}
 #phone[data-meeting="2"] #desktop.commandDeck #dcStage #visual{height:min(114cqh,350px);width:min(125cqh,380px)}
 #phone[data-meeting="3"] #arrivalTitle{font-size:clamp(34px,5.6dvh,62px)}
 #phone[data-meeting="3"] #desktop .dcTalk{order:3;width:min(94%,580px);min-height:0;flex:none;margin:0 auto}
 #phone[data-meeting="3"] #desktop #arrivalAfter{order:4;min-height:39px;margin:8px auto 0}
 #phone[data-meeting="3"] #desktop #arrivalSteps{height:32px}
-#phone[data-meeting="3"] #desktop .arrLead{margin-top:9px;font-size:18px;color:#d8d3cb}
+#phone[data-meeting="3"] #desktop .arrLead{margin-top:9px;font-size:18px;color:var(--pt-accent)}
 .arrSuggestions{display:flex;justify-content:center;gap:12px;margin:clamp(15px,2.8dvh,30px) auto}
-.arrSuggestions button{color:#e1dbd2;font:500 14px Manrope;background:#18181aab;border:1px solid #e4d9bf26;border-radius:30px;min-height:44px;padding:0 16px;gap:9px}
-.arrSuggestions svg{color:#eac899}
-.arrSuggestions button.arrPair{background:linear-gradient(120deg,#302a23,#211e1c);border-color:#ebc99461;color:#fae6c6}
+.arrSuggestions button{color:var(--pt-accent);font:500 14px Manrope;background:#18181aab;border:1px solid #d3d9e026;border-radius:30px;min-height:44px;padding:0 16px;gap:9px}
+.arrSuggestions svg{color:var(--pt-accent)}
+.arrSuggestions button.arrPair{background:linear-gradient(120deg,#272b2e,#1c1f21);border-color:#c6cdd461;color:var(--pt-light)}
 #phone.inArrival.dcWriting #desktop.commandDeck .dcCore{min-height:0}
 #phone.dcWriting.inArrival #desktop :is(.arrSuggestions,#arrivalAfter,#arrivalSteps){display:none}
 #phone.dcWriting.inArrival #desktop #arrivalContent{margin:0 auto 19px}
 #phone.dcFull.inArrival #desktop #arrivalContent,#phone.dcShort.dcWriting #desktop #arrivalContent{display:none}
 @media(min-width:981px) and (min-height:710px){
- #phone[data-meeting="2"] #desktop.commandDeck .dcCore{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:11% auto 10%;padding-inline:6%}
+ /* The 840px invitation must never steal the portrait's column. */
+ #phone[data-meeting="2"] #desktop.commandDeck .dcCore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto;padding-inline:max(6%,(100vw - 1280px)/2)}
  #phone[data-meeting="2"] #firstMeeting .arrTop{grid-column:1/-1;padding-inline:0}
  #phone[data-meeting="2"] #desktop.commandDeck #dcStage{grid-column:1;grid-row:2;height:100%}
  #phone[data-meeting="2"] #desktop.commandDeck #dcStage #visual{height:95cqh;width:min(97cqh,106cqw)}
- #phone[data-meeting="2"] #arrivalContent{align-self:center;text-align:left}
+ #phone[data-meeting="2"] #arrivalContent{align-self:center;text-align:left;width:100%;min-width:0}
  #phone[data-meeting="2"] #arrivalTitle,#phone[data-meeting="2"] #arrivalProfile{width:min(100%,420px)}
  #phone[data-meeting="2"] #arrivalSteps{grid-column:1/-1}
 }
@@ -95,8 +108,12 @@ body.cockpit:has(.inArrival) #show{min-height:0}
  #phone.inArrival.dcWriting.dcShort #desktop #arrivalContent{display:none}
  #phone.inArrival.dcWriting.dcFull #desktop #dcStage{display:block!important;visibility:hidden}
  #phone.inArrival.dcWriting.dcFull #desktop .dcTalk{flex:none}
- #phone.inArrival[data-meeting="2"] #desktop .dcCore{min-height:570px}
- #phone.inArrival[data-meeting="2"] #desktop{overflow:auto}
+ #phone.inArrival[data-meeting="2"] #desktop.commandDeck #dcStage{min-height:clamp(78px,16dvh,138px)}
+}
+@media(max-width:365px),(max-height:535px){
+ #phone[data-meeting="2"] #arrivalProfile fieldset label{font-size:13px}
+ #phone[data-meeting="2"] #arrivalProfile .arrPrivacy{font-size:12px}
+ #phone[data-meeting="2"] #arrivalTitle{font-size:clamp(25px,8.4vw,34px)}
 }
 @media(max-width:365px),(max-height:666px){
  #arrivalKeys{margin-top:17px}
@@ -123,13 +140,13 @@ body.cockpit:has(.inArrival) #show{min-height:0}
 #setupNudge .firstDayCaption span:not(:empty)+span{opacity:0}
 #setupNudge #firstDayVoice{
  position:absolute;top:2px;right:1px;width:44px;height:44px;display:grid;place-items:center;
- color:#ffe3c1;border-radius:50%;padding:0
+ color:var(--pt-light);border-radius:50%;padding:0
 }
 #setupNudge #firstDayVoice svg{
- box-sizing:content-box;padding:7px;border:1px solid #ffdaa334;background:#160c092b;border-radius:50%
+ box-sizing:content-box;padding:7px;border:1px solid #d7dee534;background:#160c092b;border-radius:50%
 }
 #setupNudge #firstDayVoice:hover svg,#setupNudge #firstDayVoice.playing svg{
- color:#341f12;background:#ffdeae
+ color:#202326;background:var(--pt-light)
 }
 @media(min-width:981px) and (min-height:756px){
  #setupNudge .snFirst.withFirstDayVoice strong{padding-right:0;margin-top:10px}

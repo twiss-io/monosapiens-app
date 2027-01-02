@@ -68,7 +68,7 @@ body:has(.roomScene:is([data-key=health],[data-key=faith],[data-key=legacy],[dat
 }
 body .roomScene[data-key] .sPanel,body:has(.roomScene) #reading {
  --soft:#f6f9ffed;--line:#f4f9ff36;--tint:white;
- color:#fffdfa;text-shadow:0 1px 2px #0d14288c,0 0 8px #0a14265c;
+ color:var(--pt-white);text-shadow:0 1px 2px #0d14288c,0 0 8px #0a14265c;
  background:var(--glass);border:1px solid var(--lens-border);
  border-radius:16px;scrollbar-color:#f6fbff70 transparent;
  -webkit-backdrop-filter:var(--room-lens);backdrop-filter:var(--room-lens);box-shadow:var(--edge-light)

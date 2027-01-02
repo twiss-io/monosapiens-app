@@ -56,7 +56,7 @@ import {dailyReflection,firstAction,timedPriority} from './dailyIntent';
 import {healthIntent,healthConversation} from './healthConversation';
 import {readSeasons,seasonPath,type Season} from './seasonPlan';
 import {presence} from './presence';
-import {calendarBounds} from './dayContext';
+import {calendarBounds,dailyTasks} from './dayContext';
 import {dailyInsight,localDates} from './dailyInsight';
 import {guidedTour} from './guidedTour';
 import {eventsForDay} from './timeline';
@@ -68,6 +68,7 @@ import {makeLifeStudio} from './lifeStudio';
 import {timeInstruction,timeView,timeRequest,prefillTime,type TimeDraft} from './timePlanner';
 import {makeWorkflows} from './workflows';
 import {setGuideProvider} from './guideVoice';
+import {dayBrief,exampleBrief,renderBrief} from './dayBrief';
 import {makeMainChat} from './mainChat';
 import {typedSpeed,clearSpeed} from './replySpeed';
 import {streamType,typedReply} from './typedReply';
@@ -149,7 +150,7 @@ let native=!preview&&(window as any).monosapiensNative===true;
 // Only the authenticated Windows app advertises settings. A private link or
 // an older PC installation may use the same cockpit without those routes.
 let localSettings=false;
-const speech=narrator({api,fig,show,btn,escape,first:()=>firstName()});
+const speech=narrator({api,fig,show,btn,escape,first:()=>firstName(),macSpeech:()=>macDesktop||macPhone});
 const day=dailyWelcome({host,phone,field,fig,show,btn,compose,escape,preview,native:()=>native,speechPlayer:speech});
 const localExample='I met Maya Chen from Bright Studio. Follow up next Friday.';
 let life:any=null,people:any[]=[],tasks:any[]=[],approvals:any[]=[],events:any[]=[],activity:any[]=[],calendarState='',peopleState='',taskState='',queueState='';
@@ -258,6 +259,7 @@ function sourcePage(){
  if(dialog.querySelector('.mainComposer'))return 'chat-main';
  if(dialog.querySelector('#changeList'))return 'changes';
  if(dialog.querySelector('#timelinePanel'))return 'timeline';
+ if(dialog.querySelector('.dayBrief'))return 'daily-brief';
  if(dialog.querySelector('.personalSpace'))return 'personal';
  if(dialog.querySelector('.liveTools'))return 'tools-all';
  return ''
@@ -315,7 +317,7 @@ function show(title:string,html:string,tag='Monosapiens',cls=''){
  releaseTabs?.();
  const source=sourcePage();
  const target=cls==='personalSpace'?'personal':cls==='liveTools'?'tools-all':
-  cls==='timelineSheet'?'timeline':html.includes('id="changeList"')?'changes':
+  cls==='timelineSheet'?'timeline':cls==='dayBrief'?'daily-brief':html.includes('id="changeList"')?'changes':
   source==='changes'&&cls==='wfSheet'?'chat-main':'';
  const returning=target?backTo.lastIndexOf(target):-1;
  if(dialog.hidden)focus=document.activeElement as HTMLElement;
@@ -398,7 +400,9 @@ async function api(path:string,method='GET',payload?:object,signal?:AbortSignal,
   if(r.headers.get('X-Monosapiens-Fixture'))fixture=true;
   if(r.headers.get('X-Monosapiens-Windows'))localTrial=true;
  }
- const body=stream&&r.ok&&r.headers.get('Content-Type')?.split(';')[0].trim()===streamType
+ const body=path==='/api/learning/say'&&r.ok&&r.headers.get('Content-Type')?.startsWith('audio/wav')
+  ?{wav:await r.arrayBuffer()}
+  :stream&&r.ok&&r.headers.get('Content-Type')?.split(';')[0].trim()===streamType
   ?await typedReply(r,draft=>{if(sessionEpoch===started&&!locked)previewText!(draft)})
   :await r.json().catch(()=>null);
  if(session&&started!==sessionEpoch)throw Error('This session has ended.');
@@ -543,7 +547,7 @@ function updatedRooms(rooms:string[]){
   const dx=b.x+b.width/2-x,dy=b.y+b.height/2-y;
   const ray=mote.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'translate('+dx*.52+'px,'+(dy*.52-17)+'px)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.4)'}],{duration:920,easing:'ease-in-out'});
   ray.onfinish=ray.oncancel=()=>mote.remove();
-  pin.animate([{filter:'brightness(1)'},{filter:'brightness(1.8) drop-shadow(0 0 9px #e1ba82)'},{filter:'brightness(1)'}],{duration:950,delay:480});
+  pin.animate([{filter:'brightness(1)'},{filter:'brightness(1.8) drop-shadow(0 0 9px #b7bec5)'},{filter:'brightness(1)'}],{duration:950,delay:480});
  }
 }
 function enterLane(room:LaneRoom,command='',record?:{id:string,pillar:string},dashboard?:{room:string,query:string,review?:string},returnConnections?:string,follow=false){
@@ -1283,9 +1287,41 @@ function macResult(text:string){
 const setup=release?setupNudge(host,viewport,()=>zone,()=>handle('setup-continue'),paint,trail):null;
 const knownPillar=()=>life?.pillars.some(p=>p.parts?.card>0||p.answered>0);
 const starting=()=>guidedSetup()&&!!life&&!knownPillar()&&!activity.length&&!tasks.length&&!events.length&&!taskState&&!hasPlan();
-function updateSetup(){
+function readDay(){
+ return dayBrief({today:life.today,now:clock(sceneTime()),tasks:dailyTasks(tasks,life.today),events,calendarState,taskState,timeFor})
+}
+function showDay(sample=false){
+ const data=sample?exampleBrief():readDay();
+ if(!data.signal){close();paint();return}
+ const stamp=sample?'Example  ·  08:30':fmt(sceneTime(),{weekday:'long',day:'numeric',month:'short'})+'  ·  '+data.now;
+ show(sample?'A morning brief':escape(data.title),renderBrief(data,sample,{escape,btn,icon:i,listen:native||macDesktop||macPhone,weekly:laneAvailable()&&!field.value.trim()&&!firstWeek.draftPillar()}),
+  escape(stamp),'dayBrief');
+ const summary=dialog.querySelector<HTMLButtonElement>('.dbListen');
+ const source=events;
+ // A refresh can reorder index-based events while the sheet is open.
+ dialog.querySelector('.dayBrief')!.addEventListener('click',ev=>{
+  if(!sample&&source!==events&&(ev.target as Element).closest('.dbBody button')){
+   ev.stopPropagation();
+   if(life&&!locked)showDay()
+  }
+ },true);
+ if(summary)summary.onclick=ev=>{
+  ev.stopPropagation();
+  void speech.read(summary,data.spoken)
+ };
+ const discuss=dialog.querySelector<HTMLButtonElement>('.dbBody [data-act="brief-discuss"]');
+ if(discuss)discuss.onclick=ev=>{
+  ev.stopPropagation();
+  if(!life||locked||typed||voiceActive||!canLeave())return;
+  // Show the exact request in the existing conversation editor. The user
+  // can amend or speak it. Never submit calendar titles or overwrite a draft.
+  if(field.value.trim()){handle('chat-main');return}
+  close();field.value=data.prompt;inputState();handle('chat-main')
+ }
+}
+function updateSetup(quiet=false){
  const prior=host.dataset.tourStep;
- if(life&&guidedSetup())setup?.paint(life.pillars,firstName(),hasPlan()||!!tasks.length);
+ if(life&&guidedSetup()&&(!quiet||trail.step()))setup?.paint(life.pillars,firstName(),hasPlan()||!!tasks.length);
  else setup?.clear();
  if(prior!==host.dataset.tourStep)inputState()
 }
@@ -1331,7 +1367,12 @@ function checkGrowth(snap:any){
 }
 function paint(){
  updateClock();composer.update();
- updateSetup();
+ const readyForBrief=!!life&&guidedSetup()&&!!calendarState&&!trail.step()&&!guide.active()&&!glide.active();
+ const summary=readyForBrief?readDay():null;
+ const welcome=readyForBrief&&laneAvailable()&&starting()&&!approvals.length&&!people.length&&!location.search;
+ const attention=!!summary?.signal&&!approvals.length&&!activeStep()&&Date.now()>=pauseUntil;
+ host.toggleAttribute('data-first-day',welcome);
+ updateSetup(welcome||attention&&!hasPlan());
  host.querySelector('.dcProfile')!.innerHTML=face(life?.person?.alias||'M');
  if(!life){deck.clear();day.clear();return}
  const {next,pending,open}=deck.render({life,events,tasks,people,approvals,calendarState,taskState,queueState,peopleState,timeFor,clock,native,zone,refresh});
@@ -1351,6 +1392,11 @@ function paint(){
   if(recent){updatedRooms(recent.split(','));sessionStorage.removeItem('lane.changed')}
  }catch{}
  const daily=day.paint({life,suggestion:insight?.question,events,open:labelled,people,approvals,calendarState,taskState,queueState,timeFor,clock,now:sceneTime()},step?.question||(!pending&&!birthday&&insight?insight.question:undefined));
+ if(welcome||attention){
+  const invitation=host.querySelector<HTMLButtonElement>('.dayAsk')!;
+  invitation.dataset.act=welcome?'compose':'daily-brief';
+  invitation.querySelector('span')!.textContent=welcome?'What’s one thing you’d like off your mind this week?':summary!.signal
+ }
  // A single check-in is enough. Keep the preview for unrelated tasks and events.
  $('cmPeek').toggleAttribute('data-same-task',!!step?.task&&daily.action==='rec-task-'+step.task.id);
  if(!typed&&!voiceActive){
@@ -1359,10 +1405,13 @@ function paint(){
   if(reply)return;
   if(preview)say('Show me today’s highlights','brief-today');
   else if(pending)say('You have a request to review.','queue');
+  else if(welcome)say('See an example day','daily-example');
   else if(step)say(step.when+' · '+step.label,'my-step');
   else if(birthday)say(birthday,'pillar-4');
+  else if(attention&&summary?.clash.length)say('Review my day','daily-brief');
   else if(insight)say((insight.headline.startsWith(names[insight.index])?'':names[insight.index]+' · ')+insight.headline,'strategy');
   else if(growthHint&&!starting()&&Date.now()>=pauseUntil&&currentInvitation(growthHint,life,signals,Number(clock(sceneTime()).slice(0,2))))say(growthHint.revisit?growthHint.label:'A question about '+growthHint.label.toLowerCase()+' · See why','growth-review');
+  else if(attention)say('Review my day','daily-brief');
   else if(guidedSetup()&&hasPlan())say('Review my plan','coach');
   else if(introduce&&!trail.step())say('Choose a goal','goal');
   else if(starting())say('','compose');
@@ -1447,7 +1496,7 @@ async function refresh(){
    else if(recovering)launched=true;
    else if(!companion&&!macPhone&&!galleryRequested&&!directoryRequested&&!fixture&&!wanted&&!preview&&laneAvailable()&&!location.search){
     launched=true;
-    void firstWeek.start(firstVisit());
+    void firstWeek.start(firstVisit(),false);
    }
    else if(!companion&&!macPhone&&!galleryRequested&&!directoryRequested&&!fixture&&!wanted&&firstVisit())whenVisibleForIntro(()=>guide.start(firstName()));
    else if(wanted==='welcome'){launched=true;whenVisibleForIntro(()=>guide.start(firstName(),true))}
@@ -1961,6 +2010,9 @@ function showRequest(text:string,voice:boolean,follow=false){
  const clean=addressed(text).replace(/[.!?]+$/,'');
  if(specialSpace(text,voice,follow))return true;
  const take=()=>{if(!voice){field.value='';inputState()}};
+ if(/^(?:please )?(?:show(?: me)?|open|bring up) (?:my |the )?(?:daily|morning|today['’]s) brief(?:ing)?$/i.test(clean)&&readDay().signal){
+  take();handle('daily-brief');return true
+ }
  const target=tourRoute(text);
  if(target){
   if(voice)handsFree=false;
@@ -1997,6 +2049,22 @@ function showRequest(text:string,voice:boolean,follow=false){
 function handle(k:string){
  receipt.clear();
  if(session&&locked&&k!=='refresh')return;
+ if(k==='brief-week'){
+  if(laneAvailable()&&life&&!locked&&!typed&&!voiceActive&&canLeave()){
+   close();
+   if(field.value.trim()||firstWeek.draftPillar()){handle('chat-main');return}
+   field.value='Review my week';inputState();if(!firstWeek.open(field.value))handle('chat-main')
+  }
+  return
+ }
+ if(k==='daily-brief'||k==='daily-example'||k==='brief-try'){
+  if(life&&guidedSetup()&&!typed&&!voiceActive&&!locked&&canLeave()){
+   speech.stop();
+   if(k==='brief-try')compose();
+   else showDay(k==='daily-example')
+  }
+  return
+ }
  if(k==='thought-board'){board(field.value.trim(),true);return}
  if(k==='connections'){connections();return}
  if(k.startsWith('updated-room-')){

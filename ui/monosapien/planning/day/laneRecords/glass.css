@@ -41,7 +41,7 @@ body :is(#roomWorkspace,#ideaBoard) button.voiceInput[aria-pressed=true]{backgro
 body:has(#roomWorkspace[open],#ideaBoard[open]) > :is(#compass,#host,#guide,#reading,#hint,#floatingDesk,#quickMic,header:has(#expandDesk),footer:has(#walk),#stick,.companies,.galleryControls,.firstChapter,#aim){visibility:hidden}
 #roomWorkspace::backdrop,#ideaBoard::backdrop{background:#090f1624;backdrop-filter:blur(2px) saturate(.83);-webkit-backdrop-filter:blur(2px) saturate(.83)}
 body #roomWorkspace,body #ideaBoard{
- --line:#ffffff1a;--fog:#c3cad1;--paper:#f7f9fa;--gold:#edf3f9;
+ --line:#ffffff1a;--fog:#c3cad1;--paper:#f7f9fa;--metal:#edf3f9;
  --ibLine:#ffffff1c;--ibGold:#edf3f9;--ibFog:#c3cad1;--ibInk:#f7f9fa;
  --muted:#c6ccd2;--hairline:#ffffff1c;
  margin:auto;height:92dvh;width:94vw;max-width:1830px;--pad:clamp(14px,1.5vw,27px);

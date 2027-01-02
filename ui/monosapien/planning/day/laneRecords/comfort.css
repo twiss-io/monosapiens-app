@@ -28,7 +28,7 @@
  body dialog#roomWorkspace[open] .wsName{font-size:15px}
  body dialog#roomWorkspace[open] .wsGrid .wsSelect{height:auto;padding-block:8px;max-width:100%}
  body dialog#roomWorkspace[open] .wsGrid :is(.wsName,.wsHint){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
- body dialog#roomWorkspace[open] .wsGrid .wsHint{font-size:13px;color:#ddd9d6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ body dialog#roomWorkspace[open] .wsGrid .wsHint{font-size:13px;color:var(--pt-accent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  body dialog#roomWorkspace[open].summaryList .wsGrid :is(th,td):not(:first-child){display:none}
  body dialog#roomWorkspace[open].summaryList .wsGrid :is(th,td):first-child{width:100%!important;box-shadow:none}
  body dialog#roomWorkspace[open].summaryList .wsGrid table{width:100%!important;min-width:0}
@@ -59,15 +59,15 @@
  body dialog#roomWorkspace[open] .wsColumns select{max-width:78px}
 }
 
-#weekDecisions button{display:grid;gap:6px;text-align:left;width:100%;padding:16px 0;min-height:48px;border:0;border-bottom:1px solid #ffffff25;color:#f7f4ef;background:none;box-shadow:none;line-height:1.45;border-radius:0;font:440 15px/1.5 Geist,system-ui,sans-serif}
-#weekDecisions button small{color:#eed4ae;font-weight:530;letter-spacing:.02em}
+#weekDecisions button{display:grid;gap:6px;text-align:left;width:100%;padding:16px 0;min-height:48px;border:0;border-bottom:1px solid #ffffff25;color:var(--pt-white);background:none;box-shadow:none;line-height:1.45;border-radius:0;font:440 15px/1.5 Geist,system-ui,sans-serif}
+#weekDecisions button small{color:var(--pt-accent);font-weight:530;letter-spacing:.02em}
 #weekDecisions button:hover span{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:760px){
  body #mindOverview{width:calc(100vw - 2 * var(--side));inset:var(--cap) var(--side) var(--base);max-height:calc(100dvh - var(--cap) - var(--base));padding-inline:16px}
 }
 
-#atriumDock [data-door][data-recent] img{filter:brightness(1.24) drop-shadow(0 1px 6px #ecc998c2)}
-#atriumDock [data-recent] span{color:#ffddb2}
+#atriumDock [data-door][data-recent] img{filter:brightness(1.24) drop-shadow(0 1px 6px #c6cdd4c2)}
+#atriumDock [data-recent] span{color:var(--pt-light)}
 
 @media(max-width:960px){
  body.roomInsights:has(#reading) #reading{
@@ -96,11 +96,11 @@
   touch-action:none;cursor:col-resize;z-index:3
  }
  .wsDivider:after{content:"";width:3px;height:42px;border-radius:6px;background:#fff5}
- .wsDivider:is(:hover,:focus-visible,:active):after{background:#ffe3bb}
+ .wsDivider:is(:hover,:focus-visible,:active):after{background:var(--pt-light)}
 }
 
 #roomWorkspace[open] .wsDivider:focus{outline:none}
-#roomWorkspace[open] .wsDivider:focus-visible:after{box-shadow:0 0 0 2px #25252b,0 0 0 4px #ffdc9d}
+#roomWorkspace[open] .wsDivider:focus-visible:after{box-shadow:0 0 0 2px #25252b,0 0 0 4px var(--pt-accent)}
 @media(min-width:851px) and (pointer:coarse){
  body #roomWorkspace[open] .wsGroupPages button{min-width:44px;min-height:44px}
  body #roomWorkspace[open] .wsGroupHead h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -176,18 +176,18 @@ body dialog#roomWorkspace[open][data-room=faith] .wsBrief{background:#0c151fc4!i
 }
 
 
-#roomWorkspace .wsCompare{margin-block:12px;min-width:0;border-block:1px solid #ffffff21;color:#f6f4ef;font-size:15px}
+#roomWorkspace .wsCompare{margin-block:12px;min-width:0;border-block:1px solid #ffffff21;color:var(--pt-white);font-size:15px}
 #roomWorkspace .wsCompare summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:500}
 #roomWorkspace .wsCompare summary::after{content:"＋"}
 #roomWorkspace .wsCompare[open] summary::after{content:"−"}
-#roomWorkspace .wsCompare label{display:block;min-width:0;color:#e0dacf}
+#roomWorkspace .wsCompare label{display:block;min-width:0;color:var(--pt-accent)}
 #roomWorkspace .wsCompare select{display:block;width:100%;max-width:100%;min-height:44px;font:inherit;font-size:16px;color:white;background:#21242a;border:1px solid #ffffff29;border-radius:12px;padding:7px;margin-block:6px}
 #roomWorkspace .wsPairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-wrap:anywhere;margin-block:12px 20px;line-height:1.45}
-#roomWorkspace .wsPairs strong{grid-column:1/-1;font-size:14px;font-weight:500;color:#ead0a8;margin-top:8px}
+#roomWorkspace .wsPairs strong{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--pt-accent);margin-top:8px}
 #roomWorkspace .wsPairs span:nth-child(3n){padding-left:10px;border-left:1px solid #ffffff28}
 #roomWorkspace .wsDetails{overscroll-behavior:contain}
 #roomWorkspace .wsDisplay h2,#roomWorkspace .wsNote p{overflow-wrap:anywhere}
 #roomWorkspace .wsBottom .wsDock .wsMap{background:transparent;box-shadow:none;border-color:transparent}
 #roomWorkspace .wsBottom .wsDock .wsMap:is(:hover,:focus-visible){background:#ffffff17}
 
-#roomWorkspace .wsCompare .wsComparisonNote{margin:12px 0;line-height:1.45;color:#fff4de;overflow-wrap:anywhere;font-size:15px}
+#roomWorkspace .wsCompare .wsComparisonNote{margin:12px 0;line-height:1.45;color:var(--pt-white);overflow-wrap:anywhere;font-size:15px}

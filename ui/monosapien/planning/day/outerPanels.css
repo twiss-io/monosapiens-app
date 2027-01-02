@@ -1,6 +1,6 @@
 /* Four data instruments, contained inside the pillar rather than the stage. */
 .psFocus:has(>.opInstrument){padding:0;border:0;background:none;overflow:visible}
-.opInstrument{--opGold:#efd2a8;--opLine:#ece6df24;--opMist:#bdbdc3;isolation:isolate;position:relative;min-width:0;border-block:1px solid var(--opLine);padding:16px 0 13px;line-height:1.38;font-size:14px;font-weight:400;color:#f1efec;text-align:left;font-variant-numeric:tabular-nums}
+.opInstrument{--opGold:var(--pt-accent);--opLine:#e3e7ea24;--opMist:#bdbdc3;isolation:isolate;position:relative;min-width:0;border-block:1px solid var(--opLine);padding:16px 0 13px;line-height:1.38;font-size:14px;font-weight:400;color:var(--pt-light);text-align:left;font-variant-numeric:tabular-nums}
 .opInstrument :is(i,b){font:inherit}
 .opInstrument button{font:inherit;color:inherit;min-width:0}
 .opInstrument button:focus-visible{outline-offset:-2px!important}
@@ -11,7 +11,7 @@
 .opTitle{font:300 21px/1.26 var(--display,Georgia);letter-spacing:-.032em;overflow-wrap:anywhere;text-wrap:pretty}
 .opSwitch,.opStrip{display:flex;align-items:stretch;gap:3px;margin-top:12px;padding:3px;border:1px solid var(--opLine);border-radius:14px;background:#07070990}
 .opInstrument .opKey{flex:1;min-height:36px;padding:4px 3px;font-size:13px;color:var(--opMist);border-radius:11px}
-.opInstrument .opKey[aria-pressed=true]{background:linear-gradient(140deg,#efe3d336,#ffffff10);box-shadow:inset 0 0 0 1px #ebd5be40;color:#fff7ee}
+.opInstrument .opKey[aria-pressed=true]{background:linear-gradient(140deg,#dfe4ea36,#ffffff10);box-shadow:inset 0 0 0 1px #d1d8df40;color:var(--pt-white)}
 .opInstrument button:hover{color:var(--opGold)}
 .opLinks{display:flex;align-items:center;gap:20px}
 .opInstrument .opShortcut{min-height:40px;font-size:13px;color:var(--opGold)}
@@ -24,7 +24,7 @@
 /* Project lanes */
 .opWork{--opCol:32%;--opEnd:40px}
 .opAxis,.opInstrument .opLaneRow{display:grid;grid-template-columns:var(--opCol) minmax(70px,1fr) var(--opEnd);align-items:center;gap:0}
-.opAxis{color:#a29f9b;font-size:11px;margin:16px 0 6px}
+.opAxis{color:var(--pt-muted);font-size:11px;margin:16px 0 6px}
 .opAxis>span:last-child{display:flex;justify-content:space-between;margin-inline:-6px}
 .opInstrument .opLaneRow{width:100%;height:45px;text-align:left;font:500 13px/1.4 Manrope;letter-spacing:-.1px;color:var(--opMist);border-top:1px solid #fff1}
 .opInstrument .opLaneRow[aria-pressed=true]{color:var(--opGold)}
@@ -33,8 +33,8 @@
 .opLane:before{content:"";width:100%;border-top:1px dotted #ffffff29}
 .opBar,.opBar i{position:absolute;display:block;height:10px;overflow:hidden;border-radius:2px;background:repeating-linear-gradient(-45deg,#44444a,#44444a 1px,#2d2c30 1px,#2d2c30 4px)}
 .opBar i{background:linear-gradient(96deg,#6a6b73,#f0eff3);transform-origin:0 50%}
-.opLaneRow[aria-pressed=true] .opBar{background:repeating-linear-gradient(-45deg,#94754e,#94754e 1px,#443424 1px,#443424 4px);box-shadow:0 0 22px #debc7130}
-.opLaneRow[aria-pressed=true] .opBar i{background:linear-gradient(90deg,#997448,#f1ce9c 78%,#fff3d5)}
+.opLaneRow[aria-pressed=true] .opBar{background:repeating-linear-gradient(-45deg,#727980,#727980 1px,#32363b 1px,#32363b 4px);box-shadow:0 0 22px #b7bec530}
+.opLaneRow[aria-pressed=true] .opBar i{background:linear-gradient(90deg,#727980,var(--pt-accent) 78%,var(--pt-white))}
 .opPercent{font-size:12px;text-align:right}
 .opDetail{border-top:1px solid var(--opLine);padding-top:12px}
 .opDetail .opTitle{margin-top:6px}
@@ -44,41 +44,41 @@
 .opGraph{height:118px;position:relative;margin:4px 0;isolation:isolate}
 .opGraph svg,.opGraph input{width:100%;height:100%;position:absolute;inset:0}
 .opGraph input{opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}
-.opGraph:focus-within{outline:1px solid #eac8998c;outline-offset:3px;border-radius:6px}
-.opLocator{position:absolute;height:9px;width:9px;border-radius:50%;background:#ffe8c7;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #dfc59d28,0 0 18px #ecc992cd}
-.opLocator:before{content:"";position:absolute;top:-10px;left:4px;height:25px;width:1px;background:linear-gradient(transparent,#fff9d0,transparent)}
-.opDates{display:flex;justify-content:space-between;font-size:11px;color:#ada9a3}
+.opGraph:focus-within{outline:1px solid #c5ccd38c;outline-offset:3px;border-radius:6px}
+.opLocator{position:absolute;height:9px;width:9px;border-radius:50%;background:var(--pt-light);transform:translate(-50%,-50%);box-shadow:0 0 0 4px #c1c8cf28,0 0 18px #c6cdd4cd}
+.opLocator:before{content:"";position:absolute;top:-10px;left:4px;height:25px;width:1px;background:linear-gradient(transparent,var(--pt-white),transparent)}
+.opDates{display:flex;justify-content:space-between;font-size:11px;color:var(--pt-muted)}
 .opRows{margin:8px 0 0}
 .opRows>div,.opInstrument .opCashRow{display:grid;grid-template-columns:32% minmax(30px,1fr) minmax(60px,25%);align-items:center;width:100%;min-height:36px;gap:10px;font-size:13px}
 .opRows i,.opCashRow i{display:block;background:#ffffff19;height:6px;border-radius:3px}
 .opRows b,.opCashRow b{text-transform:capitalize;color:var(--opMist);text-align:left;overflow-wrap:anywhere}
 .opRows span,.opCashRow span{text-align:right}
-.opRows i span,.opCashRow i span{display:block;height:100%;background:linear-gradient(90deg,#736f6a,#f0dfc4);border-radius:3px;transform-origin:left}
+.opRows i span,.opCashRow i span{display:block;height:100%;background:linear-gradient(90deg,#6d7072,var(--pt-light));border-radius:3px;transform-origin:left}
 .opCashRow[aria-pressed=true] b,.opCashRow[aria-pressed=true] span{color:var(--opGold)}
 /* Travel atlas */
 .opMap{display:block;width:100%;height:164px;overflow:visible;mask-image:linear-gradient(90deg,transparent,#000 12% 89%,transparent)}
-.opMap text{font:600 13px Manrope;letter-spacing:1.1px;fill:#fbecda;stroke:#181819;stroke-width:2.8;paint-order:stroke}
+.opMap text{font:600 13px Manrope;letter-spacing:1.1px;fill:var(--pt-light);stroke:#181819;stroke-width:2.8;paint-order:stroke}
 .opTravel{background:radial-gradient(ellipse at 50% 32%,#b5b5c017,transparent 64%)}
 .opTravel .opRow{padding-inline:2px}
-.opRoute{color:#e4ddd7;font-size:14px}
+.opRoute{color:var(--pt-accent);font-size:14px}
 .opTravel .opTag{flex:none}
 .opTripNote{padding:36px 12px;text-align:center;font:300 24px/1.3 var(--display)}
 /* Correspondence */
-.opLegacy{background:radial-gradient(ellipse at 16% 35%,#94735313,transparent 50%)}
+.opLegacy{background:radial-gradient(ellipse at 16% 35%,#71787f13,transparent 50%)}
 .opCapsule{display:flex;align-items:center;gap:24px;padding:23px 8px 19px}
 .opEnvelope{position:relative;width:33%;max-width:160px;aspect-ratio:1.48;flex:none;transform:rotate(-6deg);isolation:isolate}
-.opEnvelope:before,.opEnvelope:after{content:"";position:absolute;inset:0;border-radius:3px;background:#554a3c;border:1px solid #c9b28f65;transform:rotate(12deg);box-shadow:0 2px 8px #0007}
-.opEnvelope:after{background:#7b6d5d;transform:rotate(6deg)}
-.opEnvelope>div{position:absolute;z-index:1;inset:0;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #f4ebd255,0 2px 10px #08070560;background:linear-gradient(32deg,#d8c9b1 48%,transparent 49%),linear-gradient(-32deg,#e9e0d2 48%,transparent 49%),linear-gradient(#e0d2bd,#aa9c8a);border-radius:3px}
-.opEnvelope>div:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,#fcf8ee,#baac94);clip-path:polygon(0 0,100% 0,50% 58%)}
-.opEnvelope svg{position:relative;width:29%;height:auto;transform:translateY(8%);filter:drop-shadow(0 2px 1px #472d1777)}
+.opEnvelope:before,.opEnvelope:after{content:"";position:absolute;inset:0;border-radius:3px;background:#464b51;border:1px solid #adb4bb65;transform:rotate(12deg);box-shadow:0 2px 8px #0007}
+.opEnvelope:after{background:#696f75;transform:rotate(6deg)}
+.opEnvelope>div{position:absolute;z-index:1;inset:0;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #e5ebf255,0 2px 10px #06070860;background:linear-gradient(32deg,var(--pt-accent) 48%,transparent 49%),linear-gradient(-32deg,var(--pt-light) 48%,transparent 49%),linear-gradient(var(--pt-accent),var(--pt-muted));border-radius:3px}
+.opEnvelope>div:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,var(--pt-white),var(--pt-muted));clip-path:polygon(0 0,100% 0,50% 58%)}
+.opEnvelope svg{position:relative;width:29%;height:auto;transform:translateY(8%);filter:drop-shadow(0 2px 1px #2d313677)}
 .opLetter .opCap{letter-spacing:1px;font-size:10px;margin-bottom:6px}
 .opLetter .opTitle{font-size:23px}
-.opWords{color:#d3cfca;font:300 17px/1.5 var(--display);letter-spacing:-.015em;text-wrap:pretty;margin:0 4px 14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.opWords{color:var(--pt-accent);font:300 17px/1.5 var(--display);letter-spacing:-.015em;text-wrap:pretty;margin:0 4px 14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .opYears{display:flex;gap:0;background:linear-gradient(var(--opLine),var(--opLine)) center 11px / 100% 1px no-repeat}
-.opInstrument .opYear{position:relative;flex:1;min-width:54px;font-size:13px;padding:22px 4px 5px;color:#b9b6b3}
+.opInstrument .opYear{position:relative;flex:1;min-width:54px;font-size:13px;padding:22px 4px 5px;color:var(--pt-soft)}
 .opYear:before{content:"";position:absolute;left:50%;top:8px;width:7px;height:7px;transform:translateX(-50%);border-radius:50%;background:#a6a2a0;box-shadow:0 0 0 4px #191819}
-.opYear[aria-pressed=true]:before{background:#ffebc3;box-shadow:0 0 0 4px #3e3429,0 0 0 5px #947450,0 0 16px #eac89977}
+.opYear[aria-pressed=true]:before{background:var(--pt-light);box-shadow:0 0 0 4px #31353a,0 0 0 5px #71787f,0 0 16px #c5ccd377}
 .opYear[aria-pressed=true]{color:var(--opGold)}
 @media(max-width:395px){
  .opInstrument .opKey{font-size:12px}

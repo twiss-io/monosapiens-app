@@ -1,0 +1,78 @@
+/* Keep the returning workspace visible behind the brief. First use gives the
+   same space to the voice control, without empty indexes or setup counters. */
+#desktop[data-first-day] #cmPeek{display:none!important}
+#desktop[data-first-day] .dayAsk span{flex:0 1 auto}
+#desktop #hello span{padding-left:.12em}
+#desktop[data-first-day] .dcCore{grid-column:1/-1;grid-row:1}
+#desktop[data-first-day] .dcLeft,#desktop[data-first-day] .dcRight{display:none}
+#desktop[data-first-day] #dayWelcome .dayAsk{max-width:min(82vw,450px);text-wrap:balance}
+#desktop .dcLine:is([data-act=daily-example],[data-act=daily-brief]){
+ padding:6px 16px;min-height:40px;gap:10px;border-radius:24px;letter-spacing:.005em;
+ background:linear-gradient(108deg,#dae1e810,#f4f8fc06);box-shadow:0 0 0 1px #e6ecf223 inset;
+ color:var(--pt-light);font-weight:450
+}
+#desktop .dcLine:is([data-act=daily-example],[data-act=daily-brief]):hover{background-color:#ecf3f912}
+#desktop .dayAsk[data-act=daily-brief]{color:var(--pt-accent)}
+#desktop .dayAsk[data-act=daily-brief]::before{content:"";display:block;flex:none;width:5px;height:5px;border-radius:50%;margin-right:3px;background:var(--pt-accent);box-shadow:0 0 9px #b7bec5a8}
+#dialog .sheet.dayBrief{
+ --metal:var(--pt-accent);--line:#e4ebf221;text-align:left;
+ background:linear-gradient(137deg,rgba(36,39,44,.88),rgba(20,22,25,.94) 45%,rgba(12,12,14,.93));
+ backdrop-filter:blur(28px) saturate(1.12);-webkit-backdrop-filter:blur(28px) saturate(1.12);
+ color:var(--pt-white);font-family:Geist,Manrope,sans-serif
+}
+#dialog .sheet.dayBrief h2{font-family:inherit;font-size:clamp(25px,3.6vw,34px);font-weight:480;letter-spacing:-.045em;text-wrap:balance;line-height:1.15;margin:22px 0}
+#dialog .dayBrief .dbBody{min-width:0;padding-bottom:20px;width:100%;font-size:15px;letter-spacing:-.012em;line-height:1.45}
+#dialog .dayBrief .dbBody button{font:inherit;color:inherit;border-radius:12px;min-height:44px;cursor:pointer;white-space:normal;letter-spacing:inherit;text-align:left}
+#dialog .dayBrief .dbBody button:focus-visible,#dialog .dayBrief summary:focus-visible{outline:2px solid var(--metal);outline-offset:2px}
+#dialog .dayBrief .dbHero{
+ padding:12px clamp(14px,3vw,22px) 18px;border-radius:24px;
+ background:radial-gradient(110% 80% at 88% -20%,#dce3ea36,transparent 80%),linear-gradient(140deg,#d3dae113,#878e9505 75%);
+ border:1px solid #cbd2d938;box-shadow:inset 0 1px #fff2,0 12px 38px #0002
+}
+#dialog .dayBrief .dbBody :is(.dbHead,.dbStamp,.dbStamp span,.dbGap,.dbTry,.dbAll,.dbDiscuss,.dbListen){
+ display:flex;justify-content:space-between;align-items:center;gap:7px
+}
+#dialog .dayBrief .dbBody :is(.dbHead h3,.dbStamp span){
+ margin:0;color:var(--metal);font:540 11px/1.4 Geist,Manrope,sans-serif;letter-spacing:.105em;text-transform:uppercase
+}
+#dialog .dayBrief .dbStamp{min-height:36px}
+#dialog .dayBrief .dbAudio:not(:empty){color:var(--pt-accent);font-size:13px;padding-block:5px}
+#dialog .dayBrief .dbHero>p{font-size:clamp(17px,1.5vw,21px);line-height:1.4;letter-spacing:-.022em;margin:6px 0 17px;overflow-wrap:anywhere}
+#dialog .dayBrief .dbBody :is(.dbAll,.dbListen){color:var(--pt-accent);padding:0 4px;font-size:13px;flex:none;min-width:39px}
+#dialog .dayBrief .dbBody :is(.dbAll,.dbListen):hover{color:white}
+#dialog .dayBrief .dbHead{padding:12px 0 0}
+#dialog .dayBrief .dbBody .dbRow{
+ display:grid;width:100%;grid-template-columns:minmax(90px,27%) minmax(0,1fr) 14px;gap:10px;align-items:center;border-radius:0;
+ min-height:58px;padding:12px 0;border:0;border-top:1px solid var(--line);background:none
+}
+#dialog .dayBrief .dbBody .dbRow span,#dialog .dayBrief .dbGap{font-size:13px;color:var(--pt-soft);font-variant-numeric:tabular-nums;letter-spacing:0}
+#dialog .dayBrief .dbRow strong{font-size:15px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+#dialog .dayBrief .dbRow svg{color:var(--pt-accent)}
+#dialog .dayBrief .dbBody button.dbRow:hover{background:#ffffff08}
+#dialog .dayBrief .dbGap{border-top:1px solid var(--line);padding:15px 0 0;flex-wrap:wrap}
+#dialog .dayBrief .dbGap b{font-weight:500;color:var(--pt-light);margin-left:auto}
+#dialog .dayBrief .dbBody .dbDiscuss{
+ justify-content:center;gap:12px;margin-top:18px;padding:12px 14px;min-height:48px;width:100%;font-weight:550;
+ background:var(--pt-face);box-shadow:var(--pt-edge);border-radius:26px;color:var(--pt-ink)
+}
+#dialog .dayBrief .dbBody .dbDiscuss{justify-content:center}
+#dialog .dayBrief .dbHero:has(.dbTrack)>p{font-size:29px;line-height:1.24;font-weight:410;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#dialog .dayBrief .dbRow .dbTrack{grid-area:2/1/3/-1;position:relative;height:5px;background:#ebf0f616;border-radius:6px;overflow:hidden}
+#dialog .dayBrief .dbRow .dbTrack :is(i,b){position:absolute;top:0;height:100%;border-radius:inherit}
+#dialog .dayBrief .dbRow .dbTrack i{background:#b7bec581}
+#dialog .dayBrief .dbRow .dbTrack b{background:linear-gradient(90deg,var(--pt-soft),var(--pt-white));box-shadow:inset 0 1px #fff6}
+#dialog .dayBrief .dbBody .dbWeek{border-top:1px solid var(--line);width:100%;border-radius:0;padding:14px 0}
+#dialog .dayBrief .dbBody .dbDiscuss:hover{filter:brightness(1.06)}
+#dialog .dayBrief .dbNote{font-size:13px;line-height:1.5;margin:14px 4px 0;color:var(--pt-soft)}
+#dialog .dayBrief .dbTry{flex-wrap:wrap;justify-content:space-around}
+#dialog .dayBrief .dbAdvice{margin-top:12px}
+#dialog .dayBrief .dbAdvice summary{cursor:pointer;padding:12px 0 6px;color:var(--metal)}
+#dialog .dayBrief .dbAdvice p{margin:8px 0;line-height:1.55}
+@media(max-width:480px){
+ #dialog .dayBrief .dbBody .dbRow{grid-template-columns:minmax(0,1fr) 14px;gap:3px 8px;padding-block:11px}
+ #dialog .dayBrief .dbRow svg{grid-column:2;grid-row:1/3}
+ #dialog .dayBrief .dbRow strong{grid-column:1}
+ #dialog .dayBrief .dbRow .dbTrack{grid-row:3/4;margin:6px 0 3px}
+ #dialog .dayBrief .dbBody .dbStamp span{letter-spacing:.055em}
+ #dialog .dayBrief .dbStamp{flex-wrap:wrap}
+}

@@ -37,7 +37,7 @@ function interior(host:HTMLElement,n:number,data:RoomData,doAction:(a:Action)=>v
   if(disposed)return;
   cleanup();canvas.remove();
   hint.textContent='3D is unavailable. Your briefing and tools are still here.';
-  host.style.background='radial-gradient(ellipse at 50% 120%,#75644d,#121314 75%)';
+  host.style.background='radial-gradient(ellipse at 50% 120%,#5f666d,#121314 75%)';
   buttons[2].focus({preventScroll:true})
  }
  try{

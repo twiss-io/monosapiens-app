@@ -314,6 +314,37 @@ async function exercise(browser,mobile,chat){
   await page.evaluate(()=>{speechSynthesis.getVoices=()=>[]});
   // After speech finishes the hands-free session should listen again on its own.
   await until(()=>turns[chat?7:6]?.bytes>0,'Hands-free mode did not resume after device speech');
+  if(chat){
+   const prior=turns.at(-1);await send(prior);
+   const prompt='What should I delegate first?',advice='Hand the weekly sales report to your lead.';
+   const takeFloor=page.locator('.chatRecording [data-take-floor]');
+   const history=Promise.withResolvers(),requested=Promise.withResolvers();
+   await page.route('**/api/chats/main/messages',async route=>{
+    const snapshot=structuredClone(messages);requested.resolve();
+    await history.promise;await route.fulfill({json:{messages:snapshot}})
+   },{times:1});
+   prior.send({type:'transcript',text:prompt});
+   prior.silent();prior.silent();
+   await cue.filter({hasText:'Speaking'}).waitFor();
+   assert(!await takeFloor.isVisible(),'Pending request could be interrupted by mistake');
+   commit(prior,prompt,advice);await takeFloor.waitFor();await requested.promise;
+   await shot('my-turn');
+   assert(await reply.evaluate(log=>log.scrollHeight-log.scrollTop-log.clientHeight<32),
+    'An untouched conversation must follow the latest voice answer');
+   await tap(takeFloor);
+   await until(()=>turns[8]?.bytes>0,'My turn did not resume listening');
+   assert.equal(await page.evaluate(()=>window.micTest.tracks.length),7);
+   assert.deepEqual(prior.commands,['start','stop']);
+   await send(turns[8]);
+   const follow='What should I keep?';
+   turns[8].send({type:'transcript',text:follow});
+   await reply.filter({hasText:follow}).waitFor();
+   history.resolve();await sleep(140);
+   assert((await reply.innerText()).includes(advice)&& (await reply.innerText()).includes(follow),
+    'Slow history erased the next question or the previous answer');
+   turns[8].silent();commit(turns[8],follow,'Keep the pricing decision.');
+   await until(()=>turns[9]?.bytes>0,'Follow-up did not resume')
+  }
   const plan=turns.at(-1);await send(plan);
   const request='Okay, 2027 I have career plan.';
   plan.send({type:'transcript',text:request});
@@ -322,7 +353,7 @@ async function exercise(browser,mobile,chat){
   commit(plan,request,'What would you like to achieve?');
   await page.locator('.cpPlan #sheetTitle').filter({hasText:'Career 2027'}).waitFor();
   assert.equal(await page.locator('.cpMonths button').count(),12);
-  assert.equal(turns.length,chat?8:7);
+  assert.equal(turns.length,chat?10:7);
   assert(await page.evaluate(()=>window.micTest.tracks.every(t=>t.readyState==='ended')));
   assert.deepEqual(errors,[]);
   console.log('PASS',name,'voice entry, Back to chat, preview, muted reply, stale timeout, spoken career handoff')

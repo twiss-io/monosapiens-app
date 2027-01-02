@@ -3,19 +3,19 @@
 .liveRecords .recHost[aria-busy=true]{min-height:135px;justify-content:center}
 .liveRecords .recHost .metal{margin:12px 2px}
 .liveRecords .recField,.liveRecords .recSearch,.liveRecords .recField input,.liveRecords .recField select{display:block;width:100%;min-width:0}
-.liveRecords .recField,.liveRecords .recScanStatus,.liveRecords .recMsg,.liveRecords .recRaw{font-size:13px;line-height:1.55;text-align:left;color:#c3bdb5}
+.liveRecords .recField,.liveRecords .recScanStatus,.liveRecords .recMsg,.liveRecords .recRaw{font-size:13px;line-height:1.55;text-align:left;color:var(--pt-soft)}
 .liveRecords .recField{padding-top:5px}
 .liveRecords .recField input,.liveRecords .recField select,.liveRecords .recField textarea,.liveRecords .recSearch{
  margin-top:5px;padding:11px 14px;border:1px solid var(--line);border-radius:13px;
- color:var(--ink,#f0efeb);font:400 16px/1.5 Manrope,sans-serif;background:#09090b99
+ color:var(--ink,var(--pt-light));font:400 16px/1.5 Manrope,sans-serif;background:#09090b99
 }
 .liveRecords .recField textarea{display:block;min-height:112px}
 .liveRecords :is(input,textarea,select):focus-visible{outline:1px solid var(--accent);outline-offset:2px}
-.liveRecords .recField select option{background:#161618;color:#ece9e4}
+.liveRecords .recField select option{background:#161618;color:var(--pt-light)}
 .liveRecords .recPair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:11px}
 .liveRecords .recPriority,.liveRecords .recDuplicate{display:flex;text-align:left;align-items:center;font-size:14px;gap:10px;padding:11px 0;cursor:pointer}
 .liveRecords input[type=checkbox]{height:18px;width:18px;flex:none;accent-color:var(--accent)}
-.liveRecords .recMsg{color:#efcba7}
+.liveRecords .recMsg{color:var(--pt-accent)}
 .liveRecords :is(.recMsg,.recRaw):empty,.liveRecords [hidden]{display:none}
 .liveRecords .recMsg button{display:flex}
 .liveRecords .recSearch{margin:5px 0 12px}
@@ -24,9 +24,9 @@
 .liveRecords .recList .item b,.liveRecords .recList .item small{line-height:1.5}
 .liveRecords .recList .item small{margin-top:3px}
 .liveRecords .recList .item>svg{flex:none;color:var(--accent)}
-.liveRecords .recList .item .recAvatar{display:grid;place-items:center;flex:none;width:39px;height:39px;letter-spacing:-.05em;font:300 17px var(--display);color:#eaddca;border-radius:50%;border:1px solid #e1d9ca42;background:linear-gradient(145deg,#33302d,#121214)}
-.liveRecords .recProse{border-block:1px solid var(--line);white-space:pre-wrap;text-align:left;line-height:1.65;padding:18px 0;margin:0 0 10px;color:#e5e3df;font-size:16px;overflow-wrap:anywhere}
-.liveRecords .recScan{gap:10px;min-height:48px;border:1px solid #d5bc963d;color:var(--accent);background:linear-gradient(140deg,#fff1c610,#f6d3ab04);border-radius:15px;font-size:15px}
+.liveRecords .recList .item .recAvatar{display:grid;place-items:center;flex:none;width:39px;height:39px;letter-spacing:-.05em;font:300 17px var(--display);color:var(--pt-accent);border-radius:50%;border:1px solid #d5dade42;background:linear-gradient(145deg,#2e3033,#121214)}
+.liveRecords .recProse{border-block:1px solid var(--line);white-space:pre-wrap;text-align:left;line-height:1.65;padding:18px 0;margin:0 0 10px;color:var(--pt-light);font-size:16px;overflow-wrap:anywhere}
+.liveRecords .recScan{gap:10px;min-height:48px;border:1px solid #b8bfc63d;color:var(--accent);background:linear-gradient(140deg,#eaf1f810,#d1d8df04);border-radius:15px;font-size:15px}
 .liveRecords .recScanStatus{margin:0 auto 3px;text-align:center;text-wrap:pretty}
 .liveRecords .recRaw summary{padding:6px 0;cursor:pointer;color:var(--accent)}
 .liveRecords .recRaw .recProse{font-size:14px;margin-top:8px}
@@ -42,7 +42,7 @@
 .liveRecords .recTabs{display:flex;align-items:stretch;gap:2px;justify-content:space-between;flex-wrap:wrap;padding-block:7px}
 .liveRecords .recTabs button{flex:1 0 auto;flex-direction:column-reverse;gap:1px;padding:7px 4px;border-radius:12px;font-size:12px;color:var(--rec-sub)}
 .liveRecords .recTabs span{font:300 22px var(--display);color:var(--ink)}
-.liveRecords .recTabs [aria-pressed=true]{color:var(--accent);background:var(--rec-panel);box-shadow:inset 0 0 0 1px #e5d0b333}
+.liveRecords .recTabs [aria-pressed=true]{color:var(--accent);background:var(--rec-panel);box-shadow:inset 0 0 0 1px #ccd3da33}
 .liveRecords .recTabs [aria-pressed=true] span{color:inherit}
 .liveRecords .recActions,.liveRecords .recLinks,.liveRecords .recCoverGrid,.liveRecords .recTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .liveRecords .recActions{margin:1px 0 6px}
@@ -60,7 +60,7 @@
 .liveRecords .recDisclosure>summary::-webkit-details-marker{display:none}
 .liveRecords .recDisclosure[open]>summary svg{transform:rotate(180deg)}
 #dialog .liveRecords .recHost .metal.recSaved:disabled{
- background:transparent;box-shadow:none;color:#ffe7a4;border:0;opacity:1;cursor:default;
+ background:transparent;box-shadow:none;color:var(--pt-light);border:0;opacity:1;cursor:default;
  gap:7px;padding:0;min-height:34px;justify-content:center;flex-direction:row-reverse
 }
 #dialog .liveRecords .recSaved:before,#dialog .liveRecords .recSaved:after{content:none}
@@ -87,7 +87,7 @@
 .liveRecords .recFile .recCopyLocation{min-height:44px;margin-right:10px}
 .liveRecords .recFile:hover{background:transparent}
 .liveRecords .recFile:active{transform:none}
-.liveRecords .recState{font:500 13px Manrope,sans-serif;color:#b7b6b3}
+.liveRecords .recState{font:500 13px Manrope,sans-serif;color:var(--pt-soft)}
 .liveRecords .recState:before{content:'';display:inline-block;margin-right:7px;width:6px;height:6px;vertical-align:2px;border-radius:50%;border:1px solid currentColor}
 .liveRecords .recState.isOn{color:#bee7d9}
 .liveRecords .recState.isOn:before{background:currentColor;box-shadow:0 0 10px #bee7d966}
@@ -101,7 +101,7 @@
 }
 .liveRecords .recCover b{font:300 19px/1.2 var(--display)}
 .liveRecords .recCover .recHelp,.liveRecords .recIdentity .recHelp{margin-top:5px}
-.liveRecords .recRing{background:conic-gradient(#fff9ef,#cbb292 var(--arc),#ffffff17 var(--arc));width:76px}
+.liveRecords .recRing{background:conic-gradient(var(--pt-white),var(--pt-soft) var(--arc),#ffffff17 var(--arc));width:76px}
 .liveRecords .recRing b{display:grid;place-items:center;width:calc(100% - 8px);aspect-ratio:1;color:var(--ink);background:linear-gradient(145deg,#2c2d30,#151517);border-radius:inherit;font-size:21px}
 .liveRecords .recSection{font:300 22px var(--display);margin:18px 0 0;text-align:left}
 .liveRecords .recLinks{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -114,7 +114,7 @@
 .liveRecords .recMeter>span{flex:1}
 .liveRecords .recMeter small{font-size:12px;color:var(--rec-sub);font-variant-numeric:tabular-nums}
 .liveRecords .recTrack,.liveRecords .recTrack i{display:block;height:3px;border-radius:9px;margin-top:5px;background:#ffffff1a}
-.liveRecords .recTrack i{background:linear-gradient(90deg,#98999c,#f6f0e7)}
+.liveRecords .recTrack i{background:linear-gradient(90deg,#98999c,var(--pt-light))}
 @container (max-width:320px){
  .liveRecords .recMeter{gap:5px;font-size:12px}
  .liveRecords .recMeter svg{width:23px}
@@ -133,13 +133,13 @@
  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
  border-block:1px solid #ffffff12;padding:7px 0;scroll-margin-top:calc(96px + env(safe-area-inset-top))
 }
-#dialog .recordPages span{font-size:13px;font-variant-numeric:tabular-nums;color:#dad5cd}
+#dialog .recordPages span{font-size:13px;font-variant-numeric:tabular-nums;color:var(--pt-accent)}
 #dialog .recordPages button{
  font:500 13px Manrope,sans-serif;color:var(--accent);padding:0 12px;min-height:42px;
- border-radius:22px;background:#ffffff07;border:1px solid #e6c89632
+ border-radius:22px;background:#ffffff07;border:1px solid #c4cbd232
 }
 #dialog .recordPages button:disabled{opacity:.4}
-#dialog .recordPages button:enabled:hover{background:#e6c89616}
+#dialog .recordPages button:enabled:hover{background:#c4cbd216}
 .liveRecords .recMonth{width:100%;padding:8px 12px;min-height:44px;margin:4px 0 10px}
 .liveRecords .recList .item:not(.recFile) b,.liveRecords .recList .item small{
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere

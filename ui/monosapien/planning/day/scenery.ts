@@ -43,9 +43,9 @@ export function mountScenery(host:HTMLElement):void {
   }
   // Reflected light follows the surface rather than the edges of the screen.
   const flare=c.createRadialGradient(0,0,0,0,0,1);
-  flare.addColorStop(0,'#f4d6ab22');
-  flare.addColorStop(.24,'#d3b69012');
-  flare.addColorStop(1,'#a3958700');
+  flare.addColorStop(0,'#d2d9e022');
+  flare.addColorStop(.24,'#b3bac112');
+  flare.addColorStop(1,'#92979d00');
   c.fillStyle=flare;
   c.globalAlpha=1;
   for(const side of [-1,1]){
@@ -59,15 +59,15 @@ export function mountScenery(host:HTMLElement):void {
   }
   // Keep the text rails in shadow. A narrow glint moves over the flanks.
   const light=c.createLinearGradient(0,0,width,0);
-  light.addColorStop(0,'#f6d4a6');
-  light.addColorStop(.087+drift,compact?'#c8c4becc':'#c8c4be40');
-  light.addColorStop(.225+drift,compact?'#dedad69c':'#dedad635');
-  light.addColorStop(.302+drift,'#fff6e1');
-  light.addColorStop(.5,'#d7c4a875');
-  light.addColorStop(.67+drift,'#ecd6af');
-  light.addColorStop(.8+drift,compact?'#dfd9ceac':'#dfd9ce30');
-  light.addColorStop(.92+drift,compact?'#f2dbb6ce':'#f2dbb644');
-  light.addColorStop(1,'#f8edda');
+  light.addColorStop(0,'#d1d8df');
+  light.addColorStop(.087+drift,compact?'#c2c4c7cc':'#c2c4c740');
+  light.addColorStop(.225+drift,compact?'#d8dbdd9c':'#d8dbdd35');
+  light.addColorStop(.302+drift,'#f0f6fc');
+  light.addColorStop(.5,'#bfc6cd75');
+  light.addColorStop(.67+drift,'#d1d8df');
+  light.addColorStop(.8+drift,compact?'#d6d9ddac':'#d6d9dd30');
+  light.addColorStop(.92+drift,compact?'#d6dde4ce':'#d6dde444');
+  light.addColorStop(1,'#e8eef4');
   c.strokeStyle=light;
   for(let j=0;j<=rows;j++){
    const f=j/rows,z=2.65-1.63*f;

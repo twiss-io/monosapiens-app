@@ -1,6 +1,6 @@
 #pairedDevices{
  width:min(620px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;
- padding:1px;border:1px solid transparent;border-radius:28px;color:#f6f4ef;
+ padding:1px;border:1px solid transparent;border-radius:28px;color:var(--pt-white);
  background:linear-gradient(145deg,#222225,#101013 64%,#181719) padding-box,var(--edge) border-box;
  box-shadow:0 34px 114px #000b;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
  font:400 14px/1.5 Manrope,Arial,sans-serif
@@ -11,20 +11,20 @@
  display:flex;align-items:center;gap:10px
 }
 #pairedDevices header,#pairedDevices .dpBrowser,#pairedDevices .dpScan .dpButtons{justify-content:space-between}
-#pairedDevices header>span{color:#dec4a0;font:600 11px Manrope;letter-spacing:.18em}
+#pairedDevices header>span{color:var(--pt-accent);font:600 11px Manrope;letter-spacing:.18em}
 #pairedDevices header svg{width:27px;height:27px}
 #pairedDevices h2{margin:8px 0;font:300 clamp(33px,6.8vw,40px)/1.1 var(--display);letter-spacing:-.055em}
-#pairedDevices h2 em{font:italic 1.17em/1 Script,Georgia,serif;color:#efd1a5;letter-spacing:-.02em}
+#pairedDevices h2 em{font:italic 1.17em/1 Script,Georgia,serif;color:var(--pt-accent);letter-spacing:-.02em}
 #pairedDevices h3{margin:0;font:500 17px/1.4 Manrope;letter-spacing:-.018em}
 #pairedDevices p{margin:0;color:#c5c3c3;overflow-wrap:anywhere}
 #pairedDevices bdi{color:#fff;overflow-wrap:anywhere}
 #pairedDevices button{
  flex:none;min-height:44px;padding:0 17px;border-radius:24px;border:1px solid #ffffff30;
- font:500 14px Manrope,Arial,sans-serif;letter-spacing:0;color:#f7f4ed
+ font:500 14px Manrope,Arial,sans-serif;letter-spacing:0;color:var(--pt-white)
 }
 #pairedDevices #closeDevices{width:44px;padding:0;margin-right:-6px}
 #pairedDevices #closeDevices svg{width:19px;height:19px}
-#pairedDevices button:focus-visible{outline:2px solid #eecb9d;outline-offset:3px}
+#pairedDevices button:focus-visible{outline:2px solid var(--pt-accent);outline-offset:3px}
 #pairedDevices button:hover{background-color:#ffffff09}
 #pairedDevices button:disabled{cursor:wait;opacity:.58}
 #pairedDevices .dpPrimary{background:var(--iris);color:#141416;font-weight:600;border-color:transparent;min-height:47px}
@@ -37,9 +37,9 @@
 #pairedDevices .dpIntro button{width:100%}
 #pairedDevices .dpScan{display:grid;grid-template-columns:216px minmax(0,1fr);gap:21px;align-items:center}
 #pairedDevices #deviceQR{width:100%;max-width:232px;aspect-ratio:1;background:#fff;padding:5px;border-radius:14px;justify-self:center}
-#pairedDevices .dpAddress{display:block;overflow-wrap:anywhere;user-select:all;color:#f1e7d8}
-#pairedDevices strong{color:#f2d5ad;display:block;letter-spacing:.12em;font:500 23px/1.3 Manrope;overflow-wrap:anywhere;user-select:all;margin-top:5px}
-#pairedDevices .dpExpiry{font:500 13px/1.4 Manrope;color:#d9c19e;gap:6px;font-variant-numeric:tabular-nums}
+#pairedDevices .dpAddress{display:block;overflow-wrap:anywhere;user-select:all;color:var(--pt-light)}
+#pairedDevices strong{color:var(--pt-accent);display:block;letter-spacing:.12em;font:500 23px/1.3 Manrope;overflow-wrap:anywhere;user-select:all;margin-top:5px}
+#pairedDevices .dpExpiry{font:500 13px/1.4 Manrope;color:var(--pt-soft);gap:6px;font-variant-numeric:tabular-nums}
 #pairedDevices .dpScan .dpButtons{margin-top:8px}
 #pairedDevices .dpScan button{padding-inline:12px;font-size:13px}
 #pairedDevices .dpRequest{text-align:center}
@@ -48,11 +48,11 @@
 #pairedDevices #deviceMatch{font-size:34px;margin:14px 0 12px}
 #pairedDevices .dpRequest button{min-width:128px}
 #pairedDevices .dpConfirm{width:100%;border-top:1px solid #ffffff21;margin-top:12px;padding-top:8px}
-#pairedDevices #deviceNotice:not(:empty){margin:12px 0;color:#eccda4}
+#pairedDevices #deviceNotice:not(:empty){margin:12px 0;color:var(--pt-accent)}
 #pairedDevices #deviceNotice.dpError{color:#ffc4ac}
 #pairedDevices #deviceList:not(:empty){margin-top:20px}
 #pairedDevices #deviceList h3{display:flex;gap:9px;align-items:center;font-size:15px;margin-bottom:6px}
-#pairedDevices #deviceList h3 span{padding:3px 8px;border-radius:14px;background:#ffffff0c;font:500 12px Manrope;color:#d8c6b1}
+#pairedDevices #deviceList h3 span{padding:3px 8px;border-radius:14px;background:#ffffff0c;font:500 12px Manrope;color:var(--pt-accent)}
 #pairedDevices .dpBrowser{padding-top:11px;flex-wrap:wrap}
 #pairedDevices .dpBrowser+.dpBrowser{border-top:1px solid #ffffff17;margin-top:11px}
 #pairedDevices .dpBrowser small{display:block;color:#b6b5ba;font-size:13px;margin-top:3px}
@@ -76,20 +76,20 @@
  display:flex;gap:clamp(8px,3vw,22px);justify-content:space-between;align-items:center;flex-wrap:wrap
 }
 #pairedDevices .dpSteps li{
- display:flex;align-items:center;gap:6px;font:500 13px Manrope;color:#bab7b3
+ display:flex;align-items:center;gap:6px;font:500 13px Manrope;color:var(--pt-soft)
 }
 #pairedDevices .dpSteps li span{
  display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-variant-numeric:tabular-nums;
- color:#e6d8c8;font-size:12px;border:1px solid #ffffff28
+ color:var(--pt-accent);font-size:12px;border:1px solid #ffffff28
 }
-#pairedDevices .dpSteps [aria-current]{color:#f3e9de}
-#pairedDevices .dpSteps [aria-current] span{background:#efcfaa;color:#231a15}
-#pairedDevices .dpSteps .dpDone span{color:#efd1a5;border-color:#efd1a566;background:#efd1a511}
+#pairedDevices .dpSteps [aria-current]{color:var(--pt-light)}
+#pairedDevices .dpSteps [aria-current] span{background:var(--pt-accent);color:#231a15}
+#pairedDevices .dpSteps .dpDone span{color:var(--pt-accent);border-color:#cdd4db66;background:#cdd4db11}
 @media(max-width:410px){
  #pairedDevices .dpSteps{gap:6px}
  #pairedDevices .dpSteps li{gap:4px;font-size:12px}
  #pairedDevices .dpSteps li span{width:20px;height:20px}
 }
 
-#pairedDevices #continueOnMac{display:block;width:100%;margin:14px 0 0;padding:12px;border:1px solid #ffffff28;background:#ffffff08;border-radius:22px;color:#f6f4ef;font:inherit;cursor:pointer}
+#pairedDevices #continueOnMac{display:block;width:100%;margin:14px 0 0;padding:12px;border:1px solid #ffffff28;background:#ffffff08;border-radius:22px;color:var(--pt-white);font:inherit;cursor:pointer}
 #pairedDevices #continueOnMac:hover{background:#ffffff15}

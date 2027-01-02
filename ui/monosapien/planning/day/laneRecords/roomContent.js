@@ -264,7 +264,7 @@ export function createRooms(ui){
    if(current===key&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
      document.querySelector('.rvName')?.animate?.([
        {textShadow:'0 2px 10px #110e0dcc'},
-       {textShadow:'0 0 7px #ffe9c1, 0 0 24px #f0c780, 0 1px 5px #140c03',offset:.28},
+       {textShadow:'0 0 7px #e4ebf2, 0 0 24px #c4cbd2, 0 1px 5px #0c0d0e',offset:.28},
        {textShadow:'0 2px 10px #110e0dcc'}
      ],{duration:1450,easing:'ease-out'})
    }

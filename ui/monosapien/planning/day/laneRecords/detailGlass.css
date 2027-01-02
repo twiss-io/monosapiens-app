@@ -154,6 +154,6 @@ body:has(.roomScene) .roomScene .sTitle{pointer-events:auto;touch-action:none}
 body:has(.roomScene) .roomScene .sColumn .sPanel:not(:has(.sScroll)){overscroll-behavior:contain}
 @media(max-width:740px){
  body:not(.portfolio,.talking,.touring,.looking,.inAtrium) #host[aria-expanded=false]::after{
-   content:"Ask";font:500 12px Geist,system-ui,sans-serif;color:#fff6e7;padding-right:11px}
+   content:"Ask";font:500 12px Geist,system-ui,sans-serif;color:var(--pt-white);padding-right:11px}
  body:not(.portfolio,.talking,.touring,.looking,.inAtrium) #host[aria-expanded=false]{max-width:89px;gap:0}
 }

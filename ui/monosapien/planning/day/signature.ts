@@ -36,13 +36,13 @@ function dial(zone?:string){
  const [hr,min,sec]=time.split(':').map(Number);
  const hand=(deg:number,length:number,w:number,color:string,period:number)=>
   '<g transform="rotate('+deg+' 300 143)"><path class="psHand" style="--period:'+period+'s" d="M300 154V'+(143-length)+'" stroke="'+color+'" stroke-linecap="round" stroke-width="'+w+'"/></g>';
- return hand((hr%12)*30+min/2,62,4.8,'#f0eae1',43200)+hand(6*min+sec/10,92,3,'#ebe9e6',3600)+hand(6*sec,107,1.4,'#e5bc8a',60)+'<circle cx="300" cy="143" r="5" fill="#f8ead9"/><circle cx="300" cy="143" r="2.4" fill="#786658"/>'
+ return hand((hr%12)*30+min/2,62,4.8,'#e7ebee',43200)+hand(6*min+sec/10,92,3,'#e7e9eb',3600)+hand(6*sec,107,1.4,'#bac1c8',60)+'<circle cx="300" cy="143" r="5" fill="#e6ecf2"/><circle cx="300" cy="143" r="2.4" fill="#63696f"/>'
 }
 function scene(n:number,zone?:string,compact=false){
  // The mechanical dial has real hands over the animated gear train.
  return '<div class="psScene psScene'+n+(compact?' psCompact':'')+'" aria-hidden="true">'+cover(n)+
   '<svg viewBox="0 0 600 280" focusable="false">'+(n===3?dial(zone):
-  '<path stroke="#fcf4df" opacity=".13" stroke-width=".8" d="M0 279.5H600"/>')+'</svg></div>'
+  '<path stroke="#eef4fa" opacity=".13" stroke-width=".8" d="M0 279.5H600"/>')+'</svg></div>'
 }
 
 // Moving to an adjacent dashboard should feel like turning the collection

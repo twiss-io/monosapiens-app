@@ -5,7 +5,7 @@ import {pulse} from './feedback';
 import {guideVoice,type GuidePlayer} from './guideVoice';
 
 // A greeting is a playback request. It never enters chat or the recorder.
-export function narrator({api,fig,show,btn,escape:e,first}){
+export function narrator({api,fig,show,btn,escape:e,first,macSpeech=()=>false}){
  let local:GuidePlayer|undefined;
  let active:AudioContext|undefined,restore:(()=>void)|undefined,frame=0;
  // Keep just one generated line in this view for instant A/B playback.
@@ -21,14 +21,14 @@ export function narrator({api,fig,show,btn,escape:e,first}){
   restore?.();restore=undefined
  }
  async function read(button:HTMLElement,line:string,rate=cadenceState().rate,finished?:()=>void){
-  const notice=button.closest('.jr')?.querySelector<HTMLElement>('.jrAlert')||button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
+  const notice=button.closest('.dbHero')?.querySelector<HTMLElement>('.dbAudio')||button.closest('.jr')?.querySelector<HTMLElement>('.jrAlert')||button.closest('.voiceTuning')?.querySelector<HTMLElement>('#tuneStatus')||document.getElementById('daySpeechStatus');
   if(active||local){stop();return}
   const saved=button.innerHTML,original=button.getAttribute('aria-label');
   const set=(s:string)=>{if(notice)notice.textContent=s};
   const wave=button.closest('.voiceTuning')?.querySelector<HTMLElement>('.voiceTrace');
   let c:AudioContext|undefined;
   try{
-   const hasText=button.classList.contains('tunePlay');
+   const hasText=button.matches('.tunePlay,.dbListen');
    restore=()=>{
     button.innerHTML=saved;button.classList.remove('isReading');
     if(original)button.setAttribute('aria-label',original);else button.removeAttribute('aria-label');
@@ -57,15 +57,21 @@ export function narrator({api,fig,show,btn,escape:e,first}){
    c=active=new AudioContext();
    let buffer=recent?.prompt===prompt?recent.buffer:undefined;
    if(!buffer){
-    const [,result]=await Promise.all([c.resume(),api('/api/native/narrate','POST',{text:prompt})]);
+    const wav=macSpeech();
+    const [,result]=await Promise.all([c.resume(),api(wav?'/api/learning/say':'/api/native/narrate','POST',{text:prompt},AbortSignal.timeout(24000))]);
     if(active!==c)return;
     if(!button.isConnected||document.hidden){stop();return}
-    if(!result.sound||result.rate!==16000)throw Error('Audio unavailable');
-    const bytes=Uint8Array.from(atob(result.sound),x=>x.charCodeAt(0));
-    const pcm=new DataView(bytes.buffer);
-    buffer=c.createBuffer(1,Math.floor(bytes.length/2),16000);
-    const out=buffer.getChannelData(0);
-    for(let i=0;i<out.length;i++)out[i]=pcm.getInt16(i*2,true)/32768;
+    if(wav){
+     buffer=await c.decodeAudioData(result.wav);
+     if(active!==c)return
+    }else{
+     if(!result.sound||result.rate!==16000)throw Error('Audio unavailable');
+     const bytes=Uint8Array.from(atob(result.sound),x=>x.charCodeAt(0));
+     const pcm=new DataView(bytes.buffer);
+     buffer=c.createBuffer(1,Math.floor(bytes.length/2),16000);
+     const out=buffer.getChannelData(0);
+     for(let i=0;i<out.length;i++)out[i]=pcm.getInt16(i*2,true)/32768;
+    }
     recent={prompt,buffer}
    }else await c.resume();
    if(active!==c)return;
@@ -87,7 +93,7 @@ export function narrator({api,fig,show,btn,escape:e,first}){
    src.start();animate()
   }catch{
    if(c&&active!==c)return;
-   stop();set('Couldn’t play the voice. Check the PC connection and try again.')
+   stop();set('Couldn’t play audio. Check the connection and try again.')
   }
  }
  function panel(){

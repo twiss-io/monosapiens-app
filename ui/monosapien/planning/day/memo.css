@@ -1,6 +1,6 @@
 #phone .memoSheet{
-  --accent:#eed3ad;
-  --mist:#e9cfaa14;
+  --accent:var(--pt-accent);
+  --mist:#cbd2d914;
   background:radial-gradient(ellipse 82% 33% at 50% 25%,#39393966,transparent),
     linear-gradient(155deg,#202124,#101113 47%,#0a0a0b) padding-box,var(--edge) border-box;
   padding-bottom:16px

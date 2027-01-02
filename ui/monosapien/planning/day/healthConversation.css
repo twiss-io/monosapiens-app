@@ -1,6 +1,6 @@
 #phone #dialog .healthPanel{
- --hcText:#f3ede4;--hcWarm:#e7c899;--hcLine:#f4dfc525;
- background:radial-gradient(ellipse 90% 40% at 45% 21%,#b4916711,transparent 90%),linear-gradient(156deg,#1c1a19,#101010 55%,#0a0a0a) padding-box;
+ --hcText:var(--pt-light);--hcWarm:var(--pt-accent);--hcLine:#dbe2e925;
+ background:radial-gradient(ellipse 90% 40% at 45% 21%,#8f969d11,transparent 90%),linear-gradient(156deg,#1c1a19,#101010 55%,#0a0a0a) padding-box;
  border-color:var(--hcLine);color:var(--hcText);text-align:left;
  padding-bottom:max(21px,env(safe-area-inset-bottom));scroll-padding:70px 0 22px
 }
@@ -12,7 +12,7 @@
 }
 .hcBody{width:100%;min-width:0;overflow-wrap:anywhere}
 .hcPreview{position:relative;border:1px solid var(--hcLine);border-radius:22px;overflow:hidden;margin-bottom:22px;
- background:radial-gradient(ellipse 70% 84% at 48% 23%,#99836723,transparent),#0b0a09}
+ background:radial-gradient(ellipse 70% 84% at 48% 23%,#7f868d23,transparent),#0b0a09}
 .hcArt{height:clamp(88px,16vh,168px);display:flex;justify-content:center;align-items:center;overflow:hidden;mix-blend-mode:screen}
 .hcArt ms-art{width:100%;flex:none;mask-image:linear-gradient(to bottom,transparent,#000 12% 85%,transparent)}
 .hcArt ms-art img{height:100%;object-fit:contain}
@@ -27,16 +27,16 @@
  border:1px solid #ffffff2c;background:linear-gradient(131deg,#ffffff09,#fff1);min-height:78px
 }
 #phone #dialog .hcBody textarea:focus-visible{outline:1px solid var(--hcWarm)}
-.hcCaption,.hcStatus,.hcEarlier{font:400 14px/1.55 Manrope,sans-serif;color:#c6c2ba;margin:13px 0}
+.hcCaption,.hcStatus,.hcEarlier{font:400 14px/1.55 Manrope,sans-serif;color:var(--pt-soft);margin:13px 0}
 .hcStatus{color:var(--hcWarm);text-align:center;min-height:1.55em}
-#phone #dialog .hcBody[aria-busy=true] textarea{border-color:#e9cda876}
+#phone #dialog .hcBody[aria-busy=true] textarea{border-color:#c9d0d776}
 .hcEarlier{font-size:13px}
 .hcEarlier summary{cursor:pointer;color:var(--hcWarm)}
 .hcReceipt{display:flex;align-items:center;gap:7px;color:var(--hcWarm);margin:12px 0 16px;font:500 14px/1.45 Manrope,sans-serif}
 .hcReceipt .ico{width:17px;height:17px}
 .hcBody blockquote{margin:14px 0 20px;padding:10px 0 10px 15px;border-left:1px solid var(--hcWarm);font:400 17px/1.6 Manrope,sans-serif}
 #dialog .sheet .hcBody .metal,.hcLink,.hcOption{width:100%;min-height:46px;display:flex;justify-content:center;gap:8px;align-items:center;margin:8px 0 0;font-size:15px}
-.hcLink,.hcOption{color:#dfd8cd}
+.hcLink,.hcOption{color:var(--pt-accent)}
 .hcOption{padding:0 16px;justify-content:space-between;border:1px solid var(--hcLine);border-radius:15px;background:#ffffff06}
 .hcBody button:disabled{opacity:.55}
 .hcBody button:focus-visible{outline:2px solid var(--hcWarm);outline-offset:2px}
@@ -46,7 +46,7 @@
 .hcVoice{display:flex;justify-content:space-between;align-items:center}
 @media (prefers-reduced-motion:no-preference){
  .hcBody[data-health-stage=review] .hcPreview dl{position:relative}
- .hcBody[data-health-stage=review] .hcPreview dl:after{content:"";position:absolute;pointer-events:none;bottom:8px;left:6%;width:5px;height:5px;border-radius:50%;background:#fff2d7;box-shadow:0 0 9px #ffd28b;animation:hcGuide 1.7s .1s ease-in-out both}
+ .hcBody[data-health-stage=review] .hcPreview dl:after{content:"";position:absolute;pointer-events:none;bottom:8px;left:6%;width:5px;height:5px;border-radius:50%;background:var(--pt-white);box-shadow:0 0 9px var(--pt-accent);animation:hcGuide 1.7s .1s ease-in-out both}
  @keyframes hcGuide{0%{opacity:0}16%,32%{left:6%;opacity:1}66%,79%{left:56%;opacity:1}100%{left:56%;opacity:0}}
  .hcBody .hcPreview dl>div,.hcBody .hcLabel,.hcReceipt{animation:hcEnter .24s cubic-bezier(.21,.68,.28,1) backwards}
  @keyframes hcEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

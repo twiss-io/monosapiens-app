@@ -1,8 +1,8 @@
 /* The same material as the room instruments. The light and the reflected
    image come from the active room, or the sculpture on Overview. */
 body #ideaBoard[open]{
- --ibKey:var(--centre-light,240 216 183);--ibCool:var(--right-light,172 200 212);
- --gold:#f7e1bf;--muted:#d1d1d4;--hairline:#f1f2f334;
+ --ibKey:var(--centre-light,209 219 230);--ibCool:var(--right-light,172 200 212);
+ --metal:var(--pt-light);--muted:#d1d1d4;--hairline:#f1f2f334;
  background:radial-gradient(ellipse at 16% 0,rgb(var(--ibKey)/.09),transparent 44%),
   radial-gradient(ellipse at 82% 92%,rgb(var(--ibCool)/.1),transparent 52%),#101216a1;
  backdrop-filter:blur(24px) saturate(.8);-webkit-backdrop-filter:blur(24px) saturate(.8);
@@ -15,24 +15,24 @@ body #ideaBoard[open]{
 #ideaBoard .ibHead{background:transparent;padding-block:14px}
 #ideaBoard .ibViewport{background:radial-gradient(ellipse at 55% 80%,#1720280a,#08090a40);
  border:1px solid #ffffff1c;border-radius:21px;scrollbar-gutter:stable}
-#ideaBoard .ibStage{background:radial-gradient(#fff3df28 .7px,transparent 1px) 0 0/21px 21px}
-#ideaBoard .ibOrigin{color:#f8e5c6;gap:8px;background:linear-gradient(138deg,#564f45,#262427);
- border-color:#e9d1b771;padding:8px 16px 8px 11px;box-shadow:inset 0 1px 2px #ffffff30,0 7px 18px #0a090942}
+#ideaBoard .ibStage{background:radial-gradient(#eef4fa28 .7px,transparent 1px) 0 0/21px 21px}
+#ideaBoard .ibOrigin{color:var(--pt-light);gap:8px;background:linear-gradient(138deg,#4c5054,#262427);
+ border-color:#cdd4db71;padding:8px 16px 8px 11px;box-shadow:inset 0 1px 2px #ffffff30,0 7px 18px #0a090942}
 #ideaBoard .ibOrigin:before{display:none}
 #ideaBoard .ibOrigin svg{position:static;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1}
-#ideaBoard .ibPad path{stroke:#f6ebd966}
-#ideaBoard .ibPad path.active{stroke:#f6d5a6;filter:drop-shadow(0 0 4px #fbc57a66)}
+#ideaBoard .ibPad path{stroke:#e6ecf266}
+#ideaBoard .ibPad path.active{stroke:var(--pt-accent);filter:drop-shadow(0 0 4px #c4cbd266)}
 body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{
  --face:#171b216b;
  background:radial-gradient(ellipse 50px 2px at 14% 1px,#f6fbffc2,transparent) border-box,
  radial-gradient(ellipse 46px 2px at 86% 100%,rgb(var(--ibCool)/.64),transparent) border-box,
  linear-gradient(135deg,#ffffff24,#ffffff05 47%,#ffffff0c),var(--face);
- border:1px solid #f7f4ef44;box-shadow:inset 1px 1px 3px #fff2,inset 0 -1px 1px #def1ff12,0 8px 20px #060a0f24;
+ border:1px solid #f2f4f744;box-shadow:inset 1px 1px 3px #fff2,inset 0 -1px 1px #def1ff12,0 8px 20px #060a0f24;
  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
 }
-body #ideaBoard .ibCard[data-pillar]{--face:#14161b9e;--tint:#f2ddc1}
+body #ideaBoard .ibCard[data-pillar]{--face:#14161b9e;--tint:var(--pt-accent)}
 body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
- border-color:#ffebcdcc;--face:#544536bc;box-shadow:inset 1px 1px 2px #fff4,0 0 0 3px #fce1b51a,0 10px 25px #09070440
+ border-color:#e6edf4cc;--face:#41474dbc;box-shadow:inset 1px 1px 2px #fff4,0 0 0 3px #dde4eb1a,0 10px 25px #07070840
 }
 #ideaBoard .ibMark{position:absolute;right:10px;top:5px;width:41px;height:32px;object-fit:contain;opacity:.94;pointer-events:none;mix-blend-mode:screen;filter:brightness(1.5)}
 #ideaBoard .ibCard span:after{display:none}
@@ -42,8 +42,8 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 #ideaBoard .ibEdit :is(input,select,textarea){background:#080a0d36;border-color:#ffffff29}
 #ideaBoard .ibFoot{padding:12px 15px}
 #ideaBoard .ibEdit h3{font-size:20px}
-#ideaBoard .ibSave{background:linear-gradient(136deg,#fcf4e9,#dec59e);color:#231d15}
-#ideaBoard.empty .ibStage:after{background:linear-gradient(143deg,#8c7a66,#282a30);border-color:#ffedc885}
+#ideaBoard .ibSave{background:linear-gradient(136deg,var(--pt-white),var(--pt-accent));color:#1b1e20}
+#ideaBoard.empty .ibStage:after{background:linear-gradient(143deg,#767d84,#282a30);border-color:#e7eef585}
 @media(max-width:740px){
  #ideaBoard .ibGrid{gap:8px;padding:8px;overflow-y:auto}
  #ideaBoard .ibSource{width:100%;margin:0}
@@ -54,7 +54,7 @@ body #ideaBoard .ibCard[data-pillar]:is(:hover,[aria-pressed=true]){
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  #ideaBoard .ibAtmosphere{display:none}
  body #ideaBoard .ibCard[data-pillar],#ideaBoard .ibEdit,#ideaBoard .ibFoot,#ideaBoard .ibSource{background:#24272c}
- body #ideaBoard .ibCard[aria-pressed=true]{background:#514435}
+ body #ideaBoard .ibCard[aria-pressed=true]{background:#40464b}
 }
 
 

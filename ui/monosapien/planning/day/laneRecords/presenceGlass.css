@@ -4,9 +4,9 @@
 #desktop.hasLane .liveDock{grid-template-columns:repeat(3,1fr)}
 #desktop.hasLane:after{
  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
- background:radial-gradient(ellipse 29% 47% at 49% 53%,#d9bea01b,transparent),
+ background:radial-gradient(ellipse 29% 47% at 49% 53%,#bbc2c91b,transparent),
  radial-gradient(ellipse 37% 25% at 31% 56%,#7295ac10,transparent),
- radial-gradient(ellipse 28% 40% at 69% 44%,#e8be9010,transparent);
+ radial-gradient(ellipse 28% 40% at 69% 44%,#bdc4cb10,transparent);
  mask-image:radial-gradient(ellipse at center,black 32%,transparent 78%)
 }
 @media(prefers-reduced-motion:no-preference){
@@ -23,22 +23,23 @@
 @keyframes msBoardIn{from{opacity:.4;transform:scale(.985)}}
 body #desktop #dcComposer,body #phone #dialog .mainComposer,body #phone #dialog .wfSheet:has(.mainComposer),body #guide:not([hidden]),body #host[aria-expanded=false]{
  background:radial-gradient(ellipse 54px 2px at 14% 1px,#f8fcffcd,transparent) border-box,
- radial-gradient(ellipse 43px 2px at 87% 100%,#f5dab28f,transparent) border-box,
+ radial-gradient(ellipse 43px 2px at 87% 100%,#d6dde48f,transparent) border-box,
  linear-gradient(125deg,#ffffff1e,#ffffff03 58%,#ffffff0b),#111317a8;
  backdrop-filter:blur(24px) saturate(.86);-webkit-backdrop-filter:blur(24px) saturate(.86);
- border:1px solid #fffbf74d;box-shadow:inset 1px 1px 2px #fff2,inset 0 -1px 2px #cdc9c516,0 10px 32px #03050542
+ border:1px solid #f9fcfe4d;box-shadow:inset 1px 1px 2px #fff2,inset 0 -1px 2px #c7cacc16,0 10px 32px #03050542
 }
-body #desktop #dcComposer:focus-within,body #phone #dialog .mainComposer:focus-within{border-color:#efdabead}
+body #desktop #dcComposer:focus-within,body #phone #dialog .mainComposer:focus-within{border-color:#d6dde4ad}
 body #phone #dialog .wfSheet:has(.mainComposer){background-color:#101114d6}
 body #phone #dialog .wfLog .fromMe{background:#ffffff0b;border-color:#ffffff24}
 body #phone #dialog .wfSheet:has(.mainComposer) :is(textarea,input){background-color:transparent}
 body #roomWorkspace .wsDock .wsMap{padding-inline:10px}
 body #roomWorkspace .wsDock .wsAsk{border:1px solid #ffffff3d;background-color:#0f13196b;padding-inline:11px;border-radius:30px}
-body #host[aria-expanded=false]{color:#fff9f0;font-family:Geist,system-ui,sans-serif}
+body #host[aria-expanded=false]{color:var(--pt-white);font-family:Geist,system-ui,sans-serif}
 body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false]{
  height:52px;max-height:52px;width:auto;max-width:230px;min-width:54px;
  padding:0 15px 0 3px;gap:4px;border-radius:30px;left:3%;bottom:2.5vh
 }
+body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] img{filter:grayscale(1)}
 body:not(.portfolio,.talking,.touring,.looking) #host[aria-expanded=false] span{display:block;max-width:17ch;font-size:13px;font-weight:530}
 body:not(.talking) #host[aria-expanded=false] img{width:47px;height:51px;object-fit:contain}
 body:has(.roomScene) header #expandDesk{background:linear-gradient(135deg,#ffffff1f,#ffffff08),#131514a6;border:1px solid #ffffff5c;color:#fff;box-shadow:inset 0 1px #fff2}

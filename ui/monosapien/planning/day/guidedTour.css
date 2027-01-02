@@ -1,31 +1,31 @@
 @media(min-width:440px){
- #glide #glideSound:has(span){position:relative;padding:0 14px;color:#ecd2ab}
+ #glide #glideSound:has(span){position:relative;padding:0 14px;color:var(--pt-accent)}
  #glide #glideSound.isQuiet:has(span):before{left:12px}
 }
 @media(max-width:439px){#glide #glideSound span{display:none}}
 /* One guided pass through the dashboard and all twelve cards. */
-#glide{position:absolute;inset:0;z-index:1001;isolation:isolate;color:#f5f1ea;outline:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(12px,3.3svh,38px);padding:0 22px max(4.2svh,env(safe-area-inset-bottom));background:linear-gradient(transparent 54%,#060607b5 78%,#060607ed);touch-action:manipulation}
-#glide button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:500 13px/1.2 Manrope,sans-serif;min-height:44px;min-width:44px;color:#ddd8cf;background:#16161680;border:1px solid #f7f1e523;border-radius:30px;padding:0}
+#glide{position:absolute;inset:0;z-index:1001;isolation:isolate;color:var(--pt-light);outline:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(12px,3.3svh,38px);padding:0 22px max(4.2svh,env(safe-area-inset-bottom));background:linear-gradient(transparent 54%,#060607b5 78%,#060607ed);touch-action:manipulation}
+#glide button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:500 13px/1.2 Manrope,sans-serif;min-height:44px;min-width:44px;color:var(--pt-accent);background:#16161680;border:1px solid #edf1f623;border-radius:30px;padding:0}
 #glide button[hidden]{display:none}
-#glide button:hover,#glide button:focus-visible{color:white;border-color:#e1c698b5;background:#33302d}
-#glide button:focus-visible{outline:2px solid #edcc99;outline-offset:3px}
+#glide button:hover,#glide button:focus-visible{color:white;border-color:#c2c9d0b5;background:#2e3033}
+#glide button:focus-visible{outline:2px solid var(--pt-accent);outline-offset:3px}
 #glide .glTools{position:absolute;top:max(3.6svh,env(safe-area-inset-top),14px);right:4vw;display:flex;align-items:center;gap:7px}
 #glide #glideSkip,#glide #glideVoice{padding:0 17px}
-#glide #glideVoice{font-size:12.5px;letter-spacing:.1px;color:#d5d0c9;backdrop-filter:blur(15px)}
-#glide #glideVoice[aria-pressed=true]{color:#191816;background:#f2dfc2}
-#glide #glideSound.isQuiet:before{content:"";position:absolute;width:22px;height:1px;background:#f8f5ef;transform:rotate(-48deg);box-shadow:0 2px 0 #101010}
+#glide #glideVoice{font-size:12.5px;letter-spacing:.1px;color:var(--pt-accent);backdrop-filter:blur(15px)}
+#glide #glideVoice[aria-pressed=true]{color:#16181a;background:var(--pt-light)}
+#glide #glideSound.isQuiet:before{content:"";position:absolute;width:22px;height:1px;background:var(--pt-white);transform:rotate(-48deg);box-shadow:0 2px 0 #101010}
 #glide .glNarration{text-align:center;filter:drop-shadow(0 3px 10px #000)}
 #glide p,#glide .glDay strong{font:300 clamp(26px,min(3.1vw,4.9svh),50px)/1.09 var(--display);letter-spacing:-.04em;margin:0;text-wrap:balance}
 #glide p{font-size:clamp(23px,min(2.45vw,4.1svh),38px);font-weight:300;letter-spacing:-.035em}
 #glide .glProgress{display:flex;justify-content:center;gap:6px;margin-top:clamp(14px,2.7svh,29px)}
 #glide .glProgress i{display:block;width:26px;height:2px;border-radius:4px;background:#ffffff30;transition:background .6s}
-#glide .glProgress .glSeen{background:#e5c697;box-shadow:0 0 11px #d6bc8880}
+#glide .glProgress .glSeen{background:var(--pt-accent);box-shadow:0 0 11px #b7bec580}
 #glide .glDay{position:absolute;left:50%;top:37%;width:min(83vw,650px);text-align:center;opacity:0;transform:translate(-50%,-50%) scale(.86);transition:transform 1.6s cubic-bezier(.16,.65,.15,1),opacity .7s}
 #phone[data-glide=day] .glDay{opacity:1;transform:translate(-50%,-50%)}
-#glide .glDay span{display:block;text-transform:uppercase;font:600 12px/1.5 Manrope,sans-serif;letter-spacing:2.2px;color:#e5c393;margin:22px auto 12px}
+#glide .glDay span{display:block;text-transform:uppercase;font:600 12px/1.5 Manrope,sans-serif;letter-spacing:2.2px;color:var(--pt-soft);margin:22px auto 12px}
 #glide .glDay strong{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-#glide .glDay div{width:85%;height:25px;position:relative;background:repeating-linear-gradient(90deg,#ddd5c264 0 1px,transparent 1px 15px) center/100% 9px no-repeat;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 65%,transparent)}
-#glide .glDay div:after{content:'';position:absolute;inset:0 auto 0 34%;width:2px;background:#ffe3ab;box-shadow:0 0 10px 2px #cfa26d90}
+#glide .glDay div{width:85%;height:25px;position:relative;background:repeating-linear-gradient(90deg,#d0d5db64 0 1px,transparent 1px 15px) center/100% 9px no-repeat;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 65%,transparent)}
+#glide .glDay div:after{content:'';position:absolute;inset:0 auto 0 34%;width:2px;background:var(--pt-light);box-shadow:0 0 10px 2px #a1a8af90}
 #phone[data-glide] #desktop :is(.dcHeader,.dcLeft,.dcRight,.dcIntro,.dcTalk,.liveDock,#cmPeek,#dcActivity,#setupNudge,#orbit,#cmLabel){opacity:0!important;pointer-events:none}
 #phone[data-glide] #dcStage{transition:transform 1.6s cubic-bezier(.25,.74,.15,1)}
 #phone[data-glide=hello] #dcStage{transform:translateY(-7svh) scale(1.25);animation:glideIn 4.5s cubic-bezier(.18,.72,.25,1) both}
@@ -39,8 +39,8 @@
 /* One question at a time after the camera lands. Keep the composer live. */
 #phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply,[inert]) :is(.dcLeft,.dcRight,#dcActivity,#orbit,.dcIntro){visibility:hidden;pointer-events:none}
 #phone:not(.withCue,.inArrival) #desktop[data-tour-step]:not(.hasReply,[data-tour-step="1"]) :is(.dcHeader nav,.liveDock,.dcTools button:not(.dcProfile)){visibility:hidden}
-#phone #desktop #setupNudge.takingTour .snFirst [data-ideas]{color:#eed4ac;font-size:13px;min-height:44px}
-#phone #desktop #setupNudge.takingTour .snFirst [data-tour=pass]{color:#eed4ac}
+#phone #desktop #setupNudge.takingTour .snFirst [data-ideas]{color:var(--pt-accent);font-size:13px;min-height:44px}
+#phone #desktop #setupNudge.takingTour .snFirst [data-tour=pass]{color:var(--pt-accent)}
 #phone #desktop #setupNudge.takingTour .snFirst [data-setup=later]{font-size:12px}
 #phone #desktop #setupNudge.takingTour .snFirst [data-setup=later] span{display:inline}
 #phone #desktop #setupNudge.takingTour .snFirst :is(.snChoices,[data-act=first-help])[hidden]{display:none!important}
@@ -84,18 +84,18 @@
 #glide .lifePortrait.lifeShade{mix-blend-mode:normal}
 #glide .lifeShade:before{content:"";position:absolute;inset:-350px;background:radial-gradient(ellipse 29% 41% at 50% 36%,#050507f2 18%,#06060700 95%),radial-gradient(ellipse 53% 35% at 50% 64%,#060607e8 25%,#06060700 99%)}
 #glide .lifePortrait #silk{mask-image:radial-gradient(ellipse 59% 65% at 50% 51%,black 64%,transparent 99%)}
-#glide .memoryWords{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;text-align:center;width:max-content;max-width:84vw;font:italic 400 clamp(34px,min(5vw,7.8svh),78px)/1.13 Script,Georgia,serif;color:#ebd4af;letter-spacing:-.02em;text-shadow:0 2px 15px #000}
+#glide .memoryWords{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;text-align:center;width:max-content;max-width:84vw;font:italic 400 clamp(34px,min(5vw,7.8svh),78px)/1.13 Script,Georgia,serif;color:var(--pt-accent);letter-spacing:-.02em;text-shadow:0 2px 15px #000}
 #phone[data-glide=memory] #glide .memoryWords{display:flex}
 #glide .memoryWords span{opacity:0}
-#glide .memoryWords span:nth-child(2){color:#fff9ed}
+#glide .memoryWords span:nth-child(2){color:var(--pt-white)}
 #glide[data-space] .glNarration p{font:300 clamp(24px,2.9vw,46px)/1.1 Georgia,serif;letter-spacing:-.04em}
 #glide[data-space] .glNarration{max-width:min(92vw,800px)}
 #glide .glDay{filter:drop-shadow(0 4px 12px #000)}
 #glide .glDay div{margin:auto}
-#glide[data-space] .glDay strong{font:italic 400 clamp(26px,min(4.6vw,7.5svh),76px)/1.12 Script,Georgia,serif;color:#fff3dd}
+#glide[data-space] .glDay strong{font:italic 400 clamp(26px,min(4.6vw,7.5svh),76px)/1.12 Script,Georgia,serif;color:var(--pt-white)}
 #phone[data-glide=day] #glide[data-space] .glDay{transform:translate(-50%,-50%) scale(1)}
 #glide[data-space] .glTools button,#glide[data-space] #glideVoice{background:#08080b5e;backdrop-filter:blur(15px)}
-#glide[data-space] #glideVoice[aria-pressed=true]{color:#ffddab;border-color:#ebbb80}
+#glide[data-space] #glideVoice[aria-pressed=true]{color:var(--pt-light);border-color:var(--pt-soft)}
 
 @keyframes enterHall{from{opacity:0}to{opacity:1}}
 @media(max-width:680px){
@@ -119,23 +119,23 @@
 #phone[data-glide] #briefRow.brCeremony :is(.brDetail,.brTag){visibility:visible}
 #phone[data-glide] #briefRow.brCeremony .brFace ms-art{height:41%}
 #phone[data-glide] #briefRow.brCeremony .brFace>i{opacity:1}
-#phone[data-glide] #briefRow.brCeremony .brNow{box-shadow:0 0 66px #ecc58a26,0 32px 60px #0007}
+#phone[data-glide] #briefRow.brCeremony .brNow{box-shadow:0 0 66px #c2c9d026,0 32px 60px #0007}
 #phone[data-glide] #briefRow.brCeremony .brNow .brRim:after{opacity:1}
 #phone[data-glide] #briefRow.brCeremony .brFace>*{animation:none}
 #phone[data-glide] #briefRow.brCeremony .brNow .brFace:before{animation:brSweep 1.25s ease-out both}
 @media(max-width:850px){#phone[data-glide] #briefRow.brCeremony{--plate:min(57vw,32svh,294px);--card-h:calc(var(--plate)*1.41)}}
 @media(max-height:500px){#phone[data-glide] #briefRow.brCeremony{--plate:min(31svh,26vw);grid-template-rows:0 0 minmax(0,1fr) 16%}}
 
-#glide .lifeWorld{background:radial-gradient(ellipse 44% 54% at var(--glowX,50%) 47%,#4c4337a3,transparent 94%),radial-gradient(ellipse at 50% 75%,#232020,#09090b 64%,#060608)}
+#glide .lifeWorld{background:radial-gradient(ellipse 44% 54% at var(--glowX,50%) 47%,#404449a3,transparent 94%),radial-gradient(ellipse at 50% 75%,#232020,#09090b 64%,#060608)}
 #glide .lifeWorld:after{background:linear-gradient(#0606083b,transparent 38%,transparent 74%,#0606078a)}
 #glide .glProgress{gap:5px;margin:0 auto 12px}
 #glide .glProgress i{width:clamp(7px,2.4vw,17px)}
 #glide .glRoute{display:flex;align-items:center;justify-content:center;gap:11px}
-#glide #glideOpen{padding:0 20px;min-width:150px;color:#efd9b8}
+#glide #glideOpen{padding:0 20px;min-width:150px;color:var(--pt-accent)}
 #glide .glRoute button:disabled{opacity:.33;cursor:default}
 #glide .glNarration{position:relative;z-index:1;max-width:min(94vw,720px);display:grid;gap:14px;justify-items:center}
 #glide .glTools{z-index:2}
-#glide.visiting .glNarration p{font:400 clamp(17px,1.85vw,26px)/1.26 Manrope,sans-serif;letter-spacing:-.035em;color:#f2e7d6;text-wrap:balance}
+#glide.visiting .glNarration p{font:400 clamp(17px,1.85vw,26px)/1.26 Manrope,sans-serif;letter-spacing:-.035em;color:var(--pt-light);text-wrap:balance}
 #glide .glNarration p{margin:0}
 #glide .glNarration .glProgress{margin:0}
 #glide.visiting #glideVoice{display:none}
@@ -157,11 +157,11 @@
 @media(max-height:480px){#glide .glRoute button{min-height:34px;min-width:38px}#glide .glTools{top:6px}#phone[data-glide] #briefRow.brCeremony{--plate:min(46vw,30svh);grid-template-rows:0 0 minmax(0,1fr) 12%}}
 #glide:not([data-space]) .memoryWords span{opacity:1!important}
 #glide.visiting:not([data-space]){background:linear-gradient(#060607bd,#100f0fba 62%,#060607e6)}
-#briefRow .galleryTour{gap:6px;min-height:44px;margin-left:auto;margin-right:20px;font:500 13px Manrope,sans-serif;color:#e0c39a}
+#briefRow .galleryTour{gap:6px;min-height:44px;margin-left:auto;margin-right:20px;font:500 13px Manrope,sans-serif;color:var(--pt-soft)}
 @media(max-width:620px){#briefRow .galleryTour{margin-right:6px;font-size:12px}#briefRow>header:has(.galleryTour)>span{font-size:9px;gap:4px}}
 @media(max-width:412px){#briefRow>header:has(.galleryTour)>span{max-width:9em;text-align:left;line-height:1.35}}
 @media(max-width:350px){#briefRow>header:has(.galleryTour)>span{display:none}}
-#glide .glNumber{position:absolute;left:4vw;top:max(3.6svh,env(safe-area-inset-top),14px);font:500 12px/44px Manrope,sans-serif;letter-spacing:.13em;color:#e0c39a;font-variant-numeric:tabular-nums}
+#glide .glNumber{position:absolute;left:4vw;top:max(3.6svh,env(safe-area-inset-top),14px);font:500 12px/44px Manrope,sans-serif;letter-spacing:.13em;color:var(--pt-soft);font-variant-numeric:tabular-nums}
 #glide :is(.glNumber,.glProgress i)[hidden]{display:none}
 #phone[data-glide] #briefRow.brCeremony #brTrack{will-change:auto}
 @media(max-width:620px){#glide .glNumber{top:max(16px,env(safe-area-inset-top));font-size:11px}}
@@ -169,17 +169,17 @@
 
 #glide .glAsk[hidden],#glide[data-interview] .glNarration,#glide[data-interview] .glNumber{display:none}
 #glide .glAsk{z-index:2;position:relative;width:min(100%,565px);text-align:center;padding:12px 0 min(2svh,18px);animation:enterHall .5s ease-out both}
-#glide .glWelcome{color:#e2c497;font:500 13px/1.4 Manrope,sans-serif;letter-spacing:.035em}
-#glide #glQuestion{font:400 clamp(30px,3vw,47px)/1.04 var(--display,Georgia);letter-spacing:-.043em;margin:10px 0 22px;text-wrap:balance;color:#fbf6ed;text-shadow:0 2px 18px #000c}
+#glide .glWelcome{color:var(--pt-accent);font:500 13px/1.4 Manrope,sans-serif;letter-spacing:.035em}
+#glide #glQuestion{font:400 clamp(30px,3vw,47px)/1.04 var(--display,Georgia);letter-spacing:-.043em;margin:10px 0 22px;text-wrap:balance;color:var(--pt-white);text-shadow:0 2px 18px #000c}
 #glide .glChoices{display:flex;gap:10px;justify-content:center;margin-top:13px}
 #glide .glChoices button,#glide #glTry{padding:0 16px;font-size:13px;white-space:nowrap}
-#glide #glExplore{color:#e5ccaa;background:none;border-color:transparent}
-#glide #glTry{background:#eddabe;color:#201b16}
+#glide #glExplore{color:var(--pt-accent);background:none;border-color:transparent}
+#glide #glTry{background:var(--pt-accent);color:#191c1e}
 #glide[data-interview=pillar] .glAsk{background:linear-gradient(0deg,#080809 37%,#080809e0 82%,transparent);padding:22px 10px 0}
 #glide[data-interview=pillar] #glQuestion{font-size:clamp(23px,2vw,32px);margin:8px 0 12px}
 #glide[data-interview=pillar] .glWelcome{display:none}
 #glide[data-interview=intro] .glStill{left:50%;top:35.7%;width:min(70vw,46svh);height:auto;bottom:auto}
-#glide[data-interview=intro]:has(.glStill:not([hidden])){background:radial-gradient(ellipse at 50% 37%,#24221f,#09090b 65%)}
+#glide[data-interview=intro]:has(.glStill:not([hidden])){background:radial-gradient(ellipse at 50% 37%,#202224,#09090b 65%)}
 #phone #dialog .cpPortrait{display:none}
 @media(max-width:980px){
  #phone #dialog .careerPanel .sheetTop{position:sticky;top:0;min-height:68px;z-index:5}
@@ -187,15 +187,15 @@
  #phone #dialog .cpPortrait{display:block;position:absolute;left:53%;top:50%;transform:translate(-50%,-50%);height:68px;width:75px;pointer-events:none;mix-blend-mode:screen}
  #phone #dialog .cpPortrait #silk{inset:0;width:100%;height:100%;transform:none;transition:none}
 }
-#phone :is(#glide,#dialog) .guideEntry{display:flex;align-items:center;gap:4px;border:1px solid #f6e5cf42;border-radius:32px;background:linear-gradient(120deg,#282727ef,#1a1918ee);box-shadow:inset 0 1px 0 #fff1,0 8px 30px #0003;padding:6px;min-height:58px;backdrop-filter:blur(18px)}
-#phone :is(#glide,#dialog) .guideEntry:focus-within{border-color:#edcc96ac}
+#phone :is(#glide,#dialog) .guideEntry{display:flex;align-items:center;gap:4px;border:1px solid #e0e7ee42;border-radius:32px;background:linear-gradient(120deg,#282727ef,#1a1918ee);box-shadow:inset 0 1px 0 #fff1,0 8px 30px #0003;padding:6px;min-height:58px;backdrop-filter:blur(18px)}
+#phone :is(#glide,#dialog) .guideEntry:focus-within{border-color:#c8cfd6ac}
 #phone :is(#glide,#dialog) .guideEntry input{color:#fff;font:400 16px/1.4 Manrope,sans-serif;text-align:left;margin:0;padding:0 4px 0 14px;min-width:0;flex:1;width:0;height:42px;background:none;border:none;outline:none}
-#phone :is(#glide,#dialog) .guideEntry input::placeholder{color:#c9c2bb}
-#phone :is(#glide,#dialog) .guideEntry button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:#f4e9d8;color:#201e1a;border:none}
-#phone :is(#glide,#dialog) .guideEntry .geStop{background:transparent;color:#f3e6d7}
-#phone :is(#glide,#dialog) .guideEntry[data-phase=recording] .geMic{background:#ebc68c;box-shadow:0 0 0 calc(3px + 10px * var(--pulse,0)) #eec58f36}
+#phone :is(#glide,#dialog) .guideEntry input::placeholder{color:var(--pt-soft)}
+#phone :is(#glide,#dialog) .guideEntry button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--pt-light);color:#1c1e20;border:none}
+#phone :is(#glide,#dialog) .guideEntry .geStop{background:transparent;color:var(--pt-light)}
+#phone :is(#glide,#dialog) .guideEntry[data-phase=recording] .geMic{background:var(--pt-accent);box-shadow:0 0 0 calc(3px + 10px * var(--pulse,0)) #c3cad136}
 #phone :is(#glide,#dialog) .guideEntry [hidden]{display:none}
-.geHint:not(:empty){display:block;margin-top:9px;color:#e4bd93;font:500 13px/1.4 Manrope,sans-serif}
+.geHint:not(:empty){display:block;margin-top:9px;color:var(--pt-soft);font:500 13px/1.4 Manrope,sans-serif}
 @media(max-width:540px){
  #glide .glChoices{gap:1px}
  #glide .glChoices button{font-size:12px;padding:0 9px}
@@ -214,8 +214,8 @@
 
 #phone #dialog .psSheet:has(.psAsk){padding-bottom:max(10px,env(safe-area-inset-bottom));scroll-padding-bottom:125px}
 #phone #dialog .psAsk{position:sticky;bottom:-10px;z-index:4;flex:none;width:100%;margin-top:18px;padding:16px 1px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#101010 12%);box-shadow:0 14px 0 #101010}
-#phone #dialog .psSpeakHint .psContinue{color:#fff5df;border:1px solid #e3ca9a55;padding:6px 12px;border-radius:20px;margin-left:12px}
-#phone #dialog .psSpeakHint{color:#e5c8a3;font-size:13px;line-height:1.5;margin-bottom:9px;text-align:center}
+#phone #dialog .psSpeakHint .psContinue{color:var(--pt-white);border:1px solid #c5ccd355;padding:6px 12px;border-radius:20px;margin-left:12px}
+#phone #dialog .psSpeakHint{color:var(--pt-accent);font-size:13px;line-height:1.5;margin-bottom:9px;text-align:center}
 
 /* The glass gallery begins behind the guide. Optical depth comes from
    passing whole cards, not from scaling the user's sculpture or artwork. */
@@ -226,36 +226,36 @@
 #glide .glGlass{
  --w:min(17.5vw,31svh,288px);
  position:absolute;width:var(--w);aspect-ratio:1/1.39;border:1px solid transparent;border-radius:calc(var(--w)*.085);
- background:radial-gradient(ellipse at 48% 100%,#39332d67,transparent 71%) padding-box,linear-gradient(128deg,#242326,#0f0f13 31%,#141416 78%,#24211e) padding-box,linear-gradient(150deg,#f7edddbb,#9f918176 30%,#343332 69%,#e6dacaaf) border-box;
- box-shadow:inset 1px 1px 4px #fff1,inset -1px -1px 9px #ebddd215,0 14px 34px #0006;
+ background:radial-gradient(ellipse at 48% 100%,#31343767,transparent 71%) padding-box,linear-gradient(128deg,#242326,#0f0f13 31%,#141416 78%,#1f2124) padding-box,linear-gradient(150deg,#e9eef3bb,#8d939976 30%,#343332 69%,#d6dbe1af) border-box;
+ box-shadow:inset 1px 1px 4px #fff1,inset -1px -1px 9px #dadfe415,0 14px 34px #0006;
  transform:translate3d(calc(var(--bank)*39vw),0,var(--depth,0px)) rotateY(calc(var(--bank)*-39deg));
  transform-origin:center;backface-visibility:hidden;opacity:0;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;text-align:center;
 }
 #glide .glGlass:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(123deg,transparent 12%,#ffffff0b 35%,transparent 64%)}
-#glide .glGlass:after{content:"";position:absolute;top:101%;left:2%;right:2%;height:28%;background:radial-gradient(ellipse 58% 4% at 50% 3%,#ffdfab80,transparent),radial-gradient(ellipse at 50% 1%,#eec08831,transparent 70%)}
+#glide .glGlass:after{content:"";position:absolute;top:101%;left:2%;right:2%;height:28%;background:radial-gradient(ellipse 58% 4% at 50% 3%,#dbe2e980,transparent),radial-gradient(ellipse at 50% 1%,#bfc6cd31,transparent 70%)}
 #glide .glGlass img{width:100%;height:45%;object-fit:cover;mix-blend-mode:screen;mask-image:radial-gradient(ellipse 54% 62%,black 44%,transparent)}
 #glide .glGlass :is(b,span,i){opacity:var(--legend)}
-#glide .glGlass b{font:300 calc(var(--w)*.147)/1.1 var(--display);letter-spacing:-.048em;color:#ede6da}
-#glide .glGlass i{width:26%;height:1px;background:linear-gradient(90deg,transparent,#ccb899,transparent)}
-#glide .glGlass span{position:absolute;top:7%;right:11%;font:500 calc(var(--w)*.062)/1.15 Manrope,sans-serif;letter-spacing:.13em;color:#d3bfa2}
+#glide .glGlass b{font:300 calc(var(--w)*.147)/1.1 var(--display);letter-spacing:-.048em;color:var(--pt-light)}
+#glide .glGlass i{width:26%;height:1px;background:linear-gradient(90deg,transparent,var(--pt-soft),transparent)}
+#glide .glGlass span{position:absolute;top:7%;right:11%;font:500 calc(var(--w)*.062)/1.15 Manrope,sans-serif;letter-spacing:.13em;color:var(--pt-soft)}
 #glide .glAisle:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,transparent 24%,#08070918 62%,#080709c5 94%)}
-#glide .glAisle:before{content:"";position:absolute;inset:36% -15% auto;height:44%;background:repeating-conic-gradient(from 144deg at 50% 0,#f2d7ae26 0deg,#eddabc05 .16deg,transparent .3deg,transparent 9deg);mask-image:radial-gradient(ellipse at 50% 0,transparent 15%,#000 55%,transparent 74%)}
+#glide .glAisle:before{content:"";position:absolute;inset:36% -15% auto;height:44%;background:repeating-conic-gradient(from 144deg at 50% 0,#d3dae126 0deg,#d5dce305 .16deg,transparent .3deg,transparent 9deg);mask-image:radial-gradient(ellipse at 50% 0,transparent 15%,#000 55%,transparent 74%)}
 #phone:is([data-glide=memory],[data-glide=day]) #glide .glTrack{mask-image:linear-gradient(90deg,#000 6%,#0002 39%,#0002 61%,#000 94%)}
-#glide #glExplore{border-color:#dfc39761;background:linear-gradient(130deg,#ebcd9324,#eed1a10c);color:#f1d6b0}
-#glide #glExplore:hover,#glide #glExplore:focus-visible{border-color:#ebcc97;color:#fff7e6}
+#glide #glExplore{border-color:#bfc6cd61;background:linear-gradient(130deg,#c8cfd624,#cdd4db0c);color:var(--pt-accent)}
+#glide #glExplore:hover,#glide #glExplore:focus-visible{border-color:var(--pt-accent);color:var(--pt-white)}
 #glide #glCareer{background:transparent;border-color:transparent}
 /* One place to speak or type. Keep transport controls out of the conversation. */
 #glide[data-interview=intro] .glTools{left:4vw;gap:0}
 #glide[data-interview=intro] .glChoices,#glide[data-interview=intro] .glAisle{display:none}
-#glide[data-interview=intro] .glTools :is(button,#glExplore){border:0;background:none;backdrop-filter:none;color:#c8c4bc}
-#glide[data-interview=intro] .glTools button:is(:hover,:focus-visible){color:#fff;background:#f5efe514}
+#glide[data-interview=intro] .glTools :is(button,#glExplore){border:0;background:none;backdrop-filter:none;color:var(--pt-soft)}
+#glide[data-interview=intro] .glTools button:is(:hover,:focus-visible){color:#fff;background:#ecf0f314}
 #glide[data-interview=intro] #glideSound.isQuiet{padding:0;position:relative;min-width:44px}
 #glide[data-interview=intro] #glideSound.isQuiet span{display:none}
 #glide[data-interview=intro] #glideSkip{padding:0 9px;margin-left:auto}
 #glide[data-interview=intro] .glAsk{padding-bottom:clamp(0px,calc(40svh - 315px),4svh)}
 #glide[data-interview=intro] #glQuestion{font-size:clamp(26px,min(4.4svh,7.8vw),44px);margin:9px 0 18px}
-#glide[data-interview=intro] .glAsk:after{content:"";display:block;margin:3.2svh auto 0;width:70px;height:2px;background:linear-gradient(to right,#e7cfaa calc(var(--intro,0)*100%),#fff2 0);border-radius:1px}
+#glide[data-interview=intro] .glAsk:after{content:"";display:block;margin:3.2svh auto 0;width:70px;height:2px;background:linear-gradient(to right,var(--pt-accent) calc(var(--intro,0)*100%),#fff2 0);border-radius:1px}
 #glide .glOrbit{position:absolute;z-index:1;pointer-events:none;left:50%;top:35.7%;transform:translate(-50%,-50%);width:min(78vw,70svh);height:min(97vw,50svh)}
 #glide .glOrbit img{position:absolute;width:min(23vw,14svh);height:auto;transform:translate(-50%,-50%);filter:url(#orbitInk);opacity:.92;mask-image:radial-gradient(ellipse 40% 54%,#000 62%,transparent)}
 @media(prefers-reduced-motion:no-preference){
@@ -266,19 +266,19 @@
 #phone #desktop.hasReply #setupNudge.firstChoice{display:none}
 /* A personal first step and a separate, optional example. */
 #glide.glStart[data-interview=intro] .glAsk:after{display:none}
-#glide.glStart[data-interview=intro] .glTools #glExplore{gap:6px;padding:0 10px;color:#e0c39a}
+#glide.glStart[data-interview=intro] .glTools #glExplore{gap:6px;padding:0 10px;color:var(--pt-soft)}
 #glide .glStarters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
 #glide .glStarters[hidden]{display:none}
 #glide.glWriting .glStarters,#glide:has(.glInput form:not([data-phase=idle])) .glStarters{visibility:hidden}
 #glide.glStart[data-interview=intro] .glInput{position:relative}
 #glide.glStart[data-interview=intro] .geHint{position:absolute;inset:100% 0 auto}
-#glide .glStarters button{padding:0 15px;min-height:42px;gap:7px;font-size:13px;color:#f5e7d5;background:#eed5b309;border-color:#f5dfbf30}
-#glide .glStarters svg{color:#d7b78a}
-#glide .glInput .guideEntry:focus-within{border-color:#edd3a975;box-shadow:inset 0 1px 0 #fff1,0 0 26px #e4bf7d0a}
+#glide .glStarters button{padding:0 15px;min-height:42px;gap:7px;font-size:13px;color:var(--pt-light);background:#d1d8df09;border-color:#dae1e830}
+#glide .glStarters svg{color:var(--pt-soft)}
+#glide .glInput .guideEntry:focus-within{border-color:#cfd6dd75;box-shadow:inset 0 1px 0 #fff1,0 0 26px #bbc2c90a}
 #glide.glWriting[data-interview=intro] :is(#glExplore,#glidePause),#glide.glWriting[data-interview=pillar] .glChoices,
 #glide:has(.glInput form:not([data-phase=idle])) :is(#glExplore,.glChoices),
 #glide.glWriting.growing .glRoute{visibility:hidden}
-#glide .glInput input{caret-color:#f7d2a2}
+#glide .glInput input{caret-color:var(--pt-accent)}
 #glide.glStart.inStory #glideNext{padding:0 12px}
 #glide.glStart .glAsk{animation:none}
 @media(max-width:445px){
@@ -294,7 +294,7 @@
  #glide.glStart[data-interview=intro] #glQuestion{margin:0 0 6px}
  #glide .glStarters{margin-top:6px}
 }
-#glide #glGrowth{background:none;color:#ded8cd;border-color:transparent}
+#glide #glGrowth{background:none;color:var(--pt-accent);border-color:transparent}
 #glide:has(.glInput form:not([data-phase=idle])) #glGrowth{display:none}
 @media(max-height:740px){
  #glide[data-interview=intro] .glAsk{padding-bottom:0}

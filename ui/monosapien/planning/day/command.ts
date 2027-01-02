@@ -65,11 +65,11 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
    return '<g data-sector="'+i+'" tabindex="0" role="button" aria-label="'+names[i]+', '+v+'% known"><path d="'+arc(80,a,b)+'" stroke="#ffffff21" stroke-width="10"/>'+
     (v?'<path class="cmPercent" d="'+arc(80,a,a+(b-a)*v/100)+'" stroke="url(#cmSilver)" stroke-width="10" pathLength="100"/>':'')+
     '<path class="cmHot" d="'+arc(80,a,b)+'" stroke-width="32" stroke="transparent" pointer-events="stroke"/>'+
-    '<circle cx="'+num(Math.cos(d)*96)+'" cy="'+num(Math.sin(d)*96)+'" r="1.9" fill="#f0d5a8"/></g>'
+    '<circle cx="'+num(Math.cos(d)*96)+'" cy="'+num(Math.sin(d)*96)+'" r="1.9" fill="#d1d8df"/></g>'
   });
   const ticks=sequence(96,i=>'<path d="M'+radial(i%8?104:100,i*tau/96)+'L'+radial(108,i*tau/96)+'"/>');
-  const gauge='<div class="cmMeter"><svg viewBox="-112 -112 224 224" fill="none" role="group" aria-label="Profile coverage by pillar"><defs><linearGradient id="cmSilver" x2=".9" y2="1"><stop stop-color="#fff3d9"/><stop offset="1" stop-color="#bb9563"/></linearGradient></defs>'+
-   '<g stroke="#f1ddbd" stroke-opacity=".47">'+ticks+'</g><circle r="68" stroke="#e9dfd622"/>'+segments+'</svg>'+
+  const gauge='<div class="cmMeter"><svg viewBox="-112 -112 224 224" fill="none" role="group" aria-label="Profile coverage by pillar"><defs><linearGradient id="cmSilver" x2=".9" y2="1"><stop stop-color="#edf4fb"/><stop offset="1" stop-color="#939aa1"/></linearGradient></defs>'+
+   '<g stroke="#d8dfe6" stroke-opacity=".47">'+ticks+'</g><circle r="68" stroke="#dce1e522"/>'+segments+'</svg>'+
    btn('pillars','<strong>'+score()+'<em>%</em></strong><small>Filled in</small>','cmScore','All twelve pillars')+'</div>';
   dial=(n:number)=>{
    const p=list[n],label=$('cmFocusLabel'),key=$('cmFocusName'),count=$('cmFocusStat');
@@ -190,7 +190,7 @@ export function commandDeck({host,visual,btn,escape:e,handle,api,show,small,tone
     open.length?open.slice(0,2).map((t,j)=>{
      const d=due(t),dated=release&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d));
      const when=dated?(d===s.life.today?'Today':(d<s.life.today?'Earlier · ':'')+dayText(d)):'';
-     return btn('rec-task-'+Number(t.id),'<span class="cmPriority">'+(t.star?icon('star',16):'0'+(j+1))+'</span><span>'+(when?'<small style="display:block;color:#e2c399">'+e(when)+'</small>':'')+e(t.text||t.title)+'</span>'+icon('chev',15),'cmTask')
+     return btn('rec-task-'+Number(t.id),'<span class="cmPriority">'+(t.star?icon('star',16):'0'+(j+1))+'</span><span>'+(when?'<small style="display:block;color:#c0c7ce">'+e(when)+'</small>':'')+e(t.text||t.title)+'</span>'+icon('chev',15),'cmTask')
     }).join(''):
     btn('rec-addTask','<span>'+e(taskState||'Nothing pending.')+'</span><small>New task '+icon('plus',14)+'</small>','cmEmpty'))+
     (queueState?btn('queue',e(queueState),'cmMinor'):'')+

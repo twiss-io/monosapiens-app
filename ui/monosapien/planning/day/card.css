@@ -1,13 +1,13 @@
 /* Graphite stock, engraved foil and a cut silver edge. */
 #phone .collect,#phone .contact {
-  --accent:#d9c5a3;
-  --stamp:#fffdf9;
+  --accent:var(--pt-soft);
+  --stamp:var(--pt-white);
   --cardstock:linear-gradient(125deg,#414245,#242528 41%,#111113 73%,#272728);
-  --engraving:#ead7b9;
-  --cut:#afa79a;
+  --engraving:var(--pt-accent);
+  --cut:var(--pt-muted);
   --paper-shadow:0 14px 26px #0008,0 29px 48px #0008;
-  --finder:#a49a89;
-  --foil:#b9ae8d;
+  --finder:#959ba0;
+  --foil:var(--pt-muted);
 }
 #phone .collect{justify-content:safe center;gap:1.45cqh}
 #phone .collect>.body{max-width:305px;min-height:3.2em;text-wrap:balance}
@@ -66,16 +66,16 @@
 }
 .collect.readingcard .viewfinder .cardstage{animation:none}
 .readingcard .viewfinder .scanline {
-  background:linear-gradient(90deg,transparent,#b99c68 8%,#fff 47%,#b99c68 93%,transparent);
-  height:2px;z-index:2;box-shadow:0 1px 19px 2px #97774770;
+  background:linear-gradient(90deg,transparent,var(--pt-muted) 8%,#fff 47%,var(--pt-muted) 93%,transparent);
+  height:2px;z-index:2;box-shadow:0 1px 19px 2px #747b8270;
   animation:readcard .79s ease-in-out infinite alternate;
 }
 .readingcard .viewfinder:before,.readingcard .viewfinder:after{--finder:var(--accent);opacity:1}
 .collect.filed .viewfinder .cardstage{animation:fileCard .68s cubic-bezier(.19,.63,.15,1) both}
 .cardSeal {
   position:absolute;bottom:-15px;right:13px;width:44px;height:44px;display:grid;place-items:center;
-  border:1px solid #fbf3df;border-radius:50%;box-shadow:0 3px 8px #251b114a,inset 0 0 0 2px #c9ac7b;
-  background:linear-gradient(130deg,#dec69e,#fff8e8 52%,#c3a472);color:#32200f;
+  border:1px solid var(--pt-white);border-radius:50%;box-shadow:0 3px 8px #1a1d1f4a,inset 0 0 0 2px var(--pt-muted);
+  background:linear-gradient(130deg,var(--pt-accent),var(--pt-white) 52%,var(--pt-muted));color:#202326;
   animation:pressSeal .43s .25s cubic-bezier(.18,.77,.2,1.3) both;
 }
 .cardSeal svg{stroke-width:2}
@@ -92,7 +92,7 @@
 #phone .contact .pair .link{font-size:calc(14px * var(--s));gap:4px}
 #phone .contact .sheetTop .eyebrow{text-align:left;letter-spacing:1.45px}
 #phone .contact .item span{min-width:0;overflow-wrap:anywhere}
-#phone .receipt{background:#1e1e20;border-color:#ded6c988;color:#fff}
+#phone .receipt{background:#1e1e20;border-color:#d2d7db88;color:#fff}
 @keyframes alignCard{from{opacity:.1;transform:translateY(12px) rotateZ(-7deg) rotateY(-25deg)}to{transform:rotateZ(-2deg) rotateX(1deg)}}
 @keyframes fileCard{from{transform:translateY(-3px)}to{transform:translateY(4px) scale(.955)}}
 @keyframes pressSeal{from{opacity:0;transform:scale(1.6)}to{opacity:1;transform:scale(1)}}

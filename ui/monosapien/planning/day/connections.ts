@@ -1,6 +1,6 @@
 // Read-only Overview. The map is a projection of the room stores. It does
 // not infer personal relationships from the words in a note or journal.
-export const connectionMark='<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true"><circle cx="16" cy="16" r="13.1" fill="#dbc6ab14" stroke-opacity=".65"/><g class="cnSpin"><ellipse cx="16" cy="16" rx="12.8" ry="5.4" transform="rotate(-39 16 16)"/><ellipse cx="16" cy="16" rx="12.7" ry="8.6" transform="rotate(34 16 16)" opacity=".7"/><path d="M7 24 14 10 22 20 26 8" opacity=".8"/><g fill="#fff3d5"><circle cx="7" cy="24" r="1.55"/><circle cx="14" cy="10" r="1.35"/><circle cx="22" cy="20" r="1.65"/><circle cx="26" cy="8" r="1.4"/></g></g></svg>'
+export const connectionMark='<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true"><circle cx="16" cy="16" r="13.1" fill="#c2c9d014" stroke-opacity=".65"/><g class="cnSpin"><ellipse cx="16" cy="16" rx="12.8" ry="5.4" transform="rotate(-39 16 16)"/><ellipse cx="16" cy="16" rx="12.7" ry="8.6" transform="rotate(34 16 16)" opacity=".7"/><path d="M7 24 14 10 22 20 26 8" opacity=".8"/><g fill="#ecf3fa"><circle cx="7" cy="24" r="1.55"/><circle cx="14" cy="10" r="1.35"/><circle cx="22" cy="20" r="1.65"/><circle cx="26" cy="8" r="1.4"/></g></g></svg>'
 export const connectionsCommand=(input:string)=>/^(?:(?:can you |could you )?(?:please )?(?:show(?: me)?|see|open|display|view|bring up|pull up) )?(?:all )?(?:my |the )?(?:connections(?: map)?|connection map|second brain(?: map)?|memory map|knowledge graph|pillar connections|map of (?:all )?(?:my )?(?:12 |twelve )?pillars|how (?:all )?(?:my |the )?(?:12 |twelve )?pillars (?:are connected|connect))(?: please)?[.?!]*$/i.test(input.trim())
 
 type Source={id:string,title:string,date:string,pillar?:string,kind?:string,skill?:string,issuer?:string,fields?:Record<string,string>}
@@ -473,7 +473,7 @@ export function openConnections(options:MapOptions){
   }
   c.clearRect(0,0,w,h)
   c.globalCompositeOperation='lighter'
-  c.fillStyle='#ffe6c0'
+  c.fillStyle='#e2e9f0'
   for(const [u,v,k,f] of dust){
    const x=(u-.5)*w*1.2+CX+25*cos(f*7+time*.2)-sin(yaw)*50*k
    const y=(v-.5)*h*1.1+CY+14*sin(u*11+time*.14)-sin(tilt)*33*k
@@ -484,13 +484,13 @@ export function openConnections(options:MapOptions){
   // Low-contrast atmospheric scattering, a pearl rim and separate cool and
   // warm lobes are rendered behind the finely sampled moving threads.
   const glow=c.createRadialGradient(CX,CY,0,CX,CY,size*1.29)
-  for(const [p,col] of [[0,'#50372822'],[.48,'#82604413'],[.716,'#e4ae7633'],[.78,'#ffeac724'],[.88,'#ecc29308'],[1,'#140d0900']] as const)glow.addColorStop(p,col)
+  for(const [p,col] of [[0,'#363c4122'],[.48,'#5f666d13'],[.716,'#afb6bd33'],[.78,'#e5ecf324'],[.88,'#c1c8cf08'],[1,'#0d0e1000']] as const)glow.addColorStop(p,col)
   c.fillStyle=glow;c.fillRect(0,0,w,h)
   trail(c,CX-size*.60,CY-size*.49,size*.86,'112,153,211',.21)
   trail(c,CX+size*.60,CY+size*.49,size*.92,'242,170,106',.19)
   // Thin overlapping veils catch the rim light at grazing angles.
   for(let n=0;n<3;n++){
-   c.strokeStyle=['#ffc890','#99c9dd','#d9b4ac'][n]
+   c.strokeStyle=['#c9d0d7','#99c9dd','#d9b4ac'][n]
    const start=time*.18+tau*n/3
    for(let k=0;k<30;k++){
     c.globalAlpha=(.013+.022*sin(Math.PI*k/30))*(1-.75*reveal)
@@ -506,7 +506,7 @@ export function openConnections(options:MapOptions){
   const cc=cos(time*.24),ss=sin(time*.24)
   for(let j=0;j<mesh.length;j++){
    const path=mesh[j]
-   c.strokeStyle=j<65?'#e5ddeb':'#ffe8c6'
+   c.strokeStyle=j<65?'#e5ddeb':'#e4ebf2'
    c.lineWidth=.62
    c.beginPath()
    const drift=.0075*sin(time+j*.15)
@@ -516,7 +516,7 @@ export function openConnections(options:MapOptions){
     if(i)c.lineTo(x,y);else c.moveTo(x,y)
     if(j%2===0||i%2===0){
      const bright=sin(j*237.78+i*93.92)
-     c.fillStyle=j<65?'#e2e6ff':'#ffe0b3'
+     c.fillStyle=j<65?'#e2e6ff':'#dde4eb'
      c.globalAlpha=(.035+.22*bright*bright)*(.85+.32*z)*(1-reveal*.7)
      const r=.45+bright*bright*(1+.3*z)
      c.fillRect(x,y,r,r)
@@ -570,7 +570,7 @@ export function openConnections(options:MapOptions){
    trail(c,x,y,r*9,color,.58);trail(c,x,y,r*3.6,color,.86)
    c.lineWidth=.78;c.strokeStyle='rgba('+color+',.54)'
    c.beginPath();c.arc(x,y,r*1.95,0,tau);c.stroke()
-   c.fillStyle='#fff6e4';c.beginPath();c.arc(x,y,r,0,tau);c.fill()
+   c.fillStyle='#f1f7fc';c.beginPath();c.arc(x,y,r,0,tau);c.fill()
   }
   function position(b:HTMLElement,x:number,y:number,alpha:number,scale=1){
    b.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) scale('+scale+')'
@@ -718,7 +718,7 @@ export function openConnections(options:MapOptions){
 }
 const styles=`
 dialog.cnMap{
- --gold:#eed0a5;--paper:#f6f1e9;--dim:#c9bfb4;--glass:#302a285c;--rule:1px solid #ffead036;
+ --metal:#ccd3da;--paper:#eef2f5;--dim:#bcc0c5;--glass:#302a285c;--rule:1px solid #e6edf436;
  position:fixed;inset:0;border:0;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;
  background:radial-gradient(ellipse 65% 84% at 50% 47%,#211e1d 0%,#111114 57%,#09090b 95%);
  padding:0;margin:0;color:var(--paper);overflow:hidden;color-scheme:dark;
@@ -728,7 +728,7 @@ dialog.cnMap::backdrop{background:#08080a}
 .cnMap *{box-sizing:border-box;min-width:0}
 .cnMap [hidden]{display:none!important}
 .cnMap button{cursor:pointer;appearance:none;border:none;background:none;padding:0;color:inherit;font:inherit;letter-spacing:inherit;display:flex;align-items:center;justify-content:center;text-align:center}
-.cnMap button:focus-visible{outline:1px solid var(--gold);outline-offset:3px;border-radius:14px}
+.cnMap button:focus-visible{outline:1px solid var(--metal);outline-offset:3px;border-radius:14px}
 .cnSky,.cnField{position:absolute;inset:0;width:100%;height:100%;user-select:none;touch-action:none;overflow:hidden}
 .cnSky{cursor:grab}
 .cnSky:active{cursor:grabbing}
@@ -751,40 +751,40 @@ dialog.cnMap::backdrop{background:#08080a}
 .cnMap .cnPager:empty,.cnMap .cnLinks:empty{display:none}
 .cnMap .cnPager:not(:empty),.cnMap .cnNav,.cnMap .cnBtns .cnIcon,.cnMap .cnBridge,.cnMap .cnSpot span,.cnMap .cnFind{
  background:linear-gradient(130deg,#fff1,transparent 60%),var(--glass);border:var(--rule);border-radius:30px;
- box-shadow:inset 1px 1px 1px #ffefcd18,0 10px 35px #07060644;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)
+ box-shadow:inset 1px 1px 1px #e9f0f718,0 10px 35px #07060644;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)
 }
 .cnMap .cnIcon{flex:none;width:42px;height:42px;pointer-events:auto;border-radius:50%}
-.cnMap .cnIcon:hover,.cnMap .cnBtns .cnIcon:hover,.cnMap .cnSpot:hover span,.cnMap .cnBridge:hover{background:#fff2;color:var(--gold)}
-.cnMap .cnBack{pointer-events:auto;color:var(--gold)}
+.cnMap .cnIcon:hover,.cnMap .cnBtns .cnIcon:hover,.cnMap .cnSpot:hover span,.cnMap .cnBridge:hover{background:#fff2;color:var(--metal)}
+.cnMap .cnBack{pointer-events:auto;color:var(--metal)}
 .cnMap .cnNode,.cnMap .cnSpot,.cnMap .cnRecord{position:absolute;top:0;left:0;touch-action:none;opacity:0;will-change:transform;text-shadow:0 1px 8px #000,0 0 20px #070606}
 .cnMap button.cnNode{
  width:var(--orb-size);height:var(--orb-size);border-radius:50%;isolation:isolate;
- background:radial-gradient(ellipse 64% 48% at 29% 6%,#fff5e163,transparent 92%),
- radial-gradient(ellipse 70% 55% at 70% 97%,#ffdda446,transparent 85%),
- radial-gradient(circle at 52% 46%,#161515db 22%,#302b28ae 72%,#a28e75);
- border:1px solid #f5e8ce73;box-shadow:inset 0 1px 2px #fff3d9a3,inset 0 -2px 4px #ffe5bd3d,0 8px 15px #06050a4d;
+ background:radial-gradient(ellipse 64% 48% at 29% 6%,#f0f6fc63,transparent 92%),
+ radial-gradient(ellipse 70% 55% at 70% 97%,#d9e0e746,transparent 85%),
+ radial-gradient(circle at 52% 46%,#161515db 22%,#292c2fae 72%,#8a9198);
+ border:1px solid #e2e9f073;box-shadow:inset 0 1px 2px #edf4fba3,inset 0 -2px 4px #e1e8ef3d,0 8px 15px #06050a4d;
  transition:border-color .24s,box-shadow .24s
 }
 .cnMap .cnNode span{display:none}
 .cnMap .cnNode img{width:122%;height:110%;max-width:none;flex:none;object-fit:contain;pointer-events:none;transition:transform .32s;filter:url(#orbitInk) brightness(1.22) drop-shadow(0 0 4px #ffe7ac40)}
-.cnMap button.cnNode:is(:focus-visible,:hover){border-color:var(--gold);box-shadow:0 0 20px #f4c98e69,inset 0 0 12px #ffeac452}
+.cnMap button.cnNode:is(:focus-visible,:hover){border-color:var(--metal);box-shadow:0 0 20px #c7ced569,inset 0 0 12px #e5ecf352}
 .cnMap .cnNode[data-key=time] img{filter:url(#orbitInk) brightness(2.2) drop-shadow(0 0 5px #ffe7ac66)}
 .cnMap .cnNode:is(:focus-visible,:hover) img{transform:scale(1.09)}
 .cnMap button.cnRecord{
- background:linear-gradient(140deg,#fff1dc13,transparent 56%,#ffdda413),#17171989;
- border:1px solid #ffecd332;box-shadow:inset 0 1px #ffedd516,0 8px 24px #0002;
+ background:linear-gradient(140deg,#ecf3f913,transparent 56%,#d9e0e713),#17171989;
+ border:1px solid #e7eef532;box-shadow:inset 0 1px #e8eff616,0 8px 24px #0002;
  border-radius:24px;text-align:center;align-items:center;padding-block:11px;
 }
 .cnMap button.cnRecord.cnLeft{align-items:center;text-align:center}
-.cnMap .cnRecord:hover strong{color:var(--gold)}
-.cnMap button.cnRecord:is(:hover,:focus-visible){border-color:#e4c89888;background-color:#332a25bb}
+.cnMap .cnRecord:hover strong{color:var(--metal)}
+.cnMap button.cnRecord:is(:hover,:focus-visible){border-color:#c4cbd288;background-color:#332a25bb}
 .cnMap .cnSpot{width:min(27vw,390px);flex-direction:column;gap:12px}
 .cnMap .cnSpot img{width:100%;filter:url(#orbitInk) drop-shadow(0 0 14px #ffd59944);pointer-events:none}
-.cnMap .cnSpot span{padding:11px 18px;color:var(--gold);font-size:14px}
-.cnMap .cnRecord{width:min(19vw,248px);min-height:45px;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;color:#fff7ed;padding:6px 8px;border-radius:14px}
+.cnMap .cnSpot span{padding:11px 18px;color:var(--metal);font-size:14px}
+.cnMap .cnRecord{width:min(19vw,248px);min-height:45px;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;color:#f4f8fc;padding:6px 8px;border-radius:14px}
 .cnMap .cnRecord strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:480;font-size:clamp(15px,1.25vw,22px);letter-spacing:-.028em}
 .cnMap .cnRecord.cnLeft{align-items:flex-end;text-align:right}
-.cnMap .cnRecord small{font-size:12px;color:#e1d3bd;white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+.cnMap .cnRecord small{font-size:12px;color:#ced4db;white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden}
 .cnMap .cnLinks{position:absolute;left:50%;transform:translateX(-50%);bottom:max(13px,env(safe-area-inset-bottom));max-width:calc(100% - 520px);overflow:auto;scrollbar-width:none;gap:10px;padding:5px}
 .cnMap .cnBridge{flex:none;flex-direction:column;align-items:start;gap:1px;padding:8px 18px;max-width:208px;text-align:left;border-radius:21px}
 .cnMap .cnBridge small{font-size:11px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -794,7 +794,7 @@ dialog.cnMap::backdrop{background:#08080a}
 .cnMap .cnSearch{flex:1;min-height:46px;font:inherit;font-size:16px;border:none;background:none;color:inherit;outline:none}
 .cnMap .cnResults{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .cnMap .cnRow{gap:8px;width:100%;text-align:left;padding:13px 5px;border-top:var(--rule);justify-content:space-between;flex-wrap:wrap}
-.cnMap .cnRow:hover,.cnMap .cnMore{color:var(--gold)}
+.cnMap .cnRow:hover,.cnMap .cnMore{color:var(--metal)}
 .cnMap .cnMore{min-height:44px}
 .cnMap :is(.cnRecord,.cnRow){overflow-wrap:anywhere}
 @media(max-width:1020px){

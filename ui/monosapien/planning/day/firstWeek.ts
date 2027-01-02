@@ -17,18 +17,19 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
  '.cockpit [data-act="memory-lane"][hidden]{display:none!important}',
  '.cockpit .dcTab[data-act="memory-lane"]{white-space:nowrap}',
  '.cockpit #desktop .liveDock:has([data-act="memory-lane"]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}',
- '.mainComposer .resumeNote{grid-column:1/-1;justify-self:start;max-width:100%;min-height:36px;padding:6px 14px;border:1px solid #ead0a34a;border-radius:22px;background:#ecc99908;color:#ecd2aa;font:inherit;font-size:14px;cursor:pointer}',
+ '.mainComposer .resumeNote{grid-column:1/-1;justify-self:start;max-width:100%;min-height:36px;padding:6px 14px;border:1px solid #cbd2d94a;border-radius:22px;background:#c6cdd408;color:var(--pt-accent);font:inherit;font-size:14px;cursor:pointer}',
  '.wfLog article .laneActions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 3px;align-items:center}',
- '.wfLog article .laneActions button,.mainComposer .laneVoice button{border:1px solid #ead0a34a;border-radius:24px;padding:10px 16px;min-height:41px;font:inherit;font-size:14px;line-height:1.3;color:#ecd2aa;background:#ecc99908;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}',
- '.wfLog article .laneActions .primary{background:#edd6b6;color:#201c18}',
- '.wfLog article .laneActions button:hover,.mainComposer .laneVoice button:hover{border-color:#e4c6a5}',
- '.wfLog article .laneActions button:focus-visible,.mainComposer .laneVoice button:focus-visible{outline:2px solid #e4c6a5;outline-offset:2px}',
- '.wfLog article .laneActions .laneLink{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;border-radius:16px;width:100%;padding:13px 17px;background:linear-gradient(112deg,#d8b27b18,#ecd7ba05)}',
- '.wfLog article .laneLink span{font-size:12px;color:#debf94;letter-spacing:.035em;grid-column:1}',
- '.wfLog article .laneLink strong{font-size:15px;line-height:1.4;font-weight:500;color:#f3ebe1;margin-top:4px;grid-column:1}',
+ '.wfLog article .laneActions button,.mainComposer .laneVoice button{border:1px solid #cbd2d94a;border-radius:24px;padding:10px 16px;min-height:41px;font:inherit;font-size:14px;line-height:1.3;color:var(--pt-accent);background:#c6cdd408;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}',
+ '.wfLog article .laneActions .primary{background:var(--pt-face);color:var(--pt-ink);box-shadow:var(--pt-edge)}',
+ '.wfLog article .laneActions button:hover,.mainComposer .laneVoice button:hover{border-color:var(--pt-accent)}',
+ '.wfLog article .laneActions button:focus-visible,.mainComposer .laneVoice button:focus-visible{outline:2px solid var(--pt-accent);outline-offset:2px}',
+ '.wfLog article .laneActions .laneLink{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;border-radius:16px;width:100%;padding:13px 17px;background:linear-gradient(112deg,#afb6bd18,#d3dae105)}',
+ '.wfLog article .laneLink span{font-size:12px;color:var(--pt-soft);letter-spacing:.035em;grid-column:1}',
+ '.wfLog article .laneLink strong{font-size:15px;line-height:1.4;font-weight:500;color:var(--pt-light);margin-top:4px;grid-column:1}',
  '.wfLog article .laneLink:after{content:"↗";grid-area:1 / 2 / 3 / 3;font-size:18px}',
- '.wfLog .laneActions p{margin:0;width:100%;font-size:14px;color:#e9dfd1;white-space:pre-line}',
- '.mainComposer .laneVoice{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 9px;color:#f0d5ac;font-size:14px;overflow-wrap:anywhere}',
+ '.wfLog .laneActions p{margin:0;width:100%;font-size:14px;color:var(--pt-light);white-space:pre-line}',
+ '.weeklyChat details{width:100%;min-width:0;overflow-wrap:anywhere}.weeklyChat summary{cursor:pointer;line-height:1.4;padding:13px 0;color:var(--pt-accent)}.weeklyChat details button{margin-top:6px}',
+ '.mainComposer .laneVoice{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 9px;color:var(--pt-accent);font-size:14px;overflow-wrap:anywhere}',
  '.mainComposer .laneVoice button{flex-shrink:0}',
  '@media(min-width:981px) and (max-width:1370px){.cockpit #desktop.commandDeck[inert] .dcHeader nav,.cockpit .workspaceJump{gap:12px}.cockpit .workspaceJump .dcTab{font-size:13px}}'
  ].join('\n')
@@ -65,7 +66,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
  function seen(){
   try{localStorage.setItem(seenKey,'seen');if(!local)localStorage.setItem('monosapiens.arrival.v1','seen')}catch{}
  }
- async function start(first){
+ async function start(first,invite=true){
   if(local)try{
    if(sessionStorage.getItem('lane.returnChat')==='1'){
     sessionStorage.removeItem('lane.returnChat');showChat();return
@@ -81,7 +82,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    const check=await memory.brief()
    if(id!==epoch||active||!dialog.hidden||!available()||field.value||last)return
    if(check)reminder=check
-   if(check||fresh)say(check?.message||question,'chat-main')
+   if(check||(fresh&&invite))say(check?.message||question,'chat-main')
   }catch{if(id===epoch&&dialog.hidden)say('I couldn’t open your saved notes. Try again.','refresh')}
  }
  // An explicit tool command still uses the original navigation and editors.
@@ -139,16 +140,24 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    if(!links.length&&!live?.actions?.length&&!live?.entries?.length)return
    const buttons=el(article,'div','','laneActions')
    if(live)buttons.dataset.live=''
+   let moreRecords
    if(live?.week){
     buttons.classList.add('filingGlass','weeklyChat')
-    el(buttons,'strong','Weekly review','filingHead')
+    const header=el(buttons,'strong','Weekly review','filingHead')
     weekChart(buttons,live.week)
-    for(const point of live.decisions||[]){
-      const line=el(buttons,'p','','weekDecision')
+    // The message above already states the lead decision. Keep the receipts
+    // and the rest of the meeting in reach, without a second wall of text.
+    const [, ...rest]=live.decisions||[]
+    if(rest.length||links.length>2){
+     moreRecords=el(buttons,'details')
+     el(moreRecords,'summary',rest.length?'Full agenda and records':'More records')
+     for(const point of rest){
+      const line=el(moreRecords,'p','','weekDecision')
       el(line,'strong',point.label)
       el(line,'span',point.text)
+     }
     }
-    el(buttons,'span','Recent records','weekCaption')
+    if(live.pillarCount)el(header,'small',live.pillarCount+(live.pillarCount===1?' pillar':' pillars'))
    }else if(live?.preview?.length){
     buttons.classList.add('filingGlass')
     const banner=el(buttons,'div','','filingHead')
@@ -191,7 +200,7 @@ export function createFirstWeek({host,field,dialog,local,turn,history,refresh,en
    }
    for(const dest of links){
     if(!names.includes(dest?.pillar)||!dest?.id)continue
-    const b=button(buttons,'',()=>{
+    const b=button(moreRecords&&links.indexOf(dest)>=2?moreRecords:buttons,'',()=>{
      if(!active){pause();enterLane(dest.pillar.toLowerCase(),'',dest)}
     },'laneLink')
     const title=dest.title||'Daily reflection'

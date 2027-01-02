@@ -26,7 +26,7 @@ const marks=Array.from({length:12},(_,i)=>'data:image/webp;base64,'+readFileSync
 const valley=readFileSync(path.join(root,'assets/valley.webp'))
 const asset=(n)=>'data:font/woff2;base64,'+readFileSync(n==='Inter-400'?path.join(root,'assets/Inter-400.woff2'):path.join(base,'public/fonts/'+n+'.woff2')).toString('base64')
 const bust=readFileSync(path.join(root,'assets/bust.webp'))
-let html=from('template.html').replace('/*STYLE*/',()=>from('style.css'))
+let html=from('template.html').replace('/*STYLE*/',()=>from('../platinum.css')+'\n'+from('style.css'))
  .replace('FONT_SERIF',asset('Fraunces-300')).replace('FONT_SANS',asset('Inter-400'))
  .replace('SILK_BUST','data:image/webp;base64,'+bust.toString('base64'))
  .replace('DOOR_ART',()=>JSON.stringify(marks))

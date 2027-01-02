@@ -5,14 +5,14 @@ import {motionAllowed,onVisualMotion} from './visualMotion';
 import {pulse} from './feedback';
 import style from './replyPanel.css?inline';
 
-// A shallow fold of platinum and gold threads. Draw only the small signature
+// A shallow fold of platinum threads. Draw only the small signature
 // above the words and pause it when the reply leaves the visible overview.
 function wovenSignature(canvas:HTMLCanvasElement){
  const ctx=canvas.getContext('2d');
  if(!ctx)return ()=>{};
  let frame=0,last=0,visible=false,phaseTime=0;
  const fade=ctx.createLinearGradient(0,0,192,0);
- for(const [pos,color] of [[0,'#d8b67900'],[.32,'#ffe4bd'],[.53,'#fffaf1'],[.73,'#deb980'],[1,'#f7dcad00']] as const)fade.addColorStop(pos,color);
+ for(const [pos,color] of [[0,'#b2b9c000'],[.32,'#e0e7ee'],[.53,'#f7fafe'],[.73,'#b6bdc4'],[1,'#d7dee500']] as const)fade.addColorStop(pos,color);
  function draw(ms:number){
   if(!ctx)return;
   ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,192,36);

@@ -1,4 +1,4 @@
-import {weeklyDecisions,reviewRows} from './weeklyDecisions.js'
+import {weeklyDecisions,meetingAgenda,reviewRows} from './weeklyDecisions.js'
 import {names} from './roomData.js'
 import {weekSeries,weekChart} from './weekBrief.js'
 
@@ -31,12 +31,12 @@ export function mindOverview({go,ask,emit}){
  const summary=el('section',report)
  el('h2',summary,'Your week','mindTitle')
  const subtitle=el('p',summary,'','mindSub')
- const chart=el('div',summary)
- const decisions=el('div',summary,'','weekDecisions')
- const focus=el('p',summary,'','mindFocus')
+ const focus=el('section',summary,'','mindFocus')
  const chat=el('button',summary,'Ask Monosapiens','mindAsk')
  chat.onclick=()=>{panel.close();ask()}
+ const decisions=el('div',summary,'','weekDecisions')
  const list=el('section',report)
+ const chart=el('div',list,'','mindChart')
  el('small',list,'ROOM ACTIVITY')
  const map=el('div',list,'','mindMap')
  const nodes=names.map(name=>{
@@ -54,22 +54,36 @@ export function mindOverview({go,ask,emit}){
      if(!names.includes(name)||name==='Finance')continue
      counts.set(name,(counts.get(name)||0)+1)
    }
-   subtitle.textContent=counts.size?counts.size+(counts.size===1?' room':' rooms')+' with entries in the past seven days.':'Choose a room to start your review.'
+   subtitle.textContent=counts.size?counts.size+(counts.size===1?' room':' rooms')+' with entries in the past seven days.':'No entries to review from the past seven days.'
    chart.replaceChildren()
    weekChart(chart,weekSeries(day,rows),'Entries')
    decisions.replaceChildren()
-   const agenda=weeklyDecisions(records,day)
+   const [lead,...agenda]=meetingAgenda(weeklyDecisions(records,day))
    const calendar=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+   const localDates=text=>text.replace(/\b\d{4}-\d\d-\d\d\b/g,d=>Number.isFinite(Date.parse(d))?calendar.format(Date.parse(d)).replaceAll(' ','\u00a0'):d)
+   const visit=({room,id})=>{panel.close();go(room.toLowerCase(),id)}
+   focus.replaceChildren()
+   if(lead){
+     el('small',focus,lead.label)
+     el('p',focus,localDates(lead.text))
+     const refs=el('div',focus)
+     for(const ref of [lead,lead.other].filter(Boolean)){
+       const source=el('button',refs,ref.room+'  ↗')
+       source.setAttribute('aria-label','Open '+ref.room+(ref.id?' record':' room'))
+       source.onclick=()=>visit(ref)
+     }
+   }else{
+     el('small',focus,'Looking ahead')
+     el('p',focus,'What would you like to make time for next week?')
+   }
+   if(agenda.length)el('small',decisions,'Also on the agenda')
    for(const {label,text,room,id} of agenda){
      const item=el('button',decisions)
      el('small',item,label+'  ↗')
-     el('span',item,text.replace(/\b\d{4}-\d\d-\d\d\b/g,d=>calendar.format(Date.parse(d)).replaceAll(' ','\u00a0')))
-     item.onclick=()=>{panel.close();go(room.toLowerCase(),id)}
+     el('span',item,localDates(text))
+     item.onclick=()=>visit({room,id})
    }
-   if(agenda.length)chat.textContent='Talk through next week'
-   else chat.textContent='Ask Monosapiens'
-   const top=[...counts].sort((a,b)=>b[1]-a[1])
-   focus.textContent=agenda.length?'What would you protect next week, and what could you hand over?':top.length&&top[0][1]>(top[1]?.[1]||0)?top[0][0]+' had the most entries. Does that match what mattered to you this week?':'What would you like to make time for next week?'
+   chat.textContent=lead?'Talk through next week':'Ask Monosapiens'
    for(const {name,button,when} of nodes){
      const n=counts.get(name)
      button.classList.toggle('recent',!!n)
@@ -81,12 +95,14 @@ export function mindOverview({go,ask,emit}){
  return {update,get open(){return panel.open},async show(read){
    if(panel.open)return
    const ticket=++request
+   report.scrollTop=0
    panel.showModal();emit()
    if(!read)return
    report.setAttribute('aria-busy','true')
    subtitle.textContent='Checking this week across rooms…'
-   decisions.replaceChildren();chart.replaceChildren();focus.textContent=''
-   for(const {when} of nodes)when.textContent='…'
+   decisions.replaceChildren();chart.replaceChildren();focus.replaceChildren()
+   chat.textContent='Ask Monosapiens'
+   for(const {when,button} of nodes){when.textContent='…';button.classList.remove('recent')}
    try{
      const {records,day}=await read()
      if(panel.open&&ticket===request)update(records,day)
